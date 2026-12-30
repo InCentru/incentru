@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -76,6 +77,14 @@ func (f *fakeWeb) client(t *testing.T) *http.Client {
 		}}}
 }
 
+// seen returns the addresses asked for so far and their referers. A request that find no longer
+// waits for may still be arriving.
+func (f *fakeWeb) seen() (asked, refs []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.asked), slices.Clone(f.refs)
+}
+
 func find(t *testing.T, dns fakeDNS, web *fakeWeb, address string) Found {
 	t.Helper()
 	f, err := Finder{Resolver: dns, HTTP: web.client(t)}.Find(context.Background(), address)
@@ -115,8 +124,8 @@ func TestAnAddressOfALargeProvider(t *testing.T) {
 	if g := find(t, fakeDNS{mx: map[string]string{"hotmail.example": "x.olc.protection.outlook.com"}}, none, "ada@hotmail.example"); g.Way != WayNone {
 		t.Errorf("Outlook.com: %+v", g)
 	}
-	if len(none.asked) != 0 {
-		t.Errorf("asked %v", none.asked)
+	if asked, _ := none.seen(); len(asked) != 0 {
+		t.Errorf("asked %v", asked)
 	}
 }
 
@@ -149,7 +158,8 @@ func TestServersFromThePublishedConfiguration(t *testing.T) {
 	if g := find(t, mx, web, "ada@example.org"); g.Send == nil || g.Provider != "example.net" {
 		t.Errorf("%+v", g)
 	}
-	for _, u := range web.asked {
+	asked, _ := web.seen()
+	for _, u := range asked {
 		if strings.Contains(u, "example.net") && strings.Contains(u, "ada") {
 			t.Errorf("the provider's domain was told the address: %s", u)
 		}
@@ -161,8 +171,8 @@ func TestServersFromThePublishedConfiguration(t *testing.T) {
 	if g := find(t, mx, web, "ada@example.org"); g.Send == nil {
 		t.Errorf("redirect: %+v", g)
 	}
-	if refs := strings.Join(web.refs, ""); refs != "" {
-		t.Errorf("referers: %s", refs)
+	if _, refs := web.seen(); strings.Join(refs, "") != "" {
+		t.Errorf("referers: %v", refs)
 	}
 	web = &fakeWeb{pages: map[string]string{
 		"autoconfig.example.org/mail/config-v1.1.xml": "-> http://config.example.net/x.xml", "config.example.net/x.xml": config(hosted)}}

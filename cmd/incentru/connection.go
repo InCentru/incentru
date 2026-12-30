@@ -1029,7 +1029,7 @@ func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(strin
 		return complain(stderr, 1, "%v", err)
 	}
 	directory := stateDir(*l.dir, getenv)
-	if err := routines.ForgetSystem(directory, c.ID); err != nil {
+	if err := errors.Join(routines.ForgetSystem(directory, c.ID), forgetMissing(directory, c.ID)); err != nil {
 		fmt.Fprintf(stderr, "incentru: %v\n", err)
 	}
 	fmt.Fprintf(stdout, "removed %s\n", c.Name)

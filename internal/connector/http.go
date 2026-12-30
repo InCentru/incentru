@@ -35,6 +35,8 @@ type HTTP struct {
 	// Dial opens connections; NewHTTP gives GuardedDial, which refuses link-local and metadata
 	// addresses and keeps to the owner's egress allowlist.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// own are the actions the user added, or nil.
+	own *httpOwn
 }
 
 // NewHTTP returns the HTTP connector with the guarded dialer.
@@ -66,9 +68,9 @@ var methodOverride = map[string]bool{
 
 // InputSchema describes the input of request. The reads half takes GET and HEAD, the other half
 // the methods that change the target.
-func (HTTP) InputSchema(action string, reads bool) map[string]any {
+func (h HTTP) InputSchema(action string, reads bool) map[string]any {
 	if action != "request" {
-		return nil
+		return h.Module().InputSchema(action)
 	}
 	text := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	props := map[string]any{
@@ -140,15 +142,27 @@ func GuardedDialer() *net.Dialer {
 	}
 }
 
-func (HTTP) Manifest() Manifest { return ManifestOf(builtinModule("http")) }
+func (h HTTP) Manifest() Manifest { return ManifestOf(h.Module()) }
 
-// Module is the http module.
-func (HTTP) Module() *Module { return builtinModule("http") }
+// Module is the http module, with the actions the user added.
+func (h HTTP) Module() *Module {
+	if h.own != nil {
+		return h.own.m
+	}
+	return builtinModule("http")
+}
 
 var methods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true,
 	"DELETE": true, "HEAD": true}
 
 func (h HTTP) Invoke(ctx context.Context, call Call) (map[string]any, error) {
+	if a := h.Module().Actions[call.Action]; a != nil && a.Own {
+		d, err := h.engine(call.Connection)
+		if err != nil {
+			return nil, err
+		}
+		return d.invokeOwn(ctx, a, call)
+	}
 	if call.Action != "request" {
 		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "unknown action %q", call.Action)
 	}
@@ -206,15 +220,7 @@ func (h HTTP) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 	if v, ok := conn["verify_tls"].(bool); ok {
 		verify = v
 	}
-	client := &http.Client{
-		Transport: &http.Transport{
-			Proxy:               http.ProxyFromEnvironment,
-			DialContext:         h.Dial,
-			TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !verify}, //nolint:gosec // the connection's explicit choice
-			TLSHandshakeTimeout: 15 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	client := h.client(verify)
 	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -257,6 +263,19 @@ func (h HTTP) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 		return nil, statusError(method, target, resp.StatusCode, raw)
 	}
 	return out, nil
+}
+
+// client sends a connection's requests; verify says whether it checks the server's certificate.
+func (h HTTP) client(verify bool) *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			Proxy:               http.ProxyFromEnvironment,
+			DialContext:         h.Dial,
+			TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !verify}, //nolint:gosec // the connection's explicit choice
+			TLSHandshakeTimeout: 15 * time.Second,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 // failOnError reports whether the step asked for an error answer (4xx/5xx) to fail it. Absent

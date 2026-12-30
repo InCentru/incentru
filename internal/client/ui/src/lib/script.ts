@@ -9,6 +9,19 @@ export function at(lines: number[] | string): string {
   return /^\d+$/.test(text) ? t("Line {line}", { line: text }) : t("Lines {lines}", { lines: text });
 }
 
+/** lineSet are the lines a text like "3, 9-12" names. */
+export function lineSet(text: string | undefined): Set<number> {
+  const out = new Set<number>();
+  for (const part of (text || "").split(",")) {
+    const [from, to = from] = part.split("-").map((x) => Number.parseInt(x, 10));
+    for (let n = from; n <= to && out.size < 1000; n++) out.add(n);
+  }
+  return out;
+}
+
+/** isScript says a file dropped on the app is one to start from, by its name. */
+export const isScript = (name: string): boolean => /\.(ps1|psm1|py|sh|bash|zsh|ksh|bat|cmd|sql|js|mjs|cjs|ts|vbs|pl|rb|php|lua|kts|groovy)$/i.test(name);
+
 export interface Source {
   Name: string;
   Raw: string;

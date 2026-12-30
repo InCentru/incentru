@@ -7,7 +7,10 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -27,6 +30,9 @@ type handedValue struct {
 	// this one when its details do not count.
 	plain bool
 	rest  int
+	// waits says it is read by something that waits for a step that has not run yet, so the binding of the thing does
+	// not have it.
+	waits bool
 }
 
 // handedOf is the detail g of the system s, which came to v.
@@ -48,19 +54,125 @@ func (sc scope) handedOf(e *Engine, g Given, v both, s *System) handedValue {
 	}
 	views := make([]any, len(reads))
 	for i, r := range reads {
-		x, rest, err := sc.root(e, r.Path, s)
-		if err != nil {
-			continue // it was worked out, so every place can be read
+		if at, err := sc.readAt(e, r, s); err == nil { // it was worked out, so every place can be read
+			views[i] = at.view()
 		}
-		at := both{allAt(x.real, rest), allAt(x.seen, rest)}
-		if r.Size && !scalar(at.real) {
-			views[i], _ = sizeAt(x.real, rest)
-			continue
-		}
-		views[i] = at.view()
 	}
 	h.view = jsonSum(views)
 	return h
+}
+
+// readAt is all that stands at the place r reads, or how many things do when that is all it reads.
+func (sc scope) readAt(e *Engine, r values.Named, s *System) (both, error) {
+	x, rest, err := sc.root(e, r.Path, s)
+	if err != nil {
+		return both{}, err
+	}
+	at := both{allAt(x.real, rest), allAt(x.seen, rest)}
+	if r.Size && !scalar(at.real) {
+		n, _ := sizeAt(x.real, rest)
+		return both{n, n}, nil
+	}
+	return at, nil
+}
+
+// waitingReads are the places read by what the step still has to work out: its texts and formulas
+// that wait for a step, the lists of a list step, and all that the steps of a block take from
+// outside it.
+func (s *System) waitingReads(e *Engine, sc scope) []values.Named {
+	var out []values.Named
+	list := func(step, path string) {
+		if step != "" {
+			out = append(out, values.Named{Path: append([]string{values.NameSteps, step}, splitPath(path)...)})
+		}
+	}
+	lists := func(l *contract.OwnList) {
+		if l != nil {
+			for _, x := range l.Lists() {
+				list(x.Step, x.List)
+			}
+		}
+	}
+	for _, g := range s.Given {
+		if g.Text == "" && g.Formula == "" {
+			continue // one place alone is known, or is all that waits
+		}
+		reads := g.Reads()
+		if slices.ContainsFunc(reads, func(r values.Named) bool {
+			_, _, err := sc.root(e, r.Path, s)
+			return errors.Is(err, errWaits)
+		}) {
+			out = append(out, reads...)
+		}
+	}
+	lists(s.List)
+	var inside func(each *contract.OwnEach)
+	inside = func(each *contract.OwnEach) {
+		list(each.Step, each.List)
+		take := func(v contract.OwnValue) {
+			for _, r := range v.Reads() {
+				if r.Path[0] == values.NameSteps { // an item is a thing of the block itself
+					out = append(out, r)
+				}
+			}
+		}
+		for _, x := range each.Steps {
+			for _, k := range slices.Sorted(maps.Keys(x.Input)) {
+				take(x.Input[k])
+			}
+			for _, c := range x.If {
+				take(c.Source())
+			}
+			lists(x.List)
+			if x.Each != nil {
+				inside(x.Each)
+			}
+		}
+	}
+	if s.Each != nil {
+		inside(&s.Each.OwnEach)
+	}
+	return out
+}
+
+// varies says what the step or the block with the key gives can be something else for another thing.
+func (sc scope) varies(key string) bool {
+	if _, in := sc.hands[key]; in {
+		return true
+	}
+	for sc.p.in != nil {
+		sc = sc.p.in.outer
+	}
+	return sc.step(key) == nil
+}
+
+// waitingFor are the values that are there already for what the step still has to work out, as far
+// as they can be other ones for another thing.
+func (s *System) waitingFor(e *Engine, sc scope) []handedValue {
+	var out []handedValue
+	had := map[string]bool{}
+	for _, r := range s.waitingReads(e, sc) {
+		if r.Path[0] != values.NameItem && (r.Path[0] != values.NameSteps || !sc.varies(r.Path[1])) {
+			continue
+		}
+		key := "\x00" + strings.Join(r.Path, ".")
+		if r.Size {
+			key += "\x00size"
+		}
+		if had[key] {
+			continue
+		}
+		had[key] = true
+		at, err := sc.readAt(e, r, s)
+		if err != nil {
+			continue // it waits too, or cannot be read
+		}
+		if empty(at.real) {
+			key += "\x00empty" // everybody sees that, so it is never one that could be the same as a hidden value
+		}
+		out = append(out, handedValue{key: key, sum: jsonSum(at.real), hides: at.hides(), view: jsonSum(at.view()), plain: r.Path[0] == values.NameItem, waits: true})
+	}
+	return out
 }
 
 // view is x with a mark in place of what is hidden.
@@ -90,16 +202,22 @@ func jsonSum(v any) [sha256.Size]byte {
 	return sha256.Sum256(raw)
 }
 
-// handed are the details the steps of one thing were given. A block inside it counts as one.
-func (p *Plan) handed() []handedValue {
+// handed are the details the steps of one thing were given, and what those that wait will use. A
+// block inside it counts as one.
+func (p *Plan) handed(e *Engine) []handedValue {
 	var out []handedValue
+	sc := p.scope()
 	for _, s := range p.Systems {
-		for _, h := range s.handed {
+		list := s.handed
+		if s.waiting() {
+			list = append(slices.Clone(list), s.waitingFor(e, sc)...)
+		}
+		for _, h := range list {
 			h.key = s.name() + "\x00" + h.key
 			out = append(out, h)
 		}
 		if b := s.Things; b != nil {
-			out = append(out, handedValue{key: s.name(), sum: sha256.Sum256([]byte(b.Digest)), hides: b.hides, view: b.view, rest: b.Of})
+			out = append(out, handedValue{key: s.name(), sum: sha256.Sum256(append([]byte(b.Digest), b.waits[:]...)), hides: b.hides, view: b.view, rest: b.Of, waits: true})
 		}
 	}
 	return out
@@ -117,17 +235,32 @@ func hiddenView(list []handedValue) string {
 	return string(out)
 }
 
-// look notes what the AI tool sees of the details of all things of the block.
+// waitingValues stands for the values in list that the binding of the thing does not have.
+func waitingValues(list []handedValue) string {
+	var out []byte
+	for _, h := range list {
+		if h.waits {
+			out = append(append(append(out, h.key...), 0), h.sum[:]...)
+		}
+	}
+	return string(out)
+}
+
+// look notes what the AI tool sees of the details of all things of the block, and what their
+// binding does not have.
 func (b *Things) look(handed [][]handedValue) {
-	all := sha256.New()
+	all, waits := sha256.New(), sha256.New()
 	for _, list := range handed {
 		view := sha256.Sum256([]byte(hiddenView(list)))
 		all.Write(view[:])
+		later := sha256.Sum256([]byte(waitingValues(list)))
+		waits.Write(later[:])
 		for _, h := range list {
 			b.hides = b.hides || h.hides
 		}
 	}
 	all.Sum(b.view[:0])
+	waits.Sum(b.waits[:0])
 }
 
 // setAside leaves out the things that could be the same as another one without anyone being told so:
@@ -210,7 +343,8 @@ func (s *System) setAside(sc scope, st Stage, all []Thing, handed [][]handedValu
 // of theirs shows the same value in the same way everywhere.
 func (sc scope) oneOrigin(step, table string) bool {
 	if table != "" {
-		return slices.ContainsFunc(sc.p.Tables, func(t *PlanTable) bool { return t.Key == table && t.Conn != "" })
+		t := sc.p.planTable(table)
+		return t != nil && t.Conn != ""
 	}
 	src := sc.source(step)
 	switch {

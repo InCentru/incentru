@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
+  import { yours } from "../lib/own";
   import { setPicked } from "../lib/picked";
   import { to } from "../lib/router";
   import type { FindItem } from "../lib/types";
@@ -29,7 +30,7 @@
 
 {#snippet row(m: Match)}
   <span class="icon"><Icon name={m.changes ? "edit" : "look"} /></span>
-  <span class="what"><span>{m.title}</span>{#if words}<span class="note">{kind(m)}</span>{/if}</span>
+  <span class="what"><span>{m.title}</span>{#if words}<span class="note">{kind(m)}</span>{/if}{#if m.own}<span class="note">{yours()}</span>{/if}</span>
   {#if systems}<span class="tags">{#each m.systems as system (system)}<span>{system}</span>{/each}</span>{/if}
 {/snippet}
 

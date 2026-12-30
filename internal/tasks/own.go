@@ -79,8 +79,8 @@ func (p *Plan) Details(s *System) []i18n.Msg {
 			if src := p.source(step); src != nil {
 				return i18n.M(src.StageTitle)
 			}
-			if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == step }); i >= 0 {
-				return i18n.V(p.Tables[i].Label)
+			if t := p.planTable(step); t != nil {
+				return i18n.V(t.Label)
 			}
 			return i18n.V(step)
 		})...)
@@ -1144,10 +1144,13 @@ func (p *Plan) source(step string) *System {
 }
 
 // scope is what a step of the run can work with.
-func (r *Run) scope() scope {
-	return r.Plan.scopeWith(func(key string) *System {
-		if i := slices.IndexFunc(r.Plan.Systems, func(x *System) bool { return x.Stage == key }); i >= 0 {
-			return r.Plan.Systems[i]
+func (r *Run) scope() scope { return r.Plan.scope() }
+
+// scope is what a step after all those of the plan can work with.
+func (p *Plan) scope() scope {
+	return p.scopeWith(func(key string) *System {
+		if i := slices.IndexFunc(p.Systems, func(x *System) bool { return x.Stage == key }); i >= 0 {
+			return p.Systems[i]
 		}
 		return nil
 	})

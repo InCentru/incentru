@@ -43,8 +43,10 @@ Commands:
   install --dev <dir>            Check the module in <dir>, one you are writing, and install it
   update [<key> | --all]         Show the updates on offer; with a key install that one, with
                                  --all install every one shown
-  list                           List the installed integrations, and which version is used
+  list                           List the installed integrations, which version is used, and the
+                                 actions you added
   remove <key>                   Remove an installed integration
+  remove-action <key> <action>   Remove an action you added to an integration
 
 Options:
 `
@@ -56,7 +58,7 @@ var integrationKeys = marketplace.TrustedKeys
 // installed from the marketplace, and those installed from a folder. Of an integration that both
 // ships and is installed from the marketplace, integrations.Use says which copy is used. An
 // installed one that does not load or verify, or one from a folder with the key of another, is
-// left out and logged.
+// left out and logged. The actions the user added stand beside an integration's own.
 func knownConnectors(directory string, log *slog.Logger) *connector.Registry {
 	installed, errs := integrations.Load(integrations.Dir(directory), integrationKeys)
 	bundled := connector.Builtin()
@@ -70,7 +72,7 @@ func knownConnectors(directory string, log *slog.Logger) *connector.Registry {
 		}
 	}
 	reg, refused := bundled.WithVerified(verified...).With(dev...)
-	reg = reg.KeepIn(directory)
+	reg = withOwnActions(directory, reg.KeepIn(directory), log)
 	if log != nil {
 		for _, err := range append(errs, refused...) {
 			log.Warn("an installed integration is left out", "problem", err)
@@ -249,7 +251,7 @@ func runIntegrations(args []string, stdout, stderr io.Writer, getenv func(string
 		l.flags.SetOutput(stdout)
 		l.flags.Usage()
 		return 0
-	case "search", "list", "install", "update", "remove":
+	case "search", "list", "install", "update", "remove", "remove-action":
 	default:
 		fmt.Fprintf(stderr, "incentru integrations: unknown command %q\n\n%s", args[0], integrationsUsage)
 		return 2
@@ -278,6 +280,11 @@ func runIntegrations(args []string, stdout, stderr io.Writer, getenv func(string
 			return complain(stderr, 2, "usage: incentru integrations update [<key> | --all]")
 		}
 		return integrationsUpdate(ctx, l, getenv, directory, positional, *all, stdout, stderr)
+	case "remove-action":
+		if len(positional) != 2 {
+			return complain(stderr, 2, "usage: incentru integrations remove-action <integration> <action>")
+		}
+		return integrationsRemoveAction(directory, positional[0], positional[1], stdout, stderr)
 	default:
 		if len(positional) != 1 {
 			return complain(stderr, 2, "usage: incentru integrations remove <key>")
@@ -609,6 +616,7 @@ func listStatus(in integrations.Installed, s integrations.Standing, ix *marketpl
 }
 
 func integrationsList(directory string, getenv func(string) string, stdout, stderr io.Writer) int {
+	defer listOwnActions(directory, stdout, stderr)
 	list, errs := integrations.Load(integrations.Dir(directory), integrationKeys)
 	// Only the index kept on this machine: listing never uses the network.
 	ix, _ := marketSource(directory, getenv).Cached()

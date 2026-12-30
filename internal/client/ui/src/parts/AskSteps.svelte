@@ -10,6 +10,7 @@
   import type { Snippet } from "svelte";
   import type { Part } from "../lib/approvals";
   import { t } from "../lib/i18n";
+  import { yours } from "../lib/own";
   import { besidesWho, isStep, type AskStep, type Cell } from "../places/askSteps";
   import Parts from "./Parts.svelte";
   import Slab from "./Slab.svelte";
@@ -39,6 +40,7 @@
         {#if s.p.undo_how}
           <button type="button" class="back" class:bad={s.p.undo === "no"} aria-expanded={!!open[i]} aria-controls={`${uid}-${i}`} onclick={() => (open[i] = !open[i])}>{back(s.p.undo)}</button>
         {:else}<span class="back" class:bad={s.p.undo === "no"}>{back(s.p.undo)}</span>{/if}
+        {#if s.p.own}<p class="more">{yours()}</p>{/if}
         {#if s.p.system || rows.length}
           <p class="what">
             {#if s.p.system}<span>{s.p.system}</span>{/if}

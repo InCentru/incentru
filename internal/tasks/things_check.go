@@ -157,8 +157,8 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 	title := st.Def.Title
 	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, Facts: st.facts, now: p.Created,
 		Each: &EachOf{OwnEach: *st.Each, On: st.on(), People: st.takesPeople()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
-	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == st.Each.Table }); i >= 0 {
-		s.Each.Title, s.Each.Conn = p.Tables[i].Label, p.Tables[i].Conn
+	if t := p.planTable(st.Each.Table); t != nil {
+		s.Each.Title, s.Each.Conn = t.Label, t.Conn
 	} else if src := p.scopeOf(done).step(st.Each.Step); src != nil {
 		s.Each.Title, s.Each.Conn = src.StageTitle, src.Conn
 	}
@@ -238,7 +238,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			if t == nil {
 				t = p.inner(sc, s, row.both)
 			}
-			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed()
+			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed(e)
 			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
@@ -296,7 +296,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	for i := range all {
 		line := &all[i]
 		if line.State == ThingWillMake || line.State == ThingWillChange {
-			key := string(sums[i][:]) + hiddenView(handed[i])
+			key := string(sums[i][:]) + hiddenView(handed[i]) + "\x00" + waitingValues(handed[i])
 			if n, twice := first[key]; twice {
 				line.State, line.Why, line.Changes, line.Same = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0, n
 				line.Kinds = Kinds{}

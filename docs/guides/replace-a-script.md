@@ -24,6 +24,8 @@ it turned off, so nobody can turn the right ones back on.
 3. Under **It works with**, check the directory. Choose the right connection if there are several.
    For a real script, change any password that was in the file. Anyone who could open it could read it.
 4. Choose **Hand it to your AI**. This keeps the cleaned copy and copies a request to the clipboard.
+   With a connected AI tool, the button names that tool, which can read the copy itself; **Copy it for
+   another AI** copies the request.
    Leave **Keep the original too, encrypted** off unless you need the original here.
 
 ## Make it a task
