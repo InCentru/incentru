@@ -509,3 +509,25 @@ func TestAThingHasTheNameAPersonWouldUse(t *testing.T) {
 		}
 	}
 }
+
+// A step has nothing under it for a thing that a value was wrong for. What the thing gave is read all the same.
+func TestWhatAThingGaveWhenAStepCouldNotBePlanned(t *testing.T) {
+	w := newTeams()
+	w.rows = []any{map[string]any{"name": "Sales"}}
+	e, _, _ := w.with(t, rowsStep+","+forEach("each", "rows", "rows", findTeam))
+	b := planOwnTask(t, e, "x", Request{}).Blocks()[0].Things
+	r, err := e.Thing(b.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range r.Plan.Systems {
+		s.Steps = nil
+	}
+	if err := e.cfg.Store.saveThing(r, true); err != nil {
+		t.Fatal(err)
+	}
+	seen, _, err := e.SeenThings(b.ID, ThingQuery{})
+	if err != nil || len(seen) == 0 || len(seen[0].Outs) != 0 {
+		t.Fatalf("%v %+v", err, seen)
+	}
+}

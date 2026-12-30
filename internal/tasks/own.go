@@ -992,6 +992,9 @@ func (s *System) output() (any, string) {
 	if s.Off || s.LeftOut != nil {
 		return nil, StateDone
 	}
+	if len(s.Steps) == 0 {
+		return nil, StateFailed // a value it was given is wrong, so nothing was worked out
+	}
 	st := s.Steps[0]
 	if s.Each != nil && (st.State == StateRead || st.State == StateDone) {
 		outs := []any{}
