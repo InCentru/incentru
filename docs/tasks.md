@@ -304,9 +304,11 @@ A step can do more than one thing in order:
 - **For each of a list**: the steps inside run once for each thing in a list an earlier step gives, or in a table you give
   the task. Conditions pick only some of them. The check shows each thing it picked with its changes.
 - **Work on a list**: keep some of it, sort it, put it into groups, add it up, look each one up in another list, or
-  compare it with a second list. Comparing has three outcomes: only in the first, only in the second, and in both but
-  different. Each can have its own steps. When those steps change something, the task also needs a limit that stops it
-  when it is too much, and the editor suggests one.
+  compare it with a second list. Comparing has four outcomes: only in the first, only in the second, in both but
+  different, and the same in both. Each can have its own steps. **Preview comparison** shows the rows of each before you
+  add any. For a table you give the task, paste some rows there: they are used for the preview and not saved.
+  When steps turn off, remove or change what a comparison found, **Set a limit** stands beside them. It suggests when the
+  task has to stop, and the task can't be saved without a limit.
 
 **Move up**, **Move down** and **Take out** are below an open step. The keys work too: Alt with the up or down arrow moves the
 step you are on, Delete takes it out, Ctrl+Z
@@ -526,6 +528,17 @@ earlier in the same task is refused when the task is opened.
 can stop it, and go on within 24 hours of its start. After a restart it goes on by itself. A change that was under way
 when incentru was cut off is marked **Check it yourself** and never made again. You can undo everything, only what ended
 one way, or one thing.
+
+For the groups above, `incentru tasks undo <run>` deletes the groups the task made and puts the old descriptions
+back on the others. Add `--outcome changed` to put back just the descriptions, or `--thing groups/2` to undo
+only the second row.
+
+**Modify an entry** puts back only the attributes it touched, including a group's list of members. An attribute
+that was absent comes off again. Passwords cannot be restored. For both **Modify an entry** and **Add an entry**,
+incentru checks the entry again before undoing it. If any readable attributes differ, it names them and leaves
+the entry alone. A sign-in does not count as a change; a new password does, where the directory keeps when it was
+set. Undo needs permission to read the entry and, for a new entry, to delete it. If incentru cannot read the values
+it needs, or the old values include binary data it cannot restore as text, it offers no undo.
 
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.

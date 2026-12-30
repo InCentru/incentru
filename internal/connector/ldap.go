@@ -139,6 +139,8 @@ func (l LDAP) run(ctx context.Context, call Call) (map[string]any, error) {
 		return l.add(ctx, conn, in)
 	case "modify":
 		return l.modify(ctx, conn, in)
+	case "restore":
+		return l.restore(ctx, conn, in)
 	case "delete":
 		return l.del(ctx, conn, in)
 	case "move":
@@ -425,15 +427,22 @@ func value(raw []byte) any {
 
 // credentialAttrs are never read out of the directory, whatever a search asks for: password hashes
 // and their history would otherwise reach the control plane in a step's output. Lower case.
-var credentialAttrs = set("userpassword", "unicodepwd", "authpassword", "pwdhistory",
+var credentialAttrs = set("userpassword", "2.5.4.35", "unicodepwd", "authpassword", "pwdhistory",
 	"ntpwdhistory", "lmpwdhistory", "supplementalcredentials", "dbcspwd", "sambantpassword",
 	"sambalmpassword")
+
+// LDAPCredential reports whether an attribute holds a password or its history.
+// Options such as ";binary" do not change the type of the attribute.
+func LDAPCredential(name string) bool {
+	base, _, _ := strings.Cut(name, ";")
+	return credentialAttrs[strings.ToLower(base)]
+}
 
 func entryJSON(e *ldap.Entry) (map[string]any, map[string]any) {
 	attrs := map[string]any{}
 	row := map[string]any{"dn": e.DN}
 	for _, a := range e.Attributes {
-		if credentialAttrs[strings.ToLower(a.Name)] {
+		if LDAPCredential(a.Name) {
 			continue
 		}
 		vals := make([]any, len(a.ByteValues))
@@ -496,7 +505,9 @@ func (l LDAP) add(ctx context.Context, conn, in map[string]any) (map[string]any,
 	if err := c.Add(req); err != nil {
 		return nil, ldapError("add", err)
 	}
-	return map[string]any{"dn": dn, "created": true}, nil
+	out := map[string]any{"dn": dn, "created": true}
+	recordEntry(c, dn, out)
+	return out, nil
 }
 
 func sortedKeys(m map[string]any) []string {
@@ -547,13 +558,16 @@ func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]a
 		return nil, err
 	}
 	defer c.Close()
-	before := readBefore(c, dn, names)
+	before, restorable := readBefore(c, dn, names)
 	if err := c.Modify(req); err != nil {
 		return nil, ldapError("modify", err)
 	}
 	out := map[string]any{"dn": dn, "modified": true}
 	if before != nil {
 		out["before"] = before
+		if restorable {
+			recordEntry(c, dn, out)
+		}
 	}
 	return out, nil
 }
@@ -561,22 +575,25 @@ func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]a
 // readBefore reads the attributes a modify changes from the entry, so the answer can show the
 // values before the change. Credential attributes are never read. An attribute the entry lacks is
 // an empty list. It returns nil when the entry cannot be read; the change goes ahead without it.
-func readBefore(c *ldap.Conn, dn string, names []string) map[string]any {
-	var attrs []string
-	for _, n := range names {
-		if !credentialAttrs[strings.ToLower(n)] {
-			attrs = append(attrs, n)
+func readBefore(c *ldap.Conn, dn string, names []string) (map[string]any, bool) {
+	attrs := slices.DeleteFunc(slices.Clone(names), LDAPCredential)
+	if len(attrs) == 0 {
+		return nil, false
+	}
+	e := completeEntry(c, dn, attrs...)
+	if e == nil {
+		return nil, false
+	}
+	// Binary values are shown as base64. Sending that text back would corrupt them.
+	restorable := true
+	for _, a := range e.Attributes {
+		for _, raw := range a.ByteValues {
+			if !utf8.Valid(raw) {
+				restorable = false
+			}
 		}
 	}
-	if len(attrs) == 0 {
-		return nil
-	}
-	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0,
-		false, "(objectClass=*)", attrs, nil))
-	if err != nil || len(res.Entries) != 1 {
-		return nil
-	}
-	got, _ := entryJSON(res.Entries[0])
+	got, _ := entryJSON(e)
 	out := map[string]any{}
 	for _, n := range attrs {
 		out[n] = []any{}
@@ -586,7 +603,7 @@ func readBefore(c *ldap.Conn, dn string, names []string) map[string]any {
 			}
 		}
 	}
-	return out
+	return out, restorable
 }
 
 func (l LDAP) del(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
@@ -594,7 +611,12 @@ func (l LDAP) del(ctx context.Context, conn, in map[string]any) (map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	c, err := l.open(ctx, conn)
+	var c *ldap.Conn
+	if expected, guarded := in["if_unchanged"]; guarded {
+		c, err = l.openForUndo(ctx, conn, dn, expected)
+	} else {
+		c, err = l.open(ctx, conn)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1293,7 +1315,7 @@ func namesInUse(c ldapReader, base string) []string {
 	seen := map[string]string{}
 	for _, e := range res.Entries {
 		for _, a := range e.Attributes {
-			if low := strings.ToLower(a.Name); !credentialAttrs[low] {
+			if low := strings.ToLower(a.Name); !LDAPCredential(a.Name) {
 				seen[low] = a.Name
 			}
 		}

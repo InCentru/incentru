@@ -232,11 +232,18 @@ func (o *nodeOps) OwnTaskExamples(ctx context.Context, t contract.OwnTask, of cl
 		return out, err
 	}
 	systemsByName(t, conns)
-	x, err := e.Examples(ctx, t, tasks.ExampleOf{Step: of.Step, Value: of.Value, Side: of.Side, Inputs: of.Inputs})
+	x, err := e.Examples(ctx, t, tasks.ExampleOf{Step: of.Step, Value: of.Value, Side: of.Side, Inputs: of.Inputs, Compare: of.Compare, Tables: of.Tables})
 	if err != nil {
 		return out, taskProblem(ctx, err)
 	}
 	lang := i18n.From(ctx)
+	if x.Comparison != nil {
+		shown := shownView(texts{lang: lang}, x.Comparison)
+		for _, warning := range x.Warnings {
+			shown.Says = append(shown.Says, warning.In(lang, nil))
+		}
+		out.Comparison = &shown
+	}
 	if x.Reads != nil {
 		out.Reads = x.Reads
 	}

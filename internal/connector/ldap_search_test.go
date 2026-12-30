@@ -399,3 +399,16 @@ func TestLDAPTestCountsEveryone(t *testing.T) {
 		t.Fatalf("out of time: %d, stopped early %v, %v", n, over, err)
 	}
 }
+
+func TestLDAPBeforeIncludesEveryMemberOfALargeGroup(t *testing.T) {
+	d := newLargeDirectory(4000, 4000)
+	c, err := (LDAP{Dial: d.dial}).open(t.Context(), largeConn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	before, ok := readBefore(c, d.groups[0].DN, []string{"member"})
+	if !ok || len(before["member"].([]any)) != 4000 {
+		t.Fatal("incomplete membership before the change")
+	}
+}

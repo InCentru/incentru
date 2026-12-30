@@ -66,6 +66,7 @@ type comparedSide struct {
 	contract.OwnSide
 	word string
 	name i18n.Msg
+	id   string
 	rows rowSet
 	by   []string
 	f    *values.Formula
@@ -107,6 +108,7 @@ func (s *System) compare(e *Engine, sc scope) (both, error) {
 		if side.rows, err = sc.things(x.Step, x.Table, x.List); err != nil {
 			return both{}, err
 		}
+		side.id = sc.rowID(x.Step, x.Table, x.List)
 		if sc.p.in != nil {
 			// Each thing of a block compares again, so no table is kept for it.
 			all, err := inMemory(side.rows)
@@ -558,7 +560,7 @@ func (c *comparison) setApart(side *comparedSide, x both, why apartWhy) {
 	}
 	g.n++
 	if len(g.rows) < firstShown {
-		g.rows = append(g.rows, []string{thingName(x.real), side.name.English()})
+		g.rows = append(g.rows, []string{rowName(x.real, side.id), side.name.English()})
 	}
 }
 
@@ -699,7 +701,9 @@ func sameAs(v any, numbers, bools bool) string {
 
 // shownCompared is what a person sees of the comparison: how many rows are in each list, and then
 // the lists.
-func (s *System) shownCompared(out any) *Shown {
+func (s *System) shownCompared(out any, sc scope) *Shown {
+	first := s.List.First
+	id := sc.rowID(first.Step, first.Table, first.List)
 	counts := fieldOf(out, contract.ListCounts)
 	total := func(name string) int { return int(asNumber(fieldOf(counts, name))) }
 	sh := &Shown{Label: s.Spec.Title, Columns: []string{i18n.F("Only in the first").Key, i18n.F("Only in the second").Key, i18n.F("Different").Key, i18n.F("The same").Key, i18n.F("Set apart").Key}}
@@ -729,10 +733,11 @@ func (s *System) shownCompared(out any) *Shown {
 	if rows := list(contract.ListDifferent); len(rows) > 0 {
 		t := &Shown{Label: sh.Columns[2], Columns: []string{i18n.F("Name").Key, i18n.F("Field").Key, i18n.F("In the first").Key, i18n.F("In the second").Key}}
 		for _, x := range rows {
+			name := rowName(fieldOf(x, contract.SideFirst), id)
 			fields, _ := fieldOf(x, contract.DiffFields).([]any)
 			for _, f := range fields {
 				field, _ := fieldOf(f, contract.DiffField).(string)
-				t.Rows = append(t.Rows, []string{thingName(x), preview.Humanize(lastOf(field)), cell(fieldOf(f, contract.SideFirst)), cell(fieldOf(f, contract.SideSecond))})
+				t.Rows = append(t.Rows, []string{name, preview.Humanize(lastOf(field)), cell(fieldOf(f, contract.SideFirst)), cell(fieldOf(f, contract.SideSecond))})
 			}
 		}
 		add(t, max(0, s.differs-min(len(t.Rows), MaxShownRows)))
@@ -743,7 +748,7 @@ func (s *System) shownCompared(out any) *Shown {
 	if rows := list(contract.ListSame); len(rows) > 0 {
 		t := &Shown{Label: sh.Columns[3], Columns: []string{i18n.F("Name").Key}}
 		for _, x := range rows[:min(len(rows), MaxShownRows)] {
-			t.Rows = append(t.Rows, []string{thingName(x)})
+			t.Rows = append(t.Rows, []string{rowName(fieldOf(x, contract.SideFirst), id)})
 		}
 		add(t, total(contract.ListSame)-len(t.Rows))
 	}
