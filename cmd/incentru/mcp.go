@@ -95,6 +95,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Local:   env, LocalStore: store, Masking: settings, Summarizer: summarizer, FieldModel: fieldModel(summarizer),
 		FieldClassesDir: directory, Changed: noteIndexChange(directory, log), Rules: inRules,
 	})
+	defer a.StopFieldClassification()
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
 	recorder := &activity.Recorder{Dir: directory}

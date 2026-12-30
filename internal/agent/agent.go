@@ -247,7 +247,11 @@ func New(cfg Config) *Agent {
 	}
 	a.classes = newFieldClasses(cfg.Registry, dir, log)
 	a.classes.every = cfg.SchemaEvery
-	a.classes.model = cfg.FieldModel
+	if cfg.FieldModel != nil {
+		a.classes.model = cfg.FieldModel
+		a.classes.modelCtx, a.classes.cancelModel = context.WithCancel(context.Background())
+		a.classes.asking = make(map[string]bool)
+	}
 	a.masking = a.maskingFrom(cfg.Masking)
 	cfg.Recorder.SetSend(func(m *agentv2.LockRefused) bool {
 		return a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_LockRefused{LockRefused: m}})
@@ -289,6 +293,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		a.loop(streamCtx)
 	}()
 	<-ctx.Done()
+	a.StopFieldClassification()
 	a.log.Info("stopping: finishing running tasks", "grace", stopGrace)
 	a.mu.Lock()
 	a.stopping, a.draining = true, true
