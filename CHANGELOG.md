@@ -11,8 +11,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
-- **Comparisons and step examples name the rows of a table by its id column** when a row has no name, login or email address. Several
-  rows could all be called "Sales" in the preview of a comparison and in the examples beside a step.
+- **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
+  rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
