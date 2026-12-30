@@ -157,8 +157,8 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 	title := st.Def.Title
 	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, Facts: st.facts, now: p.Created,
 		Each: &EachOf{OwnEach: *st.Each, On: st.on(), People: st.takesPeople()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
-	if t := p.planTable(st.Each.Table); t != nil {
-		s.Each.Title, s.Each.Conn = t.Label, t.Conn
+	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == st.Each.Table }); i >= 0 {
+		s.Each.Title, s.Each.Conn = p.Tables[i].Label, p.Tables[i].Conn
 	} else if src := p.scopeOf(done).step(st.Each.Step); src != nil {
 		s.Each.Title, s.Each.Conn = src.StageTitle, src.Conn
 	}

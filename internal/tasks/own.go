@@ -79,8 +79,8 @@ func (p *Plan) Details(s *System) []i18n.Msg {
 			if src := p.source(step); src != nil {
 				return i18n.M(src.StageTitle)
 			}
-			if t := p.planTable(step); t != nil {
-				return i18n.V(t.Label)
+			if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == step }); i >= 0 {
+				return i18n.V(p.Tables[i].Label)
 			}
 			return i18n.V(step)
 		})...)
