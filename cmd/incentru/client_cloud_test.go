@@ -20,6 +20,9 @@ import (
 func TestClientLeavesTheOrganisation(t *testing.T) {
 	ops, _ := enrolledOps(t)
 	ctx := context.Background()
+	if _, err := ops.SetNodeSystems(ctx, true); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ops.ChooseImports(ctx, []client.ImportChoice{{Name: "demo", Import: true}}); err != nil {
 		t.Fatal(err)
 	}
@@ -47,8 +50,8 @@ func TestClientLeavesTheOrganisation(t *testing.T) {
 			t.Errorf("%s is still there", f)
 		}
 	}
-	if data, err := lstore.Load(); err != nil || data.Settings.Workflows != nil {
-		t.Fatalf("the workflows token outlived the membership: %+v %v", data.Settings.Workflows, err)
+	if data, err := lstore.Load(); err != nil || data.Settings.Workflows != nil || data.Settings.TellSystems != nil {
+		t.Fatalf("organisation settings outlived the membership: %v", err)
 	}
 	list, err := ops.Connections(ctx)
 	if err != nil || len(list) != 1 || list[0].Import != "" {

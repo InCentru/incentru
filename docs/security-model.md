@@ -280,6 +280,20 @@ count, the error code and the durations, and in an error message sent in clear t
 replaced by placeholders. Showing encrypted data to a member needs a device approval that verifies
 against the administrators' keys the machine's owner pinned with `incentru trust`.
 
+An enrolled server (a container or the installed system service in its own state folder) tells the
+organisation which systems it holds so administrators can write [rules](rules.md#systems-this-machine-holds).
+On a personal computer this is **off until you turn it on**. The choice is for one organisation.
+Change it in the app under InCentru Cloud or with `incentru settings organisation-systems on` or
+`incentru settings organisation-systems off`.
+
+After connecting and when the list changes, the machine sends each local connection's id and name,
+its integration's key and version, and the actions, titles and field names the integration declares.
+A server includes paired apps' names and key fingerprints. **These names leave the machine** and
+can identify a person or customer. Choose names you are willing to share. The list contains no
+connection settings, addresses, sign-ins, descriptions, fields learned from the system or records.
+When sharing is off, the machine sends only that fact, including when it reconnects. Importing
+connections is a separate choice.
+
 For encrypted assistant chats, InCentru Cloud writes the system text, the tool list and the prompt,
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
 calls come back to it in clear, because it runs them. In a chat, `incentru` fills a call's
@@ -654,6 +668,10 @@ sample directory and helpdesk with marked values, drives every MCP tool against 
 level that hides the field, and fails if a marker reaches an MCP answer, the server's log,
 `activity.log` or `reveal/` in clear, or if a credential reaches the AI. The masking rules themselves are
 tested in [`internal/masking/`](../internal/masking/).
+
+[`TestNodeSystemsKeepsSettingsPrivate`](../internal/agent/systems_test.go) checks the encoded list for
+marked settings, a secret and its reference, and fields learned from a system.
+[`TestOnlyTheServersOwnFolderSharesSystemsByDefault`](../cmd/incentru/tell_systems_test.go) checks the default.
 
 The approval claims are checked by [`cmd/incentru/approval_e2e_test.go`](../cmd/incentru/approval_e2e_test.go)
 and [`approval_e2e_cases_test.go`](../cmd/incentru/approval_e2e_cases_test.go). They run `incentru mcp` as

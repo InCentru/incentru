@@ -76,6 +76,19 @@ Search shows only the kinds of things whose list the person may read.
 - **Access reviews, check-ups, copies without names and tasks of your own** are kept for the whole machine. On a
   server only who looks after incentru sees them, and on a person's own computer that person does too.
 
+## Systems this machine holds
+
+Administrators can write rules for a local system without importing its connection. The machine
+identifies it by its connection id and sends its name, integration and version. The integration
+describes the fields its actions return and what each action can do. An action can read (`look`),
+make a change (`change`) or do either depending on the request (`both`). A server also sends
+paired app names and key fingerprints so the document can name the person who uses each app.
+
+A server shares this list by default. On your own computer, choose **Tell your organisation which
+systems are on this computer** when joining or afterwards in InCentru Cloud. Once the signed
+document names a system, the rules apply to it even on your own computer. Turning sharing off
+doesn't remove a signed rule.
+
 ## New actions and new systems
 
 The document lists the actions every system had when it was signed. After an update brings a new action, one that only

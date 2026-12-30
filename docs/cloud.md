@@ -48,6 +48,19 @@ Each replica is its own node, enrolled under its pod name, with its identity on 
 **Anything else:** `incentru up --setup-key inc_...` enrols and stays connected. To keep the key
 out of the process list, use `--setup-key-file PATH` or the `INCENTRU_SETUP_KEY` environment variable.
 
+## Sharing local system names
+
+An enrolled service or container sends the organisation the names and ids of its local systems,
+the integrations, versions, actions and field names, and paired app names and key fingerprints.
+This lets administrators write [rules](rules.md#systems-this-machine-holds) without importing a
+connection. On your own computer the list stays private unless you turn sharing on when joining,
+in the app's InCentru Cloud page or with `incentru settings organisation-systems on`.
+
+Run `incentru settings organisation-systems` to see the choice for this organisation.
+Use `incentru settings organisation-systems off` to stop sharing. A connected machine checks
+for changes every ten seconds. Updates go out at most once a minute, except that switching off
+takes effect at the next check. A disconnected machine reports its choice when it reconnects.
+
 ## Updates
 
 On Linux a node updates itself to the release InCentru Cloud offers. The installed binary is never

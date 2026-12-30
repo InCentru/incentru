@@ -6,6 +6,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
   what comes next.
+- **Enrolled servers start sending local system names to their organisation on update.** To stop, run
+  `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
+  versions, actions and field names, and paired app names and key fingerprints, so administrators can write
+  [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
 - **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
   over. It only reads.
   - Give it the file the script wrote, or let it look before and after the script runs.
