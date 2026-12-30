@@ -6,7 +6,7 @@
 import type { ApprovalDetail, Part, Seen } from "../lib/approvals";
 import { t } from "../lib/i18n";
 import type { Preview, PreviewRow } from "../lib/types";
-import { split } from "./tasks";
+import { split } from "./changes";
 
 export interface Cell {
   before?: string;

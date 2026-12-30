@@ -225,6 +225,8 @@ type Module struct {
 	logo []byte
 	// wasm is a wasm module's code, when the module was loaded from a directory.
 	wasm []byte
+	// official is the module without the actions the user added, when it has some.
+	official *Module
 }
 
 // Signature is reserved for signed modules.

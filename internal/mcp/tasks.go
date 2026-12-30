@@ -682,7 +682,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			d = hiddenDef(d, s.ownWords())
 		}
 		fill := func(c *approval.Change) {
-			c.Task = d.Title
+			c.Task, c.Own = d.Title, plan.Own()
 			if d.Own == nil || d.Written != nil {
 				c.Title = d.Title // the title of a person's own task can hold a name
 			}
@@ -849,6 +849,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		}
 		for _, st := range sys.Steps {
 			step := map[string]any{"id": st.ID, "title": st.Title, "action": st.Action, "changes": st.Changes, "on": st.On}
+			if st.Own {
+				step["note"] = ownAction
+			}
 			switch {
 			case st.Skipped:
 				step["skipped"] = true

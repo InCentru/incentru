@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/extras"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -72,7 +73,8 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
 		Action: c.Action, Title: c.Title, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State, DecidedBy: c.DecidedBy,
-		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why, Tell: c.Tell, Simple: simple(c), Kind: kindOf(c)}
+		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why, Tell: c.Tell, Simple: simple(c), Kind: kindOf(c),
+		Own: c.Own || c.Preview != nil && c.Preview.Own}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
 		if len(p.Rows) > 0 {
@@ -551,6 +553,14 @@ func (o *nodeOps) decideApproval(ctx context.Context, id string, approve bool, r
 	if st == nil {
 		return client.ApprovalDetail{}, errNoChange
 	}
+	var draft *extras.Draft
+	if approve {
+		if asked, err := st.Find(id); err == nil {
+			if draft, err = o.draftFor(ctx, asked, inForce); err != nil {
+				return client.ApprovalDetail{}, err
+			}
+		}
+	}
 	app, appKey := appBy(ctx)
 	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey,
 		Person: rules.From(ctx).Person, Rules: o.rulesInForce(), Tell: tell})
@@ -573,6 +583,12 @@ func (o *nodeOps) decideApproval(ctx context.Context, id string, approve bool, r
 	}
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID, App: app, AppKey: appKey})
+	// Under rules a yes may still need somebody else's: the change then goes on waiting.
+	if draft != nil && c.State == approval.Approved {
+		if c, err = o.keepDraft(st, c, draft); err != nil {
+			return client.ApprovalDetail{}, err
+		}
+	}
 	if c.Routine != "" {
 		o.kickRoutines()
 	}

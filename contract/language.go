@@ -179,6 +179,10 @@ type Action struct {
 	// OutputOrder are the fields of the output the same way, a nested one as "orders.id".
 	InputOrder  []string `json:"-"`
 	OutputOrder []string `json:"-"`
+
+	// Own says the user added the action beside the module, which does not have it. Only
+	// Module.WithActions sets it: a module's file cannot.
+	Own bool `json:"-"`
 }
 
 // Undo is an action's "undo" key: the key of another action of the module that undoes it (a

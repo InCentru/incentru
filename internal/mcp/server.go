@@ -56,11 +56,14 @@ type Config struct {
 	// target's own text about a failure.
 	Run     func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 	Masking masking.Settings
-	// Refresh reads changed privacy settings before each call.
+	// Refresh reads changed privacy settings, and changed actions the user added to
+	// integrations, before each call.
 	Refresh func() (masking.Settings, bool)
 	// Suggest records a need locally. ShowField gives the user a link or command.
 	Suggest   func(suggest.Entry)
 	ShowField func(system, field string) string
+	// AddActions, when set, offers the tool that asks the user to add an action to an integration.
+	AddActions *AddActions
 	// Needed gives those of a connection's fields that something says an AI tool needs, the most
 	// needed first.
 	Needed func(c local.Connection, fields []string) []string
@@ -237,6 +240,10 @@ type server struct {
 	// heldCalls maps a held call's hash (callHash) to the id of its change in Config.Approvals.
 	heldMu    sync.Mutex
 	heldCalls map[string]string
+	// drafts are the hashes (callHash) of the actions this session asked the user to add, and
+	// notes counts what it said was missing.
+	drafts map[string]bool
+	notes  int
 	// orgCalls maps the hash of a call waiting for an approver in InCentru Cloud to its request.
 	orgMu    sync.Mutex
 	orgCalls map[string]orgCall
@@ -447,6 +454,9 @@ func (s *server) tools() ([]tool, error) {
 			description: "Ask the user to show one hidden plain field you need. Only the user can change it.",
 			schema:      map[string]any{"type": "object", "properties": map[string]any{"connection": connArg, "field": map[string]any{"type": "string"}, "why": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"connection", "field", "why"}}})
 	}
+	if s.addsActions() {
+		tools = append(tools, s.addActionTool(conns, connArg))
+	}
 	if s.cfg.Index != nil && (set == nil || len(conns) > 0) {
 		tools = append(tools, findTool())
 	}
@@ -480,7 +490,6 @@ func (s *server) tools() ([]tool, error) {
 	for i := range conns {
 		conn := &conns[i]
 		c, _ := s.cfg.Registry.Get(conn.Connector)
-		_, split := c.(connector.ReadsOnlyCall)
 		orgHeld, blocked := gate(conn)
 		changeTool := func(t tool) tool {
 			t.orgHeld, t.blocked = orgHeld, blocked
@@ -498,7 +507,7 @@ func (s *server) tools() ([]tool, error) {
 				if reads {
 					tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a))
 				}
-			case split:
+			case connector.EitherWay(c, a):
 				read, change := "", ""
 				if reads {
 					read = name(readPrefix+conn.Name, a.Key)
@@ -623,6 +632,9 @@ func actionText(t tool) (title, does string) {
 	return title, does
 }
 
+// ownAction is what the model reads about an action the user added.
+const ownAction = "Made by the user, not checked by incentru."
+
 // actionDescription is what the model reads about t, a tool for one action. localHold is set when
 // every change waits for the user's approval.
 func actionDescription(t tool, localHold bool) string {
@@ -630,6 +642,9 @@ func actionDescription(t tool, localHold bool) string {
 	desc := title + " on " + t.conn.Name + "."
 	if does != "" {
 		desc += " " + does
+	}
+	if t.action.Own {
+		desc += " " + ownAction
 	}
 	ask := askFirst(localHold || t.action.AlwaysApprove, t.orgHeld, t.whose)
 	switch {
@@ -727,6 +742,11 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		e.Action = t.name
 		e.Connection, _ = args["connection"].(string)
 		out, err = s.askToSee(args)
+	case ToolAddAction:
+		e.Action = t.name
+		e.Connection, _ = args["connection"].(string)
+		e.Change = args["action"] != nil
+		out, err = s.addAction(ctx, args)
 	case toolShow:
 		e.Action = t.name
 		out, err = s.showUser(args)
@@ -1110,6 +1130,8 @@ func (s *server) listConnections(tools []tool) (any, error) {
 		// Reads are the actions to call with read_action, and Changes the ones for run_action.
 		Reads   []string `json:"reads,omitempty"`
 		Changes []string `json:"changes,omitempty"`
+		// Own are the actions the user added, which incentru has not checked.
+		Own []string `json:"made_by_user_not_checked,omitempty"`
 		// AlwaysApprove are the changes that wait for the user's approval whatever the locks say.
 		AlwaysApprove []string `json:"always_approve,omitempty"`
 		Test          bool     `json:"test,omitempty"`
@@ -1141,6 +1163,9 @@ func (s *server) listConnections(tools []tool) (any, error) {
 				e.Reads = append(e.Reads, t.action.Key)
 			case t.shown == toolRunAction:
 				e.Changes = append(e.Changes, t.action.Key)
+			}
+			if t.action.Own {
+				e.Own = append(e.Own, t.action.Key)
 			}
 			if t.action.AlwaysApprove && !t.readOnly {
 				e.AlwaysApprove = append(e.AlwaysApprove, t.action.Key)
@@ -1507,6 +1532,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		// owner keeps no values (no_reveal), nothing is read.
 		fill := func(c *approval.Change) {
 			c.Title, _ = actionText(t)
+			c.Own = t.action.Own
 			c.Preview = s.preview(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown)
 			c.Why = whyText(args)
 		}
