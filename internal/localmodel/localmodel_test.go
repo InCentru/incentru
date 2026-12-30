@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -301,6 +302,20 @@ func TestFieldClassificationSharesTimeoutAcrossAttempts(t *testing.T) {
 			t.Fatalf("after %v and %d attempts: %v", time.Since(start), reply.attempts, err)
 		}
 	})
+}
+
+func TestClassifyFieldsRejectsOversizedQuestions(t *testing.T) {
+	srv, requests := server(t, "{}", false)
+	fields := map[string]string{}
+	for i := range MaxFieldsAsked + 1 {
+		fields[fmt.Sprintf("field_%d", i)] = ""
+	}
+	if _, err := client(t, srv.URL).ClassifyFields(t.Context(), fields); err == nil {
+		t.Fatal("accepted an oversized question")
+	}
+	if requests.Load() != 0 {
+		t.Fatal("sent a partial question")
+	}
 }
 
 func TestClassifyFieldsSendsNamesOnly(t *testing.T) {

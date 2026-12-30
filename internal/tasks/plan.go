@@ -965,6 +965,9 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			continue
 		}
 		st.Items = items
+		if s.Connector == "ldap" && cs.Action == "modify" && cs.Undo == nil && ldapPasswordsOnly(items) {
+			st.Undo = "no"
+		}
 		if !st.Changes && !changed {
 			e.readNow(ctx, p, s, st, cs, results)
 			continue
@@ -1167,6 +1170,19 @@ func dependsOn(cs contract.Step, unknown map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// A password-only modify has no previous values for the directory to restore.
+func ldapPasswordsOnly(items []*Item) bool {
+	for _, it := range items {
+		changes, _ := it.Input["changes"].(map[string]any)
+		for name := range changes {
+			if !connector.LDAPCredential(name) {
+				return false
+			}
+		}
+	}
+	return len(items) > 0
 }
 
 // undoState says whether the step's changes can be undone from here.

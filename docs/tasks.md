@@ -545,6 +545,17 @@ can stop it, and go on within 24 hours of its start. After a restart it goes on 
 when incentru was cut off is marked **Check it yourself** and never made again. You can undo everything, only what ended
 one way, or one thing.
 
+For the groups above, `incentru tasks undo <run>` deletes the groups the task made and puts the old descriptions
+back on the others. Add `--outcome changed` to put back just the descriptions, or `--thing groups/2` to undo
+only the second row.
+
+**Modify an entry** puts back only the attributes it touched, including a group's list of members. An attribute
+that was absent comes off again. Passwords cannot be restored. For both **Modify an entry** and **Add an entry**,
+incentru checks the entry again before undoing it. If any readable attributes differ, it names them and leaves
+the entry alone. A sign-in does not count as a change; a new password does, where the directory keeps when it was
+set. Undo needs permission to read the entry and, for a new entry, to delete it. If incentru cannot read the values
+it needs, or the old values include binary data it cannot restore as text, it offers no undo.
+
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.
 
