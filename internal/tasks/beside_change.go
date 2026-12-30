@@ -938,10 +938,7 @@ func (a *besideAfter) compare(ctx context.Context, d Def) error {
 	for _, c := range slices.Sorted(maps.Keys(a.failed)) {
 		h.Why = append(h.Why, i18n.F("%s could not be read.", i18n.V(c)))
 	}
-	// Even one pending field of a partly changed row may be the script's next step.
-	if !h.ScriptAt.IsZero() && (a.moving || slices.ContainsFunc(t.groups, func(g *besideGroup) bool { return g.State == BesideOnlyTask })) {
-		h.Why = append(h.Why, i18n.F("The script may still be running. Allow more time before After."))
-	} else if a.moving {
+	if a.moving {
 		h.Why = append(h.Why, i18n.F("Some values were still changing: read again right after, they were different."))
 	}
 	for _, c := range slices.Sorted(maps.Keys(a.along)) {

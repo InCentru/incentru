@@ -96,6 +96,12 @@ func (e *Engine) Besides(ctx context.Context, task string) (*BesideList, error) 
 		out.Script = d.Own.Script.Name
 	}
 	sum := fileSum(d.Own)
+	// First, because one that turns out to have stopped is remembered.
+	for _, h := range e.cfg.Store.besidesOf(d.ID) {
+		if e.besideSees(ctx, h) {
+			out.Kept = append(out.Kept, e.besideNow(h, sum))
+		}
+	}
 	note, err := e.cfg.Store.besideNote(d.ID)
 	if err != nil {
 		return nil, err
@@ -103,11 +109,6 @@ func (e *Engine) Besides(ctx context.Context, task string) (*BesideList, error) 
 	out.InARow, out.By, out.Columns = note.inARow(sum), note.By, note.Columns
 	out.Past = slices.Clone(note.Past)
 	slices.Reverse(out.Past)
-	for _, h := range e.cfg.Store.besidesOf(d.ID) {
-		if e.besideSees(ctx, h) {
-			out.Kept = append(out.Kept, e.besideNow(h, sum))
-		}
-	}
 	return out, nil
 }
 
@@ -147,7 +148,7 @@ func (e *Engine) besideNow(h *besideHead, sum string) *Beside {
 					*h = *now
 				}
 				if h.State == BesideReading || h.State == BesideChecking {
-					h.stopped(note(i18n.F("It stopped before it was done. Start it again.")))
+					e.besideStopped(h, note(i18n.F("It stopped before it was done. Start it again.")))
 					_ = e.cfg.Store.saveBeside(h)
 				}
 				unhold()
@@ -158,10 +159,23 @@ func (e *Engine) besideNow(h *besideHead, sum string) *Beside {
 	return &h.Beside
 }
 
-// stopped lets a person retry a manual After. A stopped nightly read has missed its window.
-func (h *besideHead) stopped(why *i18n.Msg) {
+// besideStopped puts a comparison back to where a person can go on with it: what was read before the
+// script ran is still good when the work after it was stopped. A nightly one has missed its time,
+// so it is over, and its night is remembered with the reason.
+func (e *Engine) besideStopped(h *besideHead, why *i18n.Msg) {
 	h.Error = why
-	if h.State == BesideReading || !h.ScriptAt.IsZero() {
+	if !h.ScriptAt.IsZero() {
+		h.State = BesideFailed
+		missed := i18n.F("The comparison stopped")
+		if why != nil {
+			missed = *why
+		}
+		if err := e.rememberBeside(h.Task, missedBeside(h.ID, h.ScriptAt, missed)); err != nil {
+			e.cfg.Log.Warn("a missed night could not be remembered", "err", err)
+		}
+		return
+	}
+	if h.State == BesideReading {
 		h.State = BesideFailed
 	} else {
 		h.State = BesideWaiting
@@ -207,12 +221,9 @@ func (e *Engine) startBeside(ctx context.Context, h *besideHead, state string, w
 			besideFiles{e.cfg.Store}.drop(h.ID)
 		default:
 			if ctx.Err() != nil {
-				h.stopped(nil)
+				e.besideStopped(h, nil)
 			} else if err != nil {
-				h.stopped(besideWhy(err))
-				if h.Error == nil {
-					h.Error = note(i18n.V(errText(err)))
-				}
+				e.besideStopped(h, note(BesideWhy(err, i18n.V(errText(err)))))
 			}
 			if err := e.cfg.Store.saveBeside(h); err != nil {
 				e.cfg.Log.Warn("a comparison could not be kept", "err", err)
@@ -228,7 +239,14 @@ func (e *Engine) startBeside(ctx context.Context, h *besideHead, state string, w
 	return nil
 }
 
-// besideWhy is what stopped a comparison, in words.
+// BesideWhy is what stopped a comparison, in words, or otherwise when err has none for a person.
+func BesideWhy(err error, otherwise i18n.Msg) i18n.Msg {
+	if m := besideWhy(err); m != nil {
+		return *m
+	}
+	return otherwise
+}
+
 func besideWhy(err error) *i18n.Msg {
 	var in *InputError
 	var list *ListError
@@ -365,6 +383,13 @@ func (e *Engine) settleBeside(h *besideHead) error {
 		counts.mark(m)
 	}
 	h.BesideCounts, h.Marks, h.Verdict = counts, runMarks(marks), counts.verdict()
+	// Nobody saw the script end at night, so what only the task would change may be its next step,
+	// unless the person said what to make of that difference.
+	running := i18n.F("The script may still be running. Allow more time before After.")
+	h.Why = slices.DeleteFunc(h.Why, func(m i18n.Msg) bool { return m.English() == running.English() })
+	if !h.ScriptAt.IsZero() && slices.ContainsFunc(h.Groups, func(g BesideGroup) bool { return g.State == BesideOnlyTask && g.Choice == "" }) {
+		h.Why = append(h.Why, running)
+	}
 	if len(h.Why) > 0 {
 		h.Verdict = BesideUnsure
 	}
@@ -381,7 +406,11 @@ func (e *Engine) MissBeside(task string, at time.Time, why i18n.Msg) error {
 	if err != nil {
 		return err
 	}
-	return e.rememberBeside(task, BesidePast{ID: id, Kind: BesideChange, At: at, ScriptAt: at, Verdict: BesideUnsure, Missed: &why})
+	return e.rememberBeside(task, missedBeside(id, at, why))
+}
+
+func missedBeside(id string, at time.Time, why i18n.Msg) BesidePast {
+	return BesidePast{ID: id, Kind: BesideChange, At: at, ScriptAt: at, Verdict: BesideUnsure, Missed: &why}
 }
 
 func (e *Engine) rememberBeside(task string, past BesidePast) error {

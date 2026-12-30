@@ -42,6 +42,7 @@ func (e *Engine) Loop(ctx context.Context) {
 		due := e.cfg.Now().Round(0).Sub(e.last) >= time.Minute
 		e.mu.Unlock()
 		if due {
+			e.nights(ctx)
 			if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {
 				e.cfg.Log.Warn("the routines could not run", "error", err)
 			}
@@ -100,7 +101,6 @@ func (e *Engine) Tick(ctx context.Context) error {
 		return err
 	}
 	now := e.cfg.Now()
-	e.nights(ctx, st)
 	oldest := now
 	for _, it := range items {
 		if s := st.of(it.ID); it.On && it.When.Change != nil && s.Cursor.Before(oldest) {

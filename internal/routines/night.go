@@ -5,6 +5,7 @@ package routines
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -106,7 +107,17 @@ func (e *Engine) SetBesideNight(ctx context.Context, task string, night *Night) 
 }
 
 // nights starts only reads that are due. A missed Before cannot be caught up like a routine.
-func (e *Engine) nights(ctx context.Context, st stateFile) {
+// The reads go on in the background, so only Loop calls it: a command that ticks once may end
+// before they do.
+func (e *Engine) nights(ctx context.Context) {
+	if e.cfg.Env == nil || e.cfg.Tasks == nil {
+		return
+	}
+	st, err := e.st.state()
+	if err != nil {
+		e.cfg.Log.Warn("the nightly comparisons cannot be read", "error", err)
+		return
+	}
 	for task, n := range st.Nights {
 		if ctx.Err() != nil || e.cfg.Now().Before(n.due()) {
 			continue
@@ -119,6 +130,10 @@ func (e *Engine) nights(ctx context.Context, st stateFile) {
 			}
 			owner, ok := e.owned(rules.For(ctx, n.Owner), n.Owner)
 			if !ok {
+				return nil
+			}
+			if _, err := e.cfg.Tasks.Def(owner, task); errors.Is(err, tasks.ErrNotFound) {
+				delete(current.Nights, task) // the task was deleted
 				return nil
 			}
 			// After a long absence, remember at most the last week.
@@ -158,7 +173,7 @@ func (e *Engine) nightRead(ctx context.Context, task string, n *nightState, now 
 		}
 		id, err := te.NightBefore(ctx, task, n.ScriptAt)
 		if err != nil {
-			return te.MissBeside(task, n.ScriptAt, i18n.F("Before could not start. Check the task and its inputs."))
+			return te.MissBeside(task, n.ScriptAt, tasks.BesideWhy(err, i18n.F("Before could not start. Check the task and its inputs.")))
 		}
 		n.Before = id
 		return nil
@@ -170,17 +185,15 @@ func (e *Engine) nightRead(ctx context.Context, task string, n *nightState, now 
 	switch {
 	case err != nil:
 		return te.MissBeside(task, n.ScriptAt, i18n.F("What Before read is no longer available."))
-	case b.State == tasks.BesideDone || b.State == tasks.BesideChecking:
-		return nil
 	case b.State != tasks.BesideWaiting:
-		return te.MissBeside(task, n.ScriptAt, i18n.F("Before did not finish in time."))
+		return nil // a Before that failed, or ends this late, is remembered with its own reason
 	case now.Sub(due) > Late:
 		_ = te.DropBeside(ctx, id)
 		return te.MissBeside(task, n.ScriptAt, i18n.F("Missed After. Too much time has passed to compare."))
 	}
 	if err := te.NightAfter(ctx, id, n.ScriptAt); err != nil {
 		_ = te.DropBeside(ctx, id)
-		return te.MissBeside(task, n.ScriptAt, i18n.F("After could not start."))
+		return te.MissBeside(task, n.ScriptAt, tasks.BesideWhy(err, i18n.F("After could not start.")))
 	}
 	return nil
 }

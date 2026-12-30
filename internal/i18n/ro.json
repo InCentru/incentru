@@ -5086,7 +5086,6 @@
  "Too late for Before. The script may already have started.": "E prea târziu pentru Înainte. Este posibil ca scriptul să fi început deja.",
  "Before could not start. Check the task and its inputs.": "Pasul Înainte nu a putut începe. Verifică sarcina și datele de intrare.",
  "What Before read is no longer available.": "Ce s-a citit la pasul Înainte nu mai este disponibil.",
- "Before did not finish in time.": "Pasul Înainte nu s-a terminat la timp.",
  "Missed After. Too much time has passed to compare.": "Am ratat pasul După. A trecut prea mult timp pentru a compara.",
  "After could not start.": "Pasul După nu a putut începe.",
  "Comparing every night at {time} for a script that runs about {minutes} min": "Compar în fiecare noapte la {time} pentru un script care durează cam {minutes} min",

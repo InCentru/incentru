@@ -76,7 +76,8 @@ background, or run `incentru up` on a server. Keep the script on its own schedul
 Open the same page in the morning. Agreements count towards three in a row. A missed read, a Before that didn't finish
 before the script started, or an After more than five minutes late counts neither way. After a long absence the page lists
 missed nights for the last week. If values are still moving or expected changes haven't appeared, the answer is **Not sure**.
-incentru can't see when the script actually finishes. Allow more minutes if it sometimes takes longer.
+incentru can't see when the script actually finishes. Allow more minutes if it sometimes takes longer. Once you say **That's
+fine** or **Like the script** of a change that only the task would make, it no longer makes a night unsure.
 
 The task uses its default inputs and lists it can read itself. If you have to supply rows or other required inputs each time,
 use **Before** and **After** by hand. To change the time or stop comparing, open the nightly settings on the same page.

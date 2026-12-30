@@ -44,12 +44,12 @@ func TestNightReadsAcrossMidnightAndRestart(t *testing.T) {
 		return l
 	}
 	w.set(at.Add(-6 * time.Minute))
-	w.tick()
+	w.e.nights(ctx)
 	if len(list().Kept) != 0 {
 		t.Fatal("too soon")
 	}
 	w.set(at.Add(-5 * time.Minute))
-	w.tick()
+	w.e.nights(ctx)
 	wait := func(state string) {
 		l := list()
 		if len(l.Kept) != 1 {
@@ -63,23 +63,23 @@ func TestNightReadsAcrossMidnightAndRestart(t *testing.T) {
 	wait(tasks.BesideWaiting)
 	w.e = New(w.e.cfg)
 	w.set(at.Add(11 * time.Minute))
-	w.tick()
+	w.e.nights(ctx)
 	wait(tasks.BesideWaiting)
 	w.set(at.Add(12 * time.Minute))
-	w.tick()
+	w.e.nights(ctx)
 	wait(tasks.BesideDone)
-	w.tick()
+	w.e.nights(ctx)
 	if l := list(); len(l.Past) != 1 || len(w.changes()) != 0 {
 		t.Fatalf("%+v %v", l, w.changes())
 	}
 	w.set(at.AddDate(0, 0, 1))
-	w.tick()
-	w.tick()
+	w.e.nights(ctx)
+	w.e.nights(ctx)
 	if l := list(); len(l.Past) != 2 || l.Past[0].Missed == nil || l.Past[0].Verdict != tasks.BesideUnsure {
 		t.Fatalf("%+v", l.Past)
 	}
 	w.set(at.AddDate(0, 0, 3).Add(-4 * time.Minute))
-	w.tick()
+	w.e.nights(ctx)
 	l := list()
 	if len(l.Past) != 3 || l.Past[0].Missed == nil || len(l.Kept) != 2 {
 		t.Fatalf("%+v", l)
@@ -88,7 +88,7 @@ func TestNightReadsAcrossMidnightAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.set(at.AddDate(0, 0, 3).Add(time.Hour))
-	w.tick()
+	w.e.nights(ctx)
 	if l := list(); len(l.Past) != 4 || l.Past[0].Missed == nil || len(l.Kept) != 1 {
 		t.Fatalf("%+v", l)
 	}
@@ -96,7 +96,7 @@ func TestNightReadsAcrossMidnightAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.set(at.AddDate(0, 0, 4))
-	w.tick()
+	w.e.nights(ctx)
 	if len(list().Past) != 4 {
 		t.Fatal("ran after being turned off")
 	}
@@ -108,7 +108,7 @@ func TestNightDoesNotReplaceADeletedBeforeOrFinishAfterBeingTurnedOff(t *testing
 	ctx := t.Context()
 	for i := range 2 {
 		w.set(at.Add(-beforeLead))
-		w.tick()
+		w.e.nights(ctx)
 		l, err := w.tasks.Besides(ctx, id)
 		if err != nil || len(l.Kept) != 1 {
 			t.Fatalf("%+v %v", l, err)
@@ -126,11 +126,29 @@ func TestNightDoesNotReplaceADeletedBeforeOrFinishAfterBeingTurnedOff(t *testing
 			t.Fatal(err)
 		}
 		w.set(at.Add(12 * time.Minute))
-		w.tick()
+		w.e.nights(ctx)
 		l, err = w.tasks.Besides(ctx, id)
 		if err != nil || len(l.Kept) != 0 || len(l.Past) != 1 || l.Past[0].Missed == nil {
 			t.Fatalf("%+v %v", l, err)
 		}
 		at = at.AddDate(0, 0, 1)
+	}
+}
+
+func TestNightWaitsForLoopAndEndsWithItsTask(t *testing.T) {
+	at := time.Date(2026, 1, 1, 2, 0, 0, 0, time.Local)
+	w, id := nightWorld(t, at)
+	ctx := t.Context()
+	w.set(at.Add(-beforeLead))
+	w.tick() // a command that may end before a read does
+	if l, err := w.tasks.Besides(ctx, id); err != nil || len(l.Kept) != 0 {
+		t.Fatalf("%+v %v", l, err)
+	}
+	if err := w.tasks.DeleteOwn(ctx, id[len(tasks.PrefixOwn):]); err != nil {
+		t.Fatal(err)
+	}
+	w.e.nights(ctx)
+	if st, err := w.e.st.state(); err != nil || len(st.Nights) != 0 {
+		t.Fatalf("%+v %v", st.Nights, err)
 	}
 }

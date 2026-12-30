@@ -315,7 +315,7 @@
         {#if b.kind === "change"}<Steps steps={[t("Before"), t("Run the script"), t("After")]} now={b.state === "reading" ? 0 : 2} />{/if}
         <h2 class="says" role="status"><Slab state="run" />{b.state === "reading" ? t("Reading what the task would change…") : t("Comparing…")}</h2>
         <progress max={b.count || 1} value={b.count ? b.checked : undefined} aria-label={t("Progress")}></progress>
-        {#if b.state === "reading"}<p class="quiet">{t("Don't run the script yet.")}</p>{/if}
+        {#if b.state === "reading" && !b.script_at}<p class="quiet">{t("Don't run the script yet.")}</p>{/if}
         <div class="buttons"><Button disabled={busy} onclick={() => stop(b)}>{t("Stop")}</Button></div>
       </section>
     {:else if b.state === "waiting" && b.script_at}
@@ -390,7 +390,7 @@
       <section class="panel">
         <h2 class="says"><Slab state="wait" />{t("The comparison stopped")}</h2>
         {#if b.problem}<p class="problem"><Dot state="bad" />{b.problem}</p>{/if}
-        <div class="buttons"><Button kind="primary" onclick={() => again(b.kind)}>{t("Start again")}</Button></div>
+        <div class="buttons"><Button kind={b.script_at ? undefined : "primary"} onclick={() => again(b.kind)}>{t("Start again")}</Button></div>
       </section>
     {:else}
       <section class="result" aria-labelledby="result">

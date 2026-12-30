@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/values"
 )
@@ -252,10 +253,14 @@ func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
 			}
 		}
 	}
-	if err := re.SetBesideNight(ctx, tasks.PrefixOwn+id, nil); err != nil {
+	if err := e.DeleteOwn(ctx, id); err != nil {
+		return ownTaskProblem(ctx, err)
+	}
+	// One that somebody else set goes when it is next due, as its task is gone.
+	if err := re.SetBesideNight(ctx, tasks.PrefixOwn+id, nil); err != nil && !errors.Is(err, routines.ErrNotFound) {
 		return err
 	}
-	return ownTaskProblem(ctx, e.DeleteOwn(ctx, id))
+	return nil
 }
 
 func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.OwnTask, error) {
