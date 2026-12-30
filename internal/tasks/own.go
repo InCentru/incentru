@@ -470,8 +470,8 @@ func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.
 	if !again {
 		first = in
 		first.Key, first.Label, first.Required, first.More, first.AdminApart = key, own.Label, own.Required, false, false
-		if own.Default != nil {
-			first.Default = own.Default
+		if own.Default != nil || own.Required {
+			first.Default = own.Default // a required answer is never the action's default: it could mean everything
 		}
 		b.askConns[key] = conns
 	} else if first.Many != in.Many || !slices.Equal(first.Kinds, in.Kinds) || !slices.Equal(optionValues(first.Options), optionValues(in.Options)) ||

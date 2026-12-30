@@ -25,7 +25,7 @@ import (
 const ownModule = `{"contract":1,"key":"KEY","name":"Example KEY","kind":"builtin","version":"1","language":10,
 "index":{"kinds":[{"kind":"person","label":"People","action":"list","rows":"out.people","fields":{"id":"row.id","title":"row.name"}}]},
 "actions":{
-  "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"}}},
+  "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"},"scope":{"type":"string","default":"every"}}},
      "output_schema":{"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","title":"Number"},"by":{"type":"object","properties":{"email":{"type":"string"}}},"login":{"type":"string","title":"Sign-in name"},"created":{"type":"string"},"total":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}}}}}}},
   "note":{"title":"Add a note","undo":"unnote","input_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string","x-long":true}},"required":["id"]},
      "output_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}}}},
@@ -463,3 +463,27 @@ func (w without) Manifest() connector.Manifest {
 	return m
 }
 func (w without) Module() *contract.Module { return connector.ModuleOf(w.Connector) }
+
+// A search that finds everything when it is given nothing must not run in place of the one that was
+// asked for: what it finds may be deleted by the next step.
+func TestARequiredQuestionIsNotAnsweredByTheActionsDefault(t *testing.T) {
+	const step = `{"key":"find","system":"shop","action":"list","input":{"scope":{"ask":"scope"}}}`
+	e, f := ownEngine(t, nil, map[string]string{
+		"required": own(`{"key":"scope","label":"Which orders","type":"text","required":true}`, step),
+		"preset":   own(`{"key":"scope","label":"Which orders","type":"text","required":true,"default":"open"}`, step),
+		"optional": own(`{"key":"scope","label":"Which orders","type":"text"}`, step),
+	})
+	for _, given := range []map[string]any{nil, {"scope": ""}} {
+		if _, err := e.Plan(context.Background(), PrefixOwn+"required", Request{Inputs: given}, nil); err == nil || err.Error() != "Fill in Which orders." {
+			t.Errorf("given %v: %v", given, err)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("the search ran: %+v", f.calls)
+	}
+	for id, want := range map[string]string{"preset": "open", "optional": "every"} {
+		if got := planOwnTask(t, e, id, Request{}).Inputs["scope"]; got != want {
+			t.Errorf("%s: %v, want %s", id, got, want)
+		}
+	}
+}
