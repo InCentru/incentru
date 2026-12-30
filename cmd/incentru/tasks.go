@@ -85,6 +85,9 @@ Commands:
       --save <file>          write every difference to this .xlsx or .csv file
   beside before <task>       read what the task would change, before the script runs. --input and
                              --rows are what you would give to run the task
+  beside nightly <task> --at HH:MM --minutes N
+                             compare each night around the script's usual time and duration
+  beside off <task>          stop comparing each night
   beside after <task>        compare, once the script ran, what it changed with what the task would
                              have changed. The task changes nothing
   beside again <task>        compare the script's file once more, with the task as it is now
@@ -175,6 +178,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	overBrake := l.flags.Bool("over-brake", false, "run it although it would change more than its rules allow")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
+	minutes := l.flags.Int("minutes", 0, "how many minutes the script usually runs")
 	first := l.flags.Int("first", 0, "run only for so many things from the start of the list")
 	var chosen repeated
 	l.flags.Var(&chosen, "only", "run only for the person or thing with this name in the list (repeatable)")
@@ -268,7 +272,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		return tasksSave(ctx, e, id, *name, *over, stdout, stderr)
 	case "beside":
-		return tasksBeside(ctx, e, positional, besideFlags{file: *file, by: *by, sheet: *sheet, save: *save, columns: columns, inputs: inputs, rows: rows, json: *asJSON}, stdout, stderr)
+		re, err := newRoutineEngine(directory, *l.locksFile, getenv, log, e, nil, false)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		return tasksBeside(ctx, e, re, positional, besideFlags{at: *at, minutes: *minutes, file: *file, by: *by, sheet: *sheet, save: *save, columns: columns, inputs: inputs, rows: rows, json: *asJSON}, stdout, stderr)
 	case "show":
 		id, ok := need("task")
 		if !ok {

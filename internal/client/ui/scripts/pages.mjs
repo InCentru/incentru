@@ -246,6 +246,11 @@ export async function prepare(call, incentru) {
   const own = async (task) => "own:" + (await call("POST", "/api/own-tasks", { id: "", written: "", task })).id;
   await make("task-table", async () => task(await own({ ...setTeams, name: "Give people a team" })));
   await make("task-stopped", async () => task(await own({ ...setTeams, name: "Give two people a team", stop_if: [{ more_than: 2 }] })));
+  await make("beside-night", async () => {
+    const id = encodeURIComponent(await own({ ...readTeams, name: "Set the teams at night" }));
+    await call("PUT", `/api/tasks/${id}/beside/night`, { at: "02:00", minutes: 20 });
+    return "beside/" + id;
+  });
   await make("own-task-steps", async () => "own-task/" + encodeURIComponent((await own(compareTeams)).slice(4)));
   await make("own-task-source", async () => {
     const id = await own({ ...readTeams, name: "Set every team" });
@@ -426,6 +431,7 @@ export function pages(at) {
     ["beside", at.beside],
     ["beside-wait", at["beside-wait"]],
     ["beside-start", at["beside-start"]],
+    ["beside-night", at["beside-night"]],
     ["beside-file", at["beside-file"]],
     ["beside-columns", at["beside-columns"]],
     ["open-task", "open-task"],

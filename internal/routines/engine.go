@@ -42,6 +42,7 @@ func (e *Engine) Loop(ctx context.Context) {
 		due := e.cfg.Now().Round(0).Sub(e.last) >= time.Minute
 		e.mu.Unlock()
 		if due {
+			e.nights(ctx)
 			if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {
 				e.cfg.Log.Warn("the routines could not run", "error", err)
 			}

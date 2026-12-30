@@ -15,6 +15,8 @@ import (
 type BesideOps interface {
 	// Besides is what there is about the task and its script, with the newest comparison.
 	Besides(ctx context.Context, task string) (BesideListView, error)
+	// SetBesideNight sets the nightly comparison, or turns it off with nil.
+	SetBesideNight(ctx context.Context, task string, night *BesideNight) (BesideListView, error)
 	// ReadBesideFile reads the file the script wrote, to choose its columns.
 	ReadBesideFile(ctx context.Context, task string, file BesideFile) (BesideView, error)
 	// CompareBeside compares a file that was read with the table the task gives now, in the background.
@@ -149,6 +151,7 @@ type BesideView struct {
 	ScriptOnly    []string          `json:"script_only,omitempty"`
 	TaskOnly      []string          `json:"task_only,omitempty"`
 
+	ScriptAt   time.Time `json:"script_at,omitzero"`
 	Started    time.Time `json:"started"`
 	BeforeDone time.Time `json:"before_done,omitzero"`
 	AfterStart time.Time `json:"after_start,omitzero"`
@@ -174,11 +177,13 @@ type BesideView struct {
 
 // BesidePast is how a comparison ended. Kept says what it read is still here.
 type BesidePast struct {
-	ID      string    `json:"id"`
-	Kind    string    `json:"kind"`
-	At      time.Time `json:"at"`
-	Verdict string    `json:"verdict"`
-	Kept    bool      `json:"kept,omitempty"`
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"`
+	At       time.Time `json:"at"`
+	ScriptAt time.Time `json:"script_at,omitzero"`
+	Missed   string    `json:"missed,omitempty"`
+	Verdict  string    `json:"verdict"`
+	Kept     bool      `json:"kept,omitempty"`
 	BesideCounts
 }
 
@@ -189,6 +194,12 @@ type BesideRoutine struct {
 	On   bool   `json:"on"`
 }
 
+// BesideNight is the daily start time and usual length of the script.
+type BesideNight struct {
+	At      string `json:"at"`
+	Minutes int    `json:"minutes"`
+}
+
 // BesideListView is what there is about a task and the script it replaces.
 type BesideListView struct {
 	Task  string `json:"task"`
@@ -196,7 +207,9 @@ type BesideListView struct {
 	// Script is the name of the script, when the task says which one it replaces.
 	Script string `json:"script,omitempty"`
 	// Changes says the task changes something, so what the script changes can be compared too.
-	Changes bool `json:"changes"`
+	Changes      bool         `json:"changes"`
+	Night        *BesideNight `json:"night,omitempty"`
+	NightProblem string       `json:"night_problem,omitempty"`
 	// Now is the newest comparison whose values are still here.
 	Now  *BesideView  `json:"now,omitempty"`
 	Past []BesidePast `json:"past"`
@@ -216,6 +229,15 @@ type BesideListView struct {
 func (s *Server) besideRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tasks/{id}/beside", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (BesideListView, error) { return s.ops.Besides(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("PUT /api/tasks/{id}/beside/night", func(w http.ResponseWriter, r *http.Request) {
+		var in BesideNight
+		if decode(w, r, &in) {
+			answer(w, s, call(func() (BesideListView, error) { return s.ops.SetBesideNight(r.Context(), r.PathValue("id"), &in) }))
+		}
+	})
+	mux.HandleFunc("DELETE /api/tasks/{id}/beside/night", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (BesideListView, error) { return s.ops.SetBesideNight(r.Context(), r.PathValue("id"), nil) }))
 	})
 	mux.HandleFunc("POST /api/tasks/{id}/beside/read", func(w http.ResponseWriter, r *http.Request) {
 		var in BesideFile

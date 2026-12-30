@@ -114,6 +114,7 @@ var routeNeeds = map[string]string{
 	"GET /api/written-tasks": forOwner, "GET /api/written-tasks/{id}": forOwner, "DELETE /api/written-tasks/{id}": forOwner,
 
 	// A task beside the script it replaces: its values are kept on the machine.
+	"PUT /api/tasks/{id}/beside/night": forOwner, "DELETE /api/tasks/{id}/beside/night": forOwner,
 	"GET /api/tasks/{id}/beside": forOwner, "POST /api/tasks/{id}/beside/read": forOwner,
 	"POST /api/tasks/{id}/beside/file": forOwner, "POST /api/tasks/{id}/beside/before": forOwner,
 	"GET /api/beside/{id}": forOwner, "POST /api/beside/{id}/after": forOwner, "POST /api/beside/{id}/again": forOwner,
