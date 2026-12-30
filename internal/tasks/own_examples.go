@@ -214,6 +214,7 @@ func (l *looking) work(ctx context.Context, e *Engine, sc scope) error {
 		return nil
 	}
 	l.of = rows.Len()
+	id := sc.rowID(l.Side.Step, l.Side.Table, l.Side.List)
 	for i := range min(rows.Len(), MaxExamples) {
 		x, err := rows.At(i)
 		if err != nil {
@@ -222,7 +223,7 @@ func (l *looking) work(ctx context.Context, e *Engine, sc scope) error {
 		}
 		in := sc
 		in.item = &x.both
-		if err := l.one(ctx, e, in, thingName(x.real)); err != nil {
+		if err := l.one(ctx, e, in, rowName(x.real, id)); err != nil {
 			return err
 		}
 	}
@@ -322,6 +323,7 @@ func (e *Engine) lookBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	l.of = rows.Len()
+	id := sc.rowID(st.Each.Step, st.Each.Table, st.Each.List)
 	for i := range min(rows.Len(), MaxExamples) {
 		if len(l.out.Rows) >= MaxExamples {
 			break
@@ -331,7 +333,7 @@ func (e *Engine) lookBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 			l.cannot(err)
 			return nil
 		}
-		l.names = append(l.names, thingName(row.real))
+		l.names = append(l.names, rowName(row.real, id))
 		_, err = e.planThing(ctx, &clock{stop: ctx.Done()}, p, d, st, s, sc, row.both, nil)
 		l.names = l.names[:len(l.names)-1]
 		if ctx.Err() != nil {
