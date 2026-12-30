@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **See what each AI session did, step by step.** Activity, By AI tools, has one row for each session and day: what it was for, in the
+  AI's own words, and what came of it. The session opens on its steps: what the AI tool looked up and how many it found, what was
+  refused and why, what it asked to change, who said yes, what changed and what was taken back. The steps hold no real details
+  and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
+  **In detail** shows them. The activity log and its export name the session of each entry. See
+  [Session records](docs/client.md#session-records).
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these

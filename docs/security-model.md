@@ -60,6 +60,11 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   explanation as quoted text. The setup export leaves this file out.
 - `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it and the
   sizes of the texts read and sent, encrypted with `local.key` (files 0600, directories 0700).
+- `ai-sessions/<session>.log`: the [record of each AI session](client.md#session-records): its steps as
+  action names, connection names, counts and placeholders, never a value, and what the AI tool said it was
+  for, encrypted with `local.key` (files 0600). That line is kept as the AI tool wrote it, and once more with
+  known values and what looks personal hidden; a name that incentru does not know can stay in it. Kept for
+  365 days, 64 MiB at most, also when `reveal/` keeps nothing. The setup export leaves it out.
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
@@ -188,8 +193,8 @@ so only the account that owns the state directory (or root) can open the app. A 
 stays signed in until it goes 30 days unused, and `incentru client --uninstall` signs every browser
 out. The links AI sessions carry open nothing without a signed-in browser.
 
-The app never shows a secret's value. The `no_reveal` lock keeps nothing for it and deletes what
-was kept.
+The app never shows a secret's value. The `no_reveal` lock keeps no values for it and deletes those
+that were kept. The steps of AI sessions, which hold none, stay.
 
 ### Your systems
 
@@ -694,7 +699,9 @@ What still gets through:
 [`cmd/incentru/leak_test.go`](../cmd/incentru/leak_test.go) (`TestNothingMarkedReachesTheAI`) fills the
 sample directory and helpdesk with marked values, drives every MCP tool against them at each masking
 level that hides the field, and fails if a marker reaches an MCP answer, the server's log,
-`activity.log` or `reveal/` in clear, or if a credential reaches the AI. The masking rules themselves are
+`activity.log` or `reveal/` in clear, or the session's record even when opened, or if a credential
+reaches the AI. What a record says of a session, step by step, is checked by
+[`internal/mcp/record_test.go`](../internal/mcp/record_test.go). The masking rules themselves are
 tested in [`internal/masking/`](../internal/masking/).
 
 [`TestNodeSystemsKeepsSettingsPrivate`](../internal/agent/systems_test.go) checks the encoded list for

@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/sessions"
 )
 
 const (
@@ -54,11 +55,11 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 	}
 	dryRun, _ := args["dry_run"].(bool)
 	if t.orgHeld && !dryRun {
-		return refuse("Not run: in this organisation an approver in InCentru Cloud approves each change made by an " +
-			"AI tool on " + t.conn.Name + ", one at a time. Call it once for each input instead. Nothing was changed."), nil
+		return refuse(sessions.WhyOrganisation, "Not run: in this organisation an approver in InCentru Cloud approves each change made by an "+
+			"AI tool on "+t.conn.Name+", one at a time. Call it once for each input instead. Nothing was changed."), nil
 	}
 	if len(compactJSON(list)) > approval.MaxInput {
-		return refuse(fmt.Sprintf("Not run: the inputs are longer than %d KB together. Split them over several calls. "+
+		return refuse(sessions.WhyInput, fmt.Sprintf("Not run: the inputs are longer than %d KB together. Split them over several calls. "+
 			"Nothing was changed.", approval.MaxInput>>10)), nil
 	}
 	if answer := s.checkPlaceholders(list); answer != nil {
@@ -118,7 +119,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		}
 		var ok bool
 		if ctx, ok = s.useApproval(ctx, s.callHash(t.name, t.conn.Name, t.action.Key, all), approvalID); !ok {
-			return refuse("Not run: the user's approval in the app was already used or expired; " +
+			return refuse(sessions.WhyApproval, "Not run: the user's approval in the app was already used or expired; "+
 				"call again to ask anew. Nothing was changed."), nil
 		}
 	}
@@ -204,6 +205,8 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 	if len(details) > 0 {
 		res[detailKey] = strings.Join(details, "\n")
 	}
+	worked := ran - bad
+	res[stepKey] = sessions.Step{Found: &worked, Of: len(list)}
 	if last != nil {
 		countHidden(last, text)
 		s.log(*last)

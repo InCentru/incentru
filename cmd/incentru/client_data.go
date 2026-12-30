@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/setupfile"
 	"github.com/InCentru/incentru/internal/suggest"
 	"github.com/InCentru/incentru/internal/update"
@@ -68,7 +69,7 @@ func (o *nodeOps) Data(ctx context.Context) (client.DataView, error) {
 		switch {
 		case slices.Contains(systemFiles, name):
 			part = &v.Systems
-		case name == reveal.Dir:
+		case name == reveal.Dir || name == sessions.Dir:
 			part = &v.Sessions.DataPart
 		case name == approval.Dir:
 			part = &v.Approvals.DataPart
@@ -88,10 +89,10 @@ func (o *nodeOps) Data(ctx context.Context) (client.DataView, error) {
 	}
 	v.Systems.Count = len(data.Connections)
 	v.Sessions.KeepHours, v.Sessions.MaxKeepHours = local.RevealKeepHours(data.Settings), local.MaxRevealKeepHours
-	v.Sessions.Count = 0
-	if sessions, err := os.ReadDir(filepath.Join(o.directory, reveal.Dir)); err == nil {
-		for _, s := range sessions {
-			if s.IsDir() {
+	v.Sessions.Count = sessions.Count(o.directory)
+	if kept, err := os.ReadDir(filepath.Join(o.directory, reveal.Dir)); err == nil {
+		for _, s := range kept {
+			if s.IsDir() && !sessions.Has(o.directory, s.Name()) {
 				v.Sessions.Count++
 			}
 		}

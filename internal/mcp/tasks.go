@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -428,7 +429,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return nil, err
 	}
 	if d.Written != nil && d.Written.For != "" {
-		return refuse(handedBack), nil
+		return refuse(sessions.WhyInput, handedBack), nil
 	}
 	var rowsFor map[string]tasks.TableGiven
 	if args["rows"] != nil {
@@ -452,7 +453,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return answer, nil
 	}
 	if given := d.GivenTables(); len(given) > 0 && rowsFor == nil {
-		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
+		return refuse(sessions.WhyInput, "Not run: only the user can run this task, because they give the rows of "+strings.Join(given, " and ")+
 			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."), nil
 	}
 	if d.Written != nil && args["at"] != nil {
@@ -512,10 +513,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		held, blocked := gate(conn)
 		switch {
 		case blocked != "":
-			return refuse(blocked), nil
+			return refuse(sessions.WhyOrganisation, blocked), nil
 		case held:
-			return refuse("Not run: in this organisation an approver in InCentru Cloud approves each change " +
-				"made by an AI tool on " + conn.Name + ", one change at a time, so a task cannot run as a whole. " +
+			return refuse(sessions.WhyOrganisation, "Not run: in this organisation an approver in InCentru Cloud approves each change "+
+				"made by an AI tool on "+conn.Name+", one change at a time, so a task cannot run as a whole. "+
 				"Call the tools of its actions one by one instead. Nothing was changed."), nil
 		}
 		for _, st := range p.Task.Steps {
@@ -608,7 +609,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	case d.Own != nil && errors.As(err, &inErr):
 		return nil, invalid("%s", inErr.Msg.Map(s.ownWords()).English())
 	case errors.As(err, &problem):
-		return refuse("Not run: this task cannot run on this machine as it is. The user can see why in the incentru app. " +
+		return refuse(sessions.WhyInput, "Not run: this task cannot run on this machine as it is. The user can see why in the incentru app. "+
 			"Nothing was changed."), nil
 	}
 	if errors.As(err, &inErr) {
@@ -620,22 +621,22 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	for _, sys := range plan.Systems {
 		if sys.Blocked != nil && !sys.Off && sys.LeftOut == nil {
 			if tasks.IsUnread(*sys.Blocked) {
-				return refuse("Not run: " + sys.Blocked.English() + " Nothing was changed."), nil
+				return refuse(sessions.WhyInput, "Not run: "+sys.Blocked.English()+" Nothing was changed."), nil
 			}
 			if d.Written != nil {
 				return jobBlocked(sys), nil
 			}
 			if d.Own != nil {
-				return refuse("Not run: the step on " + sys.Conn + " needs a value from an earlier step, which could not be " +
+				return refuse(sessions.WhyInput, "Not run: the step on "+sys.Conn+" needs a value from an earlier step, which could not be "+
 					"read or used. The user can see why in the incentru app. Nothing was changed."), nil
 			}
 			// The reason names the login or address, which the AI tool may know by a placeholder only.
-			return refuse("Not run: on " + sys.Conn + " the new person's login or email address is already taken, or " +
+			return refuse(sessions.WhyInput, "Not run: on "+sys.Conn+" the new person's login or email address is already taken, or "+
 				"incentru could not check that it is free. Give another `login` or `email`. Nothing was changed."), nil
 		}
 	}
 	if blocked := plan.Stopped(); len(blocked) > 0 {
-		return refuse("Not run: " + blocked[0].English() + " Nothing was changed."), nil
+		return refuse(sessions.WhyInput, "Not run: "+blocked[0].English()+" Nothing was changed."), nil
 	}
 	dryRun, _ := args["dry_run"].(bool)
 	changes, _ := plan.Changes()
@@ -644,9 +645,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if !dryRun {
 				s.noteRun(d)
 			}
-			return s.jobResult(plan, nil, d.Written.Results), nil
+			return readTask(s.jobResult(plan, nil, d.Written.Results), dryRun), nil
 		}
-		return s.planResult(ctx, plan), nil
+		return readTask(s.planResult(ctx, plan), dryRun), nil
 	}
 	if m := plan.Failing(); m != nil {
 		var out map[string]any
@@ -661,7 +662,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		s.cfg.Tasks.Settled(plan, by, "")
 	}
 	if d.Written == nil && plan.Nothing() {
-		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
+		res := textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false)
+		res[stepKey] = sessions.Step{Found: new(int)}
+		return res, nil
 	}
 	approvalID := ""
 	// The approval is bound to the call and to the changes its plan makes, so a plan that came out
@@ -753,7 +756,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		var ok bool
 		if ctx, ok = s.useApproval(ctx, s.callHash(toolRunTask, "", id, raw), approvalID); !ok {
-			return refuse("Not run: the user's approval in the app was already used or expired; " +
+			return refuse(sessions.WhyApproval, "Not run: the user's approval in the app was already used or expired; "+
 				"call again to ask anew. Nothing was changed."), nil
 		}
 		by.Approval = approvalID
@@ -767,7 +770,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return nil, err
 	}
 	if err != nil {
-		return refuse("Not run: " + err.Error() + ". Nothing was changed."), nil
+		return refuse(sessions.WhyInput, "Not run: "+err.Error()+". Nothing was changed."), nil
 	}
 	if r.State == tasks.RunRunning {
 		wctx, cancel := context.WithTimeout(ctx, s.wait())
@@ -788,11 +791,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			s.going = append(s.going, r.ID)
 		}
 		res := s.jobResult(r.Plan, r, d.Written.Results)
-		res["isError"] = r.Failed()
+		res["isError"], res[stepKey] = r.Failed(), sessions.Step{Run: r.ID}
 		return approved(res, approvalID), nil
 	}
 	res := s.runResult(r)
-	res["isError"] = r.Failed()
+	res["isError"], res[stepKey] = r.Failed(), sessions.Step{Run: r.ID}
 	return approved(res, approvalID), nil
 }
 
@@ -935,11 +938,19 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	return withTaint(out, taint)
 }
 
+// readTask marks the answer of a task that ran and only read, for the record.
+func readTask(m map[string]any, dryRun bool) map[string]any {
+	if !dryRun {
+		m[stepKey] = sessions.Step{What: sessions.Read}
+	}
+	return m
+}
+
 // notRun is what a check found, after the reason the task did not run.
 func notRun(found map[string]any, why string) map[string]any {
 	parts, _ := found["content"].([]map[string]any)
 	found["content"] = append([]map[string]any{{"type": "text", "text": why}}, parts...)
-	found["isError"], found[refusedKey] = true, true
+	found["isError"], found[refusedKey], found[whyKey] = true, true, sessions.WhyInput
 	return found
 }
 

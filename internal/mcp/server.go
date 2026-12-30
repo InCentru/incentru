@@ -39,6 +39,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/suggest"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/version"
@@ -79,6 +80,11 @@ type Config struct {
 	// the user can read it in the Client; the AI tool is offered a link and gets no value. Nil
 	// keeps nothing and offers no show_user tool.
 	Reveal *reveal.Writer
+	// Record, when set, keeps the plain record of the session: its steps in names, counts and
+	// placeholders, and what the AI tool says it is for. NoWords keeps out the AI tool's own words,
+	// since the values they may hold are not to be kept.
+	Record  *sessions.Writer
+	NoWords bool
 	// Link returns the Client's address for line n of the Reveal session.
 	Link func(n int) string
 	// Org returns the client for the organisation's control plane, acting as the person whose
@@ -205,10 +211,18 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 		orgCalls: map[string]orgCall{}}
 	if cfg.Reveal != nil {
 		s.session = cfg.Reveal.ID()
+	} else if cfg.Record != nil {
+		s.session = cfg.Record.ID()
 	} else {
 		s.session = approval.NewID()
 	}
-	return newConn(r, w).serve(ctx, s.handle)
+	err := newConn(r, w).serve(ctx, s.handle)
+	if cfg.Record != nil {
+		if err := cfg.Record.End(); err != nil {
+			cfg.Log.Warn("the record of this session could not be closed", "err", err)
+		}
+	}
+	return err
 }
 
 type server struct {
@@ -222,7 +236,9 @@ type server struct {
 	// checkedFields collects the fields tested by a privacy check on proposed settings.
 	checkedFields *[]fieldRef
 	table         *masking.Table
-	tasks         int
+	// cleanedAt is how many values the table held when the record's words were last gone through.
+	cleanedAt int
+	tasks     int
 	// plainIDs are the ids the AI tool got in plain, plainLinks the numbered places in the links it
 	// got (articles/7), and warnedReads the hashes (callHash) of the
 	// reads refused once for the number of a placeholder.
@@ -409,7 +425,8 @@ func (s *server) tools() ([]tool, error) {
 		{name: toolConnections, title: "List connections", readOnly: true,
 			description: "Lists the systems connected here, what each offers (`about`) and whether it can " +
 				"be tested, discovered or searched. Never shows configuration.",
-			schema: map[string]any{"type": "object", "properties": map[string]any{}}},
+			schema: map[string]any{"type": "object", "properties": map[string]any{"purpose": map[string]any{
+				"type": "string", "maxLength": sessions.MaxPurpose, "description": "one line for the user's own record: what this is for, without anybody's name"}}}},
 		{name: toolTest, title: "Test a connection", readOnly: true,
 			description: "Checks that a connection works.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{"connection": connArg},
@@ -714,6 +731,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	switch t.name {
 	case toolConnections:
 		e.Action = t.name
+		s.notePurpose(args)
 		out, err = s.listConnections(tools)
 	case toolTest, toolDiscover, toolSearch:
 		e.Connection, _ = args["connection"].(string)
@@ -754,7 +772,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		e.DryRun, _ = args["dry_run"].(bool)
 		s.reach(&e, t.conn, t.c, t.action.Key)
 		if t.blocked != "" {
-			out = refuse(t.blocked)
+			out = refuse(sessions.WhyOrganisation, t.blocked)
 		} else if refusal := s.checkActionIDs(t, args); refusal != nil {
 			out = refusal
 		} else if args["inputs"] != nil {
@@ -780,6 +798,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	if t.name != toolShow {
 		n = s.keep(t, e, args, m, err)
 	}
+	s.recordStep(t, e, args, m, err, n)
 	if taints {
 		s.noteRead(approval.Read{Connection: read.conn, Tool: t.name, Input: sentInput(t, args),
 			Texts: read.rep.Written, Summaries: read.rep.Summaries, Time: time.Now().UTC(), N: n})
@@ -794,6 +813,8 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		delete(m, carriedKey)
 		delete(m, detailKey)
 		delete(m, recordedKey)
+		delete(m, whyKey)
+		delete(m, stepKey)
 	}
 	return out, err
 }
@@ -993,14 +1014,14 @@ func (s *server) checkPlaceholders(input any) map[string]any {
 func (s *server) refuseUnknown(tokens []string) map[string]any {
 	for _, tok := range tokens {
 		if s.scripts.blocked[tok] {
-			return refuse("Not run: " + tok + " belonged to two scripts. Read the script again with tasks and use the new numbers.")
+			return refuse(sessions.WhyPlaceholder, "Not run: "+tok+" belonged to two scripts. Read the script again with tasks and use the new numbers.")
 		}
 		if masking.ScriptToken(tok) {
 			if _, ok := s.table.Map()[tok]; !ok {
 				if masking.KindOf(tok) == "password" || masking.KindOf(tok) == "key" || s.scripts.signIn[tok] {
-					return refuse("Not run: a password of the script is never filled in. The connection signs in by itself.")
+					return refuse(sessions.WhyPlaceholder, "Not run: a password of the script is never filled in. The connection signs in by itself.")
 				}
-				return refuse("Not run: call tasks with script first. Ask the person for unavailable values. For literal text like [file 1], use words without square brackets.")
+				return refuse(sessions.WhyPlaceholder, "Not run: call tasks with script first. Ask the person for unavailable values. For literal text like [file 1], use words without square brackets.")
 			}
 		}
 	}
@@ -1009,8 +1030,8 @@ func (s *server) refuseUnknown(tokens []string) map[string]any {
 	if len(unknown) == 0 {
 		return nil
 	}
-	return refuse("Not run: these placeholders are not from this session: " + strings.Join(unknown, ", ") +
-		". Use only placeholders you received in it, and write a value that arrived in plain text in plain text. " +
+	return refuse(sessions.WhyPlaceholder, "Not run: these placeholders are not from this session: "+strings.Join(unknown, ", ")+
+		". Use only placeholders you received in it, and write a value that arrived in plain text in plain text. "+
 		"Nothing was changed.")
 }
 
@@ -1094,7 +1115,7 @@ func (s *server) log(e activity.Entry) {
 		e.Tool = activity.ToolName("")
 	}
 	_, who := s.rulesNow()
-	e.Person = who.Person
+	e.Person, e.Session = who.Person, s.session
 	e.Time = time.Now()
 	s.cfg.Activity(e)
 }
@@ -1377,7 +1398,7 @@ func (s *server) carried(data local.Data, to string, v any, stopped []masking.St
 func refused(data local.Data, to string, stopped []masking.Stopped) map[string]any {
 	for _, st := range stopped {
 		if masking.ScriptToken(st.Token) {
-			return refuse("Not run: " + st.Token + " may not be used in " + to + ". Script values work only on the connections chosen for the script. Ask the person for this value as a task input.")
+			return refuse(sessions.WhyFlow, "Not run: "+st.Token+" may not be used in "+to+". Script values work only on the connections chosen for the script. Ask the person for this value as a task input.")
 		}
 	}
 
@@ -1426,7 +1447,7 @@ func refused(data local.Data, to string, stopped []masking.Stopped) map[string]a
 		b.WriteString(" " + f)
 	}
 	r := textResult(b.String(), true)
-	r[refusedKey] = true
+	r[refusedKey], r[whyKey] = true, sessions.WhyFlow
 	return r
 }
 
@@ -1526,7 +1547,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		if orgID != "" {
 			s.orgOutcome(ctx, orgID, false, "not_run")
 		}
-		return refuse("Not run: the user's approval in the app was already used or expired; " +
+		return refuse(sessions.WhyApproval, "Not run: the user's approval in the app was already used or expired; "+
 			"call again to ask anew. Nothing was changed."), nil
 	}
 	res := approved(withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
@@ -1637,6 +1658,8 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	switch r.GetFailed().GetError().GetCode() {
 	case agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT:
 		s.missed(res, conn, v)
+	case agentv2.ErrorCode_ERROR_CODE_LOCAL_POLICY:
+		res[whyKey] = sessions.WhyLock
 	}
 	if held {
 		res[detailKey] = detail

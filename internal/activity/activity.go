@@ -82,6 +82,9 @@ type Entry struct {
 	// Refused gives.
 	Person    string `json:"person,omitempty"`
 	RefusedBy string `json:"refused_by,omitempty"`
+	// Session is the id of the AI session the call was made in, as in the session's record (package
+	// sessions).
+	Session string `json:"session,omitempty"`
 	// App and AppKey are set on an entry made at the request of an app paired with the server:
 	// the app's name and its key's fingerprint, which tells two apps paired under the same name
 	// apart. Both are empty for what was done on the server itself.
@@ -156,7 +159,7 @@ func (r *Recorder) Record(e Entry) error {
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
 	e.Approval, e.ApprovalID, e.ApprovalBy = clip(e.Approval), clip(e.ApprovalID), clip(e.ApprovalBy)
 	e.App, e.AppKey = clip(e.App), clip(e.AppKey)
-	e.Person, e.RefusedBy = clip(e.Person), clip(e.RefusedBy)
+	e.Person, e.RefusedBy, e.Session = clip(e.Person), clip(e.RefusedBy), clip(e.Session)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}

@@ -7,6 +7,7 @@
 
 import { humanize } from "./approvals";
 import { N_, t, tn, tx, locale } from "./i18n";
+import type { SessionPurpose, SessionStep } from "../places/sessionSteps";
 
 // ---- what the Client answers
 
@@ -17,6 +18,16 @@ export interface SessionSummary {
   last: string;
   calls: number;
   connections: string[];
+  /** When the AI tool closed it. */
+  ended?: string;
+  /** What it was for, in the AI tool's words, oldest first. */
+  purposes?: SessionPurpose[];
+  /** There is a record of its steps. */
+  recorded: boolean;
+  /** Its calls are still kept with the real values. */
+  values: boolean;
+  /** Steps after those the record tells one by one. */
+  more?: number;
 }
 
 export interface Summary {
@@ -55,7 +66,9 @@ export interface Call {
 }
 
 export interface SessionDetail extends SessionSummary {
-  values: number;
+  steps?: SessionStep[];
+  /** How many real values the calls show. */
+  shown: number;
   lines: Call[];
   /** Set when less text reached the AI tool than its calls read. */
   text?: SessionText;

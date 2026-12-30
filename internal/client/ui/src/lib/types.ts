@@ -1223,6 +1223,8 @@ export interface TaskRun {
   by: string;
   /** Who started it in one word: you, an AI tool or a routine. */
   by_kind: "you" | "ai" | "routine";
+  /** The AI session that started it. */
+  session?: string;
   at?: string;
   started?: string;
   finished?: string;

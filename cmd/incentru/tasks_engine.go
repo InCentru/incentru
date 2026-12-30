@@ -132,6 +132,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return err == nil && inForce.ReadOnly
 		},
 		Finished: finished,
+		Ended:    recordRunEnds(directory, store, log),
 		Own:      ownTasks(directory, locksFile),
 		Made:     made,
 		Rules:    inRules,

@@ -145,7 +145,7 @@ export async function prepare(call, incentru) {
   if (incentru) {
     await make("approval", async () => {
       if (!(await call("GET", "/api/approvals")).changes?.length) {
-        ask(incentru, ["staff-directory__search", { input: { filter: "(uid=mei.chen)" } }],
+        ask(incentru, ["connections", { purpose: "Unlock an account and correct a job title" }], ["read_staff-directory__search", { input: { filter: "(uid=mei.chen)" } }],
           ["staff-directory__unlock", { input: { dn: person("priya.nair") } }],
           ["staff-directory__modify", { input: { dn: person("mei.chen"), changes: { title: { op: "replace", values: ["Senior support engineer"] } } } }]);
         ask(incentru, ...["felix.novak", "mei.chen"].map((who) => ["staff-directory__unlock", { input: { dn: person(who) } }]));
@@ -157,7 +157,7 @@ export async function prepare(call, incentru) {
     });
     await make("session", async () => {
       const { sessions } = await call("GET", "/api/sessions");
-      return "sessions/" + encodeURIComponent(sessions[0].id);
+      return "sessions/" + encodeURIComponent((sessions.find((s) => s.purposes?.length) || sessions[0]).id);
     });
   }
   await make("run", async () => {
@@ -429,6 +429,7 @@ export function pages(at) {
     }],
     ["waiting-empty", "approvals", (p) => waits(p, [])],
     ["session", at.session],
+    ["session-detail", at.session && at.session + "/1"],
     ["systems", "systems"],
     ["system", "connections/staff-directory"],
     ["system-shop", "connections/shop"],

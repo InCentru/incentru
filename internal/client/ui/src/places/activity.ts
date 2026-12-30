@@ -10,6 +10,7 @@ import type { Approval } from "../lib/approvals";
 import { sentence, who as askedBy } from "../lib/approvals";
 import { t, tn, locale } from "../lib/i18n";
 import type { Noticed, RoutineRun, TaskRun } from "../lib/types";
+import { cameOf, type SessionDay, type SessionPurpose } from "./sessionSteps";
 import { listLine, runHref, runWords } from "./tasks";
 
 export type Kind = "waiting" | "you" | "routine" | "ai" | "noticed";
@@ -43,6 +44,8 @@ export interface Entry {
   run?: string;
   routine?: string;
   routine_run?: string;
+  /** The AI session the request was made in. */
+  session?: string;
 }
 
 export interface Refusal {
@@ -118,6 +121,12 @@ export interface SessionSummary {
   last: string;
   calls: number;
   connections: string[] | null;
+  purposes?: SessionPurpose[];
+  recorded?: boolean;
+  /** Its calls are still kept with the real values. */
+  values?: boolean;
+  /** What it did on each day, when there is a record of its steps. */
+  days?: SessionDay[];
 }
 
 export interface Row {
@@ -134,6 +143,8 @@ export interface Row {
   requests?: Entry[];
   /** The systems it is about, when it is about any. */
   systems?: string[];
+  /** The AI session whose row tells of it too. */
+  session?: string;
 }
 
 export interface Input {
@@ -145,6 +156,8 @@ export interface Input {
   noticed?: Noticed[];
   /** AI tools' names as people know them, by the key the log holds. */
   names?: Record<string, string>;
+  /** Days of a session before this are left out. */
+  since?: string;
 }
 
 /** The tools whose entries are incentru's own: the app, routines and reading values for a preview. */
@@ -243,13 +256,33 @@ function aiWhat(tool: string, list: Entry[]): string {
 
 const connectionsOf = (list: Entry[]): string[] => [...new Set(list.map((e) => e.connection || "").filter(Boolean))];
 
-/** aiRows makes one row per kept session the requests fall in, and one per burst of the rest. */
-function aiRows(entries: Entry[], sessions: SessionSummary[], names: Record<string, string>): Row[] {
+/** sessionRows makes one row for each day of a session there is a record of. */
+function sessionRows(s: SessionSummary, names: Record<string, string>, since: number): Row[] {
+  const tool = toolName(s.ai_tool, names);
+  return (s.days || []).filter((d) => ms(d.last) >= since).map((d) => {
+    const said = (s.purposes || []).filter((p) => ms(p.at) <= ms(d.last)).pop() || s.purposes?.[0];
+    const systems = d.systems || [];
+    return {
+      key: "session:" + s.id + ":" + d.day,
+      kind: "ai",
+      time: d.last,
+      who: t("AI tool"),
+      what: said ? t("{tool}: {task}", { tool, task: said.text }) : systems.length ? t("{tool} in {systems}", { tool, systems: systems.join(", ") }) : tool,
+      detail: cameOf(d),
+      action: { label: t("Read it"), href: "#sessions/" + encodeURIComponent(s.id) },
+      systems,
+    };
+  });
+}
+
+/** aiRows makes the rows of the sessions the requests fall in, and one per burst of the rest. */
+function aiRows(entries: Entry[], sessions: SessionSummary[], names: Record<string, string>, since: number): Row[] {
   const bySession = new Map<string, Entry[]>();
   const loose = new Map<string, Entry[]>();
   for (const e of entries) {
     const at = ms(e.time);
-    const s = sessions.find((s) => s.ai_tool === e.tool && at >= ms(s.started) - 1000 && at <= ms(s.last) + 1000);
+    // An entry names its session. An older one doesn't: it falls in the one its time says.
+    const s = sessions.find((s) => (e.session ? s.id === e.session : s.ai_tool === e.tool && at >= ms(s.started) - 1000 && at <= ms(s.last) + 1000));
     const into = s ? bySession : loose;
     const key = s ? s.id : e.tool;
     if (!into.has(key)) into.set(key, []);
@@ -257,6 +290,10 @@ function aiRows(entries: Entry[], sessions: SessionSummary[], names: Record<stri
   }
   const out: Row[] = [];
   for (const s of sessions) {
+    if (s.recorded) {
+      out.push(...sessionRows(s, names, since));
+      continue;
+    }
     const list = bySession.get(s.id);
     if (!list) continue;
     const tool = toolName(s.ai_tool, names);
@@ -322,13 +359,17 @@ function noticedRow(n: Noticed): Row {
 export function rows(input: Input): Row[] {
   const names = input.names || {};
   const out: Row[] = [];
-  for (const a of input.approvals || []) if (a.state !== "pending") out.push(decided(a));
+  // What a session's record tells too is left out where the sessions are listed by themselves.
+  const recorded = new Set((input.sessions || []).filter((s) => s.recorded).map((s) => s.id));
+  const askedIn = new Map((input.log?.entries || []).filter((e) => e.approval_id && e.session).map((e) => [e.approval_id, e.session]));
+  const partOf = (session?: string) => (session && recorded.has(session) ? session : undefined);
+  for (const a of input.approvals || []) if (a.state !== "pending") out.push({ ...decided(a), session: partOf(askedIn.get(a.id)) });
 
   const runs = new Map((input.runs || []).map((r) => [r.id, r]));
   const byRoutine = new Set((input.routineRuns || []).map((r) => r.task_run).filter(Boolean));
   for (const r of input.runs || []) {
     if (byRoutine.has(r.id) || r.by_kind === "routine" || r.state === "scheduled" || r.state === "asked") continue;
-    out.push(taskRow(r, names));
+    out.push({ ...taskRow(r, names), session: partOf(r.session) });
   }
   for (const r of input.routineRuns || []) out.push(routineRow(r, runs));
 
@@ -339,7 +380,7 @@ export function rows(input: Input): Row[] {
   const entries = (input.log?.entries || []).filter(
     (e) => !e.restart && !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
   );
-  out.push(...aiRows(entries, input.sessions || [], names));
+  out.push(...aiRows(entries, input.sessions || [], names, input.since ? ms(input.since) : 0));
 
   for (const r of input.log?.refusals || []) {
     if (r.restart) {
@@ -360,8 +401,8 @@ export function rows(input: Input): Row[] {
   return out.filter((r) => r.time).sort((a, b) => ms(b.time) - ms(a.time));
 }
 
-/** pick keeps the rows a chip shows. "waiting" shows no rows: only the cards. */
-export const pick = (list: Row[], chip: Chip): Row[] => (chip === "all" ? list : list.filter((r) => r.kind === chip));
+/** pick keeps the rows a chip shows: by AI tools, a session is one row a day. "waiting" shows no rows: only the cards. */
+export const pick = (list: Row[], chip: Chip): Row[] => (chip === "all" ? list : list.filter((r) => r.kind === chip && !(chip === "ai" && r.session)));
 
 export interface Day {
   label: string;
