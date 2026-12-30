@@ -170,5 +170,5 @@
   .inner{display:flex;flex-direction:column;gap:12px;padding-top:8px}
   .values{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto}
   pre{max-height:360px;margin:0;overflow:auto}
-  .next ol{display:flex;flex-direction:column;gap:4px;margin:6px 0 0;padding-left:20px}
+  .next ol{display:flex;flex-direction:column;gap:4px;margin:6px 0 0;padding-left:20px;list-style:decimal}
 </style>

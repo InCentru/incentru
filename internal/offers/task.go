@@ -96,23 +96,23 @@ func checkTask(path string, tree *node, raw []byte, modules Modules) []Problem {
 		return []Problem{{Text: "the file is not a task: " + err.Error()}}
 	}
 	var out []Problem
-	bad := func(where, format string, args ...any) {
+	fault := func(where, format string, args ...any) {
 		out = append(out, Problem{where, fmt.Sprintf(format, args...)})
 	}
 	if parts := strings.Split(path, "/"); path != "" && (len(parts) != 3 || path != TaskPath(parts[1]) || !taskKeyRE.MatchString(parts[1])) {
-		bad("", "a task belongs in a folder of its own, such as %s", TaskPath("close-old-tickets"))
+		fault("", "a task belongs in a folder of its own, such as %s", TaskPath("close-old-tickets"))
 	}
 	if t.Script != nil || len(t.LeftOut) > 0 {
-		bad("script", "it says which script the task was made from: leave script and left_out out")
+		fault("script", "it says which script the task was made from: leave script and left_out out")
 	}
 	var used []*contract.Module
 	of := map[string]*contract.Module{}
 	for k, s := range t.Systems {
 		if s.ID != "" || s.Name != "" {
-			bad("systems."+k, "it names a system of one computer: keep only its integration")
+			fault("systems."+k, "it names a system of one computer: keep only its integration")
 		}
 		if of[k] = modules(s.Integration); of[k] == nil {
-			bad("systems."+k, "there is no integration %q", s.Integration)
+			fault("systems."+k, "there is no integration %q", s.Integration)
 			continue
 		}
 		used = append(used, of[k])
@@ -122,18 +122,18 @@ func checkTask(path string, tree *node, raw []byte, modules Modules) []Problem {
 		switch {
 		case m == nil:
 		case action != "" && m.Official().Actions[action] == nil:
-			bad(where, "%s has no action %q", m.Name, action)
+			fault(where, "%s has no action %q", m.Name, action)
 		case task != "" && !slices.ContainsFunc(m.Tasks, func(x contract.Task) bool { return x.Key == task }):
-			bad(where, "%s has no task %q", m.Name, task)
+			fault(where, "%s has no task %q", m.Name, task)
 		}
 	}
 	t.Walk(func(s contract.OwnStep, _ int) {
 		has("steps."+s.Key, s.System, s.Action, s.Task)
 		if s.Recipe != "" && contract.Recipe(s.Recipe) == nil {
-			bad("steps."+s.Key, "there is no task %q in incentru", s.Recipe)
+			fault("steps."+s.Key, "there is no task %q in incentru", s.Recipe)
 		}
 		if s.Lines != "" {
-			bad("steps."+s.Key, "leave lines out: it is about the script the task was made from")
+			fault("steps."+s.Key, "leave lines out: it is about the script the task was made from")
 		}
 	})
 	for _, tb := range t.Tables {
@@ -141,7 +141,7 @@ func checkTask(path string, tree *node, raw []byte, modules Modules) []Problem {
 			continue
 		}
 		if tb.From.Result != nil {
-			bad("tables."+tb.Key, "it reads the result of another task, which others do not have")
+			fault("tables."+tb.Key, "it reads the result of another task, which others do not have")
 			continue
 		}
 		has("tables."+tb.Key, tb.From.System, tb.From.Action, "")

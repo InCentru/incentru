@@ -315,6 +315,13 @@ by the name its integration gives it, whether it changes something, every value 
 everything it asks for. You choose which of your systems it runs on. Opening a file runs nothing and
 installs nothing. If you don't have a system it needs, it says which one.
 
+**Offer it to everybody**, beside it, makes the same kind of file for the
+[public repository of integrations](https://github.com/InCentru/integrations). It shows all that would leave this
+computer, looks harder for details, and lets you word each text again. Then it opens GitHub with the file filled in, or saves it.
+incentru sends nothing itself. A task that uses an [action you added](integrations.md#add-an-action-it-lacks) can't be
+offered before that action. [Share what you built](guides/share-what-you-built.md) goes through it, and
+`incentru tasks offer <own:id>` does it in a terminal.
+
 ### Tasks in files
 
 The app keeps your tasks in the `tasks` folder of the state directory, one `.json` file each. On a server you

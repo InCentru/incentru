@@ -163,6 +163,16 @@ incentru integrations list                              # the added actions are 
 incentru integrations remove-action example_helpdesk reopen_ticket
 ```
 
+**Offer it to everybody**, on the action's page, or `incentru integrations offer example_helpdesk reopen_ticket` makes a
+file that adds the action to the integration itself, for the
+[public repository of integrations](https://github.com/InCentru/integrations). It holds the action, the added actions it needs to be undone
+or previewed, and a test made from what a run looked like, with invented values. You see all of it first, and
+incentru sends nothing itself. [Share what you built](guides/share-what-you-built.md) goes through it.
+`INCENTRU_OFFERS_URL` names another repository, by its `https` address.
+
+- incentru keeps what the answers to an added action were made of, in `extras-shapes` in the state directory: which of the
+  fields the action reads came back, and whether each was a number, a text or a list. It keeps none of the values, only a text that the
+  action itself holds.
 - Added actions work with integrations that talk to their system in web requests, and with a plain
   HTTP connection. Others, such as LDAP and SQL, can't have any.
 - They call the integration's usual address and sign in the usual way. When an integration chooses

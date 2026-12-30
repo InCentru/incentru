@@ -240,55 +240,55 @@ func checkAction(path string, tree *node, raw []byte, modules Modules) []Problem
 		return one(err)
 	}
 	var out []Problem
-	bad := func(where, format string, args ...any) {
+	fault := func(where, format string, args ...any) {
 		out = append(out, Problem{where, fmt.Sprintf(format, args...)})
 	}
 
 	if path != "" {
 		key := strings.TrimSuffix(path[strings.LastIndex(path, "/")+1:], ".json")
 		if path != ActionPath(file.Integration, key) {
-			bad("", "the file belongs at %s", ActionPath(file.Integration, key))
+			fault("", "the file belongs at %s", ActionPath(file.Integration, key))
 		}
 		if _, ok := file.Actions[key]; !ok {
-			bad("actions", "the file is named %s and has no such action", key)
+			fault("actions", "the file is named %s and has no such action", key)
 		} else {
 			kept := map[string]Added{}
 			for k, a := range added {
 				kept[strings.TrimPrefix(k, contract.OwnPrefix)] = Added{Action: a}
 			}
 			if keys, err := together(key, kept); err != nil {
-				bad("actions", "%v", err)
+				fault("actions", "%v", err)
 			} else if len(keys) != len(kept) {
-				bad("actions", "the file has an action that %s does not need", key)
+				fault("actions", "the file has an action that %s does not need", key)
 			}
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(file.Actions)) {
 		at, a := "actions."+k, added[contract.OwnPrefix+k]
 		if same := connector.Same(m, k, a); same != "" {
-			bad(at, "%s has it already: %s", m.Name, same)
+			fault(at, "%s has it already: %s", m.Name, same)
 		}
 		for _, p := range connector.CheckAction(m, k, a, added) {
 			if p.Severity == "error" {
-				bad(at, "%s", p)
+				fault(at, "%s", p)
 			}
 		}
 		for _, in := range a.InputKeys() {
 			title, _ := a.InputProperty(in)[contract.WordTitle].(string)
 			if n := len(strings.Fields(title)); n == 0 || n > maxInputWords || len([]rune(title)) > maxInputTitle {
-				bad(at+".input_schema.properties."+in, "give it a title of 1 to %d words and at most %d characters", maxInputWords, maxInputTitle)
+				fault(at+".input_schema.properties."+in, "give it a title of 1 to %d words and at most %d characters", maxInputWords, maxInputTitle)
 			}
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(file.Tests)) {
 		a, ok := added[contract.OwnPrefix+k]
 		if !ok {
-			bad("tests."+k, "there is no such action in the file")
+			fault("tests."+k, "there is no such action in the file")
 			continue
 		}
 		s := file.Tests[k]
 		if err := s.Holds(m, a); err != nil {
-			bad("tests."+k, "the test does not hold: %v", err)
+			fault("tests."+k, "the test does not hold: %v", err)
 		}
 	}
 	return append(out, checkDetails(tree, filePlace, m)...)

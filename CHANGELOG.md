@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Offer an action or a task to everybody.** "Offer it to everybody", on an action you added or a task you made, shows all that
+  would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
+  filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
+  invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **A task with a table as its result can be saved to a file.** Saving it failed before.
 - **A connector's task can show the signs of a spam sign-up in its table.** The new function
   [`signs`](docs/connector-language.md#signs-of-a-spam-sign-up) (language 27) says when a login has a promotional word, and can
   compare it with the display name. It never says which word it found, and your AI tool does not get the column.
