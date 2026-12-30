@@ -570,6 +570,14 @@ func TestANewAdminIsCountedOnceWhenTheSystemHasItsOwnWatch(t *testing.T) {
 	people := `{"kind":"person","label":"People","action":"list_orders","rows":"out.people","fields":{"id":"row.id","title":"row.name"}},`
 	module := strings.Replace(shopModule, `"index":{"kinds":[`, `"index":{"kinds":[`+people, 1)
 	w := newWorldWith(t, time.Now(), strings.Replace(module, `"watches":[`, `"watches":[`+own, 1))
+	// The other system lists people and relies on the built-in watch.
+	other := newWorldWith(t, time.Now(), module)
+	conns, _ := w.tasks.Conns(t.Context())
+	second, _ := other.tasks.Conns(t.Context())
+	second[0].ID, second[0].Name = "c2", "Second shop"
+	w.e.cfg.Tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) {
+		return append(conns, second...), nil
+	}})
 	ws := w.e.resolve(t.Context(), []string{"new_admin"})
 	for conn, want := range map[string]string{"c1": "c1:new_admin", "c2": NewAdmins} {
 		ev := index.Event{Conn: conn, Kind: index.AdminGiven, Item: index.EventItem{Kind: index.KindPerson, ID: "7"}}
@@ -644,5 +652,21 @@ func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
 	}
 	if got := did(); len(got) != 2 || !strings.Contains(got[1], "Order 1041") {
 		t.Fatalf("changes: %v", got)
+	}
+}
+
+func TestReportSentencesAreMaskedWithTheTable(t *testing.T) {
+	e := Engine{cfg: Config{Mask: func(v any) any {
+		data, _ := json.Marshal(v)
+		var masked any
+		if err := json.Unmarshal([]byte(strings.ReplaceAll(string(data), "Mei Chen", "[name 1]")), &masked); err != nil {
+			t.Fatal(err)
+		}
+		return masked
+	}}}
+	sh := &tasks.Shown{Says: []string{"Mei Chen replied."}, Rows: [][]string{{"Mei Chen"}}}
+	got := e.maskReport([]*tasks.Shown{sh})[0]
+	if !slices.Equal(got.Says, []string{"[name 1] replied."}) || len(got.Rows) != 1 || got.Rows[0][0] != "[name 1]" {
+		t.Fatalf("masked report: %+v", got)
 	}
 }

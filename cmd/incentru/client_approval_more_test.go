@@ -57,13 +57,45 @@ func TestAnApprovalShowsWhatTheAIToolKnows(t *testing.T) {
 	}
 }
 
+// The page swaps each value of a sentence for what the AI tool has in its place, and leaves the words.
+func TestTheSentencesOfAnApprovalComeInParts(t *testing.T) {
+	does := i18n.F("Move %s to %s", i18n.V("[name 1]"), i18n.V("Platform"))
+	own := i18n.F("%s: %s", i18n.M("Greet [name 1]"), i18n.V("[name 1]"))
+	c := approval.Change{Tool: "run_task", Task: "Example", Why: "[name 1] asked for it.", Input: `{"team":"Support"}`,
+		Values:  map[string]any{"[name 1]": "uid=ada,dc=example,dc=org"},
+		Preview: &approval.Preview{Summary: "Example: 3 changes in 2 systems"},
+		Steps: []approval.Preview{
+			{Summary: "Move [name 1] to Platform (directory)", Does: "Move [name 1] to Platform", DoesMsg: &does, System: "directory"},
+			{Summary: "Turn off Bo Example (directory)", Target: "Bo Example", System: "directory"},
+			{Summary: "Tell Cy Example no", System: "directory", Rows: []approval.PreviewRow{{Field: "Person", After: "Cy Example"}, {Field: "Allowed", After: "no"}, {Field: "Part", After: "Exam"}}},
+			{Summary: "Stops above 20", System: "directory"},
+			{Summary: "Greet [name 1]: [name 1]", SummaryMsg: &own, System: "directory"},
+		}}
+	d := approvalDetail(c, c, locks.Locks{}, i18n.English)
+	inParts(c, &d, i18n.English, func(string) func(string) string { return nil })
+	got, _ := json.Marshal(map[string]any{"summary": d.SummaryParts, "steps": d.StepParts, "why": d.WhyParts, "names": d.NameParts})
+	want := `{"names":[{"text":"ada","seen":"[name 1]"},{"text":"Bo Example","hidden":true}],` +
+		`"steps":[[{"text":"Move "},{"text":"ada","seen":"[name 1]"},{"text":" to "},{"text":"Platform","hidden":true}],` +
+		`[{"text":"Turn off "},{"text":"Bo Example","hidden":true}],[{"text":"Tell "},{"text":"Cy Example","hidden":true},{"text":" no"}],[{"text":"Stops above 20"}],` +
+		`[{"text":"Greet "},{"text":"ada","seen":"[name 1]"},{"text":": "},{"text":"ada","seen":"[name 1]"}]],` +
+		`"summary":null,"why":[{"text":"ada","seen":"[name 1]"},{"text":" asked for it."}]}`
+	if string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	d = approvalDetail(c, c, locks.Locks{NoReveal: true}, i18n.English)
+	inParts(c, &d, i18n.English, func(string) func(string) string { return nil })
+	if d.StepParts != nil || d.WhyParts != nil {
+		t.Errorf("values are shown though none are kept: %+v", d)
+	}
+}
+
 // The steps the AI tool knows pair up with the steps shown, also after the one that stopped.
 func TestTheStepsTheAIToolKnowsPairUp(t *testing.T) {
 	step := func(target string) approval.Preview {
 		return approval.Preview{Summary: target, Target: target, Rows: []approval.PreviewRow{{Field: "Name", After: target}}}
 	}
 	c := approval.Change{Task: "Example", Input: `{"x":"one","y":"three"}`, Steps: []approval.Preview{step("one"), step("two"), step("three")}}
-	d := approvalDetail(c, locks.Locks{}, i18n.English)
+	d := approvalDetail(c, c, locks.Locks{}, i18n.English)
 	seenByAI(c, &d)
 	if len(d.StepsAI) != 3 || d.StepsAI[0].Target != "one" || !d.StepsAI[1].TargetHidden || d.StepsAI[2].Target != "three" {
 		t.Fatalf("%+v", d.StepsAI)
@@ -71,7 +103,7 @@ func TestTheStepsTheAIToolKnowsPairUp(t *testing.T) {
 	stop := i18n.F("two")
 	c.Stopped = &stop
 	c.Steps[1].SummaryMsg = &stop
-	d = approvalDetail(c, locks.Locks{}, i18n.English)
+	d = approvalDetail(c, c, locks.Locks{}, i18n.English)
 	seenByAI(c, &d)
 	if len(d.StepsAI) != len(d.Steps) {
 		t.Fatalf("%d steps, %d the AI tool knows", len(d.Steps), len(d.StepsAI))

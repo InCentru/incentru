@@ -547,4 +547,5 @@ test.each(["ai", "routine", "none"])("Activity checks for pending AI changes bef
   const page = await show(Activity);
   expect(page.textContent).toContain("Show older");
   expect(page.textContent!.includes("Your AI tools asked for nothing in this time.")).toBe(kind !== "ai");
+  expect(!!page.querySelector('.empty a[href="#approvals"]')).toBe(kind === "ai");
 });

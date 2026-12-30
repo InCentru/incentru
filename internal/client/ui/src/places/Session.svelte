@@ -264,7 +264,7 @@
           <span class="who"><strong>{who}</strong> <span class="when">{moment(it.time)}</span></span>
           <div class="body">
             {#if it.title.length}
-              <p class="mtitle">{#each it.title as p, pi (pi)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={saw.ai} title={p.title} />{:else if "text" in p}{p.text}{/if}{/each}</p>
+              <p class="mtitle">{#each it.title as p, pi (pi)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={saw.ai} title={p.title} tight="always" />{:else if "text" in p}{p.text}{/if}{/each}</p>
             {/if}
             <Markdown blocks={it.blocks} look={s} ai={saw.ai} />
             {#if sawLine(it.call)}<p class="note">{sawLine(it.call)}</p>{/if}

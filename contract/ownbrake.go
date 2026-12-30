@@ -119,7 +119,7 @@ func (o ownSight) result() error {
 		} else {
 			names[n] = true
 		}
-		if err := in.value(c.Value); err != nil {
+		if err := o.wrong("", fmt.Sprintf("result.%d", i), in.value(c.Value)); err != nil {
 			return fmt.Errorf("%s: %w", where, err)
 		}
 	}

@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 24, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 26, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -904,6 +904,29 @@ What an action that reads returns is shown in the order of its `output_schema`, 
 last, so describe the fields a person wants to see first. A row links to the person or thing when the
 index has it.
 
+### An answer in sentences
+
+To put a plain answer above a step's table or value, declare `says` in the action's
+`output_schema` and return an array of strings under that key. For example:
+
+```json
+"output_schema": {"type": "object", "properties": {
+  "says": {"type": "array", "items": {"type": "string"}},
+  "count": {"type": "integer"}
+}}
+```
+
+With `{"says": ["All three orders shipped."], "count": 3}`, the person reads “All three
+orders shipped.” first. Write each sentence as plain text in the language the person should
+read. incentru displays the strings in order, without translating them or interpreting markup.
+Keep them short and leave out secrets.
+
+The same declaration can go in the `items` of a top-level list of objects. If the whole
+answer has no nonblank sentences, incentru uses the sentences from the first 200 rows of
+each such list, in row order. When the whole answer has sentences, those alone appear above
+the table. Without sentences the step's usual table or value stands on its own. When several
+connections answer together, a sentence that doesn't contain its connection's name starts with it.
+
 ### Facts that come when asked for
 
 Some systems keep the same thing in different places, and some don't keep it at all: when somebody last
@@ -970,6 +993,7 @@ reads one sentence about them. Watches need `"language": 7`; a module may have 1
 | `index` | Or find them in the index incentru keeps: `kind` (one of the kinds the module's index lists), `changes` (kinds of noticed change: `added`, `removed`, `state_changed`, `fact_changed`, `turned_off`, `turned_on`, `admin_given`, `admin_taken`, `groups_changed`, `roles_changed`) and `if` (a CEL bool over `item`: `{id, title, state, facts}`, the facts by label, and `now`). With `changes`, the watch finds records that changed so, and a routine can start at once; without them it finds the records there are now. |
 | `says` | The sentence the person reads, at most 120 characters. `{count}` is the number of items and `{system}` the connection's name; nothing else is filled in, so no value read from the system reaches the sentence. Translatable. |
 | `fix` | Optional. The key of a task of the module, or of a ready-made task, that deals with what was found. |
+| `quiet` | Optional. What the person reads when they run the watch and it finds nothing: `one` when it looked at one thing and `many` for several, with the same limits and placeholders as `says`. Here `{count}` is how many things it looked at. With `read`, `count` gives that number (CEL over `out`); with `index`, incentru counts the records of the kind. Without `quiet`, incentru says it in general words. Translatable. Needs `"language": 26` |
 
 Give exactly one of `read` and `index`. The check refuses a watch whose action changes something,
 an unknown topic or change, and a sentence with other placeholders, and compiles every expression.

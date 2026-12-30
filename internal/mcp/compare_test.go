@@ -29,6 +29,15 @@ func TestAComparisonTellsNothingOfAHiddenValue(t *testing.T) {
 		"a formula that works on it":       sides(`"formula":"first(item.username, 1)"`, name),
 		"a formula that works on it twice": sides(`"formula":"first(item.username, 1)"`, `"formula":"first(item.username, 1)"`),
 		"a formula with words of its own":  sides(`"formula":"'jane' + item.user_id"`, name),
+		"different prefixes":               sides(`"formula":"'a' + item.username"`, `"formula":"'b' + item.username"`),
+		"different suffixes":               sides(`"formula":"item.username + 'a'"`, `"formula":"item.username + 'b'"`),
+		"same transformation":              sides(`"formula":"lower(item.username)"`, `"formula":"lower(item.username)"`),
+		"two hidden fields":                sides(`"formula":"item.username + item.born"`, `"formula":"item.username + item.born"`),
+		"one field twice":                  sides(`"formula":"item.username + item.username"`, `"formula":"item.username + item.username"`),
+		"a list of keys":                   sides(`"formula":"[item.username, 'janedoe']"`, `"formula":"[item.username, 'nobody']"`),
+		"capitals":                         sides(`"formula":"upper(item.username)"`, name),
+		"accents":                          sides(`"formula":"plain(item.username)"`, name),
+		"spaces":                           sides(`"formula":"trim(item.username)"`, name),
 	} {
 		cfg, _, j, _ := jobConfig(t)
 		got := stepSession(t, cfg, initialize, call(2, "run_task", compareJob(match, `]`)))
@@ -38,9 +47,11 @@ func TestAComparisonTellsNothingOfAHiddenValue(t *testing.T) {
 	}
 
 	for title, match := range map[string]string{
-		"both hidden":     sides(name, name),
-		"by a number":     sides(id, id) + `,"fields":["username","registered"]`,
-		"whole in a text": sides(`"formula":"'uid=' + item.username"`, `"formula":"'uid=' + item.username"`),
+		"same prefix and suffix": sides(`"formula":"'[' + item.username + ']!'"`, `"formula":"'[' + (item.username + (']' + '!'))"`),
+		"readable formula":       sides(`"formula":"string(item.user_id) + 'x'"`, `"formula":"string(item.user_id) + 'x'"`),
+		"both hidden":            sides(name, name),
+		"by a number":            sides(id, id) + `,"fields":["username","registered"]`,
+		"whole in a text":        sides(`"formula":"'uid=' + item.username"`, `"formula":"'uid=' + item.username"`),
 	} {
 		cfg, _, _, _ := jobConfig(t)
 		got := stepSession(t, cfg, initialize, call(2, "run_task", compareJob(match, `]`)))
@@ -60,6 +71,52 @@ func TestAComparisonTellsNothingOfAHiddenValue(t *testing.T) {
 		call(3, "run_task", compareJob(sides(`"formula":"'[name 1]' + item.username"`, name), `]`)))
 	if text := compactJSON(got[3]); !strings.Contains(text, "a formula cannot hold a placeholder") {
 		t.Errorf("a placeholder in a formula: %s", text)
+	}
+}
+
+func TestComparisonRefusesGuessesBeforeReadingEitherList(t *testing.T) {
+	for title, job := range map[string]string{
+		"fixed text": compareJob(sides(`"formula":"item.username + 'GUESS'"`, `"formula":"'GUESS' + item.username"`), `]`),
+		"lookup": `{"dry_run":true,"rows":[{"number":1,"guess":"GUESS"}],"job":{"version":2,"name":"Compare",
+			"tables":[{"key":"staff","label":"Staff","columns":[{"key":"number","label":"Number","type":"number"},{"key":"guess","label":"Guess"}]}],
+			"steps":[` + listUsers + `,
+			{"key":"with","list":{"table":"staff","do":"lookup","by":"number","in":{"step":"list","list":"users","by":"user_id"}}},
+			{"key":"diff","list":{"do":"compare",
+				"first":{"step":"with","list":"items","formula":"item.match.username + item.guess"},
+				"second":{"step":"with","list":"items","formula":"item.guess + item.match.username"}}}]}}`,
+	} {
+		t.Run(title, func(t *testing.T) {
+			cfg, _, j, _ := jobConfig(t)
+			run := func(guess string) string {
+				got := stepSession(t, cfg, initialize, call(2, "run_task", strings.ReplaceAll(job, "GUESS", guess)))
+				return sameAnswer(t, got[2])
+			}
+			right, wrong := run("janedoe"), run("nobody")
+			if right != wrong || !strings.Contains(right, "only the user can run it") || len(j.calls) != 0 {
+				t.Errorf("calls %q, right %s, wrong %s", j.calls, right, wrong)
+			}
+		})
+	}
+}
+
+// A field sent as it is can hold a name the session hides. Its placeholder stands for it there, and
+// a formula confirms no guess at it either.
+func TestAComparisonConfirmsNoNameInAReadableField(t *testing.T) {
+	run := func(formulas [2]string, guess string) string {
+		cfg, _, j, _ := jobConfig(t)
+		j.users[1].(map[string]any)["about"] = "janedoe"
+		job := compareJob(sides(`"formula":"`+formulas[0]+`"`, `"formula":"`+formulas[1]+`"`), `]`)
+		got := stepSession(t, cfg, initialize, call(2, "read_site__list_users", `{"input":{}}`),
+			call(3, "run_task", strings.ReplaceAll(job, "GUESS", guess)))
+		return sameAnswer(t, got[3])
+	}
+	joined := [2]string{"item.about + 'GUESS'", "'GUESS' + item.about"}
+	right, wrong := run(joined, "janedoe"), run(joined, "nobody")
+	if right != wrong || !strings.Contains(right, "hidden from the AI tool") || strings.Contains(right, `counts`) {
+		t.Errorf("right %s, wrong %s", right, wrong)
+	}
+	if text := run([2]string{"'x' + item.about", "'x' + item.about"}, ""); !strings.Contains(text, `\"same\":3`) {
+		t.Errorf("the same text on both sides: %s", text)
 	}
 }
 

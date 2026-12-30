@@ -11,6 +11,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -66,15 +67,26 @@ func TestTheListOfTasksShowsTheLastRuns(t *testing.T) {
 
 func TestWhatALineSaysOfItsLastRun(t *testing.T) {
 	ctx := context.Background()
-	for want, c := range map[string]tasks.Counts{
-		"4 turned off":         {Kinds: tasks.Kinds{TurnedOff: 4}},
-		"2 turned off, 9 made": {Kinds: tasks.Kinds{TurnedOff: 2, Made: 9, Changed: 1}},
-		"Nothing to do":        {},
-		"Done":                 {Report: true},
+	for _, c := range []struct {
+		name   string
+		counts tasks.Counts
+		en, ro string
+	}{
+		{"one kind", tasks.Counts{Kinds: tasks.Kinds{TurnedOff: 4}}, "4 turned off", "4 dezactivate"},
+		{"two kinds", tasks.Counts{Kinds: tasks.Kinds{TurnedOff: 2, Made: 9}}, "2 turned off, 9 made", "2 dezactivate, 9 create"},
+		{"three kinds", tasks.Counts{Kinds: tasks.Kinds{TurnedOff: 2, Made: 9, Changed: 1}}, "2 turned off, 9 made, 1 more", "2 dezactivate, 9 create, încă 1"},
+		{"four kinds", tasks.Counts{Kinds: tasks.Kinds{Removed: 1, TurnedOff: 3, Made: 1, Changed: 1}}, "1 removed, 3 turned off, 2 more", "1 șters, 3 dezactivate, încă 2"},
+		{"many more", tasks.Counts{Kinds: tasks.Kinds{Removed: 1, TurnedOff: 3, Made: 19, Changed: 1}}, "1 removed, 3 turned off, 20 more", "1 șters, 3 dezactivate, încă 20"},
+		{"empty", tasks.Counts{}, "Nothing to do", "Nimic de făcut"},
+		{"report", tasks.Counts{Report: true}, "Done", "Gata"},
 	} {
-		if got := countWords(ctx, c); got != want {
-			t.Errorf("%q, want %q", got, want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			for lang, want := range map[string]string{"en": c.en, "ro": c.ro} {
+				if got := countWords(i18n.WithLang(ctx, lang), c.counts); got != want {
+					t.Errorf("%s: %q, want %q", lang, got, want)
+				}
+			}
+		})
 	}
 	l := routineLast(ctx, &routines.Run{ID: "r", State: routines.StateFailed}, true)
 	if l.State != rowFailed || !strings.Contains(l.Words, "not work") {

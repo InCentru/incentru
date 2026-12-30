@@ -118,7 +118,7 @@ func refusal(u *Use) *RulesError {
 	if u.name == "" {
 		return &RulesError{i18n.F("You may no longer use everything this task needs, so it does not run.")}
 	}
-	return &RulesError{i18n.F("You may not use \"%s\" on %s, so this task does not run. Nothing was changed.", i18n.V(u.title), i18n.V(u.name))}
+	return &RulesError{i18n.F("You may not use \"%s\" on %s, so this task does not run. Nothing was changed.", i18n.M(u.title), i18n.V(u.name))}
 }
 
 // mayPlan asks the rules about the task before anything is read for it.

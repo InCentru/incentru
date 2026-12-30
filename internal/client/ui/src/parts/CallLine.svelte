@@ -65,7 +65,7 @@
 </script>
 
 {#snippet pieces(list: Piece[])}
-  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={show.ai} title={p.title} />{:else if p.k === "held"}<span class="held" title={p.title}>{@render pieces(p.kids)}</span>{:else if p.k === "date"}<span title={p.title}>{p.text}</span>{:else}<span class={p.k}>{p.text}</span>{/if}{/each}
+  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={show.ai} title={p.title} tight="always" />{:else if p.k === "held"}<span class="held" title={p.title}>{@render pieces(p.kids)}</span>{:else if p.k === "date"}<span title={p.title}>{p.text}</span>{:else}<span class={p.k}>{p.text}</span>{/if}{/each}
 {/snippet}
 
 {#snippet value(v: unknown)}{@render pieces(valuePieces(s, v))}{/snippet}
@@ -87,7 +87,7 @@
         <table class="t small">
           <thead><tr>{#each b.cols as c, i (i)}<th scope="col">{c}</th>{/each}</tr></thead>
           <tbody>
-            {#each all ? b.rows : b.rows.slice(0, MAX_ROWS) as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td>{@render pieces(c)}</td>{/each}</tr>{/each}
+            {#each all ? b.rows : b.rows.slice(0, MAX_ROWS) as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td data-label={b.cols[ci]}><span>{@render pieces(c)}</span></td>{/each}</tr>{/each}
           </tbody>
         </table>
       </div>

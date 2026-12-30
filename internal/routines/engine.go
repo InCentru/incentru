@@ -363,18 +363,18 @@ func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Ru
 // checkAll runs the watches, those that ask a system a few at a time.
 func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Run) ([]found, map[string]bool) {
 	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
-	each, errs := make([][]found, len(ws)), make([]error, len(ws))
+	each, counts, errs := make([][]found, len(ws)), make([][]looked, len(ws)), make([]error, len(ws))
 	sem := make(chan struct{}, checkParallel)
 	var wg sync.WaitGroup
 	for i, w := range ws {
 		if !w.asks() {
-			each[i], errs[i] = e.runWatch(ctx, w, v, by)
+			each[i], counts[i], errs[i] = e.runWatch(ctx, w, v, by)
 			continue
 		}
 		sem <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-sem }()
-			each[i], errs[i] = e.runWatch(ctx, w, v, by)
+			each[i], counts[i], errs[i] = e.runWatch(ctx, w, v, by)
 		})
 	}
 	wg.Wait()
@@ -391,6 +391,9 @@ func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Ru
 			e.cfg.Log.Warn("a watch could not run", "watch", w.ref(), "error", err)
 			run.Did = append(run.Did, i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name)))
 			continue
+		}
+		if run.Trigger == TriggerByHand && ok[w.ref()] && len(fs) == 0 {
+			run.Quiet = append(run.Quiet, w.quiet(counts[i])...)
 		}
 		run.Worked = true
 		out = append(out, fs...)
@@ -728,6 +731,9 @@ func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 	for _, s := range shownParts(shown) {
 		c := &tasks.Shown{Label: s.Label, Columns: s.Columns, More: s.More, Cut: s.Cut}
 		vals := []any{s.Value}
+		for _, line := range s.Says {
+			vals = append(vals, line)
+		}
 		for _, row := range s.Rows {
 			cells := make([]any, len(row))
 			for i, x := range row {
@@ -739,6 +745,10 @@ func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 		for i, m := range masked {
 			if i == 0 {
 				c.Value, _ = m.(string)
+				continue
+			}
+			if i <= len(s.Says) {
+				c.Says = append(c.Says, fmt.Sprint(m))
 				continue
 			}
 			cells, _ := m.([]any)

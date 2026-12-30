@@ -325,7 +325,9 @@
       </ul>
     </section>
   {/each}
-  {#if loaded && !shown.length && !(chip === "all" && cards.length) && !(chip === "ai" && aiWaiting)}
+  {#if loaded && !shown.length && chip === "ai" && aiWaiting}
+    {#if !cards.length}<p class="empty"><a href="#approvals">{t("Waiting for you")}</a></p>{/if}
+  {:else if loaded && !shown.length && !(chip === "all" && cards.length)}
     <p class="empty">{t(empty[chip])}</p>
   {/if}
   {#if loaded && !approvalsOnly() && reach < REACH.length - 1}

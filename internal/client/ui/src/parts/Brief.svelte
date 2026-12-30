@@ -12,6 +12,7 @@
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Facts from "./Facts.svelte";
+  import Shown from "./Shown.svelte";
   import SideHead from "./SideHead.svelte";
   import Slab from "./Slab.svelte";
 
@@ -52,7 +53,10 @@
         {#if check.busy}<p>{t("Looking. Nothing is changed.")}</p>
         {:else}
           {#each check.says as line, i (i)}<p>{line}</p>{/each}
-          <p class="quiet">{t("It only looked. Nothing has changed.")}</p>
+          {#each check.results || [] as result, i (i)}
+            <Shown shown={result} compact />
+          {/each}
+          {#if !check.results?.length}<p class="quiet">{t("It only looked. Nothing has changed.")}</p>{/if}
           <div><Button size="small" onclick={() => look(side)}>{t("Check again")}</Button></div>
         {/if}
       </div>

@@ -4,8 +4,10 @@
 -->
 <script lang="ts">
   import { get, post } from "../lib/api";
+  import { plainName } from "../lib/editwords";
   import { t, tn } from "../lib/i18n";
-  import { toField, toValue } from "../lib/owntask";
+  import { keyOf } from "../lib/edit";
+  import { toField, toValue } from "../lib/fields";
   import { filled } from "../lib/picked";
   import { namesFor, simple, type Place } from "../lib/source";
   import type { ActionSummary, OwnTable, TableDraft, TableSource, TaskForm } from "../lib/types";
@@ -15,13 +17,15 @@
   import Input from "./Input.svelte";
 
   /** Where a table of a task is read each time: something a system lists, and which column is which. */
-  let { table, words, system = "", onuse }: {
+  let { table, legend, words, system = "", onuse }: {
     table: OwnTable;
+    legend: string;
     /** Where it is read now, in words; without it the person gives the rows. */
     words?: string;
     /** The name of the system it is read from now. */
     system?: string;
-    onuse: (place: Place, names: Record<string, string>, title: string) => void;
+    /** columns are the ones to have, for a table that has none yet. */
+    onuse: (place: Place, names: Record<string, string>, title: string, columns: OwnTable["columns"]) => void;
   } = $props();
 
   const id = $derived("source-" + table.key);
@@ -45,7 +49,10 @@
   const inputs = $derived((form?.inputs || []).filter((i) => i.type !== "password"));
   const list = $derived(lists?.find((l) => l.list === path));
   const lacking = $derived(inputs.some((i) => i.required && !filled(values[i.key]) && !filled(i.default)));
-  const matched = $derived(!!list && table.columns.every((c) => !c.required || names[c.key]) && table.columns.some((c) => names[c.key]));
+  /** The table has no columns yet: the person ticks the ones it is to have. */
+  const fresh = $derived(!table.columns.length);
+  let ticked = $state<Record<string, boolean>>({});
+  const matched = $derived(!!list && (fresh ? list.columns.some((c) => ticked[c]) :  table.columns.every((c) => !c.required || names[c.key]) && table.columns.some((c) => names[c.key])));
 
   const places = placed(() => what, () => inputs, { get: (key) => values[key], set: (key, v) => { values[key] = v; lists = undefined; } });
 
@@ -77,6 +84,7 @@
   function take(l: TableSource | undefined) {
     path = l?.list || "";
     names = l ? namesFor(table, l.columns) : {};
+    ticked = Object.fromEntries((l?.columns || []).slice(0, 6).map((c) => [c, true]));
   }
   const read = () => during(async () => {
     const send: Record<string, unknown> = {};
@@ -92,7 +100,12 @@
     take(lists.find((l) => l.list === (table.from?.list || "") && fits(l)) || [...lists].sort((a, b) => fits(b) - fits(a))[0]);
   });
   function use() {
-    onuse({ name: action!.system, integration: action!.connector, action: action!.key, input, list: path }, Object.fromEntries(Object.entries(names).filter(([, v]) => v)), action!.title);
+    const columns: OwnTable["columns"] = [];
+    if (fresh) for (const c of list!.columns.filter((x) => ticked[x]).slice(0, 40)) {
+      const key = keyOf(c, columns.map((x) => x.key));
+      columns.push({ key, label: plainName(c), ...(key !== c ? { name: c } : {}) });
+    }
+    onuse({ name: action!.system, integration: action!.connector, action: action!.key, input, list: path }, Object.fromEntries(Object.entries(names).filter(([, v]) => v)), action!.title, columns);
     open = false;
   }
   /** What the first rows have in a column. */
@@ -103,7 +116,7 @@
 </script>
 
 <fieldset disabled={busy}>
-  <legend>{table.label}</legend>
+  <legend>{legend}</legend>
   {#if error}<ErrorBox text={error} />{/if}
   {#if !open}
     <p class="quiet">{words || t("You give its rows")}</p>
@@ -145,6 +158,12 @@
     {/if}
     {#if list}
       <p class="quiet" role="status">{tn(list.count, "{n} row", "{n} rows")}{#if list.more}{" · "}{t("The system has more.")}{/if}</p>
+      {#if fresh}
+        <fieldset class="ticks">
+          <legend>{t("What to take of each row")}</legend>
+          {#each list.columns as c (c)}<label><input type="checkbox" bind:checked={ticked[c]} />{c}<span class="quiet">{some(c)}</span></label>{/each}
+        </fieldset>
+      {/if}
       {#each table.columns as c (c.key)}
         <div class="field">
           <label for={`${id}-${c.key}`}>{c.label}{#if !c.required}<span class="tag">{"\u00a0· "}{t("optional")}</span>{/if}</label>
@@ -170,4 +189,7 @@
   .tag{color:var(--t2);font-weight:400}
   fieldset{display:flex;flex-direction:column;gap:10px;width:100%;margin:0;padding:0;border:0;min-width:0}
   legend{margin-bottom:6px}
+  .ticks{gap:2px}
+  .ticks label{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .ticks .quiet{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>

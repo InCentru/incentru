@@ -6,6 +6,7 @@ package routines
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,20 @@ var (
 		"alerts_firing":      i18n.F("When monitoring alerts fire"),
 	}
 )
+
+// Cadence gives the interval for a recurring check and the schedule for other routines.
+func Cadence(r contract.Routine) i18n.Msg {
+	if f := r.When.Found; f != nil {
+		d, err := every(f.Every)
+		if err == nil && d%time.Minute == 0 {
+			if d%time.Hour == 0 {
+				return i18n.F("every %s", i18n.P(int(d/time.Hour), "%d hour", "%d hours"))
+			}
+			return i18n.F("every %s", i18n.P(int(d/time.Minute), "%d minute", "%d minutes"))
+		}
+	}
+	return WhenWords(r)
+}
 
 // WhenWords says when a routine runs, such as "Every day at 08:00".
 func WhenWords(r contract.Routine) i18n.Msg {
@@ -132,7 +147,85 @@ func (e *Engine) Headline(ctx context.Context, lang string, run *Run) string {
 		}
 		return s
 	}
+	if len(run.Did) == 0 && (run.State == StateDone || run.State == StateNothing) {
+		if says := e.quietHeadline(ctx, lang, run.Quiet); says != "" {
+			return says
+		}
+	}
 	return StateWords(run.State).In(lang, nil)
+}
+
+// quietHeadline sums up checks that found nothing, in one sentence.
+func (e *Engine) quietHeadline(ctx context.Context, lang string, quiet []Quiet) string {
+	if len(quiet) == 1 {
+		q := quiet[0]
+		says := e.quietSays(ctx, lang, q)
+		if q.Unread || q.ownWords() {
+			return says
+		}
+		return says + " " + i18n.T(lang, "Nothing there needs you.")
+	}
+	n := 0
+	for _, q := range quiet {
+		if !q.Unread {
+			n++
+		}
+	}
+	switch {
+	case len(quiet) == 0:
+		return ""
+	case n == 0:
+		return i18n.T(lang, "incentru has not read your systems yet. Check again in a few minutes.")
+	}
+	return i18n.N(lang, n, "%d check found nothing that needs you.", "%d checks found nothing that needs you.", n)
+}
+
+// QuietLines say what each check of a run looked at without finding anything. There are none
+// when the headline already says it.
+func (e *Engine) QuietLines(ctx context.Context, lang string, run *Run) []string {
+	if len(run.Quiet) < 2 && len(run.Did) == 0 && len(run.Found) == 0 {
+		return nil
+	}
+	var out []string
+	for _, q := range run.Quiet {
+		says := e.quietSays(ctx, lang, q)
+		if q.ownWords() && !strings.Contains(says, q.System) {
+			says = q.System + ": " + says
+		}
+		out = append(out, says)
+	}
+	return out
+}
+
+func (q Quiet) ownWords() bool { return q.One != "" && q.Count > 0 }
+
+func (e *Engine) quietSays(ctx context.Context, lang string, q Quiet) string {
+	var m *contract.Module
+	for _, c := range e.conns(ctx) {
+		if c.ID == q.Conn {
+			m = c.Module()
+		}
+	}
+	own := func(text string) string {
+		if m != nil {
+			if tr := m.Translations[lang][text]; tr != "" {
+				return tr
+			}
+		}
+		return text
+	}
+	title := watchTitle(lang, WatchInfo{Key: q.Watch, Title: q.Title}, m)
+	switch {
+	case q.Unread:
+		return i18n.T(lang, "%s: incentru has not read %s yet. Check again in a few minutes.", title, q.System)
+	case q.ownWords() && q.Count == 1:
+		return Fill(own(q.One), 1, q.System)
+	case q.ownWords():
+		return Fill(own(q.Many), q.Count, q.System)
+	case q.Count >= 0 && q.Label != "":
+		return i18n.T(lang, "%s: nothing found. Looked at %s on %s: %d.", title, own(q.Label), q.System, q.Count)
+	}
+	return i18n.T(lang, "%s: nothing found on %s.", title, q.System)
 }
 
 // LastWords says when a routine last ran and what came of it, such as "Last run today at
@@ -181,19 +274,54 @@ func (e *Engine) Says(ctx context.Context, lang string, f Finding) string {
 	return e.says(ctx, lang, f)
 }
 
+// EnabledChecks names the checks that are on, by topic, each title once. It leaves out those that
+// work with no other system than the ones called without.
+func (e *Engine) EnabledChecks(ctx context.Context, lang string, without []string) map[string][]string {
+	conns := slices.DeleteFunc(e.conns(ctx), func(c Conn) bool { return slices.Contains(without, c.Name) })
+	checks := map[string][]string{}
+	for _, w := range e.resolve(ctx, contract.WatchTopics) {
+		var m *contract.Module
+		switch {
+		case w.conn.ID != "":
+			if slices.Contains(without, w.conn.Name) {
+				continue
+			}
+			m = w.conn.Module()
+		case w.w.Key == NewAdmins:
+			if !slices.ContainsFunc(conns, func(c Conn) bool { return ownNewAdmins(c) && !slices.Contains(w.except, c.ID) }) {
+				continue
+			}
+		case !slices.ContainsFunc(conns, func(c Conn) bool { return listsPeople(c) }):
+			continue
+		}
+		title := watchTitle(lang, w.info(), m)
+		if !slices.Contains(checks[w.w.Topic], title) {
+			checks[w.w.Topic] = append(checks[w.w.Topic], title)
+		}
+	}
+	return checks
+}
+
 // WatchTitle is a watch's title in the language.
 func (e *Engine) WatchTitle(ctx context.Context, lang string, w WatchInfo) string {
+	for _, c := range e.conns(ctx) {
+		if c.ID == w.Conn {
+			return watchTitle(lang, w, c.Module())
+		}
+	}
+	return watchTitle(lang, w, nil)
+}
+
+func watchTitle(lang string, w WatchInfo, m *contract.Module) string {
 	if w.Key == NewAdmins {
 		return newAdminsTitle.In(lang, nil)
 	}
 	if w.Key == LeftAccess {
 		return leftAccessTitle.In(lang, nil)
 	}
-	for _, c := range e.conns(ctx) {
-		if m := c.Module(); m != nil && c.ID == w.Conn {
-			if tr := m.Translations[lang][w.Title]; tr != "" {
-				return tr
-			}
+	if m != nil {
+		if tr := m.Translations[lang][w.Title]; tr != "" {
+			return tr
 		}
 	}
 	return w.Title
@@ -264,6 +392,9 @@ func (e *Engine) runText(ctx context.Context, lang string, run *Run, fs []found)
 	}
 	for _, s := range run.Report {
 		b.WriteString("\n" + s.Label + "\n")
+		for _, line := range s.Says {
+			b.WriteString(line + "\n")
+		}
 		if s.Value != "" {
 			b.WriteString(s.Value + "\n")
 		}

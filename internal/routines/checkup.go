@@ -123,7 +123,7 @@ func (e *Engine) checkWatches(ctx context.Context, c Conn, p *checkup.Page, by t
 		if !known {
 			key = "watch:" + w.w.Key
 		}
-		fs, err := e.runWatch(ctx, w, v, by)
+		fs, _, err := e.runWatch(ctx, w, v, by)
 		// A list that is not there yet says nothing about what is in it.
 		if err != nil || w.w.Index != nil && v.snap(c.ID) == nil {
 			if err != nil {

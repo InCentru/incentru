@@ -207,7 +207,9 @@ const isObj = (v: unknown): v is Record<string, Any> => v !== null && typeof v =
 const isScalar = (v: unknown) => v === null || typeof v !== "object";
 const isHeld = (v: unknown): v is { text: string; characters: number } =>
   isObj(v) && typeof v.text === "string" && typeof v.characters === "number";
-const looksDN = (s: unknown) => typeof s === "string" && /^[a-z][\w-]*=[^,]+,[a-z][\w-]*=/i.test(s);
+/** unescaped is the value of a directory name's part as people write it: a comma has no backslash. */
+const unescaped = (v: string) => v.replace(/\\([^0-9a-f])/gi, "$1");
+const looksDN = (s: unknown) => typeof s === "string" && /^[a-z][\w-]*=(?:\\.|[^,\\])+,[a-z][\w-]*=/i.test(s);
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/;
 
 /** clock is the time of day of a timestamp. */
@@ -287,15 +289,16 @@ export class Values {
     const d = String(dn);
     const known = this.names.get(d.toLowerCase());
     if (known) return this.fill(known);
-    const m = /^[^=]+=([^,]+)/.exec(d);
-    return m ? m[1]! : d;
+    const m = /^[^=]+=((?:\\.|[^,\\])+)/.exec(d);
+    return m ? unescaped(m[1]!) : d;
   }
 
-  /** Keep the name as the directory returned it, including any stand-in. */
+  /** headingName is the name of an entry as the AI tool knows it: what the directory gave it, a stand-in
+   * included, or what the request itself says. */
   headingName(dn: string): string {
     // A name supplied in the request can also occur masked in a search result.
-    const supplied = looksDN(dn) ? /^cn=([^,]+)/i.exec(dn)?.[1] : undefined;
-    if (supplied) return supplied;
+    const supplied = looksDN(dn) ? /^cn=((?:\\.|[^,\\])+)/i.exec(dn)?.[1] : undefined;
+    if (supplied) return unescaped(supplied);
     const known = this.names.get(this.fill(dn).toLowerCase());
     return known || (looksDN(dn) ? this.name(dn) : dn);
   }
@@ -489,19 +492,19 @@ function parseFilter(f: string): Filter {
 const joinAnd = (parts: string[]) => parts.reduce((a, b) => t("{a} and {b}", { a, b }));
 const joinOr = (parts: string[]) => parts.reduce((a, b) => t("{a} or {b}", { a, b }));
 
-function describe(s: Values, n: Filter): string {
+function describe(n: Filter): string {
   if (n.op === "&") {
-    const parts = n.kids.filter((k) => k.attr === undefined || k.attr.toLowerCase() !== "objectclass").map((k) => describe(s, k));
+    const parts = n.kids.filter((k) => k.attr === undefined || k.attr.toLowerCase() !== "objectclass").map((k) => describe(k));
     return parts.length ? joinAnd(parts) : "";
   }
-  if (n.op === "|") return "(" + joinOr(n.kids.map((k) => describe(s, k))) + ")";
+  if (n.op === "|") return "(" + joinOr(n.kids.map((k) => describe(k))) + ")";
   if (n.op === "!") {
     const k = n.kids[0];
     if (k && k.cmp === "=" && k.value === "*") return t("no {what}", { what: lower(k.attr) });
-    return t("not {what}", { what: k ? describe(s, k) : "" });
+    return t("not {what}", { what: k ? describe(k) : "" });
   }
   const what = lower(n.attr!);
-  const v = s.fill(n.value);
+  const v = n.value!;
   if (n.cmp === ">=") return t("{what} at least “{value}”", { what, value: v });
   if (n.cmp === "<=") return t("{what} at most “{value}”", { what, value: v });
   if (n.cmp === "~=") return t("{what} like “{value}”", { what, value: v });
@@ -528,8 +531,8 @@ function lookedFor(s: Values, filter: unknown): Block | null {
   try {
     const tree = parseFilter(String(filter));
     if (tree.attr && tree.attr.toLowerCase() === "objectclass") return null;
-    const d = describe(s, tree);
-    return d ? text([t("Looked for: {what}", { what: d.replace(/^\((.*)\)$/, "$1") })], "faint") : null;
+    const d = describe(tree);
+    return d ? text(rich(s, t("Looked for: {what}", { what: d.replace(/^\((.*)\)$/, "$1") })), "faint") : null;
   } catch {
     return null;
   }

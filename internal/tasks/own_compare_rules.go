@@ -69,36 +69,97 @@ func (from madeFrom) comparisons(step, path string) []compared {
 	return out
 }
 
-// behind are the steps the list at the path came from, with the step itself first. A row that one of
-// them left out is missing from the list. What a lookup looks in is not among them, because a lookup
-// keeps every row.
+// via is a list that the values at a path in what a list step gives come from.
+type via struct {
+	side contract.OwnSide
+	// path is where the values, or the rows they were made from, are in what the side's step gave.
+	path []string
+	// row is how many fields of the path before lead to one row of the side, and used how many of
+	// them the side's own list stands for.
+	row, used int
+}
+
+// through are the lists that the values at the path come from, in what the list step gives. A row
+// that is missing from one of them is missing at the path. What a lookup looks in is only among them
+// for a path inside what it found, because a lookup keeps every row.
+func through(l *contract.OwnList, path []string) []via {
+	field := func(i int) string {
+		if i < len(path) {
+			return path[i]
+		}
+		return ""
+	}
+	// inside goes on in the rows of the side with what is left of the path, and rows ends at them.
+	inside := func(x contract.OwnSide, row, used int) via {
+		return via{x, slices.Concat(splitPath(x.List), path[used:]), row, used}
+	}
+	rows := func(x contract.OwnSide) via { return via{x, splitPath(x.List), 1, len(path)} }
+	lists := l.Lists()
+	switch l.Do {
+	case contract.ListCompare:
+		if len(lists) < 2 {
+			return nil
+		}
+		first, second := lists[0], lists[1]
+		pair := field(0) == contract.ListSame || field(0) == contract.ListDifferent
+		switch {
+		case field(0) == contract.ListOnlyFirst:
+			return []via{inside(first, 1, 1)}
+		case field(0) == contract.ListOnlySecond:
+			return []via{inside(second, 1, 1)}
+		case pair && field(1) == contract.SideFirst:
+			return []via{inside(first, 1, 2), rows(second)}
+		case pair && field(1) == contract.SideSecond:
+			return []via{rows(first), inside(second, 1, 2)}
+		}
+		return []via{rows(first), rows(second)}
+	case contract.ListTotal:
+	case contract.ListGroup:
+		if field(0) == contract.ListItems && field(1) == contract.ListItems {
+			return []via{inside(lists[0], 2, 2)}
+		}
+	case contract.ListLookup:
+		if field(0) == contract.ListItems && field(1) == l.Match() && len(lists) > 1 {
+			return []via{rows(lists[0]), inside(lists[1], 1, 2)}
+		}
+		fallthrough
+	default:
+		if field(0) == contract.ListItems {
+			return []via{inside(lists[0], 1, 1)}
+		}
+	}
+	return []via{rows(lists[0])}
+}
+
+// behind are the steps the list at the path came from, with the step itself first, and for a path
+// into the things of a block the steps inside it.
 func (from madeFrom) behind(step, path string) []string {
 	var out []string
 	been := map[[2]string]bool{}
-	var walk func(step, path string)
-	walk = func(step, path string) {
-		if step == "" || been[[2]string{step, path}] {
+	var walk func(step string, path []string)
+	walk = func(step string, path []string) {
+		at := [2]string{step, strings.Join(path, ".")}
+		if step == "" || been[at] {
 			return
 		}
-		been[[2]string{step, path}] = true
+		been[at] = true
 		if !slices.Contains(out, step) {
 			out = append(out, step)
 		}
 		each, list := from(step)
 		switch {
 		case each != nil:
-			walk(each.Step, each.List)
-		case list == nil:
-		default:
-			for i, x := range list.Lists() {
-				if list.Do != contract.ListCompare && i == 0 || list.Do == contract.ListCompare &&
-					(i == 0 && path != contract.ListOnlySecond || i == 1 && path != contract.ListOnlyFirst) {
-					walk(x.Step, x.List)
-				}
+			walk(each.Step, slices.Concat(splitPath(each.List), inItem(path)))
+			if key, rest, ok := inStep(path); ok && key != step {
+				walk(key, rest)
+			}
+		case list != nil:
+			for _, v := range through(list, path) {
+				walk(v.side.Step, v.path)
 			}
 		}
 	}
-	walk(step, path)
+	walk(step, splitPath(path))
 	return out
 }
 

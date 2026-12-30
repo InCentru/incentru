@@ -49,6 +49,20 @@ test("a name written directly in the request stays literal even if it matches a 
   expect(heading(summary, true)).toBe("Asked to do unlock for Priya Nair");
 });
 
+test("a name written with an escaped comma is shown whole", () => {
+  const summary = show({ ...unlock, input_ai: JSON.stringify({ dn: "cn=Nair\\, Priya,dc=example" }) });
+  expect(heading(summary, true)).toBe("Asked to do unlock for Nair, Priya");
+});
+
+test("what a search looked for keeps the stand-in the AI tool wrote", () => {
+  show({ ...read, input_ai: JSON.stringify({ filter: "(&(objectClass=person)(cn=[name 1]))" }) });
+  const looked = () => [...document.querySelectorAll(".body p")].find((p) => p.textContent!.startsWith("Looked for"))!;
+  flushSync(() => (saw.ai = true));
+  expect(looked().querySelector(".h:not([aria-hidden])")!.textContent).toBe("[name 1]");
+  flushSync(() => (saw.ai = false));
+  expect(looked().querySelector(".r:not([aria-hidden])")!.textContent).toBe("Priya Nair");
+});
+
 test("a name shared in full stays visible when the directory identifier is masked", () => {
   const summary = show(unlock, { ...read, output_ai: JSON.stringify({ rows: [{ dn: "[person 1]", cn: "Priya Nair" }] }) });
   expect(heading(summary, true)).toBe("Asked to do unlock for Priya Nair");
