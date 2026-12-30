@@ -23,7 +23,9 @@ const maxTokenLine = 4096
 
 const settingsUsage = `Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model|organisation-systems [options]]
 
-With no command, prints this node's own settings.
+With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
+settings take their place while it runs; these stay as they are. Whether to tell the organisation
+about local systems is always decided here.
 
   settings organisation-systems [on|off]
       Tell this organisation the names of local systems and what their integrations can do.

@@ -199,6 +199,7 @@
   ul{padding-left:14px;list-style:disc;display:flex;flex-direction:column;gap:3px}
   .field{display:flex;flex-direction:column;gap:4px;width:100%;max-width:460px;font-weight:500}
   .field .quiet{font-weight:400}
+  .choice{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
   .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:100%}
   .about{flex:1 1 320px;display:flex;flex-direction:column;gap:2px}
   pre{font-size:var(--f-2);white-space:pre-wrap;overflow-wrap:anywhere}

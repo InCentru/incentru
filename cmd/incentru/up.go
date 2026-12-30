@@ -240,8 +240,9 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	}
 	cfg := agentConfig(registry, inForce)
 	cfg.Admins = admins
-	cfg.Systems = systemsConfig(directory, isServer(directory, getenv), inForce)
-	log.Info(systemsNotice(cfg.Systems.Told(localData, state.OrgID)))
+	server := isServer(directory, getenv)
+	cfg.Systems = systemsConfig(directory, server, inForce)
+	log.Info(systemsNotice(cfg.Systems.Told(localData, state.OrgID), server))
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var restart atomic.Bool

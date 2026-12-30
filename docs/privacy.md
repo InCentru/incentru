@@ -72,8 +72,14 @@ provider, under that provider's terms. incentru itself sends nothing to an AI pr
 Joining is your choice and needs a setup key. incentru then sends InCentru Cloud this machine's name,
 system and version, which kinds of system it can connect to, the connections you choose to bring in, how
 busy it is, its locks, what state each run is in, and numbers that show whether its activity record was
-changed. The data of runs is encrypted with your organisation's key before it leaves. Some things
-InCentru Cloud can read, such as the tool calls of its assistant chats. [The security
+changed. The data of runs is encrypted with your organisation's key before it leaves.
+
+A server also sends the names of the systems it holds, what their integrations can do, and the names and key
+fingerprints of its paired apps. On your own computer this is off until you turn it on, and
+`incentru settings organisation-systems off` turns it off anywhere.
+[Sharing local system names](cloud.md#sharing-local-system-names) says more.
+
+Some things InCentru Cloud can read, such as the tool calls of its assistant chats. [The security
 model](security-model.md#incentru-cloud-when-enrolled) lists them.
 
 ## What stays on your computer

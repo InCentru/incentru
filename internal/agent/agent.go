@@ -58,6 +58,7 @@ const (
 
 // Config is what an Agent runs with.
 type Config struct {
+	// Systems tells the organisation which systems this node holds itself; nil sends nothing.
 	Systems  *SystemsConfig
 	Activity func(activity.Entry)
 	Store    *identity.Store

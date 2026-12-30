@@ -5,7 +5,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 ## Unreleased
 
 - **Enrolled servers start sending local system names to their organisation on update.** To stop, run
-  `incentru settings organisation-systems off` in the server's state directory. The list includes integration
+  `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
   versions, actions and field names, and paired app names and key fingerprints, so administrators can write
   [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
 - **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the

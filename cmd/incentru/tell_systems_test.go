@@ -4,6 +4,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -26,8 +28,9 @@ func TestOnlyTheServersOwnFolderSharesSystemsByDefault(t *testing.T) {
 	if !isServer(own, container) {
 		t.Error("a container is a server")
 	}
-	was := systemService
-	t.Cleanup(func() { systemService = was })
+	was, wasUnit := systemService, packagedUnit
+	t.Cleanup(func() { systemService, packagedUnit = was, wasUnit })
+	packagedUnit = filepath.Join(own, "incentru.service")
 	for _, installed := range []bool{false, true} {
 		systemService = func() (bool, bool) { return installed, false }
 		if isServer(own, getenv) {
@@ -36,6 +39,16 @@ func TestOnlyTheServersOwnFolderSharesSystemsByDefault(t *testing.T) {
 		if runtime.GOOS == "linux" && isServer(dir, getenv) != installed {
 			t.Errorf("service installed: %t", installed)
 		}
+	}
+	systemService = func() (bool, bool) { return false, false }
+	if err := os.WriteFile(packagedUnit, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if isServer(own, getenv) {
+		t.Error("a personal folder is private next to an installed package")
+	}
+	if runtime.GOOS == "linux" && !isServer(dir, getenv) {
+		t.Error("the packaged service's folder is a server's")
 	}
 	cfg := systemsConfig(own, false, locks.Locks{Connectors: &[]string{"echo"}})
 	if cfg.Apps != nil || cfg.Told(local.Data{}, "org") {

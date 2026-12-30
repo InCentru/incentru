@@ -16,7 +16,11 @@ import (
 	"github.com/InCentru/incentru/internal/service"
 )
 
-// A personal folder stays private even on a computer that also runs a service.
+// packagedUnit is the unit file the deb and rpm packages install.
+var packagedUnit = "/usr/lib/systemd/system/incentru.service"
+
+// isServer reports whether incentru looks after dir as a server: in a container, or as the
+// installed system service in its own folder. A personal folder stays private even on a computer that also runs a service.
 func isServer(dir string, getenv func(string) string) bool {
 	if inContainer(getenv) {
 		return true
@@ -30,12 +34,14 @@ func isServer(dir string, getenv func(string) string) bool {
 	if installed, _ := systemService(); installed {
 		return true
 	}
-	// The deb and rpm packages put their unit here even on a desktop. It only
-	// identifies a server when this process uses the service's own folder.
-	_, err := os.Stat("/usr/lib/systemd/system/incentru.service")
+	// The packages install their unit on a desktop too, so it only identifies a server
+	// together with the service's own folder, checked above.
+	_, err := os.Stat(packagedUnit)
 	return err == nil
 }
 
+// tellsSystems reports whether this machine tells org about its systems: what was chosen for that
+// organisation, or else yes for a server only.
 func tellsSystems(data local.Data, org string, server bool) bool {
 	if org == "" {
 		return false
@@ -79,7 +85,10 @@ func systemsConfig(dir string, server bool, inForce locks.Locks) *agent.SystemsC
 	return cfg
 }
 
-func systemsNotice(on bool) string {
+func systemsNotice(on, server bool) string {
+	if on && server {
+		return "This server sends system names, integration details, and paired app names and key fingerprints to the organisation. To stop, run 'incentru settings organisation-systems off'."
+	}
 	if on {
 		return "This computer sends system names and integration details to the organisation. To stop, run 'incentru settings organisation-systems off'."
 	}
