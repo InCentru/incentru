@@ -363,7 +363,7 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 	lang := i18n.From(ctx)
 	t := texts{lang, d.Module(), d.Own != nil}
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}, Choose: d.Job != nil}
-	f.Tables, f.Through = taskTables(ctx, d), d.HasBlock()
+	f.Tables, f.Through, f.PickOne = taskTables(ctx, d), d.HasBlock(), d.Picks()
 	if f.Through {
 		f.FailedLast = e.FailedLast(id)
 	}
@@ -939,7 +939,7 @@ const taskSession = "apptasks"
 
 // askForTask keeps the plan as a run that waits for the OKs in needs, and asks for them.
 func (o *nodeOps) askForTask(ctx, rctx context.Context, e *tasks.Engine, plan string, by tasks.By, at time.Time, needs []rules.Need) (*tasks.Run, error) {
-	st, _, err := o.approvals()
+	st, inForce, err := o.approvals()
 	if err != nil {
 		return nil, err
 	}
@@ -954,7 +954,7 @@ func (o *nodeOps) askForTask(ctx, rctx context.Context, e *tasks.Engine, plan st
 	summary := i18n.F("%s: %s", title, r.Plan.SummaryMsg())
 	c := approval.Change{Session: taskSession, Tool: activity.ClientTool, Task: r.Plan.Title, Run: r.ID,
 		Asker: rules.From(ctx).Person, Needs: approval.NeedsOf(needs), Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
-	r.Plan.Describe(&c)
+	r.Plan.Describe(&c, inForce.NoReveal)
 	if _, err := st.Add(c); err != nil {
 		_ = e.Reject(rctx, r.ID)
 		return nil, err

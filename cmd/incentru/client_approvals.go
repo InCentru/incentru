@@ -503,6 +503,16 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	}
 	d.Field = o.approvalField(ctx, c)
 	shown := d.Filled
+	for _, comparison := range c.Comparisons {
+		sh := *comparison
+		if !d.ValuesKept {
+			sh.Parts = nil
+		}
+		for _, part := range sh.Parts {
+			shown += len(part.Rows)
+		}
+		d.Comparisons = append(d.Comparisons, shownView(texts{lang: lang}, &sh))
+	}
 	o.stoppedRuns(ctx, c, &d)
 	if w := o.writtenOf(c); w != nil {
 		d.Written = o.approvalWritten(ctx, w)

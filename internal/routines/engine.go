@@ -792,7 +792,7 @@ func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id strin
 	if !strings.HasPrefix(id, tasks.PrefixOwn) && !strings.HasPrefix(id, tasks.PrefixWritten) {
 		c.Title = title.English()
 	}
-	p.Describe(&c)
+	p.Describe(&c, e.cfg.NoReveal != nil && e.cfg.NoReveal())
 	if b := p.Brake; b != nil {
 		m := b.Plain()
 		c.Stopped = &m

@@ -455,10 +455,14 @@ test("a job an AI tool wrote can be saved from the list, or turned down", async 
 
 test("the approval of a job shows all of it", async () => {
   const each = { ...look, steps: [{ ...look.steps[0], each: ["For each one from “List orders” in North", "Only when State is “open”"] }] };
-  client({ "/api/approvals/c1": { id: "c1", state: "pending", input: "{}", input_ai: "{}", filled: 0, values_kept: true, connection: "", tool: "run_task", requested: "2026-05-01T10:00:00Z", expires: "2026-05-01T10:10:00Z", written: { id: "w1", look: each } } });
+  const comparisons = [{ label: "Compare two lists", columns: ["Different"], rows: [["1"]], parts: [{ label: "Different", columns: ["Name", "Field", "In the first", "In the second"], rows: [["Ana", "Title", "Lead", "Sales"]] }] }];
+  client({ "/api/approvals/c1": { id: "c1", comparisons, state: "pending", input: "{}", input_ai: "{}", filled: 0, values_kept: true, connection: "", tool: "run_task", requested: "2026-05-01T10:00:00Z", expires: "2026-05-01T10:10:00Z", written: { id: "w1", look: each } } });
   app.route = { name: "approvals", arg: "c1", hash: "#approvals/c1" };
   page = mount(Ask, { target: document.body, props: { id: "c1" } });
   await settle();
   expect(document.body.textContent).toContain("Only when State is “open”");
   expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
+  const tables = document.querySelectorAll(".shown table");
+  expect(tables[0].textContent).toContain("Different1");
+  expect(tables[1].textContent).toContain("AnaTitleLeadSales");
 });

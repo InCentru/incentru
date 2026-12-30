@@ -5225,6 +5225,8 @@
   "other": "Doar cele {n} care nu au mers data trecută"
  },
  "Try it with one": "Încearcă cu unul",
+ "Only for one": "Doar pentru unul",
+ "Value that identifies the row, such as a login or email address": "Valoarea care identifică rândul, cum ar fi numele de utilizator sau adresa de e-mail",
  "Now check all of them": "Verifică-le acum pe toate",
  "Nothing has changed.": "Nu s-a schimbat nimic.",
  "Nothing has changed. Leave some out below, or read the list again.": "Nu s-a schimbat nimic. Lasă unele deoparte mai jos sau citește lista din nou.",

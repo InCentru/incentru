@@ -170,3 +170,61 @@ test("what was read before a list is folded, and what comes after it is not", as
     await unmount(view);
   }
 });
+
+const comparison = {
+  label: "Compare two lists", columns: ["Only in the first", "Only in the second", "Different", "The same", "Set apart"],
+  rows: [["0", "1", "0", "0", "0"]],
+  parts: [{ label: "Only in the second", columns: ["Login"], rows: [["ana.pop"]] }],
+};
+
+test("a comparison can ask for one login without a step for each row", async () => {
+  const form = { id: "own:people", title: "People", changes: false, report: true, inputs: [], steps_by_system: [], pick_one: true };
+  answers((path) => {
+    if (path.endsWith("/preview")) return { report: true, systems: [], results: [comparison] };
+    return path.startsWith("/api/tasks/") ? form : [];
+  });
+  app.route = { ...app.route, screen: "task", arg: form.id } as typeof app.route;
+  const view = mount(TaskFlow, { target: document.body });
+  try {
+    await settle();
+    expect(document.body.textContent).not.toContain("Try it with one");
+    const choose = (words: string) => [...document.querySelectorAll("label")].find((l) => l.textContent?.includes(words))!.click();
+    choose("Only for one");
+    flushSync();
+    const input = document.querySelector<HTMLInputElement>("input[required]")!;
+    input.value = "   ";
+    input.dispatchEvent(new Event("input"));
+    flushSync();
+    expect(button("Show")!.disabled).toBe(true);
+    input.value = " ana.pop ";
+    input.dispatchEvent(new Event("input"));
+    flushSync();
+    button("Show")!.click();
+    await settle();
+    const last = () => asked.filter((x) => x.path.endsWith("/preview")).at(-1)?.body;
+    expect(last()).toMatchObject({ pick: { ids: ["ana.pop"] } });
+    expect(document.body.textContent).toContain("ana.pop");
+    choose("All of them");
+    flushSync();
+    button("Show")!.click();
+    await settle();
+    expect(last()).not.toHaveProperty("pick");
+  } finally {
+    await unmount(view);
+  }
+});
+
+test("a run shows the counts and the rows of a comparison before its changes", async () => {
+  answers(() => ({ things: [], found: 0, page: 0, size: 200 }));
+  const diff = { system: "", stage: "diff", stage_title: comparison.label, steps: [{ ...step, changes: false, state: "read", items: [{ id: "diff", state: "read", can_undo: false, shown: comparison }] }] };
+  const view = mount(RunSteps, { target: document.body, props: { systems: [diff, list({ changed: 1 })] } });
+  try {
+    await settle();
+    const read = document.querySelector("details")!;
+    expect(read.textContent).toContain("Only in the second");
+    expect([...read.querySelector("tbody")!.rows[0].cells].map((cell) => cell.textContent)).toEqual(comparison.rows[0]);
+    expect(read.textContent).toContain("ana.pop");
+  } finally {
+    await unmount(view);
+  }
+});

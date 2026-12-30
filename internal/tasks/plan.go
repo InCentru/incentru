@@ -348,23 +348,7 @@ type Item struct {
 }
 
 // Shown is what a step that reads shows: one value, or a table.
-type Shown struct {
-	Says    []string   `json:"says,omitempty"`
-	Label   string     `json:"label"`
-	Value   string     `json:"value,omitempty"`
-	Columns []string   `json:"columns,omitempty"`
-	Rows    [][]string `json:"rows,omitempty"`
-	// More is how many rows were read and are not in Rows.
-	More int `json:"more,omitempty"`
-	// Cut says the system has more than was read: Rows are the first of them, and nobody
-	// counted the rest.
-	Cut bool `json:"cut,omitempty"`
-	// Links are the rows' people and things in the index, one per row: "person/<id>",
-	// "thing/<ref>", or "" for a row it has nothing about.
-	Links []string `json:"links,omitempty"`
-	// Parts are the lists a thing holds, each a table of its own, such as an order's items.
-	Parts []*Shown `json:"parts,omitempty"`
-}
+type Shown = approval.Shown
 
 // MaxShownRows is the most rows a shown table keeps.
 const MaxShownRows = 200

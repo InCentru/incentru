@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestTheAppGivesATableItsRowsAndLeavesSomeOut(t *testing.T) {
 	}
 	id := tasks.PrefixOwn + saved.ID
 	form, err := ops.TaskForm(ctx, id)
-	if err != nil || len(form.Tables) != 2 || !form.Tables[0].Given || form.Tables[1].Given || form.Tables[1].From == "" || !form.Through || !form.Tables[0].Columns[0].Required {
+	if err != nil || len(form.Tables) != 2 || !form.Tables[0].Given || form.Tables[1].Given || form.Tables[1].From == "" || !form.Through || !form.PickOne || !form.Tables[0].Columns[0].Required {
 		t.Fatalf("%v %+v", err, form.Tables)
 	}
 	draft, err := ops.ReadTable(ctx, client.TableFile{Task: id, Table: "staff", Name: "staff.csv",
@@ -123,5 +124,27 @@ func TestABrakeRuleIsWrittenAsTheTaskHasIt(t *testing.T) {
 	raw, err := json.Marshal(client.BrakeRule{OwnStop: contract.OwnStop{MoreThan: &n, Of: "removed"}, Words: "x"})
 	if err != nil || string(raw) != `{"more_than":3,"of":"removed","words":"x"}` {
 		t.Errorf("%s %v", raw, err)
+	}
+}
+
+func TestTheAppComparesTwoListsForOneAddress(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := context.Background()
+	spec := readScriptExampleFile(t, filepath.Join("..", "..", "examples", "scripts", "11-compare-people", "task.json"))
+	writeState(t, filepath.Join(r.ops.directory, tasks.FilesDir), "people.json", string(spec))
+	const id = "own:people"
+	form, err := r.ops.TaskForm(ctx, id)
+	if err != nil || !form.PickOne || form.Through {
+		t.Fatalf("want a choice by address only: %v %+v", err, form)
+	}
+	const address = "viktor.olsen@example.org"
+	plan, err := r.ops.PreviewTask(ctx, id, client.TaskRequest{Pick: &client.TaskPick{IDs: []string{address}}})
+	if err != nil || !plan.Report || len(plan.Results) != 1 {
+		t.Fatalf("the comparison: %v %+v", err, plan)
+	}
+	diff := plan.Results[0]
+	if len(diff.Rows) != 1 || !slices.Equal(diff.Rows[0], []string{"0", "1", "0", "0", "0"}) || len(diff.Parts) != 1 ||
+		diff.Parts[0].Label != "Only in the second" || len(diff.Parts[0].Rows) != 1 || !slices.Equal(diff.Parts[0].Rows[0], []string{address}) {
+		t.Errorf("only one on the website: %+v", diff)
 	}
 }

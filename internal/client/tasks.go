@@ -156,6 +156,8 @@ type TaskForm struct {
 	Tables     []TaskTable `json:"tables,omitempty"`
 	Through    bool        `json:"through,omitempty"`
 	FailedLast int         `json:"failed_last,omitempty"`
+	// PickOne says one thing can be chosen by the value that names it.
+	PickOne bool `json:"pick_one,omitempty"`
 }
 
 // TaskList is a task that can run for every row of a spreadsheet, and its system.

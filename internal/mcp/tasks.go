@@ -709,6 +709,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 			things, lines := blockThings(plan)
 			c.Things = things
+			c.Comparisons = plan.Comparisons(s.cfg.Locks.NoReveal)
 			for _, m := range lines {
 				c.Steps = append(c.Steps, approval.Preview{Summary: m.English()}) // it holds no values
 			}

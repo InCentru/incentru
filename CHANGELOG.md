@@ -11,6 +11,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
+- **Compare two lists for one person or everyone.** Choose **Only for one** and enter a login or the value the lists
+  match on. The app shows the counts and lists in the run and when you open a change for approval.
+  [Try it on Example Org](examples/scripts/#compare-two-lists) with group members, Sales accounts or a read-only report.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator

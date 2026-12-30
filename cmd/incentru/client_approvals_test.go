@@ -390,3 +390,32 @@ func TestJobDetailShowsThePickedIDWithoutSuppliedNames(t *testing.T) {
 		t.Errorf("detail %q", detail.Says)
 	}
 }
+
+func TestApprovalShowsComparisonRowsOnlyWhileValuesAreAllowed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "locks.json")
+	set := func(value string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(`{"approve_changes":true,"no_reveal":`+value+`}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("false")
+	ops := testOps(t, map[string]string{"INCENTRU_LOCKS_FILE": path})
+	ctx := i18n.WithLang(context.Background(), "ro")
+	c := keepChange(t, ops, approval.Change{Session: approval.NewID(), Tool: "run_task", Task: "Staff",
+		Comparisons: []*approval.Shown{{Label: "Compare two lists", Columns: []string{"Only in the first"}, Rows: [][]string{{"1"}},
+			Parts: []*approval.Shown{{Label: "Only in the first", Columns: []string{"Name"}, Rows: [][]string{{"Ana"}}}}}}})
+	d, err := ops.Approval(ctx, c.ID)
+	if err != nil || len(d.Comparisons) != 1 || len(d.Comparisons[0].Parts) != 1 || d.Comparisons[0].Parts[0].Label != "Doar în prima" {
+		t.Fatalf("the comparison: %+v %v", d.Comparisons, err)
+	}
+	set("true")
+	d, err = ops.Approval(ctx, c.ID)
+	if err != nil || len(d.Comparisons) != 1 || len(d.Comparisons[0].Parts) != 0 || d.Comparisons[0].Rows[0][0] != "1" {
+		t.Fatalf("only counts: %+v %v", d.Comparisons, err)
+	}
+	entries, err := activity.Read(ops.directory, time.Time{})
+	if err != nil || len(entries) != 1 || entries[0].Reveal != "approval" || entries[0].Revealed != 1 {
+		t.Fatalf("activity: %+v %v", entries, err)
+	}
+}

@@ -28,6 +28,7 @@
   import ErrorBox from "./ErrorBox.svelte";
   import Parts from "./Parts.svelte";
   import Seg from "./Seg.svelte";
+  import Shown from "./Shown.svelte";
   import TaskLook from "./TaskLook.svelte";
   import Things from "./Things.svelte";
   import UndoRun from "./UndoRun.svelte";
@@ -266,6 +267,10 @@
         <AskChanges of={c} {ai} ticks={c.state === "approved" || (c.state === "used" && c.result?.ok !== false)} />
       </section>
     {/if}
+
+    {#each c.comparisons || [] as shown, i (i)}
+      <section class="part"><Shown shown={ai ? { ...shown, parts: [] } : shown} /></section>
+    {/each}
 
     {#each c.lists || [] as l (l.id)}
       <section class="part">

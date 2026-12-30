@@ -96,5 +96,21 @@ Then turn off the script where it runs, such as in Task Scheduler or cron, so th
 
 ## More examples
 
-[Nine example scripts](../../examples/scripts/) show other everyday jobs, such as changing the people
-in a CSV file or deleting empty groups, with the task for each one that incentru can do.
+Many scripts start with two lists. To see the differences before deciding what to change, open the
+[task that compares the directory and the website](../../examples/scripts/11-compare-people/task.json)
+in **Tasks → Open a task from a file**. Add the task and run it. It matches people by email address.
+On a fresh Example Org, eight addresses are only in the directory, eight are only on the website and
+four are in both. This task only reports what it finds.
+
+To act on the differences, try the [Engineering group task](../../examples/scripts/10-group-from-a-file/task.json)
+with [members.csv](../../examples/scripts/10-group-from-a-file/members.csv). Under **Which ones?**,
+choose **Only for one** and enter `amara.okafor`. The task compares both lists in full and checks just
+Amara's change. Go back and choose **All of them** to see both changes. Amara joins and Jonas leaves.
+
+For a script that also updates existing accounts, the [nightly Sales task](../../examples/scripts/9-nightly-sync/)
+compares job titles and uses a database table as its first list. In a run, open **What it read** under
+**Compare two lists** to see the counts and lists. When a change needs approval, open it in **Waiting for you**
+to see the comparison before you decide. If real values are hidden, the approval shows only the counts.
+
+[All eleven examples](../../examples/scripts/) include the expected results. You can also
+[ask for each comparison in one sentence](../../examples/scripts/#compare-two-lists).
