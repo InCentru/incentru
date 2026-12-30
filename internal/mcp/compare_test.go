@@ -99,6 +99,27 @@ func TestComparisonRefusesGuessesBeforeReadingEitherList(t *testing.T) {
 	}
 }
 
+// A field sent as it is can hold a name the session hides. Its placeholder stands for it there, and
+// a formula confirms no guess at it either.
+func TestAComparisonConfirmsNoNameInAReadableField(t *testing.T) {
+	run := func(formulas [2]string, guess string) string {
+		cfg, _, j, _ := jobConfig(t)
+		j.users[1].(map[string]any)["about"] = "janedoe"
+		job := compareJob(sides(`"formula":"`+formulas[0]+`"`, `"formula":"`+formulas[1]+`"`), `]`)
+		got := stepSession(t, cfg, initialize, call(2, "read_site__list_users", `{"input":{}}`),
+			call(3, "run_task", strings.ReplaceAll(job, "GUESS", guess)))
+		return sameAnswer(t, got[3])
+	}
+	joined := [2]string{"item.about + 'GUESS'", "'GUESS' + item.about"}
+	right, wrong := run(joined, "janedoe"), run(joined, "nobody")
+	if right != wrong || !strings.Contains(right, "hidden from the AI tool") || strings.Contains(right, `counts`) {
+		t.Errorf("right %s, wrong %s", right, wrong)
+	}
+	if text := run([2]string{"'x' + item.about", "'x' + item.about"}, ""); !strings.Contains(text, `\"same\":3`) {
+		t.Errorf("the same text on both sides: %s", text)
+	}
+}
+
 func TestTheResultOfAComparisonNamesItsLists(t *testing.T) {
 	cfg, _, _, _ := jobConfig(t)
 	cfg.Rows = 2

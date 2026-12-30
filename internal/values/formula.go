@@ -507,6 +507,22 @@ func (w *formulaWalk) visitStep(e ast.Expr, accu string, vars map[string][]strin
 	w.visit(e, vars)
 }
 
+// SameMatch says two sides of a comparison each match by one item field with the same fixed text
+// around it. A nil formula stands for a field alone.
+func SameMatch(first, second *Formula) bool {
+	var text [2]MatchText
+	for i, f := range []*Formula{first, second} {
+		if f == nil {
+			continue
+		}
+		if f.Match == nil {
+			return false
+		}
+		text[i] = *f.Match
+	}
+	return text[0] == text[1]
+}
+
 // matchText checks each occurrence in the expression. Refs lists a field
 // just once even when the formula uses it twice. Only string literals can
 // accompany the field, since + can also add numbers or join lists.

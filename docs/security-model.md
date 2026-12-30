@@ -498,7 +498,7 @@ file, what was given for it and your privacy settings, before it reads anything:
 |---|---|
 | Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
 | Finds equal ones in one list: `unique` and `group` | It runs. Equal values have the same placeholder already |
-| Matches rows by it with `lookup` or `compare`, or includes it in the `fields` of `compare` | Both sides must be hidden. A formula for matching rows must also follow the rule below |
+| Matches rows by it with `lookup` or `compare`, or includes it in the `fields` of `compare` | It runs when the value is hidden in both lists, and any formula it is matched by follows the rule below. When the AI tool can read one of them, or made up its rows, only you can run it |
 | Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
 | Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
 
@@ -506,6 +506,7 @@ file, what was given for it and your privacy settings, before it reads anything:
   text before it on both sides and the same fixed text after it. For example, both sides can use `'uid=' + item.username`.
   Only you can run the comparison if a formula changes capitals, accents or spaces, or joins the field to another
   value, even a hidden one. Otherwise the number of matches could tell whether a guess was right.
+  A comparison with such a formula also stops when a field the AI tool can read holds a hidden value.
 - **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
   a list. What incentru can't trace counts as hidden.
 - **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.
@@ -515,7 +516,9 @@ file, what was given for it and your privacy settings, before it reads anything:
 
 What still gets through:
 
-- **A search in a connected system can check a complete guess.** A search that takes a list can check many at once.
+- **A complete guess can still be checked**, as with any search. A search that takes a list can check many at once.
+  A guess joined to a hidden value can be checked too, once a system gives the joined text back: equal texts have the
+  same placeholder.
 - **`lower`, `upper`, `capital`, `plain` and `trim` can show whether a value has capitals, accents or spaces at its ends**,
   because a value they leave as it is keeps its placeholder.
 - **How many things ended how**, such as how many of the rows were found.

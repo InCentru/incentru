@@ -137,7 +137,7 @@ func (s *server) listTells(st tasks.Stage, asked map[string]bool) bool {
 func (s *server) compareTells(st tasks.Stage, asked map[string]bool) bool {
 	l := st.List
 	var hidden [2]bool
-	var text [2]vals.MatchText
+	var formulas [2]*vals.Formula
 	var things [2]*tasks.Shape
 	for i, x := range l.Lists() {
 		things[i] = st.ListThing(x.Step, x.Table, x.List)
@@ -159,15 +159,10 @@ func (s *server) compareTells(st tasks.Stage, asked map[string]bool) bool {
 				hidden[i] = true
 			}
 		}
-		if hidden[i] {
-			if f.Match == nil {
-				return true
-			}
-			text[i] = *f.Match
-		}
+		formulas[i] = f
 	}
-	// A guess before one value and after the other can change which rows match.
-	return hidden[0] != hidden[1] || text[0] != text[1] || slices.ContainsFunc(l.Fields, func(f contract.OwnField) bool {
+	// A guess before one value and after the other would match only when it is right.
+	return hidden[0] != hidden[1] || hidden[0] && !vals.SameMatch(formulas[0], formulas[1]) || slices.ContainsFunc(l.Fields, func(f contract.OwnField) bool {
 		return s.clear(things[0].At(f.First)) != s.clear(things[1].At(f.Second))
 	})
 }
