@@ -15,15 +15,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/control/controltest"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
@@ -74,14 +73,8 @@ func startLeakOrg(t *testing.T, env map[string]string, marker string) *leakOrg {
 	t.Cleanup(cancel)
 	path := filepath.Join(directory, control.SocketFile)
 	go control.Serve(ctx, path, leakNode{o}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			return o
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("the control socket did not start")
-	return nil
+	controltest.Wait(t, path)
+	return o
 }
 
 func (o *leakOrg) ServeHTTP(w http.ResponseWriter, r *http.Request) {
