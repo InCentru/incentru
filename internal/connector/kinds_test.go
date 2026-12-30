@@ -17,10 +17,15 @@ import (
 // missing needs removes or turns_off.
 const takesAway = `
 confluence/archive_pages turned_off
+entra_id/delete_group removed
 entra_id/delete_user removed
 entra_id/disable_user turned_off
 entra_id/group_remove_member removed
+entra_id/remove_group_owner removed
+entra_id/remove_guest removed
 entra_id/remove_license removed
+entra_id/remove_sign_in_method removed
+entra_id/turn_off_device turned_off
 gitea/delete_user removed
 gitea/remove_from_team removed
 gitea/suspend_user turned_off
@@ -29,14 +34,24 @@ github/remove_from_team removed
 github/remove_member removed
 gitlab/block_user turned_off
 gitlab/remove_from_group removed
+google_workspace/delete_group removed
+google_workspace/delete_org_unit removed
 google_workspace/delete_room removed
 google_workspace/delete_user removed
 google_workspace/group_remove_member removed
+google_workspace/remove_app_password removed
+google_workspace/remove_connected_app removed
 google_workspace/remove_file_share removed
+google_workspace/remove_group_alias removed
 google_workspace/remove_mail_delegate removed
+google_workspace/remove_mail_filter removed
+google_workspace/remove_send_as removed
 google_workspace/remove_shared_drive_member removed
+google_workspace/remove_user_alias removed
 google_workspace/suspend_user turned_off
 google_workspace/turn_off_forwarding turned_off
+google_workspace/turn_off_imap_pop turned_off
+google_workspace/turn_off_two_step turned_off
 grafana/delete_user removed
 grafana/disable_user turned_off
 grafana/remove_from_org removed
