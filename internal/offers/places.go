@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
@@ -205,7 +206,17 @@ func (f *Finder) scan(tree *node, placeOf func(path []string) place) (out []foun
 			for _, d := range f.find(s, how) {
 				out = append(out, found{Detail: d, path: path, place: p})
 			}
-			if (how == asValue || how == asNumber) && p != placeSample && f.worthALook(s) {
+			if p == placeSample {
+				return
+			}
+			look := (how == asValue || how == asNumber) && f.worthALook(s)
+			switch p {
+			case placeCode, placeRequest:
+				look = look || how == asPath && f.unknown(s) || how == asWords // a comment
+			case placeField:
+				look = placeOfName(path) && f.unknown(s)
+			}
+			if look {
 				fixed = append(fixed, seen{path, s})
 			}
 		}
@@ -322,6 +333,22 @@ func (f *Finder) worthALook(s string) bool {
 		return !f.words[strings.ToLower(parts[0])]
 	}
 	return true
+}
+
+// unknown says a name or a path has a word in it that the integration itself does not use, such as
+// a field somebody added to their system.
+func (f *Finder) unknown(s string) bool {
+	return slices.ContainsFunc(wordRE.FindAllString(s, -1), func(w string) bool {
+		return utf8.RuneCountInString(w) > 2 && !f.words[strings.ToLower(w)]
+	})
+}
+
+// placeOfName says the value at path in a task names a field of a system.
+func placeOfName(path []string) bool {
+	if len(path) == 0 || path[0] != "steps" && path[0] != "tables" && path[0] != "result" {
+		return false
+	}
+	return slices.Contains([]string{"field", "item", "by", "list", "value"}, path[len(path)-1])
 }
 
 // label names the place of a text for a person.

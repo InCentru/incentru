@@ -36,6 +36,11 @@ func TestDetailsAreFound(t *testing.T) {
 		"See https://intranet/help":                   KindAddress,
 		"See http://files.firma.ro/a?b=c":             KindAddress,
 		"The server is mail.firma.ro":                 KindAddress,
+		"@firma.ro":                                   KindAddress,
+		"Adds @firma.ro to the login":                 KindAddress,
+		".firma.ro":                                   KindAddress,
+		"https://{shop}.firma.ro/x":                   KindAddress,
+		"_dmarc.firma.ro":                             KindAddress,
 		"The server is db01.corp":                     KindAddress,
 		"The server is printer.lan":                   KindAddress,
 		"The server is 10.20.30.40":                   KindAddress,
@@ -67,7 +72,7 @@ func TestWhatIsNobodysStays(t *testing.T) {
 	f := deskFinder()
 	for _, text := range []string{"Close a ticket", "ada@example.org", "https://example.com/a", "See https://api.desk.dev/v2", "192.0.2.7",
 		"2026-01-15", "Version 2.4.1", "e.g. a note", "at 10:20:30", "3 of 10",
-		"it starts with https://.", "KnowledgeBase::Answer", "owners@odata.bind"} {
+		"it starts with https://.", "KnowledgeBase::Answer", "owners@odata.bind", "@odata.id", "@odata.type"} {
 		if got := f.find(text, asWords); len(got) > 0 {
 			t.Errorf("%q: %+v", text, got)
 		}

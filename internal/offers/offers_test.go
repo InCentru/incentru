@@ -174,6 +174,29 @@ func TestADetailInAFixedValueIsRefused(t *testing.T) {
 			t.Errorf("%s: ready %v, %s", where, o.Ready(), problems(o))
 		}
 	}
+	// What only the person can tell about is listed, wherever it stands.
+	for where, x := range map[string]struct {
+		change []string
+		value  string
+		look   bool
+	}{
+		"a path":          {[]string{"'/tickets/' +", "'/projects/bluebird/tickets/' +"}, "/projects/bluebird/tickets/", false},
+		"a system's name": {[]string{"'/tickets/' +", "'/Northwind/tickets/' +"}, "/Northwind/tickets/", true},
+		"a field":         {[]string{"'note': get", "'bluebird_ref': get"}, "bluebird_ref", false},
+		"a comment":       {[]string{"\"{'state'", "\"// as Bluebird wants it\\n{'state'"}, "// as Bluebird wants it", false},
+		"an input's name": {[]string{"ticket_id\":{", "northwind\":{\"type\":\"string\",\"description\":\"X.\"},\"ticket_id\":{"}, "northwind", true},
+	} {
+		f := deskFinder()
+		f.Watch("Northwind")
+		o, err := Action(f, deskModules("desk"), "hold", map[string]Added{"hold": kept(t, strings.NewReplacer(x.change...).Replace(hold), true),
+			"resume": kept(t, resume, false), "state": kept(t, state, true)}, nil, deskModules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(o.Values, func(v Value) bool { return v.Value == x.value && v.Look == x.look }) {
+			t.Errorf("%s: %q is not listed: %+v", where, x.value, o.Values)
+		}
+	}
 	// A suggested value isn't needed, so it is left out.
 	o := offered(t, nil, "Waiting for the supplier", "Waiting for Ion Popescu", `"default":7`, `"default":"10.1.2.3"`)
 	if !o.Ready() || len(o.LeftOut) != 2 || strings.Contains(string(o.File), "opescu") || strings.Contains(string(o.File), "10.1") {

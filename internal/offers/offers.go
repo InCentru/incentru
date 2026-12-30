@@ -160,6 +160,16 @@ func (o *Offer) finish(f *Finder, tree *node, placeOf func([]string) place, chec
 			o.Values = append(o.Values, x)
 		}
 	}
+	for _, d := range details {
+		// A name that stands where no value is listed, such as in a field's name.
+		if !d.Look || d.Kind != KindPerson || d.place == placeText && !d.field || d.path[0] == "tests" {
+			continue
+		}
+		at := strings.Join(d.path, ".")
+		if !slices.ContainsFunc(o.Values, func(v Value) bool { return v.Path == at && strings.Contains(v.Value, d.Text) }) {
+			o.Values = append(o.Values, Value{Path: at, Value: d.Text, Look: true})
+		}
+	}
 	if len(o.Problems) > 0 || slices.ContainsFunc(o.Texts, func(t Text) bool { return len(t.Problems) > 0 }) {
 		return
 	}

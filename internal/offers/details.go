@@ -272,11 +272,11 @@ func (f *Finder) networks(s string, mark func(start, end int)) {
 // servers marks the names of servers in s. look says it can also be something else.
 func (f *Finder) servers(s string, mark func(start, end int, look bool)) {
 	for _, d := range hostRE.FindAllStringIndex(s, -1) {
-		if d[0] > 0 && (s[d[0]-1] == '@' || s[d[0]-1] == '.' || s[d[0]-1] == '_') {
-			continue
+		if d[0] > 1 && s[d[0]-1] == '@' && s[d[0]-2] > ' ' && !strings.ContainsRune("'\"(,;", rune(s[d[0]-2])) {
+			continue // an email address, which is found as one
 		}
 		host := strings.ToLower(s[d[0]:d[1]])
-		if f.allowed(host) {
+		if f.allowed(host) || d[0] > 0 && s[d[0]-1] == '@' && strings.HasPrefix(host, "odata.") {
 			continue
 		}
 		if slices.ContainsFunc(privateEndings, func(end string) bool { return strings.HasSuffix(host, end) }) {
