@@ -924,7 +924,8 @@ Keep them short and leave out secrets.
 The same declaration can go in the `items` of a top-level list of objects. If the whole
 answer has no nonblank sentences, incentru uses the sentences from the first 200 rows of
 each such list, in row order. When the whole answer has sentences, those alone appear above
-the table. Without sentences the step's usual table or value stands on its own.
+the table. Without sentences the step's usual table or value stands on its own. When several
+connections answer together, a sentence that doesn't contain its connection's name starts with it.
 
 ### Facts that come when asked for
 

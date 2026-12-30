@@ -11,6 +11,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   links.
 - **Enter in Find or do works before the results are there.** Type a name and press Enter at once: the first result
   opens as soon as it comes, unless you type on.
+- **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
+  five rows. With more rows, a link opens them.
+- **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as
+  "1 removed, 3 turned off, 2 more".
 - **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
   helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
