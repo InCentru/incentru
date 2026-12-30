@@ -41,6 +41,9 @@ func busyUID(i int) string {
 	return strings.ToLower(given + "." + family)
 }
 
+// BusyUID is the uid of one of the people AddBusy adds, the first for 0.
+func BusyUID(i int) string { return busyUID(i) }
+
 // personUID is the uid of the i-th person in the busy directory: the normal one's people first.
 func personUID(i int) string {
 	if i < len(people) {

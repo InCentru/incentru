@@ -76,6 +76,13 @@ func namedFiles(args []string, getenv func(string) string, steered func(string) 
 		if sub == "check" {
 			allow(named.Read, plainArgs(rest)...)
 		}
+	case "files":
+		switch sub {
+		case "add":
+			allow(named.Read, plainArgs(rest)...)
+		case "save":
+			allow(named.New, flag("to")...)
+		}
 	case "routines":
 		if sub == "check" {
 			allow(named.Read, plainArgs(rest)...)

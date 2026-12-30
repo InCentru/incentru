@@ -105,6 +105,7 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 					forbidden[marker] = what
 				}
 			}
+			giveMarkedFile(t, env, m)
 			ai := startAISide(t, env, forbidden)
 			driveEveryTool(t, ai, m)
 			ai.finish()
@@ -525,6 +526,26 @@ func rows(t *testing.T, text string) []map[string]any {
 	return out
 }
 
+// giveMarkedFile gives the AI tool a list of the marked people, once with and once without the names
+// of its columns.
+func giveMarkedFile(t *testing.T, env map[string]string, m *markedData) {
+	t.Helper()
+	var rows strings.Builder
+	for _, p := range []markedPerson{m.a, m.b} {
+		fmt.Fprintf(&rows, "%s,%s %s,%s,%s\n", p.mail, p.given, p.family, p.phone, p.given+" asked for "+p.mail)
+	}
+	folder := t.TempDir()
+	for name, content := range map[string]string{"marked.csv": "mail,cn,telephoneNumber,remark\n" + rows.String(), "bare.csv": rows.String()} {
+		path := filepath.Join(folder, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out, errOut := invoke(t, env, "files", "add", path); code != 0 {
+			t.Fatalf("files add: %s%s", out, errOut)
+		}
+	}
+}
+
 // driveEveryTool is a model at work on the marked records: it finds them by a department, which
 // is sent as it is, and from then on uses what it was sent, placeholders or values, in its calls.
 func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
@@ -568,6 +589,23 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	if aDN == "" || aMail == "" || bDN == "" || bMail == "" || aCN == "" || aUID == "" || aPhone == "" {
 		t.Fatalf("the marked people came without their values: %s", text)
 	}
+
+	// The same people from a file, looked up in the directory.
+	ai.tool("files", nil)
+	ai.tool("files", map[string]any{"file": "bare.csv"})
+	ai.tool("files", map[string]any{"file": "marked.csv"})
+	text, _ = ai.tool("files", map[string]any{"file": "marked.csv", "match": map[string]any{"column": "mail", "connection": dir, "action": "search",
+		"input": map[string]any{"filter": "(departmentNumber=" + markedDepartment + ")", "attributes": []string{"mail"}}, "field": "attributes.mail"}})
+	if !strings.Contains(text, `"in":2`) {
+		t.Errorf("the marked people of the file were not found in the directory: %s", text)
+	}
+	for _, column := range []string{"mail", "cn", "telephoneNumber", "remark", "in " + dir} {
+		ai.tool("files", map[string]any{"file": "marked.csv", "count_by": column})
+		ai.tool("files", map[string]any{"file": "marked.csv", "fields": []string{column}, "save_as": "only " + column})
+		ai.tool("files", map[string]any{"file": "only " + column})
+	}
+	ai.tool("files", map[string]any{"file": "marked.csv", "where": []any{map[string]any{"field": "remark", "is": "contains", "value": "asked"}}})
+	ai.tool("files", map[string]any{"path": "/etc/hostname"})
 
 	// The same people with their lists cut, chosen from and counted.
 	people := map[string]any{"filter": "(departmentNumber=" + markedDepartment + ")", "attributes": []string{"*"}}

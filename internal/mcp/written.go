@@ -739,6 +739,7 @@ func (s *server) seen(conn string, out any) any {
 		for _, c := range data.Connections {
 			if c.Name == conn {
 				id = c.ID
+				break // a file with the same name comes after the connections
 			}
 		}
 	}

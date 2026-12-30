@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -149,6 +150,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		taskCfg.Written = tasks.NewWrittenStore(directory, key)
 		taskCfg.Written.NoValues = func() bool { return inForce.NoReveal }
 		taskCfg.Written.Sweep()
+		cfg.Files = files.New(directory, key)
 	} else {
 		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
 	}

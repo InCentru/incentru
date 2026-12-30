@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Let your AI tool work with a list without reading all of it.** Give incentru a spreadsheet or another list with `incentru files add`. Your
+  AI tool can then look rows up in it, count them, compare a column with one of your systems and save the rows it picked as a new
+  file. It gets short answers with placeholders for people's details, and incentru removes the copy after 24 hours. See
+  [Files you give your AI tool](docs/files.md).
 - **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
 - **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
   but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.

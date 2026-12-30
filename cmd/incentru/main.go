@@ -44,6 +44,7 @@ Commands:
               and InCentru Cloud; --install runs it in the background for this user
   connection  Add, change, test and remove the connections this node keeps itself
   clients     Keep systems by the client you look after them for
+  files       Give your AI tools a list to work with, such as a spreadsheet, without its people's details
   connector   Check a connector module against the connector contract, or list the connectors
   integrations
               Install a connector module you are writing, list and remove installed ones
@@ -139,7 +140,7 @@ var keepsInstalled = map[string]bool{"version": true, "--version": true, "up": t
 // typedHere holds the commands whose work the rules about who may do what don't narrow: somebody types
 // them on the machine, and whoever has its files has the machine. The others serve somebody else, an
 // AI tool or the app, or run on their own, and say for whom they work.
-var typedHere = map[string]bool{"connection": true, "clients": true, "connector": true, "integrations": true, "tasks": true,
+var typedHere = map[string]bool{"connection": true, "clients": true, "files": true, "connector": true, "integrations": true, "tasks": true,
 	"routines": true, "checkup": true, "access": true, "index": true, "data": true, "apply": true, "setup": true, "reach": true,
 	"settings": true, "activity": true}
 
@@ -147,7 +148,7 @@ var typedHere = map[string]bool{"connection": true, "clients": true, "connector"
 // looks after a server types there too.
 var ofTheMachine = map[string]bool{"status": true, "connection": true, "integrations": true, "routines": true, "tasks": true,
 	"activity": true, "apply": true, "update": true, "data": true, "settings": true, "locks": true, "index": true, "reach": true,
-	"access": true, "pause": true, "resume": true}
+	"access": true, "files": true, "pause": true, "resume": true}
 
 // sayOwn says, when a user types such a command beside a service that runs, that it is about their
 // own incentru and how to ask for the service's.
@@ -231,6 +232,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runConnection(ctx, args[1:], stdout, stderr, getenv)
 	case "clients":
 		return runClients(ctx, args[1:], stdout, stderr, getenv)
+	case "files":
+		return runFiles(ctx, args[1:], stdout, stderr, getenv)
 	case "connector":
 		return runConnector(args[1:], stdout, stderr, getenv)
 	case "integrations":

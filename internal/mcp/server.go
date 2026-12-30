@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
@@ -127,6 +129,8 @@ type Config struct {
 	// `connections` names.
 	Jobs      func(repeats.Call)
 	UsualJobs func() []repeats.Job
+	// Files, when set, are the lists the person gave, which the files tool reads.
+	Files *files.Store
 	// TaskLink returns the Client's address for the task with the id.
 	TaskLink func(id string) string
 	// Place returns words that follow a link in an answer and say where the user finds the page
@@ -211,6 +215,10 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 	} else {
 		s.session = approval.NewID()
 	}
+	if cfg.Files != nil {
+		s.cfg.Load = s.withFiles(cfg.Load)
+		s.lendFiles()
+	}
 	return newConn(r, w).serve(ctx, s.handle)
 }
 
@@ -268,7 +276,10 @@ type server struct {
 	catching bool
 	// checks are the checks of tasks that go through a list, by their call. mu is held.
 	checks map[[sha256.Size]byte]*heldCheck
-	mu     sync.Mutex
+	// lent are the files the session may read, and matches the columns comparisons added to them.
+	lent    atomic.Pointer[[]files.File]
+	matches []matched
+	mu      sync.Mutex
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -471,6 +482,9 @@ func (s *server) tools() ([]tool, error) {
 			}, "required": []string{"text"}}})
 	}
 	tools = append(tools, readMoreTool())
+	if s.cfg.Files != nil {
+		tools = append(tools, filesTool())
+	}
 	tools = append(tools, s.generalTools()...)
 	tools = append(tools, s.workflowTools()...)
 	tools = append(tools, s.taskTools()...)
@@ -750,6 +764,8 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	case toolShow:
 		e.Action = t.name
 		out, err = s.showUser(args)
+	case toolFiles:
+		out, err = s.callFiles(ctx, tools, &e, args)
 	case toolReadMore:
 		e.Action = t.name
 		out, err = s.readMore(&e, args)
@@ -1443,6 +1459,12 @@ func refused(data local.Data, to string, stopped []masking.Stopped) map[string]a
 			continue
 		}
 		from := strings.Join(g.from, " and ")
+		if i := slices.IndexFunc(data.Connections, func(c local.Connection) bool { return c.Name == g.from[0] && files.IsConn(c.ID) }); i >= 0 {
+			fmt.Fprintf(&b, " %s came from the file %s, and incentru fills in its values on no system by itself.", tokens, from)
+			fixes = append(fixes, fmt.Sprintf("To let %s values of the file go to %s, the user runs: incentru files allow %q --to %q --kinds %s",
+				g.kind, to, g.from[0], to, g.kind))
+			continue
+		}
 		fmt.Fprintf(&b, " %s came from %s, and incentru fills in values from %s only on %s.", tokens, from, from, from)
 		fixes = append(fixes, fmt.Sprintf("To let %s values go from %s to %s, allow that flow in the Client "+
 			"(Privacy) or run: incentru connection set %s --allow-flow %s:%s", g.kind, g.from[0], to, g.from[0], to, g.kind))

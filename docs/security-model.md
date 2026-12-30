@@ -457,6 +457,21 @@ in the app, with a link in the answer. At level `real`, when no floor is stricte
 hides a field, text that is not JSON is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
 still come back in the part `incentru` writes.
 
+### Files you give
+
+About a [file you give](files.md), the model learns the names of the file, its sheets and its columns, how many rows it has, and for each column
+how many cells are empty and how many values differ. It also learns how many rows meet a condition, and which rows a comparison found.
+
+- A name you give a file or a column is not hidden. A first row that holds an address, a phone number or another value incentru
+  recognises is taken for data. A first row that holds only people's names is not recognised: `--no-header` says so.
+- A condition on a hidden column is refused with the same words whatever the column holds, unless it asks for empty cells or for a
+  placeholder the file gave.
+- Comparing two lists that are both hidden tells the model which rows are in both. It can tell that a placeholder of the file and one of the
+  system stand for the same value.
+- Comparing a readable column with hidden values is refused. Where only some values of a readable column are hidden, a row that would tell
+  the model something counts as unsure.
+- Its values are filled in on a system only after `incentru files allow`.
+
 ### Jobs that pick by a hidden value
 
 An AI tool can [write a job](tasks.md#jobs-an-ai-tool-writes) that goes through a list and picks things by

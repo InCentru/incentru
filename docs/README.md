@@ -38,6 +38,7 @@ Everything here works with no AI tool and no account.
 Let an AI tool work on your systems while it only sees placeholders.
 
 - [AI tools](ai-tools.md): connect any tool that speaks MCP, and approve its changes.
+- [Files you give your AI tool](files.md): let it work with a list without reading all of it.
 - [Masking](masking.md): what becomes a placeholder, and how to change it.
 - [Locks and local policy](locks.md): what an AI tool may never do.
 - [How much AI usage incentru adds or saves](ai-usage.md): measured on five jobs.
