@@ -226,9 +226,17 @@ func TestShortcutsFollowTheSettings(t *testing.T) {
 	})
 	b := &fakeBinder{state: client.ShortcutsTaken}
 	a.clip, a.binder = &fakeClip{}, b
+	asked := time.Now()
 	sync := func(v client.ShortcutsView) {
 		t.Helper()
-		a.syncShortcuts(v, time.Now())
+		// Each settings read follows both the previous read and the last sync.
+		a.keys.mu.Lock()
+		if a.keys.done.After(asked) {
+			asked = a.keys.done
+		}
+		a.keys.mu.Unlock()
+		asked = asked.Add(time.Second)
+		a.syncShortcuts(v, asked)
 		for range 200 {
 			a.keys.mu.Lock()
 			busy := a.keys.busy
