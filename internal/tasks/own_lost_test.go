@@ -117,6 +117,9 @@ func TestAListFromInsideABlockThatLostSomething(t *testing.T) {
 			{"key":"mine","system":"dir","action":"search","if":[{"item":"active","is":"is","value":true}],"input":{"name":{"item":"login"}}}]}},`,
 			people: []any{knownAs("ana", true), knownAs("bo", false)},
 			in:     `{"step":"b","list":"steps.mine.found","by":"name"}`, left: "ana="},
+		{name: "a step that another condition surely leaves out", steps: lostAll + `{"key":"b","each":{"step":"all","list":"people","steps":[
+			{"key":"mine","system":"dir","action":"search","if":[{"item":"active","is":"is","value":true},{"item":"login","is":"is","value":"ana"}],"input":{"name":{"item":"login"}}}]}},`,
+			in: `{"step":"b","list":"steps.mine.found","by":"name"}`, left: "ana="},
 		{name: "a step after one that lost a row", steps: `{"key":"b","each":{"table":"one","steps":[` + lostPeople + `,
 			{"key":"active","list":{"step":"people","list":"people","do":"filter","where":[{"field":"active","is":"is","value":false}]}},
 			{"key":"mine","system":"dir","action":"search","if":[{"from":{"step":"active","value":"count"},"is":"more_than","value":0}],"input":{"name":{"always":"bo"}}}]}},`,
@@ -127,6 +130,8 @@ func TestAListFromInsideABlockThatLostSomething(t *testing.T) {
 			in: `{"step":"b","list":"steps.people.people","by":"login"}`, left: "ana=, bo="},
 		{name: "a list that can't be read to its end", people: four, steps: `{"key":"b","each":{"table":"one","steps":[{"key":"people","system":"dir","action":"stuck"},{"key":"group","system":"dir","action":"search","input":{"name":{"item":"n"}}}]}},`,
 			in: `{"step":"b","list":"steps.people.people","by":"login"}`, says: "of a longer list"},
+		{name: "a block of one action that reads in pages", people: four, steps: `{"key":"b","each":{"table":"one"},"system":"dir","action":"by_cursor","input":{"team":{"item":"n"}}},`,
+			in: `{"step":"b","list":"steps.b.people","by":"login"}`, left: "ana=, bo="},
 		{name: "a block of one action", steps: `{"key":"b","each":{"table":"users"},"system":"dir","action":"search","input":{"name":{"item":"uid"}}},`,
 			in: `{"step":"b","list":"steps.b.found","by":"name"}`, left: "ana=, bo="},
 		{name: "a block of one action that fails", steps: `{"key":"b","each":{"table":"users"},"system":"dir","action":"search","input":{"name":{"item":"uid"}}},`, fails: "bo",
