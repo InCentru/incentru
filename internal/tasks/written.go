@@ -57,6 +57,8 @@ type Written struct {
 	// it in their list.
 	SavedAs   string `json:"saved_as,omitempty"`
 	Dismissed bool   `json:"dismissed,omitempty"`
+	// For is the id of the copy of a person's task that this is a changed version of.
+	For string `json:"for,omitempty"`
 	// Days are the days it was run on, and Runs how often.
 	Days []string `json:"days,omitempty"`
 	Runs int      `json:"runs,omitempty"`

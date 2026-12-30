@@ -266,3 +266,6 @@ func entryShape(item *Shape, steps map[string]*Shape) *Shape {
 		contract.BlockSteps: {Fields: steps},
 	}}
 }
+
+// Thing is the shape of each thing in the list it is, or nil when it is none.
+func (s *Shape) Thing() *Shape { return s.thing(nil) }

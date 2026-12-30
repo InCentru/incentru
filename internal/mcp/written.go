@@ -406,10 +406,15 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	}
 	if w.ID == "" && t.Script != nil && t.Script.ID != "" {
 		for _, prior := range store.List() {
-			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID {
+			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && (prior.For == t.Script.ID || prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID) {
 				w.ID = prior.ID
 				break
 			}
+		}
+	}
+	if t.Script != nil && t.Script.ID != "" {
+		if of := s.scriptStore().Find(t.Script.ID); len(of) == 1 && of[0].Words != "" {
+			w.For, t.Script = t.Script.ID, nil
 		}
 	}
 	w.Task = t

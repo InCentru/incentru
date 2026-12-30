@@ -5349,5 +5349,16 @@
  "Nothing here yet.": "Nimic aici încă.",
  "Nothing runs by itself yet. Turn on a ready-made routine, or make your own.": "Încă nu rulează nimic singur. Pornește o rutină gata făcută sau fă-ți una proprie.",
  "Nothing was done lately.": "Nu s-a făcut nimic recent.",
- "was {script}": "înainte {script}"
+ "was {script}": "înainte {script}",
+ "A formula in this task holds a value your AI tool does not get, so change the task here instead.": "O formulă din această sarcină conține o valoare pe care instrumentul tău AI nu o primește, așa că modifică sarcina aici.",
+ "Add a step.": "Adaugă un pas.",
+ "Finish the steps before this one to see what it comes to.": "Termină pașii dinaintea acestuia ca să vezi ce rezultă.",
+ "It changes what a comparison found, so say when that is too much and the task has to stop.": "Modifică ce a găsit o comparație, așa că spune când este prea mult și sarcina trebuie să se oprească.",
+ "No step uses it yet.": "Niciun pas nu îl folosește încă.",
+ "No step uses the thing in hand yet: put one of its fields into a step.": "Niciun pas nu folosește încă elementul curent: pune unul dintre câmpurile lui într-un pas.",
+ "Say it in at most %d characters.": "Spune în cel mult %d caractere.",
+ "Say what the task should do otherwise.": "Spune ce ar trebui să facă sarcina altfel.",
+ "The task is too large.": "Sarcina este prea mare.",
+ "This computer keeps no value for an AI tool to name, and the task holds some: change the task here instead.": "Acest computer nu păstrează valori pe care un instrument AI să le numească, iar sarcina conține câteva: modifică sarcina aici.",
+ "This request is no longer here.": "Cererea nu mai este aici."
 }
