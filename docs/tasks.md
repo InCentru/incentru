@@ -68,7 +68,7 @@ Choose what the script does:
 - **It changes something**: give the task what the script gets, press **Before**, run the script, then press **After**.
 - **It writes a file**: choose that file or paste its rows, and say which column says which row is which.
 
-Then say of each group of differences **That's fine** or **Should be like the script**. **Copy for your AI tool** gives you
+Then say of each group of differences **That's fine** or **Like the script**. **Copy for your AI tool** gives you
 the text that asks your AI tool to correct the task, and **Save over** puts the task it writes in the place of the one you
 have. Once the two agree, **Let the task take over** turns on the routine that runs the task, or opens a new one. A task that
 needs rows each time has no routine: you run it yourself. Turn the script off where it runs, so that the two don't both make
@@ -249,8 +249,10 @@ There are two ways to start:
   several things you did, and they become the steps in the order you did them. incentru fills in where each
   detail comes from as well as it can, and you check it before you save.
 
-Each step reads as a sentence. The underlined parts can change: choose one and it opens beside the steps. What is
-still missing, or can't run, is said beside the part it is about, and a task with such a problem can't be saved.
+Each step reads as a sentence. The underlined parts can change: choose one and it opens beside the steps. What
+can't run is said beside the part it is about. What is still missing is said once you leave that part, or press
+**Check now** or **Save**, and a task with either can't be saved. A new task is named after its first step until you
+give it a name. Beside a list you see how many things it has, or why it could not be read.
 
 For each detail of a step, say where it comes from:
 
@@ -267,7 +269,7 @@ For each detail of a step, say where it comes from:
   first things of your own list, and the text of the formula, which is exactly what runs. You can write that text
   yourself too.
 - **A date, counted from the day it runs**: such as 7 days before, so that a weekly task needs no new
-  dates.
+  dates. Details with their own syntax, such as LDAP filters, do not offer this choice.
 
 A value AI tools don't get is marked **hidden from AI tools**, and so is everything made of it.
 

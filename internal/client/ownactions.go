@@ -55,7 +55,7 @@ type OwnAction struct {
 	Plain connector.Plain `json:"plain"`
 	// Same is the title of the integration's own action that does this now, or "".
 	Same string `json:"same,omitempty"`
-	// UsedBy are the names of the tasks and the added actions that use it.
+	// UsedBy are the names of the tasks, the routines and the added actions that use it.
 	UsedBy []string `json:"used_by,omitempty"`
 }
 

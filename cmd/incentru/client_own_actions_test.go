@@ -204,11 +204,15 @@ func TestOwnActionByForm(t *testing.T) {
 		t.Fatal("the task was not undone")
 	}
 
+	r.must("POST", "/api/routines", map[string]any{"routine": map[string]any{"name": "Reopen each day",
+		"when": map[string]any{"schedule": map[string]any{"every": "day", "at": "08:00"}},
+		"do":   []any{map[string]any{"task": map[string]any{"id": "action:" + demoAPIName + ":own_reopen_ticket", "input": map[string]any{"ticket": "8"}}}}}}, nil)
+
 	uses := map[string]string{}
 	for _, a := range r.own().Actions {
 		uses[a.Key] = strings.Join(a.UsedBy, ", ")
 	}
-	if len(uses) != 3 || uses["close_ticket"] != "Close and tell" || uses["reopen_ticket"] != "Close ticket" || uses["find_help_articles"] != "Close and tell" {
+	if len(uses) != 3 || uses["close_ticket"] != "Close and tell" || uses["reopen_ticket"] != "Reopen each day, Close ticket" || uses["find_help_articles"] != "Close and tell" {
 		t.Fatalf("used by: %v", uses)
 	}
 	r.must("DELETE", "/api/own-actions/http/close_ticket", map[string]any{}, nil)

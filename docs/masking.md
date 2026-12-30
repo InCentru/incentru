@@ -286,8 +286,13 @@ field=class@<connection>` line that reviews them.
 When a local model is set (the one that writes summaries, see
 [A local model for summaries](#a-local-model-for-summaries)), incentru asks it, after a schema read,
 what each field holds. It sends only field names and descriptions, never values, and only for fields
-no schema or module classes. It asks again only when a field's name or description changes. The
-answer is kept in `field-classes.json` as the source "model".
+no schema or module classes. It asks again only when a field's name or description changes, or when
+the model gave no answer. The answer is kept in `field-classes.json` as the source "model".
+
+The model reads them in the background, one question at a time per connection, and has as long as
+for a summary (60 seconds by default, `--timeout`). The task that read the schema does not wait: its
+result is sent with the classes known by then, and the model's apply from its answer on. Until then
+a field no source classes is treated as personal, as always.
 
 Whatever its field and class, a value shaped like a secret is never sent: a private key, a signed
 token (JWT), an access key or token of GitHub, GitLab, Slack, AWS, Google, Stripe, npm or SendGrid,

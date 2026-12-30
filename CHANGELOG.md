@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
+  task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
+- **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
+  becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
+  differs in a table. A script file dropped anywhere in the window starts from it.
 - **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
@@ -33,6 +38,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
   the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
   [Making your own](docs/tasks.md#making-your-own).
+- **A new task starts quietly.** What you have not filled in yet is told once you leave that part, or press **Check now** or
+  **Save**; a value that can't be used is told at once. The task is named after its first step until you give it a name. The
+  search for a step puts what has your words in its name first. Lists have shorter names, and one that can't be read
+  says why.
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
 - **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put

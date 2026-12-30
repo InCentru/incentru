@@ -355,9 +355,11 @@ chart never do).
 
 ## Tasks and routines
 
-On this computer, **Tasks → Start from a script** accepts a file or pasted text. Review what the AI
-will see, correct the stand-ins and choose connections. **Hand it to your AI** copies a request for
-any AI tool. With a connected tool, the page waits for a task to review. [Walk through an
+On this computer, **Tasks → Start from a script** accepts a file or pasted text, and a script file
+dropped anywhere in the window starts there too. Review what the AI will see, correct the stand-ins
+and choose connections. **Hand it to your AI** copies a request for any AI tool. With a connected
+tool the button names it and keeps the copy for it to read, and **Copy it for another AI** copies the
+request. The page then waits for the task, and shows its steps with the lines each comes from. [Walk through an
 example](guides/replace-a-script.md). This page is unavailable when viewing a paired server.
 
 **Tasks** is one table: each task's name, the script it took over from, when it runs, its last 14 runs and how the last one

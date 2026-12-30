@@ -12,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -24,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/mcp"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -158,7 +160,8 @@ func (o *nodeOps) OwnActions(ctx context.Context, system string) (client.OwnActi
 	return out, nil
 }
 
-// ownUses are the names of the tasks and the added actions that use an added action of p, by its key.
+// ownUses are the names of the tasks, the routines and the added actions that use an added action of p,
+// by its key.
 func (o *nodeOps) ownUses(p ownPlace) map[string][]string {
 	out := map[string][]string{}
 	use := func(key, by string) {
@@ -179,6 +182,25 @@ func (o *nodeOps) ownUses(p ownPlace) map[string][]string {
 			}
 		}
 		walk(f.Task.Steps)
+	}
+	var runs []routines.Item
+	re, err := o.routineEngine()
+	if err == nil {
+		runs, err = re.List()
+	}
+	if err != nil {
+		o.log.Warn("the routines that use an added action could not be read", "error", err)
+	}
+	for _, r := range runs {
+		for _, d := range r.Do {
+			if d.Task == nil {
+				continue
+			}
+			on, key, _ := strings.Cut(strings.TrimPrefix(d.Task.ID, tasks.PrefixAction), ":")
+			if i := p.data.Find(on); i >= 0 && p.data.Connections[i].Connector == p.conn.Connector {
+				use(key, r.Name)
+			}
+		}
 	}
 	for _, key := range p.m.ActionKeys() {
 		if a := p.m.Actions[key]; a.Own {
