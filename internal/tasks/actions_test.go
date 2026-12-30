@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 )
@@ -290,5 +291,87 @@ func TestAutoShow(t *testing.T) {
 		if got := fmt.Sprint(sh.Columns, " ", sh.Rows); got != c.want {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
+	}
+}
+
+func TestWebsiteAnswers(t *testing.T) {
+	c := connector.NewWebsite()
+	for _, tc := range []struct {
+		action, list, line string
+	}{
+		{"status", "sites", "example.org answers."},
+		{"status", "sites", "example.org did not answer."},
+		{"certificate", "certificates", "The certificate is valid."},
+		{"domain", "domains", "The registry has no date."},
+		{"broken_links", "sites", "All links work."},
+	} {
+		t.Run(tc.line, func(t *testing.T) {
+			for _, task := range c.Module().Tasks {
+				i := slices.IndexFunc(task.Steps, func(step contract.Step) bool { return step.Action == tc.action })
+				if i < 0 {
+					continue
+				}
+				lines := []any{tc.line}
+				row := map[string]any{"address": "example.org", "domain": "example.org", "up": tc.line == "example.org answers.", "says": lines, "broken": []any{}, "pages_checked": 1.0}
+				out := map[string]any{tc.list: []any{row}, "broken": []any{}, "says": lines}
+				s := &System{conn: Conn{C: c}, Spec: task}
+				sh := shown(context.Background(), task.Steps[i], s, nil, &Item{Out: out}, &Engine{})
+				if sh == nil || !slices.Equal(sh.Says, []string{tc.line}) || len(sh.Rows) != 1 || sh.Rows[0][0] != "example.org" {
+					t.Fatalf("answer: %+v", sh)
+				}
+				return
+			}
+			t.Fatal("no task for", tc.action)
+		})
+	}
+}
+
+func TestUptimeTablesWithoutSentences(t *testing.T) {
+	c := connector.NewWebsite()
+	out := map[string]any{"up_percent": "90%", "checks": 10.0, "average_seconds": 0.1, "outages": []any{map[string]any{"address": "example.org"}}}
+	for _, task := range c.Module().Tasks {
+		if task.Key != "uptime_report" {
+			continue
+		}
+		s := &System{conn: Conn{C: c}, Spec: task}
+		for _, step := range task.Steps {
+			sh := shown(context.Background(), step, s, nil, &Item{Out: out}, &Engine{})
+			if sh == nil || len(sh.Says) != 0 || len(sh.Rows) != 1 {
+				t.Fatalf("uptime: %+v", sh)
+			}
+		}
+		return
+	}
+	t.Fatal("no uptime report")
+}
+
+func TestActionSentences(t *testing.T) {
+	m, err := contract.Parse([]byte(storeModule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &System{Action: true, conn: Conn{C: fakeConn{m}}}
+	step := contract.Step{Action: "ping"}
+	out := map[string]any{"says": []any{"Răspunde.", nil, " ", "Totul e bine."}, "count": 2.0}
+	answer := func() *Shown {
+		return shown(context.Background(), step, s, nil, &Item{Out: out}, &Engine{})
+	}
+	if len(answer().Says) != 0 {
+		t.Fatal("undeclared field used as sentences")
+	}
+	lines := map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+	fields := map[string]any{"says": lines}
+	m.Actions["ping"].OutputSchema = map[string]any{"properties": fields}
+	if sh := answer(); !slices.Equal(sh.Says, []string{"Răspunde.", "Totul e bine."}) || len(sh.Rows) != 1 {
+		t.Fatalf("answer: %+v", sh)
+	}
+	delete(out, "says")
+	if sh := answer(); len(sh.Says) != 0 || len(sh.Rows) != 1 {
+		t.Fatalf("plain table: %+v", sh)
+	}
+	fields["items"] = map[string]any{"type": "array", "items": map[string]any{"properties": map[string]any{"says": lines}}}
+	out["items"] = []any{map[string]any{"says": []any{"Primul."}}, map[string]any{"says": []any{"Al doilea."}}}
+	if sh := answer(); !slices.Equal(sh.Says, []string{"Primul.", "Al doilea."}) {
+		t.Fatalf("row sentences: %+v", sh)
 	}
 }

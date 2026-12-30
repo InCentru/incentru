@@ -467,6 +467,9 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   Such a task also stops when a `filter` or the `where` of an `each` left something out of that list because a
   [fact](#everyday-facts-of-an-account) is not known, or when a comparison set rows apart. To go on without those, leave
   them out with a condition on another field.
+  In a task an AI tool runs, a value it sees only as a placeholder never matches one it can read. When that could be why a
+  thing was not found, a task that changes something stops, and one that only reads gives a warning. Run it yourself to
+  match everything.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
@@ -530,7 +533,8 @@ It gives:
 `counts` has the number of rows in each, and of `first`, `second` and `apart`.
 
 **What is not certain is set apart**, and no step can use it: a row with nothing to compare by, one whose value is in its
-list twice, one that can't be read, and the row of the other list that goes with it. You see these rows and why.
+list twice, one that can't be read, one with a value that is hidden from the AI tool in only one of the lists, and the row
+of the other list that goes with it. You see these rows and why.
 
 **A wrong list must not look like people who left.** So:
 
@@ -539,6 +543,9 @@ list twice, one that can't be read, and the row of the other list that goes with
   goes through only some of its things in this run, such as with `"only": "changed"`.
 - When rows of one list have nothing to compare by, nothing that seems to be missing from that list is turned off or removed:
   it could be one of them. Correct them, or leave them out with a `filter` before the comparison.
+- The same goes for a task an AI tool runs, when rows of one list are matched by a value it sees only as a placeholder and
+  the other list has rows without a partner that it can read. Run the task yourself, and those rows are compared like any
+  other.
 - A task that turns off or removes what a comparison found needs a [`stop_if`](#stop-when-too-much-would-change) for that, also
   when it runs only once. So does one that changes what is in one list only. For a list inside a list, use `more_than`.
 

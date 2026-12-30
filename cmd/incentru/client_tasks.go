@@ -719,7 +719,7 @@ func (o *nodeOps) wordsOf(lang string, p *tasks.Plan) func(string) string {
 }
 
 func shownView(t texts, s *tasks.Shown) client.TaskShown {
-	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut, Links: s.Links}
+	v := client.TaskShown{Label: t.of(s.Label), Says: s.Says, Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut, Links: s.Links}
 	for _, p := range s.Parts {
 		v.Parts = append(v.Parts, shownView(t, p))
 	}

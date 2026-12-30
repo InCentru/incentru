@@ -62,6 +62,7 @@ func (r *Report) Gathered() *Report {
 		if !site(s) {
 			continue
 		}
+		all.Says = append(all.Says, saidBy(s.Title, s.Says)...)
 		for _, f := range s.Figures {
 			if _, ok := column[f.Group+"\x00"+f.Label]; !ok {
 				column[f.Group+"\x00"+f.Label] = len(table.Columns)

@@ -59,8 +59,12 @@
 
   let timer: ReturnType<typeof setTimeout>;
   let asked = 0;
+  let picked = false; // the chosen row is one the person went to
+  let entered: "" | "beside" | "page" = ""; // Enter came before the results: where to open the first of them
   function typed() {
     clearTimeout(timer);
+    picked = false;
+    entered = "";
     names = [];
     chosen = "";
     failed = "";
@@ -80,7 +84,11 @@
         found = { q: want, groups: [] };
         failed = (e as Error).message;
       }
-      if (mine === asked) looks = false;
+      if (mine !== asked) return;
+      looks = false;
+      const how = entered;
+      entered = "";
+      if (how && !failed) void take(choose(hits, ""), how === "page");
     }, WAIT);
   }
 
@@ -92,6 +100,7 @@
     e.preventDefault();
     clearTimeout(timer);
     const mine = ++asked;
+    entered = "";
     text = "";
     failed = "";
     looks = false;
@@ -170,10 +179,16 @@
     if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      if (chosen) void take(chosen, e.ctrlKey || e.metaKey);
+      const page = e.ctrlKey || e.metaKey;
+      // A row found for the letters before is not the answer to what is typed now.
+      const early = looks && !picked && !here.some((g) => g.hits.some((h) => h.id === chosen));
+      if (early) entered = page ? "page" : "beside";
+      else if (chosen) void take(chosen, page);
     } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       chosen = step(names.length ? nameHits : hits, chosen, e.key);
+      picked = !!chosen;
+      entered = "";
       tick().then(() => list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }));
     }
   }
@@ -185,7 +200,7 @@
   <!-- The field keeps the focus and takes the keys. -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class={["hit", off && "off"]} role="option" tabindex="-1" id={rowId(id)} aria-selected={chosen === id} aria-disabled={off || undefined}
-    onmousemove={() => !off && (chosen = id)} onmousedown={(e) => e.preventDefault()} onclick={(e) => take(id, e.ctrlKey || e.metaKey)}>{@render inside()}</div>
+    onmousemove={() => { if (!off) { chosen = id; picked = true; } }} onmousedown={(e) => e.preventDefault()} onclick={(e) => take(id, e.ctrlKey || e.metaKey)}>{@render inside()}</div>
 {/snippet}
 
 <dialog bind:this={box} aria-label={t("Find or do")} onclose={() => (app.box = false)} onclick={(e) => e.target === box && close()}>

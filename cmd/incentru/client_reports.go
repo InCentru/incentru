@@ -27,7 +27,7 @@ func reportView(lang string, r *tasks.Report, module func(connector string) *con
 		if s.Connector != "" && module != nil {
 			t.module = module(s.Connector)
 		}
-		sec := client.ReportSection{Title: s.Title, Connector: s.Connector, Family: s.Family,
+		sec := client.ReportSection{Title: s.Title, Says: s.Says, Connector: s.Connector, Family: s.Family,
 			Figures: []client.ReportFigure{}, Lists: []client.ReportList{}}
 		if s.Conn == "" {
 			sec.Title = i18n.T(lang, s.Title)

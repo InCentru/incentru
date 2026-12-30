@@ -718,6 +718,7 @@ export interface Preview {
 
 /** TaskShown is what a step found: one value, or a table with how many rows were left out. */
 export interface TaskShown {
+  says?: string[];
   label: string;
   value?: string;
   columns?: string[];
@@ -1177,6 +1178,7 @@ export interface ReportPage {
 
 /** ReportSection is what one system adds to a report. */
 export interface ReportSection {
+  says?: string[];
   title: string;
   connector?: string;
   family?: string;
