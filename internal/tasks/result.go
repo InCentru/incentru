@@ -48,10 +48,13 @@ func (s *Shape) Clear(visible func(conn, path string, number bool) bool) bool {
 	return !slices.ContainsFunc(s.Leaves(), func(x *Shape) bool { return !x.LeafClear(visible) })
 }
 
+// own says incentru or whoever asks made the value, or all that it adds up.
+func (s *Shape) own() bool { return s.Mine || s.SumOf != nil && s.SumOf.own() }
+
 // LeafClear is Clear for one of its Leaves.
 func (s *Shape) LeafClear(visible func(conn, path string, number bool) bool) bool {
 	switch {
-	case s.Mine:
+	case s.own():
 		return true
 	case s.Conn.ID == "" || s.Path == "":
 		return false

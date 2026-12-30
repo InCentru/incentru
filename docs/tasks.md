@@ -832,7 +832,8 @@ tool can try such a task with up to 20 rows it makes up, which only checks and n
   old script that goes through a file, it writes the job for one row, and you give the job the file, CSV or
   Excel, with [**Do it for a list**](#do-it-for-a-list): all rows are checked first, then it runs once for
   each. The AI tool can hand over such a job without trying it on real values.
-- **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name.
+- **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name,
+  or look a hidden detail up in a list the AI tool can read.
   What such a job finds would tell the AI tool what is behind the placeholder. It gets a link
   to give you, and nothing is read until you run the job. See
   [Jobs that pick by a hidden value](security-model.md#jobs-that-pick-by-a-hidden-value).

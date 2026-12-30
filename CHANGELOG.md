@@ -14,6 +14,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   system the id came from.
 - **A required question of a job is always asked.** When the action had a default of its own, a run without an answer used
   that default. For a search it could mean everything, and the next step then changed everything it found.
+- **Some jobs your AI tool could run are now for you only.** A `lookup` that finds a value hidden from the AI tool in a list it
+  can read, or the other way around, told it whether a guess was right. The AI tool now gets one fixed answer and nothing is
+  read, also when it tries a task with rows it made up. A `lookup` where both sides are hidden, or neither, runs as before.
+- **Your AI tool can try a job over a file you give** with made-up rows when the job picks, compares or looks up by a column of
+  that file. It was told that only you can run it, even where nothing hidden was involved.
 - **A job your AI tool sends with a bracket missing** is refused with the place where it breaks.
 - **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
   what comes next.
