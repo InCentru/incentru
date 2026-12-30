@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- When you start from a PowerShell script, incentru can fill in the user and password for Active Directory,
+  outgoing mail and SQL Server from a `PSCredential`. If credentials disagree, both fields stay blank.
+
 - **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
   needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
   tasks offered are those that work with them.

@@ -61,7 +61,7 @@ func Language(name, text string) string {
 		return "JavaScript"
 	}
 	s := strings.ToLower(text)
-	for _, h := range []struct{ word, lang string }{{"powershell", "PowerShell"}, {"-object", "PowerShell"}, {"-ad", "PowerShell"}, {"$password =", "PowerShell"}, {"python", "Python"}, {"import ", "Python"}, {"def ", "Python"}, {"#!/", "Bash"}, {"@echo", "Batch"}, {"select ", "SQL"}, {"const ", "JavaScript"}, {"function ", "JavaScript"}} {
+	for _, h := range []struct{ word, lang string }{{"powershell", "PowerShell"}, {"convertto-securestring", "PowerShell"}, {"-object", "PowerShell"}, {"-ad", "PowerShell"}, {"$password =", "PowerShell"}, {"python", "Python"}, {"import ", "Python"}, {"def ", "Python"}, {"#!/", "Bash"}, {"@echo", "Batch"}, {"select ", "SQL"}, {"const ", "JavaScript"}, {"function ", "JavaScript"}} {
 		if strings.Contains(s, h.word) {
 			return h.lang
 		}
