@@ -326,6 +326,10 @@ The other pages:
   `incentru instructions` guide in the tool's rules file (`~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, or the project's `AGENTS.md`, `CLAUDE.md` or
   `GEMINI.md`). Today's activity per tool.
+  **Files your AI can work with** takes a spreadsheet, CSV, JSON or text file of up to 20 MB. You can also drop the file anywhere in
+  the window. For each column it shows what kind of value it holds, how many cells are empty and how many values are different,
+  with a switch for whether your AI sees the values or stand-ins. Below that you choose the systems where it may use the
+  hidden values, save the file as Excel or CSV, or remove it. See [Files you give your AI tool](files.md).
 - **Activity**: everything that happened, in one list: requests AI tools made (tool, connection,
   action, whether it changed something, how many values were hidden; never the values), what your
   routines did, and what the safety rules refused.

@@ -359,6 +359,7 @@ func (s *Server) routes() http.Handler {
 	s.jobRoutes(mux)
 	s.usageRoutes(mux)
 	s.copyRoutes(mux)
+	s.fileRoutes(mux)
 	s.scriptRoutes(mux)
 	s.clipRoutes(mux)
 	s.serverRoutes(mux)

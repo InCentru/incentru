@@ -260,18 +260,12 @@ func filesAllow(store *files.Store, data local.Data, name, to, kinds string, all
 	return nil
 }
 
-// filesSave writes a file with its real values. It never replaces one that is there.
-func filesSave(store *files.Store, name, to string, stdout io.Writer) error {
-	format := strings.ToLower(strings.TrimPrefix(filepath.Ext(to), "."))
-	if format != "csv" && format != "xlsx" {
-		return errors.New("the new file's name ends in .csv or .xlsx")
-	}
-	f, err := store.Get(name)
-	if err != nil {
-		return err
-	}
+var errManySheets = errors.New("the file has several sheets, which only an .xlsx file can hold")
+
+// fileBytes is a file written as csv or xlsx with its real values, and how many rows it has.
+func fileBytes(store *files.Store, f files.File, format string) ([]byte, int, error) {
 	if format == "csv" && len(f.Sheets) > 1 {
-		return errors.New("the file has several sheets, which only an .xlsx file can hold")
+		return nil, 0, errManySheets
 	}
 	var sheets []connector.Table
 	rows := 0
@@ -291,12 +285,26 @@ func filesSave(store *files.Store, name, to string, stdout io.Writer) error {
 			return nil
 		})
 		if err != nil {
-			return err
+			return nil, 0, err
 		}
 		rows += len(t.Rows)
 		sheets = append(sheets, t)
 	}
 	b, err := connector.WriteTable(format, sheets)
+	return b, rows, err
+}
+
+// filesSave writes a file with its real values. It never replaces one that is there.
+func filesSave(store *files.Store, name, to string, stdout io.Writer) error {
+	format := strings.ToLower(strings.TrimPrefix(filepath.Ext(to), "."))
+	if format != "csv" && format != "xlsx" {
+		return errors.New("the new file's name ends in .csv or .xlsx")
+	}
+	f, err := store.Get(name)
+	if err != nil {
+		return err
+	}
+	b, rows, err := fileBytes(store, f, format)
 	if err != nil {
 		return err
 	}

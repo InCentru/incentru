@@ -24,6 +24,9 @@ The copy is encrypted on your computer and removed after 24 hours. Your own file
 When the first row has an email address or a phone number in it, incentru takes it for data and calls the columns by their letters. If the
 first row holds other data, such as names, add `--no-header`. Otherwise your AI tool reads that row as the names of the columns.
 
+You can do all of this in the app too: drop the file anywhere in the window, or choose it under **Settings**, **Your AI tools**,
+**Files your AI can work with**. The app takes files of up to 20 MB.
+
 ## What your AI tool can ask
 
 It has one tool for this, `files`:
@@ -74,6 +77,27 @@ incentru files allow subscribers.csv --to newsletter --kinds email
 ```
 
 `--stop` takes that back. Changes still ask for your approval as they do otherwise.
+
+## Run a task over a file
+
+Ask your AI tool to do a job for each row, such as "create an account for everyone in new-staff.xlsx". It names the file,
+the rows and the columns, and incentru reads the values on your computer and fills them in:
+
+```json
+{"task": "own:new-staff", "rows": {"people": {"file": "new-staff.xlsx", "where": [{"field": "Team", "is": "is", "value": "Sales"}], "columns": {"email": "E-mail"}}}}
+```
+
+`columns` says which column of the file goes into which column of the task's table. Columns with the same name are found
+without it.
+
+- **You allow where values go.** The run stops before it reads or changes anything if a hidden column would go to a system
+  you did not allow with `incentru files allow`. This also holds for tasks you made yourself, because here the AI tool
+  chooses the file.
+- **Changes wait for your yes** as they do for every task. If the file is added again with other rows after that, the
+  approval no longer counts.
+- **Tasks that pick rows by a hidden column are for you to run**, because which rows they pick would tell the AI tool what
+  is in them. Give such a task the file yourself, in the app or with `incentru tasks run`.
+- **A run starts now**, not at a later time, and takes up to 50,000 rows.
 
 ## Rules about who may do what
 

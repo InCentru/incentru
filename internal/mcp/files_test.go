@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // fileRig is jobConfig with a place for files.
@@ -325,5 +326,144 @@ func TestEachPersonGetsTheirOwnFiles(t *testing.T) {
 	got := askFiles(t, cfg, `{}`, `{"file":"mine.csv"}`, `{"file":"theirs.csv"}`)
 	if !strings.Contains(got[0], "mine.csv") || strings.Contains(got[0], "theirs") || !strings.Contains(got[1], `"rows":1`) || got[2] != noFile {
 		t.Errorf("%s\n%s\n%s", got[0], got[1], got[2])
+	}
+}
+
+// greetStaff saves a task that writes a post for each row of a table whose rows a person gives.
+func greetStaff(t *testing.T, cfg Config, where string) string {
+	t.Helper()
+	own, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Greet the staff","systems":{"site":{"integration":"site","name":"site"}},
+	 "tables":[{"key":"staff","label":"Staff","columns":[{"key":"login","label":"Login","required":true},{"key":"team","label":"Team"}]}],
+	 "steps":[{"key":"each","each":{"table":"staff","where":[` + where + `],"steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"text":"{item.login}"}}}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := cfg.Tasks.Own().Save(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tasks.PrefixOwn + saved.ID
+}
+
+const staffList = "User,Team\njanedoe,Sales\nmaria.pop,Support\nxk7qzp92,Sales\n"
+
+func runWithFile(id, more string) string {
+	return `{"task":"` + id + `","rows":{"staff":{"file":"staff.csv","columns":{"login":"User"}` + more + `}}}`
+}
+
+// A task goes through a file only where the user lets the file's values go, and still waits for their yes.
+func TestATaskGoesThroughAFile(t *testing.T) {
+	cfg, j, _, store := fileRig(t)
+	cfg.Locks.ApproveChanges = true
+	approvals := cfg.Approvals
+	give(t, store, "staff.csv", staffList, "Team")
+	run := runWithFile(greetStaff(t, cfg, ""), `,"where":[{"field":"Team","is":"is","value":"Sales"}]`)
+	got := stepSession(t, cfg, initialize, call(2, "run_task", run))
+	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "incentru files allow") || len(j.calls) != 0 {
+		t.Fatalf("without a flow: %s, calls %q", text, j.calls)
+	}
+	if err := store.Allow("staff.csv", "c1", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	got = stepSession(t, cfg, initialize, call(2, "run_task", run), func() {
+		if n := len(j.changes()); n != 0 {
+			t.Errorf("%d changes before the approval", n)
+		}
+	}, decide(t, approvals, true), call(3, "run_task", run))
+	if text := compactJSON(got[2]); !strings.Contains(text, "Not run yet") {
+		t.Fatalf("it did not wait: %s", text)
+	}
+	if want := []string{`site write_post {"title":"janedoe"}`, `site write_post {"title":"xk7qzp92"}`}; !slices.Equal(j.changes(), want) {
+		t.Fatalf("ran %q\n%s", j.changes(), compactJSON(got[3]))
+	}
+	for id, answer := range got {
+		if text := compactJSON(answer); strings.Contains(text, "janedoe") || strings.Contains(text, "xk7qzp92") {
+			t.Errorf("answer %v has a hidden value: %s", id, text)
+		}
+	}
+}
+
+// A job an AI tool writes takes a file for its table in the same way.
+func TestAJobGoesThroughAFile(t *testing.T) {
+	cfg, j, _, store := fileRig(t)
+	approvals := cfg.Approvals
+	give(t, store, "staff.csv", staffList, "Team")
+	run := `{"job":{"version":2,"name":"Greet","tables":[{"key":"staff","label":"Staff","columns":[{"key":"login","label":"User"},{"key":"team","label":"Team"}]}],
+	  "steps":[{"key":"each","each":{"table":"staff","where":[{"field":"team","is":"is","value":"Support"}],"steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"text":"{item.login}"}}}]}}]},
+	  "rows":{"file":"staff.csv"}}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", run))
+	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "incentru files allow") || len(j.calls) != 0 {
+		t.Fatalf("without a flow: %s, calls %q", text, j.calls)
+	}
+	if err := store.Allow("staff.csv", "c1", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	got = stepSession(t, cfg, initialize, call(2, "run_task", run), decide(t, approvals, true), call(3, "run_task", run))
+	if want := []string{`site write_post {"title":"maria.pop"}`}; !slices.Equal(j.changes(), want) {
+		t.Fatalf("ran %q\n%s", j.changes(), compactJSON(got[3]))
+	}
+}
+
+// What a task picks by a hidden column would tell the AI tool what is in it.
+func TestATaskThatPicksByAHiddenColumnOfAFileIsForTheUser(t *testing.T) {
+	var said []string
+	for _, value := range []string{"janedoe", "nobody"} {
+		cfg, j, _, store := fileRig(t)
+		give(t, store, "staff.csv", staffList, "Team")
+		if err := store.Allow("staff.csv", "c1", nil, true); err != nil {
+			t.Fatal(err)
+		}
+		id := greetStaff(t, cfg, `{"field":"login","is":"is","value":"`+value+`"}`)
+		text, _ := resultText(t, stepSession(t, cfg, initialize, call(2, "run_task", runWithFile(id, "")))[2])
+		said = append(said, strings.ReplaceAll(text, id, "id"))
+		if len(j.calls) != 0 || !strings.Contains(text, "only the user can run it") {
+			t.Errorf("%s: %s, calls %q", value, text, j.calls)
+		}
+	}
+	if said[0] != said[1] {
+		t.Errorf("the answers differ:\n%s\n%s", said[0], said[1])
+	}
+}
+
+func TestATaskSaysWhichColumnAFileLacks(t *testing.T) {
+	cfg, j, _, store := fileRig(t)
+	give(t, store, "staff.csv", staffList)
+	id := greetStaff(t, cfg, "")
+	got := stepSession(t, cfg, initialize, call(2, "run_task", strings.Replace(runWithFile(id, ""), `"login":"User"`, "", 1)),
+		call(3, "run_task", strings.Replace(runWithFile(id, ""), `"staff.csv"`, `"other.csv"`, 1)),
+		call(4, "run_task", strings.Replace(runWithFile(id, ""), `"rows"`, `"at":"2030-01-01T08:00:00Z","rows"`, 1)))
+	if text := compactJSON(got[4]); !strings.Contains(text, "a run over a file starts now") {
+		t.Errorf("%s", text)
+	}
+	if text := compactJSON(got[2]); !strings.Contains(text, "has no column Login") || len(j.calls) != 0 {
+		t.Errorf("%s", text)
+	}
+	if text, _ := resultText(t, got[3]); text != noFile {
+		t.Errorf("%s", text)
+	}
+}
+
+// A yes is for the rows the user saw: a file given again with others needs a new one.
+func TestAnApprovalIsForTheFileAsItWas(t *testing.T) {
+	cfg, j, _, store := fileRig(t)
+	cfg.Locks.ApproveChanges = true
+	give(t, store, "staff.csv", staffList)
+	if err := store.Allow("staff.csv", "c1", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	run := runWithFile(greetStaff(t, cfg, ""), "")
+	approve := decide(t, cfg.Approvals, true)
+	got := stepSession(t, cfg, initialize, call(2, "run_task", run), func() {
+		approve()
+		if err := store.Remove("staff.csv"); err != nil {
+			t.Error(err)
+		}
+		give(t, store, "staff.csv", "User,Team\nsomebody.else,Sales\n")
+		if err := store.Allow("staff.csv", "c1", nil, true); err != nil {
+			t.Error(err)
+		}
+	}, call(3, "run_task", run))
+	if text := compactJSON(got[3]); !strings.Contains(text, "Not run yet") || len(j.changes()) != 0 {
+		t.Errorf("%d changes: %s", len(j.changes()), text)
 	}
 }
