@@ -59,10 +59,12 @@ func reportEngine(t *testing.T, events []index.Event) *Engine {
 	}
 	snap := &index.Snapshot{Conn: "c3", ConnName: "Directory", Accounts: []index.Account{{ID: "u1"}}}
 	return New(Config{
-		Conns:  func() ([]Conn, error) { return conns, nil },
-		Run:    run,
-		Now:    func() time.Time { return time.Date(2026, 3, 4, 9, 0, 0, 0, time.Local) },
-		Index:  func() (*index.Searcher, error) { return &index.Searcher{Snaps: []*index.Snapshot{snap}}, nil },
+		Conns: func() ([]Conn, error) { return conns, nil },
+		Run:   run,
+		Now:   func() time.Time { return time.Date(2026, 3, 4, 9, 0, 0, 0, time.Local) },
+		Index: func(context.Context) (*index.Searcher, error) {
+			return &index.Searcher{Snaps: []*index.Snapshot{snap}}, nil
+		},
 		Events: func(from, to time.Time) []index.Event { return inRange(events, from, to) },
 	})
 }
@@ -183,5 +185,14 @@ func TestSourceFieldsFollowTheColumns(t *testing.T) {
 	}
 	if got := sourceFields(spec, "plain"); got != nil {
 		t.Errorf("a step that shows nothing: %q", got)
+	}
+}
+
+func TestReportMasksSentences(t *testing.T) {
+	const line = "Write to mei@example.org."
+	r := &Report{Sections: []*Section{{Title: "Accounts", Says: []string{line}}}}
+	masked, _ := r.Masked("en", nil, time.Now())
+	if !strings.Contains(r.Text("en", nil), line) || strings.Contains(masked.Text("en", nil), "mei@example.org") || !strings.Contains(masked.Text("en", nil), "Write to") {
+		t.Fatal("the report and its masked copy must keep separate sentences")
 	}
 }

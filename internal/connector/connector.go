@@ -122,6 +122,10 @@ type Manifest struct {
 	// Kinds name the placeholder a hidden field's value gets, by lower-case name, where the
 	// connector knows better than the field's name.
 	Kinds map[string]string `json:"kinds,omitempty"`
+	// Structure are the lower-case names of output fields that say what kind of thing an entry is,
+	// such as a directory entry's object classes. They are part of the target's layout, like the
+	// fields' names, and are shown wherever those are.
+	Structure []string `json:"structure,omitempty"`
 }
 
 // FieldClassNames are the classes a manifest or a schema may give a field.
@@ -282,7 +286,7 @@ func (r *Registry) With(cs ...Connector) (*Registry, []error) {
 
 // WithVerified returns a registry with r's connectors and cs, integrations installed from signed
 // marketplace releases that the caller has verified. One with the key of a connector r has
-// replaces it: installing a release is the owner's choice of version.
+// replaces it, so the caller leaves out the ones whose copy in r is to be used.
 func (r *Registry) WithVerified(cs ...Connector) *Registry {
 	out := r.clone()
 	for _, c := range cs {

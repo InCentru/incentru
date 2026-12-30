@@ -29,6 +29,7 @@ type rotatedRef struct {
 // target replaced while it ran.
 type rotatedSecrets struct {
 	mu   sync.Mutex
+	save func([]*agentv2.RotatedSecret)
 	seen []*resolvedRef
 	list []*agentv2.RotatedSecret
 }
@@ -104,6 +105,9 @@ func (a *Agent) reportRotated(ctx context.Context, rs *rotatedSecrets) context.C
 			a.lastRotated[k] = rotatedRef{value: next, ref: ref}
 			a.rotMu.Unlock()
 			rs.add(e.connection, e.field, refs, ref)
+			if rs.save != nil {
+				rs.save(rs.list)
+			}
 			e.ref, e.value = ref, next
 			a.log.Info("sealed the credential the target replaced for the control plane",
 				"connection_id", e.connection, "field", e.field)

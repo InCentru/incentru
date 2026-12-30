@@ -52,7 +52,7 @@ func (o *nodeOps) notifyNew(ctx context.Context, seen map[string]bool, quiet boo
 	}
 	var fresh []client.ApprovalSummary
 	for _, c := range v.Changes {
-		if c.State != approval.Pending || seen[c.ID] {
+		if c.State != approval.Pending || c.NotYours || seen[c.ID] {
 			continue
 		}
 		seen[c.ID] = true

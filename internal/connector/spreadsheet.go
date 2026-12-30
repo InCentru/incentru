@@ -186,8 +186,8 @@ func (pl sheetPlace) pick(in map[string]any) (sheetFile, error) {
 		Message: fmt.Sprintf("there is no spreadsheet called %s in %s", want, pl.Folder)}
 }
 
-// read reads a spreadsheet of the place as sheets.
-func (pl sheetPlace) read(f sheetFile) ([]Table, error) {
+// open opens a spreadsheet of the place.
+func (pl sheetPlace) open(f sheetFile) (io.ReadCloser, error) {
 	if tableKind(f.Name) == "" {
 		return nil, errOldSpreadsheet(f.Name)
 	}
@@ -199,6 +199,15 @@ func (pl sheetPlace) read(f sheetFile) ([]Table, error) {
 	h, err := root.Open(f.Name)
 	if err != nil {
 		return nil, invalidf("incentru can't open %s: %v", f.Name, errors.Unwrap(err))
+	}
+	return h, nil
+}
+
+// read reads a spreadsheet of the place as sheets.
+func (pl sheetPlace) read(f sheetFile) ([]Table, error) {
+	h, err := pl.open(f)
+	if err != nil {
+		return nil, err
 	}
 	defer h.Close()
 	b, err := io.ReadAll(io.LimitReader(h, tableMaxFile+1))
@@ -304,20 +313,27 @@ func errorText(err error) string {
 	return err.Error()
 }
 
-// tableRows picks rows of a sheet by an input's columns, match, search, offset and limit, the way
-// the rows action and a mailbox's attachment rows read them.
-func tableRows(t Table, in map[string]any) map[string]any {
-	keep := t.Columns
-	if want := columnList(in["columns"]); len(want) > 0 {
-		keep = nil
-		for _, c := range t.Columns {
-			for _, w := range want {
-				if strings.EqualFold(c, w) {
-					keep = append(keep, c)
-				}
+// keptColumns are those of the columns the input asks for, or all of them.
+func keptColumns(columns []string, in map[string]any) []string {
+	want := columnList(in["columns"])
+	if len(want) == 0 {
+		return columns
+	}
+	var keep []string
+	for _, c := range columns {
+		for _, w := range want {
+			if strings.EqualFold(c, w) {
+				keep = append(keep, c)
 			}
 		}
 	}
+	return keep
+}
+
+// tableRows picks rows of a sheet by an input's columns, match, search, offset and limit, the way
+// the rows action and a mailbox's attachment rows read them.
+func tableRows(t Table, in map[string]any) map[string]any {
+	keep := keptColumns(t.Columns, in)
 	match, _ := in["match"].(map[string]any)
 	search := strings.ToLower(strings.TrimSpace(str(in["search"])))
 	offset := max(num(in["offset"], 0), 0)

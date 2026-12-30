@@ -5,7 +5,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { clear, load, save } from "../src/lib/cache";
 import { setScope } from "../src/lib/session";
 import { answers, ask, clearCache } from "../src/lib/store.svelte";
-import { homeView } from "../src/places/home";
+import { homeRows } from "../src/places/systems";
+import { needs } from "../src/places/waiting";
 import { example } from "./example";
 
 beforeEach(() => {
@@ -15,14 +16,13 @@ beforeEach(() => {
 
 const stored = () => Object.values({ ...localStorage }).join("\n");
 
-test("Home draws from what was kept, without the people", () => {
+test("the screens draw from what was kept, without the people", () => {
   save(example());
   for (const secret of ["Priya", "Jonas", "Example AI", "Turn off"]) expect(stored()).not.toContain(secret);
-  const v = homeView(load(), new Date(2026, 0, 5, 9));
-  expect(v.title).toBe("Good morning. 2 things need you.");
-  expect(v.needs[0]).toMatchObject({ title: "1 change waits for your OK", lines: [] });
-  expect(v.systems[0].words).toBe("Working · 214 people");
-  expect(v.jobs[0].title).toBe("Someone is leaving");
+  expect(load().overview?.approvals_pending).toBe(1);
+  expect(needs(load()).map((n) => n.key)).toEqual(["system-signin/Helpdesk"]);
+  expect(homeRows(load())[0].words).toBe("Working · 214 people");
+  expect(load().tasks?.[0].title).toBe("Someone is leaving");
 });
 
 test("a field an answer gains is not kept", () => {

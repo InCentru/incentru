@@ -76,8 +76,11 @@ type Refresher struct {
 	// Changed is when the connections last changed, so that one just added is read within
 	// seconds. Without it, that is seen at the next minute.
 	Changed func() time.Time
-	Log     *slog.Logger
-	Now     func() time.Time
+	// KeepValues says the most frequent values of fields may be kept, sealed, to show them to the
+	// person. Without it only how many there are is kept.
+	KeepValues func() bool
+	Log        *slog.Logger
+	Now        func() time.Time
 }
 
 func (r *Refresher) now() time.Time {
@@ -166,6 +169,8 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 		}
 		found = true
 		st := r.Store.Statuses()[c.ID]
+		// A limit changed since the system was last looked through counts at once.
+		wait := dueOnly && st.Limit == c.Limit
 		switch {
 		case c.Off:
 			r.setStatus(c, st, StateOff, "")
@@ -173,9 +178,9 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 		case c.Spec == nil || len(c.Spec.Kinds) == 0:
 			r.setStatus(c, st, StateUnsupported, "")
 			continue
-		case dueOnly && st.State != StateFailed && !st.Last.IsZero() && r.now().Sub(st.Last) < r.every():
+		case wait && st.State != StateFailed && !st.Last.IsZero() && r.now().Sub(st.Last) < r.every():
 			continue
-		case dueOnly && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
+		case wait && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
 			continue
 		case dueOnly && !r.due(c, st, r.now()):
 			r.settle(c, st)
@@ -219,6 +224,21 @@ func (r *Refresher) setStatus(c Conn, st Status, state, errText string) {
 	_ = r.Store.SetStatus(st)
 }
 
+// raised is the connection's limit as it is set now when that is higher than c's, and c's own
+// otherwise: a lower one waits for the next refresh, which cuts every list by it.
+func (r *Refresher) raised(c Conn) int {
+	conns, err := r.Conns()
+	if err != nil {
+		return c.Limit
+	}
+	for _, x := range conns {
+		if x.ID == c.ID && cmp.Or(x.Limit, DefaultLimit) > cmp.Or(c.Limit, DefaultLimit) {
+			return x.Limit
+		}
+	}
+	return c.Limit
+}
+
 // refreshOne reads the connection's lists, or with dueOnly those that are due, and keeps what the
 // previous snapshot had of the others.
 func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error {
@@ -232,6 +252,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 	r.setStatus(c, st, StateRefreshing, "")
 
 	limit := cmp.Or(c.Limit, DefaultLimit)
+	var looked time.Time // when the connections had last changed as the limit was looked at
 	next := &Snapshot{Format: snapFormat, Conn: c.ID, ConnName: c.Name, Connector: c.Connector, At: start, Labels: map[string]string{}}
 	read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
 		return r.Read(ctx, c, action, input)
@@ -247,7 +268,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		refused, failed          error
 		unread                   []UnreadKind
 		lists                    []ListStatus
+		values                   = valuesFile{} // of the lists read whole now
 	)
+	keepValues := r.KeepValues != nil && r.KeepValues()
 	// keep puts what the previous snapshot had of the i-th entry into next.
 	keep := func(i int, l ListStatus) {
 		k, entry := &c.Spec.Kinds[i], entryOf(c.Spec.Kinds, i)
@@ -255,7 +278,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		if prev != nil && prev.lists(k.Kind, entry) {
 			e.Unread = ""
 			if pe := prev.entry(k.Kind, entry); pe != nil {
-				e.Unread = pe.Unread
+				e.Unread, e.Short = pe.Unread, pe.Short
 			}
 		}
 		next.Entries = append(next.Entries, e)
@@ -317,10 +340,25 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			since = l.Read.Add(-overlap)
 		}
 		var rows []connector.IndexRow
+		counted := newValueCounter()
 		room, cut, n, membersRefused := limit-fetched, false, 0, ""
-		all, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
+		got, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
+			if r.Changed != nil {
+				if at := r.Changed(); !at.Equal(looked) {
+					looked = at
+					c.Limit = r.raised(c)
+					limit = cmp.Or(c.Limit, DefaultLimit)
+					room = limit - fetched
+				}
+			}
 			if left := room - len(rows); len(page) > left {
 				page, cut = page[:max(left, 0)], true
+			}
+			for i := range page {
+				if !incremental {
+					counted.record(page[i].Raw)
+				}
+				page[i].Raw = nil
 			}
 			rows = append(rows, page...)
 			st.Fetched = fetched + len(rows)
@@ -342,7 +380,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			return err
 		}
 		l.Tried, l.Error = start, ""
-		if l.Of != of {
+		if of = listOf(c, k); l.Of != of {
 			l.Of, l.Whole = of, time.Time{}
 		}
 		if code := refusal(err); code != "" {
@@ -354,7 +392,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			unread = append(unread, UnreadKind{Kind: k.Kind, Label: k.Label, Code: code})
 			carry(next, prev, k.Kind, entry)
 			// Once it can be read again, it is read whole.
-			l.Cut, l.Whole = false, time.Time{}
+			l.Cut, l.Whole, l.Short, l.Given = false, time.Time{}, false, 0
 			lists = append(lists, l)
 			continue
 		}
@@ -367,7 +405,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		asked++
 		readable++
 		fetched += n
-		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label})
+		// Reading only what changed does not tell that the list is whole now.
+		l.Short, l.Given = got.Short || incremental && l.Short, n
+		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label, Short: l.Short})
 		if membersRefused != "" {
 			unread = append(unread, UnreadKind{Kind: KindGroup, Label: k.Label, Code: membersRefused})
 		}
@@ -376,8 +416,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			changesOnly = true
 		} else {
 			l.Whole = start
+			values[KindKey(k.Kind, entry)] = counted.done(keepValues)
 		}
-		whole[listed{k.Kind, entry}] = all && !incremental
+		whole[listed{k.Kind, entry}] = got.Whole && !incremental
 		next.Partial = cut
 		lists = append(lists, l)
 	}
@@ -441,6 +482,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		r.setStatus(c, st, StateFailed, err.Error())
 		return err
 	}
+	if err := r.Store.saveValues(c, values, keepValues); err != nil {
+		r.log().Warn("the counts of field values could not be saved", "connection", c.Name, "error", err)
+	}
 	st.People, st.Groups, st.Records = len(next.Accounts), len(next.Groups), len(next.Records)
 	st.LastFull, st.Partial = next.LastFull, next.Partial
 	st.TookMS = r.now().Sub(start).Milliseconds()
@@ -484,7 +528,7 @@ func (r *Refresher) settle(c Conn, st Status) {
 			state = StateFailed
 		}
 	}
-	if st.State != state {
+	if st.State != state || st.Limit != c.Limit {
 		r.setStatus(c, st, state, failing)
 	}
 }
@@ -644,11 +688,16 @@ func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.Inde
 		s.Accounts = append(s.Accounts, got...)
 	case KindGroup:
 		var got []Group
+		same := shared{}
+		for i := range s.Accounts {
+			same.of(&s.Accounts[i].ID)
+		}
 		for _, r := range rows {
 			f := r.Fields
 			g := Group{ID: text(f["id"]), Name: text(f["title"]), Ref: text(f["ref"]), Within: text(f["within"]), Email: text(f["email"]), Members: texts(f["members"]), Admin: truth(f["admin"]),
 				URL: text(f["url"]), Facts: facts(r)}
 			if g.ID != "" {
+				same.group(&g)
 				got = append(got, g)
 			}
 		}
@@ -760,8 +809,10 @@ func texts(v any) []string {
 	var out []string
 	switch x := v.(type) {
 	case []any:
+		seen := make(map[string]bool, len(x))
 		for _, y := range x {
-			if t := text(y); t != "" && !contains(out, t) {
+			if t := text(y); t != "" && !seen[t] {
+				seen[t] = true
 				out = append(out, t)
 			}
 		}
@@ -789,13 +840,14 @@ func truth(v any) bool {
 // Time reads a time as systems write it: see when. It is zero when v is not one.
 func Time(v any) time.Time { return when(v) }
 
-// when reads a time written as RFC 3339 (with or without a colon in the offset), a date, or seconds or milliseconds since 1970.
+// when reads a time written as RFC 3339 (with or without a colon in the offset), a date, a directory's time
+// (20260105090000Z, RFC 4517 §3.3.13), or seconds or milliseconds since 1970.
 func when(v any) time.Time {
 	switch x := v.(type) {
 	case string:
 		x = strings.TrimSpace(x)
 		for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999-0700",
-			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
+			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02", "20060102150405Z0700"} {
 			if t, err := time.Parse(layout, x); err == nil {
 				return t.UTC()
 			}

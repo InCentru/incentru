@@ -57,6 +57,7 @@ func siteCalls(t *testing.T, env map[string]string, calls [][2]any) []string {
 
 func TestDemoWebsite(t *testing.T) {
 	env := standaloneEnv(t)
+	useHidePeople(t, env)
 	getenv := func(name string) string { return env[name] }
 	directory := stateDir("", getenv)
 	store, err := local.Open(directory)

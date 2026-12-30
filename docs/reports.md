@@ -65,7 +65,7 @@ it: a name incentru does not know from your systems can still be in it.
 - **Monthly report**, on the 1st of the month at 09:00;
 - **Weekly helpdesk report**, on Mondays at 09:00.
 
-Turn one on in **Routines** and say who gets it. The email has the report in plain words, with
+Turn one on in **Tasks → By themselves** and say who gets it. The email has the report in plain words, with
 people's details replaced, and the same report attached as a PDF when your email connection can
 attach files (the SMTP connection can). To add that connection, your address and its password are
 enough: see [Set up email from your address](mailboxes.md#set-up-email-from-your-address). The email goes through the connection chosen for the email

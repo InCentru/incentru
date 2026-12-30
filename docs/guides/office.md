@@ -36,25 +36,25 @@ form in incentru. You end up with a **Directory (tenant) ID**, an **Application 
 ## 2. Install incentru and connect
 
 1. [Download the app](../install.md#download) for your computer and open it.
-2. Choose **Quick start**, click **Google Workspace** or **Microsoft 365**, then **Next**.
+2. Type `Google Workspace` or `Microsoft 365` in the field and click it.
 
 **Google Workspace:**
 
 3. Open the key file in a text editor, copy all of it and paste it under **Service account key**.
 4. Type the administrator's address under **Administrator to act as**. Leave **Customer ID** as it is.
-5. Click **Check it**, then **Add Google Workspace**, then **Next**.
+5. Click **Check it**, then **Add Google Workspace**, then **Go on**.
 
-![The Google Workspace form in Quick start](../images/guide-office-google-connect.png)
+![The Google Workspace form in the first start](../images/guide-office-google-connect.png)
 
 **Microsoft 365:**
 
-3. Click **Set up**. incentru downloads the integration, then shows the form.
+3. incentru downloads the integration, then shows the form.
 4. Paste the two IDs and the secret's **Value**. Click **Check it**, then **Add Microsoft 365**, then
-   **Next**.
+   **Go on**.
 
-![The Microsoft 365 form in Quick start](../images/guide-office-microsoft-connect.png)
+![The Microsoft 365 form in the first start](../images/guide-office-microsoft-connect.png)
 
-At **Do you use an AI tool?** leave **No, not now** and click **Finish**. The key or secret is kept
+Choose **Nothing yet** as the first task. At **Do you use an AI tool?** choose **Not now** and click **Open incentru**. The key or secret is kept
 encrypted on your computer and is never shown again.
 
 **Microsoft 365 only: add the staff accounts.**
@@ -100,8 +100,8 @@ back that way.
 
 ### A routine: the weekly tidy-up
 
-1. Open **Tasks**, then **Runs by itself**.
-2. If **Weekly tidy-up** is in the list with its switch on, Quick start turned it on for you. If not,
+1. Open **Tasks**, then **By themselves**.
+2. If **Weekly tidy-up** is in the list and its row doesn't say **Off**, it is already on. If not,
    find it under **Ready-made routines**, click **Turn on**, then **Turn it on**.
 
 ![Turning on the Weekly tidy-up](../images/guide-office-routine.png)

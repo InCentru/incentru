@@ -25,7 +25,7 @@ import (
 
 const clientsUsage = `Usage: incentru clients <command> [options]
 
-Who you look after systems for. Each system can be under one client, and Home, Systems, Tasks and
+Who you look after systems for. Each system can be under one client, and Tasks, Waiting for you, Systems and
 Activity in the app can show one client's. AI tools are not told who your clients are.
 
 Commands:
@@ -149,7 +149,7 @@ func runClients(ctx context.Context, args []string, stdout, stderr io.Writer, ge
 // clientsReport shows a client's report as it is now. It is sent to nobody.
 func clientsReport(ctx context.Context, directory, locksFile, name, pdf string, stdout, stderr io.Writer, getenv func(string) string) int {
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil)
+	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

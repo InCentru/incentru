@@ -46,6 +46,8 @@ type Installation struct {
 	From      string    `json:"from"`
 	Version   string    `json:"version,omitempty"`
 	Installed time.Time `json:"installed"`
+	// Chosen says the version was asked for by its number, so it stays until another is chosen.
+	Chosen bool `json:"chosen,omitempty"`
 	// Digest is the hex SHA-256 the node declares for the connector.
 	Digest string `json:"digest"`
 	// Release and Signature are a marketplace integration's signed release document.
@@ -297,6 +299,30 @@ func write(dir, key string, fsys fs.FS, files []string, in Installation) error {
 		return err
 	}
 	return os.Rename(tmp, dest)
+}
+
+// setChosen records whether the version of key installed under dir was asked for by its number.
+func setChosen(dir, key string, chosen bool) error {
+	in, err := readInstallation(filepath.Join(dir, key))
+	if err != nil || in.Chosen == chosen {
+		return err
+	}
+	in.Chosen = chosen
+	raw, _ := json.MarshalIndent(in, "", "  ")
+	// Written beside the integration's directory: a file left in it would not match the release.
+	tmp, err := os.CreateTemp(dir, "."+key+"-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(append(raw, '\n'))
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), filepath.Join(dir, key, InstalledFile))
 }
 
 // Remove removes the integration key installed under dir.

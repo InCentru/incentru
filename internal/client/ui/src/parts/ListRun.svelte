@@ -109,7 +109,7 @@
       </div>
     {/if}
     <div class="buttons">
-      <Button kind="primary" size="large" disabled={busy} onclick={save}>{t("Save the result")}</Button>
+      <Button kind="primary" disabled={busy} onclick={save}>{t("Save the result")}</Button>
       {#if list.can_undo && !undo}<Button disabled={busy} onclick={() => (undo = { rows: [], name: "" })}>{tn(list.can_undo, "Undo {n} row", "Undo {n} rows")}</Button>{/if}
       {#each buttons as b (b.href)}<Button href={b.href}>{b.label}</Button>{/each}
     </div>
@@ -118,9 +118,5 @@
 {#if list.rows?.length && ran(list)}<ListRows rows={list.rows} onundo={list.can_undo ? undoRow : undefined} disabled={busy} />{/if}
 
 <style>
-  h2{font-size:20px;font-weight:600}
-  h3{font-size:16px;font-weight:600}
-  progress{width:100%;height:8px;accent-color:var(--primary)}
-  .problem{display:flex;align-items:baseline;gap:8px}
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  progress{width:100%;height:6px}
 </style>

@@ -51,6 +51,16 @@ func sealResult(t *agentv2.Task, k *orgKey, r *agentv2.Result) *agentv2.Result {
 
 func sealOutcome(t *agentv2.Task, k *orgKey, r *agentv2.Result) (*agentv2.Result, error) {
 	switch o := r.GetOutcome().(type) {
+	case *agentv2.Result_Cancelled:
+		c := proto.CloneOf(o.Cancelled)
+		if len(c.GetOutputJson()) > 0 {
+			raw, blobs, err := sealOutput(t, k, c.OutputJson)
+			if err != nil {
+				return nil, err
+			}
+			c.OutputJson, c.Sealed = raw, blobs
+		}
+		return &agentv2.Result{Outcome: &agentv2.Result_Cancelled{Cancelled: c}}, nil
 	case *agentv2.Result_Succeeded:
 		s := proto.CloneOf(o.Succeeded)
 		if len(s.GetOutputJson()) > 0 {
@@ -79,15 +89,19 @@ func sealOutcome(t *agentv2.Task, k *orgKey, r *agentv2.Result) (*agentv2.Result
 		}
 		return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: f}}, nil
 	}
-	return r, nil // Released and Cancelled carry no run data
+	return r, nil
 }
 
 // sealOutput seals a Succeeded output by the task's kind: Poll seals each event on its own
-// (sealPoll), Compute keeps its `value` or `outputs` shape with markers inside, any other kind
+// (sealPoll), TaskFile seals its run data, Compute keeps its `value` or `outputs` shape with markers inside,
+// and any other kind
 // becomes one marker. For a Compute value_json or run_outputs_json with search fields, the
 // skeleton also carries the org key's id and the run-search fingerprints of those fields'
 // values (see Compute.search_fields); only the hashes leave, never a value or a search text.
 func sealOutput(t *agentv2.Task, k *orgKey, raw []byte) ([]byte, map[string]*agentv2.SealedData, error) {
+	if t.GetTaskFile() != nil {
+		return sealFile(k, raw)
+	}
 	if t.GetPoll() != nil {
 		return sealPoll(k.run, raw)
 	}
@@ -183,6 +197,9 @@ func (a *Agent) record(as *agentv2.Assign, r *agentv2.Result) {
 	}
 	var sealed map[string]*agentv2.SealedData
 	switch o := r.GetOutcome().(type) {
+	case *agentv2.Result_Cancelled:
+		rec.Outcome = "cancelled"
+		rec.Output, sealed = o.Cancelled.GetOutputJson(), o.Cancelled.GetSealed()
 	case *agentv2.Result_Succeeded:
 		rec.Outcome, rec.Branch, rec.Count = "succeeded", o.Succeeded.GetBranch(), o.Succeeded.GetCount()
 		rec.Output, sealed = o.Succeeded.GetOutputJson(), o.Succeeded.GetSealed()

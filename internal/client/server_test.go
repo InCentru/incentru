@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/suggest"
 )
 
 type fakeOps struct{ Ops }
@@ -44,6 +45,8 @@ func (fakeOps) CancelLocalModelSetup(context.Context) (LocalModelSetupView, erro
 func (fakeOps) SessionFields(context.Context, string) (SessionFields, error) {
 	return SessionFields{}, nil
 }
+func (fakeOps) Suggestions(context.Context, string) ([]suggest.Entry, error) { return nil, nil }
+func (fakeOps) AnswerSuggestion(context.Context, SuggestionAnswer) error     { return nil }
 func (fakeOps) CorrectField(context.Context, FieldCorrection) (MaskingView, error) {
 	return MaskingView{Level: "masked"}, nil
 }
@@ -411,7 +414,7 @@ func TestRecoverHandsTheKitToTheNodeAndWipesIt(t *testing.T) {
 
 func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 	h := newHarness(t)
-	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"},
+	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"}, {"POST", "/api/activity/new"},
 		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"}, {"POST", "/api/connections/x/sample"},
 		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions"}, {"GET", "/api/sessions/abcdefgh"},
 		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"},
@@ -458,6 +461,19 @@ func TestPageFilesAreAskedForOnce(t *testing.T) {
 	}
 }
 
+func TestPartsOfAnotherBuildAreNotServed(t *testing.T) {
+	h := newHarness(t)
+	mark := strings.TrimSpace(h.do("GET", "/app/build.txt", "", nil).Body.String())
+	if mark == "" {
+		t.Fatal("app/build.txt holds no mark")
+	}
+	for query, want := range map[string]int{"": 200, "?build=" + mark: 200, "?build=0123456789abcdef": 404} {
+		if w := h.do("GET", "/app/settings.js"+query, "", nil); w.Code != want {
+			t.Errorf("settings.js%s: %d, want %d", query, w.Code, want)
+		}
+	}
+}
+
 func TestPageFilesGetTheHeadersAndTheHostCheck(t *testing.T) {
 	h := newHarness(t)
 	port := fmt.Sprint(h.s.port)
@@ -484,5 +500,20 @@ func TestPausingAIAccessWritesTheMarker(t *testing.T) {
 	w = h.do("PUT", "/api/pause", `{"paused":false}`, auth)
 	if w.Code != 200 || statedir.Paused(dir) {
 		t.Fatalf("resume: %d %s", w.Code, w.Body)
+	}
+}
+
+func (fakeOps) StartNewLog(_ context.Context, name string) (string, error) {
+	return name + "-until-2026-01-02.log", nil
+}
+
+func TestStartingANewLogRequiresConfirmation(t *testing.T) {
+	h := newHarness(t)
+	auth := bearer(h.session())
+	if w := h.do("POST", "/api/activity/new", `{"name":"activity"}`, auth); w.Code != 400 {
+		t.Fatalf("without confirmation: %d %s", w.Code, w.Body)
+	}
+	if w := h.do("POST", "/api/activity/new", `{"name":"activity","confirm":true}`, auth); w.Code != 200 || !strings.Contains(w.Body.String(), "activity-until-2026-01-02.log") {
+		t.Fatalf("with confirmation: %d %s", w.Code, w.Body)
 	}
 }

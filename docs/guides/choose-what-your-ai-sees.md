@@ -8,18 +8,31 @@ Passwords and keys are never sent to any AI, whatever you choose.
 
 ## 1. Pick a starting point
 
-Open **Privacy**. At the top are four choices for every system:
+You start with **Hide everything**. New systems follow your choice for every system. Updates
+keep the choices you already have: if you installed version 0.4.4 or earlier, you started with
+**Hide people**.
+
+Open **Privacy**. When you add a system, you may see one or two suggestions, with the values
+your AI would get. Suppose your AI
+counts tickets and reports four with `[value 1]` and two with `[value 2]`. It cannot tell which
+group is open. Click **Show** for `status` on the helpdesk and ask it to count again. It can now
+see “open” and “closed”. Names and messages stay hidden. **No thanks** stops that suggestion
+for this system. You can change your mind under **Field by field**.
+
+When the AI runs into a hidden field, it can give you a link to that field. Privacy explains
+what it tried. Only you can show the field. To change the starting point for all systems,
+choose one of the four presets.
 
 - **Hide everything**: your AI sees field names and how many records there are, no values. It can
   still count, compare and plan.
-- **Hide people** (recommended): names, emails, phone numbers, addresses, logins and text people
+- **Hide people**: names, emails, phone numbers, addresses, logins and text people
   wrote are replaced by stand-ins such as `[name 1]`. Plain fields such as status, dates and
   departments are shown.
 - **Hide personal details only**: names, emails, phone numbers and addresses are replaced. Logins
   and ids are shown, and text people wrote is shown with the names it holds replaced.
 - **Show everything (I trust this AI)**: your AI sees the data as it is.
 
-Click one and click **Save**. Your AI gets the new choice from its next session.
+Click one and click **Save**. Your AI gets the new choice from its next call.
 
 ![The four choices on the Privacy page](../images/privacy-presets.png)
 
@@ -55,11 +68,11 @@ After your AI has worked with a system, open **Activity**, click **Read it** on 
 AI saw**. It lists every detail your AI got from each system, and how it got it.
 
 - Under **Worth a look**, incentru suggests details you may want to treat differently. Click
-  **Always hide this** or **Fine to share**, or **Not now** to leave it.
+  **Always hide this** or **Fine to share**, or **No thanks** to decline sharing it.
 - To change any other detail, click **Change** next to it, choose **Always hide this** or
   **Fine to share**, and then **Only on** that system (the button names it) or **On every system**.
 
-The change is saved in your privacy settings, and your AI gets it from its next session.
+The change is saved in your privacy settings, and your AI gets it from its next call.
 
 ![What your AI saw in one conversation](../images/session-review.png)
 

@@ -266,7 +266,8 @@ them, and every request, change and refusal goes into a record that shows if any
   [connector template](https://github.com/InCentru/connector-template). See
   [Write a connector](docs/write-a-connector.md), [the declarative language](docs/connector-language.md),
   [WebAssembly connectors](docs/wasm-connectors.md) and [Integrations](docs/integrations.md).
-- **All the docs** are listed in [docs/README.md](docs/README.md).
+- **All the docs** are listed in [docs/README.md](docs/README.md). They describe the code on this
+  branch; the ones for the version you download are at [incentru.com/docs](https://incentru.com/docs).
 - **Security.** What stays on your computer, what is signed and what incentru doesn't protect
   against: the [security model](docs/security-model.md). Report problems privately, as described
   in [SECURITY.md](SECURITY.md). See also [Privacy](docs/privacy.md) and the

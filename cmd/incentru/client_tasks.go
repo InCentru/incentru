@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -17,11 +18,14 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/scripts"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -39,7 +43,11 @@ func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
 	if o.made == nil {
 		o.made = tasks.NewMadePasswords()
 	}
-	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made)
+	cache, err := o.index()
+	if err != nil {
+		return nil, err
+	}
+	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made, cache)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +61,7 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 	if !o.inBackground {
 		return
 	}
-	ctx := context.Background()
+	ctx := rules.For(context.Background(), r.By.Who)
 	_ = desktop.Notify(o.taskTitle(ctx, r.Plan), finishedText(ctx, r), "")
 }
 
@@ -61,6 +69,8 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 func finishedText(ctx context.Context, r *tasks.Run) string {
 	body := i18n.Tc(ctx, "Done.")
 	switch {
+	case r.State == tasks.RunPaused && r.Why != nil:
+		body = r.Why.In(i18n.From(ctx), nil) + " " + i18n.Tc(ctx, "Open incentru to see why.")
 	case r.Failed():
 		body = i18n.Tc(ctx, "A step did not work. Open incentru to see what happened.")
 	case r.State == tasks.RunWaiting:
@@ -84,7 +94,7 @@ func (o *nodeOps) runDue(ctx context.Context) {
 
 func (o *nodeOps) runCtx(ctx context.Context) context.Context {
 	if o.base != nil {
-		return o.base
+		return rules.For(o.base, rules.From(ctx))
 	}
 	return context.WithoutCancel(ctx)
 }
@@ -115,6 +125,14 @@ func taskProblem(ctx context.Context, err error) error {
 		return client.Problemf(http.StatusConflict, "This task has already run.")
 	case errors.Is(err, tasks.ErrRunning):
 		return client.Problemf(http.StatusConflict, "This task is still running. Wait until it is done.")
+	}
+	var stop *tasks.BrakeError
+	if errors.As(err, &stop) {
+		return client.Problemf(http.StatusConflict, "%s", stop.Msg.In(i18n.From(ctx), nil))
+	}
+	var ruled *tasks.RulesError
+	if errors.As(err, &ruled) {
+		return client.Problemf(http.StatusForbidden, "%s", ruled.Msg.In(i18n.From(ctx), nil))
 	}
 	var problem *tasks.ProblemError
 	if errors.As(err, &problem) {
@@ -340,6 +358,10 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	lang := i18n.From(ctx)
 	t := texts{lang, d.Module(), d.Own != nil}
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}, Choose: d.Job != nil}
+	f.Tables, f.Through = taskTables(ctx, d), d.HasBlock()
+	if f.Through {
+		f.FailedLast = e.FailedLast(id)
+	}
 	for _, l := range d.Lists() {
 		f.Lists = append(f.Lists, client.TaskList{ID: l[0], System: l[1]})
 	}
@@ -384,6 +406,20 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 			f.Look = &look
 		}
 		o.revealedJob(ctx, d.Written)
+	} else if d.Own != nil && (d.Own.Script != nil || len(d.Own.LeftOut) > 0) {
+		if look, err := o.lookAtWritten(ctx, e, *d.Own); err == nil {
+			f.Look = &look
+		}
+	}
+	if f.Look != nil && f.Look.Task.Script != nil && f.Look.Task.Script.ID != "" && e.Written() != nil {
+		store := scripts.Store{WrittenStore: e.Written()}
+		for _, x := range store.Find(f.Look.Task.Script.ID) {
+			for _, m := range x.Marks {
+				if m.Token == x.Reads && m.Value != "" {
+					f.Look.Reads = filepath.Base(strings.ReplaceAll(m.Value, "\\", "/"))
+				}
+			}
+		}
 	}
 	return f, nil
 }
@@ -469,7 +505,7 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
-	only, err := o.onlySystems(req.Only, req.Client)
+	only, err := o.onlySystems(ctx, req.Only, req.Client)
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
@@ -477,8 +513,23 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	for _, x := range req.Each {
 		each = append(each, tasks.Each{Person: x.Person, Systems: x.Systems})
 	}
-	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only,
-		Client: o.clientName(req.Client)}, nil)
+	in := tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only, Client: o.clientName(req.Client)}
+	if in.Tables, err = rowsFor(ctx, e, id, req.Tables); err != nil {
+		return client.TaskPlan{}, taskProblem(ctx, err)
+	}
+	if req.Pick != nil && (req.Pick.First > 0 || req.Pick.FailedLast || len(req.Pick.IDs) > 0) {
+		in.Pick = &tasks.Choice{First: req.Pick.First, FailedLast: req.Pick.FailedLast, IDs: req.Pick.IDs}
+	}
+	return o.checkTask(ctx, e, id, in)
+}
+
+// checkTask works out what the task would change. A task that goes through a list can take long, and is
+// asked about again until its check is done.
+func (o *nodeOps) checkTask(ctx context.Context, e *tasks.Engine, id string, in tasks.Request) (client.TaskPlan, error) {
+	if d, err := e.Def(ctx, id); err == nil && d.HasBlock() {
+		return o.startCheck(ctx, e, id, in)
+	}
+	p, err := e.Plan(ctx, id, in, nil)
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
@@ -500,14 +551,15 @@ func (o *nodeOps) clientName(id string) string {
 
 // onlySystems are the ids of the connections a task may run on: those of the client with the id
 // under, and of them those called names. It is nil when neither is given, which is every system.
-func (o *nodeOps) onlySystems(names []string, under string) ([]string, error) {
+func (o *nodeOps) onlySystems(ctx context.Context, names []string, under string) ([]string, error) {
 	if names == nil && under == "" {
 		return nil, nil
 	}
-	_, d, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
+	d := seen.data
 	ids := []string{}
 	if under != "" {
 		if _, ok := d.Client(under); !ok {
@@ -522,7 +574,7 @@ func (o *nodeOps) onlySystems(names []string, under string) ([]string, error) {
 	for _, n := range names {
 		i := d.Find(n)
 		if i < 0 {
-			return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", n)
+			return nil, noSystem(n)
 		}
 		if id := d.Connections[i].ID; under == "" || slices.Contains(ids, id) {
 			out = append(out, id)
@@ -539,7 +591,11 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	for _, b := range p.Blocked() {
 		v.Blocked = append(v.Blocked, b.In(lang, o.wordsOf(lang, p)))
 	}
-	v.Cut = o.cutViews(ctx, p)
+	if p.Brake != nil {
+		v.Brake = p.Brake.Msg.In(lang, o.wordsOf(lang, p))
+		v.Over = &client.BrakeOver{OwnStop: p.Brake.Rule, N: p.Brake.N}
+	}
+	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
 	v.Results = o.shownViews(ctx, p)
 	if e, err := o.taskEngine(); err == nil && p.Report {
 		v.Page = reportView(lang, e.Report(ctx, p), o.moduleOf)
@@ -547,10 +603,10 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	return v
 }
 
-// cutViews are the plan's Cuts in the person's language.
-func (o *nodeOps) cutViews(ctx context.Context, p *tasks.Plan) []string {
+// noteViews are notes on the plan in the person's language.
+func (o *nodeOps) noteViews(ctx context.Context, p *tasks.Plan, notes []i18n.Msg) []string {
 	var out []string
-	for _, m := range p.Cuts() {
+	for _, m := range notes {
 		out = append(out, m.In(i18n.From(ctx), o.wordsOf(i18n.From(ctx), p)))
 	}
 	return out
@@ -594,6 +650,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 	for _, s := range p.Systems {
 		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		sv := client.TaskSystemView{For: taskPerson(s.For), System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
+		sv.Things = thingsView(lang, s)
 		words := t.fn()
 		if s.Stage != "" {
 			// A step's note may name an earlier step, which is another module's.
@@ -662,7 +719,7 @@ func (o *nodeOps) wordsOf(lang string, p *tasks.Plan) func(string) string {
 }
 
 func shownView(t texts, s *tasks.Shown) client.TaskShown {
-	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut, Links: s.Links}
+	v := client.TaskShown{Label: t.of(s.Label), Says: s.Says, Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut, Links: s.Links}
 	for _, p := range s.Parts {
 		v.Parts = append(v.Parts, shownView(t, p))
 	}
@@ -703,7 +760,14 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	}
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
 		Summary: summary, At: r.At, Started: r.Started, Finished: r.Finished,
-		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.noteViews(ctx, r.Plan, r.Plan.Cuts()), NotKnown: o.noteViews(ctx, r.Plan, r.Plan.NotKnown()), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+	if r.Why != nil {
+		v.Why = r.Why.In(i18n.From(ctx), nil)
+	}
+	if r.State == tasks.RunAsked {
+		v.WaitsFor = o.waitsFor(r)
+	}
+	v.CanStop = r.Plan.HasBlock() && (r.State == tasks.RunRunning || r.State == tasks.RunUndoing)
 	if e, err := o.taskEngine(); err == nil {
 		v.Passwords = e.PasswordsState(r)
 		v.Welcome = o.welcome(ctx, e, r)
@@ -717,6 +781,9 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 		v.By, v.ByKind = r.By.Tool, "ai"
 	default:
 		v.By, v.ByKind = i18n.Tc(ctx, "You"), "you"
+	}
+	for _, s := range r.Plan.Blocks() {
+		v.CanUndo = v.CanUndo || r.Over() && (s.Things.Undo == "yes" || s.Things.Undo == "part")
 	}
 	for _, s := range v.Systems {
 		for _, st := range s.Steps {
@@ -762,7 +829,7 @@ func (o *nodeOps) welcome(ctx context.Context, e *tasks.Engine, r *tasks.Run) *c
 		parts = append(parts, i18n.Tc(ctx, "You get your first password in person or by phone. Choose your own when you first sign in."))
 	}
 	w := &client.TaskWelcome{Subject: i18n.Tc(ctx, "Welcome, %s", p.FirstName), Text: strings.Join(parts, "\n\n")}
-	if conns, err := e.Conns(); err == nil {
+	if conns, err := e.Conns(ctx); err == nil {
 		for _, c := range conns {
 			m := c.Module()
 			if m != nil && m.SendsMail(c.Config) {
@@ -807,6 +874,9 @@ func (o *nodeOps) TaskPasswords(ctx context.Context, id string) ([]client.TaskPa
 	if err != nil {
 		return nil, err
 	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return nil, taskProblem(ctx, err)
+	}
 	made, err := e.ShowPasswords(id)
 	if err != nil {
 		return nil, taskProblem(ctx, err)
@@ -818,18 +888,93 @@ func (o *nodeOps) TaskPasswords(ctx context.Context, id string) ([]client.TaskPa
 	return out, nil
 }
 
-func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (client.TaskRun, error) {
+func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time, overBrake bool) (client.TaskRun, error) {
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskRun{}, err
 	}
-	by := tasks.By{Tool: activity.ClientTool}
+	by := tasks.By{Tool: activity.ClientTool, Released: overBrake}
 	by.App, by.AppKey = appBy(ctx) // read before runCtx, which may not carry the request's values
-	r, err := e.Start(o.runCtx(ctx), plan, by, at)
+	who := rules.From(ctx)
+	rctx := o.runCtx(ctx)
+	if who.Person != "" {
+		by.OK = []string{who.Person} // their click is the OK they may give themselves
+	}
+	r, err := e.Start(rctx, plan, by, at)
+	var needs *tasks.NeedsOKError
+	if errors.As(err, &needs) {
+		r, err = o.askForTask(ctx, rctx, e, plan, by, at, needs.Needs)
+	}
 	if err != nil {
 		return client.TaskRun{}, taskProblem(ctx, err)
 	}
 	return o.runView(ctx, r), nil
+}
+
+// taskSession is the session of the changes that tasks started in the app wait with. It has the shape
+// of an approval session id.
+const taskSession = "apptasks"
+
+// askForTask keeps the plan as a run that waits for the OKs in needs, and asks for them.
+func (o *nodeOps) askForTask(ctx, rctx context.Context, e *tasks.Engine, plan string, by tasks.By, at time.Time, needs []rules.Need) (*tasks.Run, error) {
+	st, _, err := o.approvals()
+	if err != nil {
+		return nil, err
+	}
+	if st == nil {
+		return nil, client.Problemf(http.StatusConflict, "This task needs somebody else's OK, and this computer can't keep it until then.")
+	}
+	r, err := e.Ask(rctx, plan, by, at, time.Now().Add(approval.OthersExpiry))
+	if err != nil {
+		return nil, err
+	}
+	title := i18n.M(r.Plan.Title)
+	summary := i18n.F("%s: %s", title, r.Plan.SummaryMsg())
+	c := approval.Change{Session: taskSession, Tool: activity.ClientTool, Task: r.Plan.Title, Run: r.ID,
+		Asker: rules.From(ctx).Person, Needs: approval.NeedsOf(needs), Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
+	r.Plan.Describe(&c)
+	if _, err := st.Add(c); err != nil {
+		_ = e.Reject(rctx, r.ID)
+		return nil, err
+	}
+	return r, nil
+}
+
+// taskDecided goes on with the task that waited for the change c, or ends it.
+func (o *nodeOps) taskDecided(ctx context.Context, st *approval.Store, c approval.Change) error {
+	e, err := o.taskEngine()
+	if err != nil {
+		return err
+	}
+	switch c.State {
+	case approval.Rejected:
+		err = e.Reject(ctx, c.Run)
+	case approval.Approved:
+		if _, err := st.Use(c.Session, c.ID); err != nil {
+			return err
+		}
+		if err = e.Allow(c.Run, c.OKs()); err == nil {
+			err = e.Due(o.runCtx(ctx))
+		}
+	}
+	if errors.Is(err, tasks.ErrNotAsked) || errors.Is(err, tasks.ErrNotFound) {
+		return client.Problemf(http.StatusConflict, "This task no longer waits for an OK.")
+	}
+	return err
+}
+
+// dropAsked takes back the question for the run id, which somebody cancelled.
+func (o *nodeOps) dropAsked(ctx context.Context, id string) {
+	st, _, err := o.approvals()
+	if err != nil || st == nil {
+		return
+	}
+	cs, _ := st.List()
+	for _, c := range cs {
+		if c.Run == id && c.State == approval.Pending {
+			_, _ = st.DecideAs(c.ID, false, "", approval.Decider{Person: c.Asker, Rules: o.rulesInForce()})
+		}
+	}
 }
 
 func (o *nodeOps) TaskRuns(ctx context.Context) ([]client.TaskRun, error) {
@@ -844,6 +989,9 @@ func (o *nodeOps) TaskRuns(ctx context.Context) ([]client.TaskRun, error) {
 	out := []client.TaskRun{}
 	created := map[string]int64{}
 	for _, r := range runs {
+		if !o.sharesRun(ctx, r) {
+			continue
+		}
 		out = append(out, o.runView(ctx, r))
 		created[r.ID] = r.Plan.Created.UnixNano()
 	}
@@ -854,6 +1002,9 @@ func (o *nodeOps) TaskRun(ctx context.Context, id string) (client.TaskRun, error
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskRun{}, err
+	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
 	}
 	r, err := e.Get(id)
 	if err != nil {
@@ -866,6 +1017,9 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskUndo{}, err
+	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskUndo{}, taskProblem(ctx, err)
 	}
 	app, appKey := appBy(ctx)
 	done, r, err := e.Undo(tasks.UndoneBy(ctx, app, appKey), id, steps, preview)
@@ -903,9 +1057,13 @@ func (o *nodeOps) CancelTaskRun(ctx context.Context, id string) (client.TaskRun,
 	if err != nil {
 		return client.TaskRun{}, err
 	}
-	r, err := e.Cancel(id)
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
+	}
+	r, err := e.Cancel(ctx, id)
 	if err != nil {
 		return client.TaskRun{}, taskProblem(ctx, err)
 	}
+	o.dropAsked(ctx, id)
 	return o.runView(ctx, r), nil
 }

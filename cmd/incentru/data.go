@@ -80,6 +80,8 @@ type setupIntegration struct {
 	Version string `json:"version,omitempty"`
 	// Dev marks one installed from a folder, which the marketplace cannot install again.
 	Dev bool `json:"dev,omitempty"`
+	// Chosen marks a version asked for by its number, which stays on the other computer too.
+	Chosen bool `json:"chosen,omitempty"`
 }
 
 // setupFileName is the name a setup file saved at now is given.
@@ -157,7 +159,7 @@ func collectSetup(dir string) (setupPayload, error) {
 	for _, key := range slices.Sorted(maps.Keys(used)) {
 		if in, ok := integrations.Read(integrations.Dir(dir), key); ok {
 			p.Integrations = append(p.Integrations, setupIntegration{Key: key, Version: in.Version,
-				Dev: in.Source == connector.SourceDev})
+				Dev: in.Source == connector.SourceDev, Chosen: in.Chosen})
 		}
 	}
 	for _, f := range tasks.NewOwnStore(dir, nil).List() {
@@ -216,7 +218,8 @@ func openSetup(file, passphrase []byte) (setupPayload, time.Time, error) {
 }
 
 // installFunc installs a marketplace integration at a version, the newest when version is "".
-type installFunc func(ctx context.Context, key, version string) error
+// chosen says somebody asked for that version by its number.
+type installFunc func(ctx context.Context, key, version string, chosen bool) error
 
 // applySetup brings the setup p into the state directory dir. A connection whose ID or name is
 // already here is left as it is; the others are added with their own IDs, so the masking choices
@@ -268,7 +271,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview, routin
 			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
 		case preview:
 			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
-		case install(ctx, in.Key, in.Version) == nil || install(ctx, in.Key, "") == nil:
+		case install(ctx, in.Key, in.Version, in.Chosen) == nil || install(ctx, in.Key, "", false) == nil:
 			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
 		default:
 			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
@@ -395,7 +398,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview, routin
 	}
 	// Last, when all they work with is here.
 	for _, r := range addRoutines {
-		if err := engine.Add(withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
+		if err := engine.Add(ctx, withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
 			return client.ImportResult{}, err
 		}
 	}
@@ -639,8 +642,8 @@ func runData(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 		if err != nil {
 			return fail(err)
 		}
-		install := func(ctx context.Context, key, version string) error {
-			_, err := integrations.Install(ctx, marketSource(directory, getenv), integrations.Dir(directory), key, version)
+		install := func(ctx context.Context, key, version string, chosen bool) error {
+			_, err := integrations.Restore(ctx, marketSource(directory, getenv), integrations.Dir(directory), key, version, chosen)
 			return err
 		}
 		res, err := importSetup(ctx, directory, raw, pass, *preview, *routinesOn, install)

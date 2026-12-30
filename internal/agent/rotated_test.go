@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -87,5 +88,50 @@ func TestAStreamTaskReportsARotatedRefreshToken(t *testing.T) {
 	reported(run("t3"), []string{ref0, ref1}, "rt3")
 	if strings.Join(grants, ",") != "rt0,rt1" {
 		t.Fatalf("refreshed with %v", grants)
+	}
+}
+
+func TestTaskFileReportsRotatedCredentials(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			if r.FormValue("refresh_token") != "first" {
+				t.Error("wrong credential")
+			}
+			_, _ = w.Write([]byte(`{"access_token":"access","refresh_token":"next","expires_in":3600}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	d, err := connector.NewDeclarative([]byte(`{"key":"rotating","name":"Rotating","kind":"declarative","language":2,
+ "base_url":"conn.base","auth":[{"type":"oauth2_refresh_token","token_url":"conn.base + '/token'",
+ "client_id":"'example-client'","refresh_token":"conn.refresh_token"}],
+ "actions":{"read":{"title":"Read","read_only":true,"requests":[{"name":"x","method":"GET","path":"'/x'"}],"output":"{'ok': r.x.body.ok}"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, out := keyHolder(t, "agt_1", Config{Registry: connector.NewRegistry(d), StateDir: t.TempDir()})
+	a.onCreateOrgKey()
+	wrapped(t, out)
+	name := ConnectionSecretName("c1", "refresh_token")
+	ref, err := a.orgKey().Put(name, "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := &agentv2.Connection{Id: "c1", ConfigJson: []byte(`{"base":"` + srv.URL + `","refresh_token":{"secret_ref":"` + ref + `"}}`)}
+	s := &fileStream{Agent: a, out: out, f: &agentv2.TaskFile{RunKey: "r", File: []byte(`{"name":"Read","systems":{"one":{"integration":"rotating"}},"steps":[{"key":"read","system":"one","action":"read"}]}`), Systems: []*agentv2.TaskSystem{{System: "one", Connector: "rotating", Connection: conn}}}}
+	s.sendFile(t, agentv2.TaskFile_OP_CHECK, false)
+	r := s.receive(t)
+	if r.GetSucceeded() == nil || len(r.RotatedSecrets) != 1 || !slices.Contains(r.RotatedSecrets[0].ReplacedRefs, ref) {
+		t.Fatal(r)
+	}
+	n, v, err := a.orgKey().Get(r.RotatedSecrets[0].Ref)
+	if err != nil || n != name || v != "next" {
+		t.Fatal("missing replacement", err)
+	}
+	conn.ConfigJson = bytes.ReplaceAll(conn.ConfigJson, []byte(ref), []byte(r.RotatedSecrets[0].Ref))
+	s.sendFile(t, agentv2.TaskFile_OP_START, false)
+	if r := s.receive(t); r.GetSucceeded() == nil || len(r.RotatedSecrets) != 0 {
+		t.Fatal(r)
 	}
 }

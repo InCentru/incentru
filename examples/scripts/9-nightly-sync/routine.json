@@ -1,0 +1,9 @@
+{
+  "name": "Sales accounts every night",
+  "when": {"schedule": {"every": "day", "at": "02:00"}},
+  "ask_first": false,
+  "do": [
+    {"task": {"id": "own:nightly-sync"}},
+    {"result": {"save": "sales-accounts", "email": true, "to": ["it@example.org"]}}
+  ]
+}

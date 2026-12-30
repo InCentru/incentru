@@ -25,6 +25,8 @@ type OwnTaskOps interface {
 	// OpenOwnTask reads a task's file from anywhere and says what it does on the systems chosen,
 	// by the file's names for them. It keeps and runs nothing.
 	OpenOwnTask(ctx context.Context, file string, systems map[string]string) (OwnTaskLook, error)
+	// SampleOwnTask works out what the texts, formulas and lists of a task make now. It only reads.
+	SampleOwnTask(ctx context.Context, t contract.OwnTask) (OwnTaskSample, error)
 	// WrittenTasks are the tasks AI tools wrote that the person has not saved or turned down.
 	WrittenTasks(ctx context.Context) ([]WrittenTask, error)
 	// WrittenTask is one of them for the editor, which keeps it as the person's own.
@@ -48,13 +50,24 @@ type ApprovalWritten struct {
 	Saved string `json:"saved,omitempty"`
 }
 
+// OwnTaskOver is a task that a newer version can take the place of.
+type OwnTaskOver struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // OwnTask is a task a person made.
 type OwnTask struct {
 	ID   string           `json:"id"`
 	Task contract.OwnTask `json:"task"`
+	// Over is the person's own task that a task an AI tool wrote is a newer version of.
+	Over *OwnTaskOver `json:"over,omitempty"`
 	// Forms are the ids of the forms of what each step runs, for GET /api/tasks/{id}, which
 	// is not found for a step that cannot run here.
 	Forms []string `json:"forms"`
+	// Look is what the task does, in words, for a task the editor does not take apart: one of
+	// version 2 of the file.
+	Look *OwnTaskLook `json:"look,omitempty"`
 	// File says it is written in a file, which is where it is changed. Problem says why it
 	// cannot run here.
 	File    bool   `json:"file,omitempty"`
@@ -75,13 +88,28 @@ type OwnTaskFile struct {
 
 // OwnTaskLook is all a task's file says, in words.
 type OwnTaskLook struct {
+	Reads string `json:"reads,omitempty"`
 	// Task is the file's task with the chosen systems filled in, as it would be kept.
 	Task      contract.OwnTask  `json:"task"`
 	Systems   []OwnTaskSystem   `json:"systems"`
 	Questions []OwnTaskQuestion `json:"questions"`
 	Steps     []OwnTaskStep     `json:"steps"`
+	// Tables are what it reads before its first step, Stops say when it stops because it would change
+	// too much, and Result are the columns of the table of what it did.
+	Tables []OwnTaskTable `json:"tables,omitempty"`
+	Stops  []string       `json:"stops,omitempty"`
+	Result []string       `json:"result,omitempty"`
 	// Problem says why it cannot be added as it is.
 	Problem string `json:"problem,omitempty"`
+}
+
+// OwnTaskTable is a table the task reads. From says where, or is empty when the person gives its rows, and
+// Details what the action there is given.
+type OwnTaskTable struct {
+	Label   string       `json:"label"`
+	From    string       `json:"from,omitempty"`
+	Details []TaskDetail `json:"details,omitempty"`
+	Columns []string     `json:"columns"`
 }
 
 // OwnTaskSystem is a system the task needs: one of the integration.
@@ -97,6 +125,7 @@ type OwnTaskSystem struct {
 
 // OwnTaskQuestion is something the task asks for.
 type OwnTaskQuestion struct {
+	Lines    string `json:"lines,omitempty"`
 	Label    string `json:"label"`
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
@@ -106,6 +135,7 @@ type OwnTaskQuestion struct {
 
 // OwnTaskStep is a step of the task, by the title its integration gives it.
 type OwnTaskStep struct {
+	Lines string `json:"lines,omitempty"`
 	Title string `json:"title"`
 	// Known says the title is the integration's own. Otherwise the integration is not here, and
 	// the title is the key the file gives.
@@ -114,23 +144,50 @@ type OwnTaskStep struct {
 	Changes  bool     `json:"changes"`
 	Optional bool     `json:"optional,omitempty"`
 	Off      bool     `json:"off,omitempty"`
+	// If are the conditions the step runs under, and List what a step that works on a list does.
+	If   []string `json:"if,omitempty"`
+	List []string `json:"list,omitempty"`
 	// Each says what the step goes through, one after another, then each condition on it.
 	Each []string `json:"each,omitempty"`
 	// Details are what it is given, and Parts the steps of a task of several.
 	Details []TaskDetail     `json:"details"`
 	Parts   []TaskFormSystem `json:"parts,omitempty"`
+	// Steps are those that run in order for each thing the step goes through.
+	Steps []OwnTaskStep `json:"steps,omitempty"`
 }
 
 // TaskDetail is where a detail of a step comes from.
 type TaskDetail struct {
 	Label string `json:"label"`
-	// Kind is "always", "ask" or "from"; Says is the value, the question, or the earlier step
-	// with what it gives.
+	// Kind is "always", "ask", "from", "text" or "formula"; Says is the value, the question, the
+	// earlier step with what it gives, the text with its values named, or the formula.
 	Kind string `json:"kind"`
 	Says string `json:"says"`
 }
 
+// OwnTaskSample is what the steps of a task come to now, in their order.
+type OwnTaskSample struct {
+	Steps []OwnTaskSampleStep `json:"steps"`
+}
+
+// OwnTaskSampleStep is what the texts and formulas of a step make, or what its list holds. Note
+// says why there is nothing.
+type OwnTaskSampleStep struct {
+	Values []OwnTaskSampleValue `json:"values"`
+	Shown  *TaskShown           `json:"shown,omitempty"`
+	Note   string               `json:"note,omitempty"`
+	// Steps are those that run for each thing, for the first one.
+	Steps []OwnTaskSampleStep `json:"steps,omitempty"`
+}
+
+// OwnTaskSampleValue is what a detail comes to.
+type OwnTaskSampleValue struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
 func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
+	s.ownDraftRoutes(mux)
 	mux.HandleFunc("GET /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (OwnTask, error) { return s.ops.OwnTask(r.Context(), r.PathValue("id")) }))
 	})
@@ -168,6 +225,15 @@ func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/own-tasks/{id}/share", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (OwnTaskFile, error) { return s.ops.ShareOwnTask(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/own-tasks/sample", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Task contract.OwnTask `json:"task"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (OwnTaskSample, error) { return s.ops.SampleOwnTask(r.Context(), in.Task) }))
 	})
 	mux.HandleFunc("POST /api/own-tasks/open", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

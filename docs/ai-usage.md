@@ -25,6 +25,9 @@ placeholders instead of people's data, never has a password, and changes nothing
 
 ## What was compared
 
+The tables use **Hide people** so the AI can see plain fields such as status and dates. New
+installations start with **Hide everything**. See [what each preset shows](masking.md).
+
 | Job | What counts as done |
 |---|---|
 | Find a person and their tickets | Mei Chen's account is found, and all her helpdesk tickets. |
@@ -67,32 +70,32 @@ the model reads it, because every request sends the whole conversation again.
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|
 | Find a person and their tickets | AI calls the APIs | 3 | 2 | 537 | 371 | 154 | 1,062 | 500 | 1,300 |
 |  | AI writes a script | 2 | 1 | 537 | 397 | 153 | 1,087 | 520 | 960 |
-|  | AI through incentru, all tools loaded | 4 | 4 | 8,439 | 212 | 8,665 | 17,316 | 6,800 | 23,000 |
-|  | AI through incentru, tools loaded on demand | 5 | 5 | 2,550 | 348 | 10,526 | 13,424 | 5,400 | 18,000 |
+|  | AI through incentru, all tools loaded | 4 | 4 | 8,831 | 212 | 8,631 | 17,674 | 7,000 | 23,000 |
+|  | AI through incentru, tools loaded on demand | 5 | 5 | 2,695 | 348 | 10,492 | 13,535 | 5,500 | 19,000 |
 |  | incentru without AI | not run | | | | | | | |
 | Remove spam sign-ups | AI calls the APIs | 3 | 2 | 537 | 352 | 893 | 1,782 | 860 | 2,000 |
 |  | AI writes a script | 3 | 2 | 537 | 486 | 174 | 1,197 | 570 | 1,500 |
-|  | AI through incentru, all tools loaded | 7 | 5 | 8,439 | 838 | 8,659 | 17,936 | 7,100 | 43,000 |
-|  | AI through incentru, tools loaded on demand | 8 | 6 | 2,550 | 980 | 10,333 | 13,863 | 5,700 | 33,000 |
-|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 8,439 | 866 | 10,822 | 20,127 | 8,000 | 47,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,550 | 995 | 12,970 | 16,515 | 6,700 | 39,000 |
+|  | AI through incentru, all tools loaded | 7 | 5 | 9,025 | 940 | 9,084 | 19,049 | 7,600 | 45,000 |
+|  | AI through incentru, tools loaded on demand | 8 | 6 | 2,889 | 1,082 | 10,758 | 14,729 | 6,000 | 36,000 |
+|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 9,025 | 885 | 15,649 | 25,559 | 10,000 | 58,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,889 | 1,014 | 18,013 | 21,916 | 8,800 | 50,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Weekly report | AI calls the APIs | 2 | 8 | 537 | 1,192 | 524 | 2,253 | 1,100 | 2,000 |
 |  | AI writes a script | 2 | 1 | 537 | 713 | 338 | 1,588 | 770 | 1,400 |
-|  | AI through incentru, all tools loaded | 3 | 3 | 8,439 | 113 | 9,719 | 18,271 | 7,300 | 16,000 |
-|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,550 | 213 | 11,390 | 14,153 | 5,800 | 13,000 |
-|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,439 | 876 | 12,256 | 21,571 | 8,500 | 25,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,550 | 976 | 13,927 | 17,453 | 7,000 | 20,000 |
+|  | AI through incentru, all tools loaded | 3 | 3 | 8,831 | 113 | 9,994 | 18,938 | 7,600 | 17,000 |
+|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,695 | 213 | 11,881 | 14,789 | 6,000 | 14,000 |
+|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,831 | 876 | 16,757 | 26,464 | 10,000 | 30,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,695 | 976 | 18,644 | 22,315 | 8,900 | 25,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Someone is leaving | AI calls the APIs | 4 | 5 | 537 | 1,028 | 379 | 1,944 | 960 | 2,700 |
 |  | AI writes a script | 2 | 1 | 537 | 903 | 176 | 1,616 | 790 | 1,500 |
-|  | AI through incentru, all tools loaded | 6 | 6 | 8,439 | 527 | 9,318 | 18,284 | 7,300 | 38,000 |
-|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,550 | 649 | 11,774 | 14,973 | 6,100 | 32,000 |
+|  | AI through incentru, all tools loaded | 6 | 6 | 8,831 | 527 | 9,403 | 18,761 | 7,500 | 39,000 |
+|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,695 | 649 | 12,075 | 15,419 | 6,300 | 33,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | A daily check, 30 days | AI calls the APIs | 60 | 90 | 16,110 | 10,770 | 5,130 | 32,010 | 15,000 | 28,000 |
 |  | AI writes a script | 2 | 1 | 537 | 499 | 106 | 1,142 | 550 | 1,000 |
-|  | AI through incentru, all tools loaded | 120 | 240 | 253,170 | 14,820 | 271,710 | 539,700 | 210,000 | 670,000 |
-|  | AI through incentru, tools loaded on demand | 150 | 270 | 76,500 | 18,240 | 303,990 | 398,730 | 160,000 | 500,000 |
+|  | AI through incentru, all tools loaded | 120 | 240 | 264,930 | 14,820 | 280,050 | 559,800 | 220,000 | 700,000 |
+|  | AI through incentru, tools loaded on demand | 150 | 270 | 80,850 | 18,240 | 312,330 | 411,420 | 170,000 | 520,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 <!-- end of results: normal -->
 
@@ -106,38 +109,38 @@ the model reads it, because every request sends the whole conversation again.
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|
 | Find a person and their tickets | AI calls the APIs | 3 | 2 | 537 | 371 | 266 | 1,174 | 560 | 1,300 |
 |  | AI writes a script | 2 | 1 | 537 | 397 | 265 | 1,199 | 570 | 1,000 |
-|  | AI through incentru, all tools loaded | 4 | 4 | 8,439 | 212 | 9,171 | 17,822 | 7,000 | 23,000 |
-|  | AI through incentru, tools loaded on demand | 5 | 5 | 2,550 | 348 | 11,032 | 13,930 | 5,600 | 19,000 |
+|  | AI through incentru, all tools loaded | 4 | 4 | 8,831 | 212 | 9,137 | 18,180 | 7,200 | 24,000 |
+|  | AI through incentru, tools loaded on demand | 5 | 5 | 2,695 | 348 | 10,998 | 14,041 | 5,700 | 19,000 |
 |  | incentru without AI | not run | | | | | | | |
 | Remove spam sign-ups | AI calls the APIs | 3 | 2 | 537 | 632 | 11,293 | 12,462 | 6,100 | 12,000 |
 |  | AI writes a script | 3 | 2 | 537 | 766 | 3,847 | 5,150 | 2,500 | 5,400 |
-|  | AI through incentru, all tools loaded | 8 | 6 | 8,439 | 6,746 | 20,092 | 35,277 | 15,000 | 78,000 |
-|  | AI through incentru, tools loaded on demand | 9 | 7 | 2,550 | 6,915 | 22,232 | 31,697 | 14,000 | 69,000 |
-|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 8,439 | 866 | 12,347 | 21,652 | 8,700 | 50,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,550 | 995 | 14,495 | 18,040 | 7,300 | 42,000 |
+|  | AI through incentru, all tools loaded | 8 | 6 | 9,025 | 6,850 | 23,519 | 39,394 | 17,000 | 87,000 |
+|  | AI through incentru, tools loaded on demand | 9 | 7 | 2,889 | 7,019 | 25,659 | 35,567 | 16,000 | 77,000 |
+|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 9,025 | 885 | 17,820 | 27,730 | 11,000 | 62,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,889 | 1,014 | 20,184 | 24,087 | 9,800 | 54,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Weekly report | AI calls the APIs | 2 | 8 | 537 | 1,192 | 609 | 2,338 | 1,200 | 2,000 |
-|  | AI writes a script | 2 | 1 | 537 | 713 | 379 | 1,629 | 790 | 1,400 |
-|  | AI through incentru, all tools loaded | 3 | 3 | 8,439 | 113 | 10,117 | 18,669 | 7,500 | 16,000 |
-|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,550 | 213 | 11,788 | 14,551 | 6,000 | 13,000 |
-|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,439 | 876 | 12,381 | 21,696 | 8,600 | 25,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,550 | 976 | 14,052 | 17,578 | 7,100 | 20,000 |
+| Weekly report | AI calls the APIs | 2 | 8 | 537 | 1,192 | 610 | 2,339 | 1,200 | 2,000 |
+|  | AI writes a script | 2 | 1 | 537 | 713 | 380 | 1,630 | 790 | 1,400 |
+|  | AI through incentru, all tools loaded | 3 | 3 | 8,831 | 113 | 10,394 | 19,338 | 7,700 | 17,000 |
+|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,695 | 213 | 12,281 | 15,189 | 6,200 | 14,000 |
+|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,831 | 876 | 16,883 | 26,590 | 10,000 | 30,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,695 | 976 | 18,770 | 22,441 | 9,000 | 25,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Someone is leaving | AI calls the APIs | 4 | 5 | 537 | 1,028 | 379 | 1,944 | 960 | 2,700 |
 |  | AI writes a script | 2 | 1 | 537 | 903 | 176 | 1,616 | 790 | 1,500 |
-|  | AI through incentru, all tools loaded | 6 | 6 | 8,439 | 527 | 9,318 | 18,284 | 7,300 | 38,000 |
-|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,550 | 649 | 11,774 | 14,973 | 6,100 | 32,000 |
+|  | AI through incentru, all tools loaded | 6 | 6 | 8,831 | 527 | 9,403 | 18,761 | 7,500 | 39,000 |
+|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,695 | 649 | 12,075 | 15,419 | 6,300 | 33,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | A daily check, 30 days | AI calls the APIs | 60 | 90 | 16,110 | 10,770 | 9,030 | 35,910 | 17,000 | 30,000 |
 |  | AI writes a script | 2 | 1 | 537 | 499 | 107 | 1,143 | 550 | 1,000 |
-|  | AI through incentru, all tools loaded | 120 | 240 | 253,170 | 14,820 | 271,830 | 539,820 | 210,000 | 670,000 |
-|  | AI through incentru, tools loaded on demand | 150 | 270 | 76,500 | 18,240 | 304,110 | 398,850 | 160,000 | 500,000 |
+|  | AI through incentru, all tools loaded | 120 | 240 | 264,930 | 14,820 | 280,170 | 559,920 | 220,000 | 700,000 |
+|  | AI through incentru, tools loaded on demand | 150 | 270 | 80,850 | 18,240 | 312,450 | 411,540 | 170,000 | 520,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 <!-- end of results: busy -->
 
 ### The two tool lists
 
-The tables are with incentru's default settings. Example Org's systems have 144 actions, so incentru
+The tables use the default tool list. Example Org's systems have 144 actions, so incentru
 lists [general tools](ai-tools.md#the-short-tool-list) instead of one tool for each action. With 30
 actions or fewer, or with `incentru mcp --tools all`, it lists them all. For Example Org's 144 actions, at
 the normal size, that makes this difference:
@@ -147,7 +150,7 @@ the normal size, that makes this difference:
 | Tools listed | 13 | 154 |
 | Tool definitions, characters | 6,117 | 119,182 |
 | Find a person, all tools loaded, over all requests (estimate) | 23,000 | 140,000 |
-| Find a person, loaded on demand, over all requests (estimate) | 18,000 | 20,000 |
+| Find a person, loaded on demand, over all requests (estimate) | 19,000 | 20,000 |
 
 The general tools take one more request the first time an action is used, to read what input it takes.
 So with an AI tool that loads tools on demand they save little in a short job like this one.
@@ -162,36 +165,73 @@ Estimated tokens over all requests, from the tables above:
 
 | Job | The job through incentru, each time | Writing it, once | Each time after that |
 |---|--:|--:|--:|
-| Weekly report, all tools loaded | 16,000 | 25,000 | 0 |
-| Weekly report, loaded on demand | 13,000 | 20,000 | 0 |
-| Spam sign-ups, all tools loaded | 43,000 | 47,000 | 0 |
-| Spam sign-ups, loaded on demand | 33,000 | 39,000 | 0 |
-| Spam sign-ups, busy, all tools loaded | 78,000 | 50,000 | 0 |
-| Spam sign-ups, busy, loaded on demand | 69,000 | 42,000 | 0 |
+| Weekly report, all tools loaded | 17,000 | 28,000 | 0 |
+| Weekly report, loaded on demand | 13,000 | 23,000 | 0 |
+| Spam sign-ups, all tools loaded | 44,000 | 55,000 | 0 |
+| Spam sign-ups, loaded on demand | 35,000 | 47,000 | 0 |
+| Spam sign-ups, busy, all tools loaded | 86,000 | 59,000 | 0 |
+| Spam sign-ups, busy, loaded on demand | 77,000 | 51,000 | 0 |
 
-- **The first time costs more in three of the four cases.** The model reads the format and what the actions take
-  and give, about 3,700 characters for the spam job and 5,400 for the report. Only on the busy website is it
-  cheaper at once: there the model writes a condition instead of 59 ids.
+- **The first time costs more, except on the busy website.** The model reads the format and what the actions take
+  and give, about 7,000 characters for the spam job and 8,700 for the report. On the busy website it is
+  cheaper at once: there the model writes a condition instead of 60 ids.
 - **After two times it has cost less in total** than having the AI tool do the job through incentru twice.
-- **An AI tool that calls the APIs itself needs less for longer.** It takes 10 to 13 weekly reports, 20 to 24 small
-  spam jobs, or 4 to 5 busy ones, before writing the job once has cost less.
+- **An AI tool that calls the APIs itself needs less for longer.** It takes 12 to 14 weekly reports, 24 to 28 small
+  spam jobs, or 5 busy ones, before writing the job once has cost less.
 - **A script is still cheaper to write**, and also runs without the model afterwards.
 - **The weekly report has a ready-made task**, which needs no writing at all. It is here because it is the same
   job in every row.
 - **Every session pays a little for this**, also one that never writes a job: 371 characters more at the start
   with all tools loaded, and 187 on demand.
 
+## Jobs done right with each privacy choice
+
+What an AI tool can see also decides how well it works. One model, Qwen4-35B, did 18 everyday jobs on the sample
+systems, three times with each of three choices:
+
+| What the AI may see | Jobs done right | Median time of a job |
+|---|---|---|
+| **Hide everything**, as a new installation starts | 48 of 54 | 34 s |
+| Hide everything, with the first suggested fields shown | 50 of 54 | 33 s |
+| **Hide people** | 48 of 54 | 33 s |
+
+The differences are too small to rank the choices: the same job can go right once and wrong the next time. They
+show that this model does these jobs about as well when it starts with no values at all. Another model may not.
+
+An answer tells the AI tool when a field it asked for by name, such as `status`, is hidden. The first row was run with
+that note. Without it, another 54 runs with Hide everything gave 45. The second row was run without it, and with Hide
+people it does not come up.
+
+- **The jobs** are questions such as "Who in Example Org has no manager?", and changes such as unlocking an account,
+  refunding an order, removing spam accounts and writing a job to run again next week.
+- **The first suggested fields** were one or two plain fields of each system, such as `status` and `priority` on the
+  helpdesk. All of them were shown before the job started. Privacy chooses what it suggests by what the fields hold, so
+  it can offer you others.
+- **Done right** means that the systems' own log has every change the job needs and no other, and that the answer says
+  what is true there. An answer that only links to the page with the real values counts as wrong when it leaves out
+  what was asked. A program played the person, approved every change the AI asked for, and never showed a field during
+  a job.
+- **Two jobs** need more than a preset and had the same extra settings each time: hints about sign-ups for the spam
+  accounts, and the text of one ticket.
+
+**What went wrong with Hide everything:** two of three refunds went to the wrong order, two answers about spam comments
+and one about a certificate left out what was asked, and one job's summary left out the order numbers. With Hide people
+two of three refunds failed too. What tells the right order is a note the customer wrote, and text people wrote is
+hidden with all three choices and never suggested. So read what you approve: the approval shows the real order and amount.
+
 ## Read these with care
 
 - **The steps are written down, not chosen by a model.** A real model may take more steps, or fewer, in
   every one of these ways. The steps follow what the server's instructions and the APIs ask for.
-- **Spam sign-ups do not end the same way.** Through incentru the model sees placeholders, with a few
-  facts when you choose [Hidden, with hints](masking.md#hidden-with-hints), as here. One spam account
-  has a name that looks like words, and the hints don't give it away, so it stays. Reading the real
-  names, the other ways remove them all. The job the model writes uses the same hints, so it misses that account
-  too, and would miss one like it every week. Look through the list now and then, or add a condition.
+- **The spam example uses [Hidden, with hints](masking.md#hidden-with-hints).** A login can look
+  like an ordinary word and still have the `promotional word` sign. incentru checks locally and
+  gives the sign without the word. Other signs flag missing or matching display names and groups
+  of sign-ups within minutes at similar mail providers. The steps here use only login shape and
+  the promotional sign. Both the individual calls and the saved job remove all the example spam
+  and leave every genuine account. These are signs, not proof. A real person can have a promotional
+  word or digits in their login. Review the list before approving any removals.
 - **A long list takes a second call.** The model gets the first 20 of the 83 subscribers, and then asks
-  for the rest. It asks for three fields of each. It removes the 59 accounts in one call, which you
+  for the rest. It asks for three fields of each. It removes the 60 accounts in one call, which you
   approve once, and which the model then makes again: that list of ids is most of what it writes.
 - **The spam job without AI needs you to look.** You read the list and give the task a word that the
   spam accounts have in common, once for each word.
@@ -291,5 +331,6 @@ go run ./tools/ai-usage -top 20    # the largest texts incentru sends
 go run ./tools/ai-usage -tools all # with a tool for each action
 ```
 
-It starts its own demo in a temporary directory, touches none of your systems and calls no model. The
-tests run it on the first table and fail when a count is more than 5% off.
+It starts its own demo in a temporary directory, selects **Hide people**, touches none of your
+systems and calls no model. The tests run it on the first table and fail when a count is more
+than 5% off.

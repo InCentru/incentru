@@ -120,21 +120,36 @@ func lastLine(path string) (line []byte, size int64, torn bool, err error) {
 	if _, err := f.ReadAt(buf, start); err != nil && !errors.Is(err, io.EOF) {
 		return nil, 0, false, err
 	}
-	if buf[len(buf)-1] == '\n' {
-		buf = buf[:len(buf)-1]
-	} else {
-		torn = true
-		i := bytes.LastIndexByte(buf, '\n')
-		if i < 0 {
-			return nil, size, torn, nil
-		}
-		buf = buf[:i]
-	}
+	torn = buf[len(buf)-1] != '\n'
+	buf = bytes.TrimSuffix(buf, []byte{'\n'})
 	i := bytes.LastIndexByte(buf, '\n')
-	if i < 0 && start > 0 {
-		return nil, size, torn, nil // longer than the window: not a line this package wrote
+	tail := buf[i+1:]
+	if !torn && (i >= 0 || start == 0) && json.Valid(tail) {
+		return tail, size, false, nil
 	}
-	return buf[i+1:], size, torn, nil
+	// A complete entry can lack only its newline. Read back through any
+	// fragments, including across rotation, before assigning the next number.
+	var before []byte
+	err = readLines(path, func(_ string, _ int, raw []byte) {
+		var l Link
+		if json.Unmarshal(raw, &l) == nil && l.Seq > 0 {
+			before, line = line, raw
+		}
+	})
+	if torn && before != nil && bytes.Equal(line, tail) {
+		var prev, last Link
+		_ = json.Unmarshal(before, &prev)
+		_ = json.Unmarshal(line, &last)
+		if !last.Follows(Head{Seq: prev.Seq, Hash: Hash(before)}) {
+			line = before
+		}
+	}
+	return line, size, torn, err
+}
+
+// Follows reports whether l continues head, including the start of a record.
+func (l Link) Follows(head Head) bool {
+	return l.Seq != 0 && l.Seq == head.Seq+1 && l.Prev == head.Hash
 }
 
 // Head names a record's last entry: its number and the hash of its line.
@@ -145,6 +160,7 @@ type Head struct {
 
 // Break is the first line that does not fit the line before it.
 type Break struct {
+	Kind string
 	// Seq is the entry's number, 0 when the line has none or cannot be read.
 	Seq uint64
 	// After is the number of the last entry that fitted, 0 when there is none.
@@ -167,6 +183,14 @@ func (b *Break) String() string {
 	return fmt.Sprintf("entry %d %s", b.Seq, b.Problem)
 }
 
+// Cut locates an interrupted write between linked entries or at the end.
+type Cut struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	After  uint64 `json:"after"`
+	Before []byte `json:"-"`
+}
+
 // Report is the result of checking a record.
 type Report struct {
 	// Entries is how many numbered entries the record holds.
@@ -181,6 +205,11 @@ type Report struct {
 	Tail []byte
 	// Break is the first line that does not fit, nil when every line does.
 	Break *Break
+	Cut   []Cut
+	// Following counts the consecutive entries that fit after the last break.
+	Following int
+	// Lines counts readable entries, including those without a number.
+	Lines int
 }
 
 // Intact reports whether every line fits the one before it.
@@ -190,56 +219,75 @@ func (r Report) Intact() bool { return r.Break == nil }
 // the first line that does not fit and reads on, so the counts and the head cover the whole
 // record. Missing files are empty.
 func Check(path string) (Report, error) {
-	var (
-		rep     Report
-		last    []byte // the last numbered line that was read whole
-		lastSeq uint64
-		started bool // a numbered entry has been read
-		onDisk  bool // a line has been read
-	)
-	fail := func(file string, n int, seq uint64, problem string, line []byte) {
+	if unlock, err := fileutil.Lock(path + ".lock"); err == nil {
+		defer unlock()
+	}
+	return checkUnlocked(path)
+}
+
+func checkUnlocked(path string) (Report, error) {
+	var rep Report
+	var pending []Cut
+	var fragment []byte
+	fail := func(kind, file string, n int, seq uint64, problem string, line []byte) {
+		rep.Following = 0
 		if rep.Break == nil {
-			rep.Break = &Break{Seq: seq, After: lastSeq, File: file, Line: n, Problem: problem,
-				Entry: bytes.Clone(line), Before: bytes.Clone(last)}
+			rep.Break = &Break{Kind: kind, Seq: seq, After: rep.Last, File: file, Line: n, Problem: problem,
+				Entry: line, Before: rep.Tail}
 		}
 	}
-	err := eachLine(path, func(file string, n int, line []byte) {
-		first := !onDisk
-		onDisk = true
+	err := readLines(path, func(file string, n int, line []byte) {
 		var l Link
 		if json.Unmarshal(line, &l) != nil {
-			fail(file, n, 0, "cannot be read", line)
-			return
+			if !json.Valid(line) {
+				if len(pending) == 0 {
+					fragment = line
+				}
+				pending = append(pending, Cut{File: file, Line: n, After: rep.Last, Before: rep.Tail})
+				return
+			}
+			// A readable line with a malformed link cannot be a partial write.
+			l = Link{}
 		}
+		if len(pending) > 0 {
+			if l.Follows(rep.Head) {
+				rep.Cut = append(rep.Cut, pending...)
+			} else {
+				fail("unreadable", pending[0].File, pending[0].Line, 0, "cannot be read", fragment)
+			}
+			pending, fragment = nil, nil
+		}
+		rep.Lines++
 		if l.Seq == 0 {
-			if !started {
+			if rep.Entries == 0 {
 				rep.Unchained++
 				return
 			}
-			fail(file, n, 0, "has no entry number", line)
+			fail("unnumbered", file, n, 0, "has no entry number", line)
 			return
 		}
 		rep.Entries++
 		switch {
-		case !started:
+		case rep.Entries == 1:
 			rep.First = l.Seq
 			if l.Seq == 1 && l.Prev != "" {
-				fail(file, n, l.Seq, "is entry 1 but names an entry before it", line)
-			} else if l.Seq > 1 && !first {
-				fail(file, n, l.Seq, fmt.Sprintf("is entry %d: the entries before it are missing", l.Seq), line)
+				fail("start", file, n, l.Seq, "is entry 1 but names an entry before it", line)
+			} else if l.Seq > 1 && rep.Unchained > 0 {
+				fail("start", file, n, l.Seq, fmt.Sprintf("is entry %d: the entries before it are missing", l.Seq), line)
 			}
-			started = true
 		case l.Seq == 1 && l.Prev == "":
-			fail(file, n, l.Seq, "starts the numbering again", line)
-		case l.Seq != lastSeq+1:
-			fail(file, n, l.Seq, fmt.Sprintf("is numbered %d where %d was due", l.Seq, lastSeq+1), line)
-		case l.Prev != Hash(last):
-			fail(file, n, l.Seq, fmt.Sprintf("does not follow entry %d: one of the two was changed", lastSeq), line)
+			fail("restarted", file, n, l.Seq, "starts the numbering again", line)
+		case l.Seq != rep.Last+1:
+			fail("gap", file, n, l.Seq, fmt.Sprintf("is numbered %d where %d was due", l.Seq, rep.Last+1), line)
+		case l.Prev != rep.Head.Hash:
+			fail("changed", file, n, l.Seq, fmt.Sprintf("does not follow entry %d: one of the two was changed", rep.Last), line)
+		case rep.Break != nil:
+			rep.Following++
 		}
-		last, lastSeq = bytes.Clone(line), l.Seq
 		rep.Last = l.Seq
-		rep.Head, rep.Tail = Head{Seq: l.Seq, Hash: Hash(line)}, last
+		rep.Head, rep.Tail = Head{Seq: l.Seq, Hash: Hash(line)}, line
 	})
+	rep.Cut = append(rep.Cut, pending...)
 	return rep, err
 }
 
@@ -267,6 +315,10 @@ func eachLine(path string, fn func(file string, n int, line []byte)) error {
 	if unlock, err := fileutil.Lock(path + ".lock"); err == nil {
 		defer unlock()
 	}
+	return readLines(path, fn)
+}
+
+func readLines(path string, fn func(file string, n int, line []byte)) error {
 	for _, name := range []string{path + ".1", path} {
 		f, err := os.Open(name)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -275,21 +327,58 @@ func eachLine(path string, fn func(file string, n int, line []byte)) error {
 		if err != nil {
 			return err
 		}
-		r := bufio.NewReader(f)
-		for n := 1; ; n++ {
-			line, err := r.ReadBytes('\n')
-			line = bytes.TrimSuffix(line, []byte{'\n'})
-			if len(line) > 0 {
-				fn(filepath.Base(name), n, line)
-			}
-			if err != nil {
-				f.Close()
-				if !errors.Is(err, io.EOF) {
-					return err
-				}
-				break
-			}
+		err = scanLines(f, filepath.Base(name), fn)
+		f.Close()
+		if err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func scanLines(f *os.File, name string, fn func(string, int, []byte)) error {
+	r := bufio.NewReader(f)
+	for n := 1; ; n++ {
+		line, err := r.ReadBytes('\n')
+		line = bytes.TrimSuffix(line, []byte{'\n'})
+		if len(line) > 0 {
+			fn(name, n, line)
+		}
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				return err
+			}
+			break
+		}
+	}
+	return nil
+}
+
+// ArchiveLines reads the two halves of an immutable record named by a
+// restart note. Never follow a link or an arbitrary path from the log.
+func ArchiveLines(path, name string) ([][]byte, error) {
+	if !IsArchive(filepath.Base(path), name) {
+		return nil, errors.New("invalid archive name")
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	var lines [][]byte
+	for _, part := range []string{name + ".1", name} {
+		f, err := fileutil.OpenOwn(root, part)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		err = scanLines(f, part, func(_ string, _ int, line []byte) { lines = append(lines, line) })
+		f.Close()
+		if err != nil {
+			return nil, err
+		}
+	}
+	return lines, nil
 }

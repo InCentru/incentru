@@ -18,6 +18,12 @@ export const plain = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu
 
 const words = (s: string): string[] => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
+/** says tells whether every word of q starts a word of text. */
+export function says(text: string, q: string): boolean {
+  const there = words(text);
+  return words(q).every((w) => there.some((x) => x.startsWith(w)));
+}
+
 // Words that say nothing about what is looked for, in English and Romanian.
 const SMALL = new Set(["a", "an", "the", "of", "to", "un", "o", "de", "la", "al", "ale", "cu", "in", "din", "pe", "si"]);
 

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"unicode/utf8"
 
@@ -45,6 +46,7 @@ type jobSite struct {
 	previewPost bool
 	// moves says somebody changes the post right after its preview read it.
 	moves bool
+	mu    sync.Mutex
 }
 
 func (j *jobSite) Manifest() connector.Manifest {
@@ -60,6 +62,8 @@ func (j *jobSite) Module() *contract.Module { return j.m }
 func (j *jobSite) Invoke(context.Context, connector.Call) (map[string]any, error) { return nil, nil }
 
 func (j *jobSite) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
 	inv := t.GetInvoke()
 	var in map[string]any
 	_ = json.Unmarshal(inv.GetInputJson(), &in)
@@ -113,7 +117,7 @@ func jobConfig(t *testing.T) (Config, *approval.Store, *jobSite, *local.Data) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Tasks = tasks.New(tasks.Config{Run: j.run, Own: tasks.NewOwnStore(t.TempDir(), nil), Written: tasks.NewWrittenStore(t.TempDir(), env),
+	cfg.Tasks = tasks.New(tasks.Config{Run: j.run, Store: tasks.NewStore(t.TempDir(), env), Own: tasks.NewOwnStore(t.TempDir(), nil), Written: tasks.NewWrittenStore(t.TempDir(), env),
 		ReadOnly: func() bool { return false },
 		Conns: func() ([]tasks.Conn, error) {
 			var out []tasks.Conn
@@ -179,6 +183,28 @@ func TestAJobWaitsForOneApprovalAndRunsByItsID(t *testing.T) {
 	}
 }
 
+// A job that asks for something can be handed over without an example of it: it is kept, nothing is
+// read, and the AI tool learns what the job asks for.
+func TestAJobIsKeptWithoutWhatItAsksFor(t *testing.T) {
+	cfg, _, j, _ := jobConfig(t)
+	cfg.TaskLink = func(id string) string { return "http://app/#task/" + id }
+	job := `"job":{"name":"Welcome","inputs":[{"key":"new_title","required":true}],"steps":[{"system":"site","action":"write_post","input":{"title":{"ask":"new_title"}}}]}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", `{"dry_run":true,`+job+`}`), call(3, "run_task", `{`+job+`}`),
+		call(4, "run_task", `{"dry_run":true,"inputs":{"new_title":"Hello"},`+job+`}`))
+	for _, i := range []float64{2, 3} {
+		text, isErr := resultText(t, got[i])
+		if isErr || !strings.Contains(text, `"new_title":{"title":"New title","type":"string"}`) || !strings.Contains(text, "http://app/#task/written:") || !strings.Contains(text, "Nothing was read or changed") {
+			t.Errorf("call %v without the input: %v %s", i, isErr, text)
+		}
+	}
+	if text, isErr := resultText(t, got[4]); isErr || strings.Contains(text, "not_tried") || !strings.Contains(text, `"keep"`) {
+		t.Errorf("with the input: %v %s", isErr, text)
+	}
+	if kept := cfg.Tasks.Written().List(); len(kept) != 1 || kept[0].Task.Inputs[0].Label != "New title" || len(j.changes()) != 0 {
+		t.Errorf("kept %+v, changed %q", kept, j.changes())
+	}
+}
+
 // A job that picks by a hidden value would tell the AI tool about it by what it does: whether it
 // finds nothing, one or all. The answer is the same for all of them, and nothing is read.
 func TestAJobCannotTellAHiddenValueByWhatItPicks(t *testing.T) {
@@ -187,6 +213,7 @@ func TestAJobCannotTellAHiddenValueByWhatItPicks(t *testing.T) {
 		{`{"field":"username","is":"starts_with","value":"j"}`, `{"field":"username","is":"starts_with","value":"q"}`},
 		{`{"field":"username","is":"contains_not","value":"a"}`, `{"field":"username","is":"empty"}`},
 		{`{"field":"username","is":"looks","value":"random"}`, `{"field":"username","is":"looks","value":"number"}`},
+		{`{"field":"username","is":"looks","value":"promotional word"}`, `{"field":"username","is":"looks","value":"word"}`},
 		{`{"field":"born","is":"older_than_days","value":3660}`, `{"field":"born","is":"newer_than_days","value":1}`},
 		{`{"field":"api_token","is":"starts_with","value":"tok"}`, `{"field":"api_token","is":"starts_with","value":"x"}`},
 		{`{"field":"registered","is":"is","value":"[name 1]"}`, `{"field":"registered","is":"is_not","value":"[name 1]"}`},
@@ -407,10 +434,11 @@ func TestAJobGivesOnlyTheResultsItAskedFor(t *testing.T) {
 }
 
 func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
-	cfg, _, _, _ := jobConfig(t)
+	cfg, _, site, _ := jobConfig(t)
+	site.users = append(site.users, user(4, "seo-rank-fast", "2026-03-01"))
 	cfg.Masking.Exceptions = []masking.Exception{{Field: "username", Rule: masking.Hints}}
 	got := stepSession(t, cfg, initialize, call(2, "tasks", `{"write":["site/list_users","site/nothing"]}`),
-		call(3, "run_task", strings.Replace(removeWhere(`{"field":"username","is":"looks","value":"random"}`), `{"job"`, `{"dry_run":true,"job"`, 1)))
+		call(3, "run_task", strings.Replace(removeWhere(`{"field":"username","is":"looks","value":["random","promotional word"]}`), `{"job"`, `{"dry_run":true,"job"`, 1)))
 	text, _ := resultText(t, got[2])
 	var res struct {
 		Format  string
@@ -427,7 +455,7 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 		!slices.Equal(a.Hints, []string{"users.username"}) || !strings.Contains(text, "not_found") {
 		t.Fatalf("explained: %s", text)
 	}
-	if n := utf8.RuneCountInString(writeFormat); n > 2500 {
+	if n := utf8.RuneCountInString(writeFormat); n > 6000 {
 		t.Errorf("the format takes %d characters", n)
 	}
 	for _, w := range slices.Concat(contract.OwnConditions, contract.OwnLooks, contract.OwnMailDomains) {
@@ -435,8 +463,13 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 			t.Errorf("the format does not name %q", w)
 		}
 	}
+	_, rest, _ := strings.Cut(writeFormat, "A step can work on a list, with no action: ")
+	step, _, _ := strings.Cut(rest, ". do: ")
+	if _, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Sales","systems":{"dir":{"integration":"ldap"}},"steps":[{"key":"find","system":"dir","action":"search"},` + step + `]}`)); err != nil {
+		t.Errorf("the list step of the format: %v", err)
+	}
 	// With the facts the hints rule gives, what a value looks like may be picked by.
-	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"items":1`) {
+	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"items":2`) {
 		t.Errorf("picked by what it looks like: %s", text)
 	}
 }
@@ -589,5 +622,48 @@ func TestJobApprovalDescribesTheChangeWithoutTheSuggestedName(t *testing.T) {
 	}
 	if strings.Contains(p.Title, "Only read") {
 		t.Errorf("run title %q", p.Title)
+	}
+}
+
+func TestAnActionNamesWhatAJobCanAskForByName(t *testing.T) {
+	a := &contract.Action{InputSchema: map[string]any{"properties": map[string]any{
+		"text": map[string]any{"type": "string"}, "who": map[string]any{"type": "string", "x-kind": "person"},
+		"channel": map[string]any{"type": "string", "x-kind": "other"},
+		"issue":   map[string]any{"type": "string", "x-kind": "ticket", "x-within": "channel"}}}}
+	if got := byName(a); !slices.Equal(got, []string{"channel", "who"}) {
+		t.Errorf("by name: %v", got)
+	}
+	if got := byName(nil); got != nil {
+		t.Errorf("an unknown action: %v", got)
+	}
+}
+
+// An id the system gives as a number goes back to the same system, though the AI tool sees neither.
+func TestAJobPassesAHiddenNumberOn(t *testing.T) {
+	for _, step := range []string{
+		`"input":{"user_id":{"from":{"step":"list","value":"users.user_id","take":"first"}}}`,
+		`"each":{"step":"list","list":"users"},"input":{"user_id":{"item":"user_id"}}`,
+	} {
+		for _, version := range []string{"", `"version":2,`} {
+			cfg, _, _, _ := jobConfig(t)
+			delete(cfg.Masking.Schemas.(shopClasses), "user_id")
+			got := stepSession(t, cfg, initialize, call(2, "run_task", `{"dry_run":true,"job":{`+version+`"steps":[`+listUsers+`,
+			 {"key":"gone","system":"site","action":"remove_user",`+step+`}]}}`))
+			if text, isErr := resultText(t, got[2]); isErr || !strings.Contains(text, "would run") {
+				t.Errorf("%s %s: %s", version, step, text)
+			}
+		}
+	}
+}
+
+func TestAJobSentAsBrokenTextSaysWhereItBreaks(t *testing.T) {
+	for text, want := range map[string]string{
+		`{"steps":[{"key":"set","input":{"dn":{"always":"x"},"system":"site"}],"version":2}`: `"system\":\"site\"}": invalid character ']'`,
+		`{"steps":[{"key":"set"}]`: "a } or ] is missing at its end",
+	} {
+		var job map[string]any
+		if got := brokenJob(text, json.NewDecoder(strings.NewReader(text)).Decode(&job)); !strings.Contains(got, want) {
+			t.Errorf("%s:\n%s\nwant %s", text, got, want)
+		}
 	}
 }

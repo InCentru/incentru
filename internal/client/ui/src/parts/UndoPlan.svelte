@@ -23,6 +23,5 @@
 {/if}
 
 <style>
-  h3{font-size:16px;font-weight:600}
-  ul{display:flex;flex-direction:column;gap:6px;padding-left:4px}
+  ul{padding-left:14px;list-style:disc}
 </style>

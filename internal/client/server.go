@@ -457,7 +457,8 @@ func (s *Server) deviceGuard(next http.Handler) http.Handler {
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
-		if !checkBody(w, r) {
+		var ok bool
+		if r, ok = s.ruled(w, r); !ok || !checkBody(w, r) {
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -574,7 +575,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				}
 				r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
 			}
-			if !checkBody(w, r) {
+			var ok bool
+			if r, ok = s.ruled(w, r); !ok || !checkBody(w, r) {
 				return
 			}
 		}
@@ -605,21 +607,28 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	limit := int64(maxBody)
-	switch innerPath(r.URL.Path) {
+	path := innerPath(r.URL.Path)
+	switch path {
 	case "/api/openapi/summary":
 		limit = maxOpenAPIBody // an API's whole description
 	case "/api/data/import":
 		limit = maxImportBody // a whole setup file
-	case "/api/own-tasks", "/api/own-tasks/open":
+	case "/api/own-tasks", "/api/own-tasks/open", "/api/own-tasks/sample", "/api/own-tasks/draft", "/api/own-tasks/examples", "/api/own-tasks/words":
 		limit = 4 * contract.MaxOwnTask // a task's file, as text in JSON
+	case "/api/scripts/read", "/api/scripts":
+		limit = 1 << 20
 	case "/api/copies/open":
 		limit = maxCopyFile // a file to open
-	case "/api/lists/read", "/api/sites/read":
+	case "/api/lists/read", "/api/tables/read", "/api/sites/read":
 		limit = maxListBody // a spreadsheet
 	case "/api/copies/words":
 		limit = maxWordsBody
 	case "/api/copies/text", "/api/copies/names-back", "/api/app/copy-safe", "/api/app/names-back":
 		limit = maxCopyTextBody // a pasted text
+	default:
+		if strings.HasPrefix(path, "/api/tasks/") && strings.HasSuffix(path, "/beside/read") {
+			limit = maxListBody // the file a script wrote
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	return true

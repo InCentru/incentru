@@ -161,7 +161,7 @@ func (e *Engine) Within(ctx context.Context, id, input string, v any) (any, erro
 	if !ok {
 		return nil, nil
 	}
-	return containerOf(d, in, v, e.searcher()), nil
+	return containerOf(d, in, v, e.searcher(ctx)), nil
 }
 
 // Inside says which things can be picked for the input of the task, with what is filled in for the
@@ -175,7 +175,7 @@ func (e *Engine) Inside(ctx context.Context, id, input string, place any) (func(
 	if !ok {
 		return nil, nil
 	}
-	at, why := sentPlace(d, in, map[string]any{in.Within: place}, e.searcher())
+	at, why := sentPlace(d, in, map[string]any{in.Within: place}, e.searcher(ctx))
 	if why != nil || at == "" {
 		return nil, nil
 	}
@@ -195,7 +195,7 @@ func sentPlace(d Def, in contract.TaskInput, values map[string]any, s *index.Sea
 	}
 	// A task of one's own can have the place filled in for good.
 	place := ""
-	for _, st := range d.Stages {
+	for _, st := range d.AllStages() {
 		for _, x := range st.Def.Inputs {
 			holder, ok := inputBy(st.Def.Inputs, x.Within)
 			if !ok || st.Input[x.Key].Ask != in.Key {

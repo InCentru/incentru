@@ -10,8 +10,9 @@ telling you.
 
 ![Find: a search for Priya Nair in the demo](images/app-find.png)
 
-Open **Find**, or press Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
-address or a few words from a title. People come first, then every other kind of thing. The buttons
+Press **Find or do** at the top of the menu, or Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
+address or a few words from a title. What you choose opens beside the page you are on. The last row
+opens the page **Find** with everything found: people come first, then every other kind of thing. The buttons
 under the search field show one kind only, such as tickets or orders.
 
 Type what you want to do, such as "refund" or "broken links", and Find lists it under **Things you
@@ -48,7 +49,7 @@ none.
 
 ## Who has access
 
-**Find**, then **Who has access**, shows everyone's accounts in all your systems side by side, who the
+**Systems**, then **Who has access**, shows everyone's accounts in all your systems side by side, who the
 administrators are, and who left and still has an account. See [Who has access](access.md).
 
 ## What is kept
@@ -99,6 +100,16 @@ incentru index off helpdesk
 incentru index on helpdesk
 ```
 
+A changed limit counts at once: while the app or `incentru up` runs, incentru looks through the system
+again within seconds.
+
+Some systems give only a part of a list, whatever the limit here is. OpenLDAP, for example, gives an
+account at most 500 entries unless it is set up otherwise. Find, the system's page in the app and
+`incentru index status` then say so, with how many were given. For a directory, ask whoever manages it
+to let the account incentru signs in with read more entries at once: in OpenLDAP that is `olcSizeLimit`,
+or `olcLimits` for one account. Until then, [who has access](access.md) does not say that somebody is
+missing from that system.
+
 ## How people are matched
 
 A person often has an account in several systems. incentru puts accounts together as one person
@@ -123,4 +134,5 @@ removal is noted once the whole list it was in is read again: at the next refres
 within about two hours where incentru asks only for what changed. For a list that is read less often,
 such as once a day, changes and removals are noted when it is read, and where incentru asks only for what
 changed, a removal can take up to a week. Nothing is noted as removed from a
-list that holds only a part, such as the messages of the last 30 days, or that was cut at the limit.
+list that holds only a part, such as the messages of the last 30 days, that was cut at the limit,
+or that the system gave only a part of.

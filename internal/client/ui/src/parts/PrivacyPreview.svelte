@@ -11,11 +11,11 @@
   import Button from "./Button.svelte";
   import Caution from "./PrivacyCaution.svelte";
   import Model from "./PrivacyModel.svelte";
-  import Seg from "./PrivacySeg.svelte";
+  import Seg from "./Seg.svelte";
+  import PrivacyRecord from "./PrivacyRecord.svelte";
   import Value from "./PrivacyValue.svelte";
 
   let reading = $state(false);
-  const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
   const mine = $derived(p.sample && p.sample.system === p.sel ? p.sample : null);
   const texts = $derived(p.preview?.texts || []);
 
@@ -55,8 +55,8 @@
   );
 </script>
 
-<section class="panel" aria-labelledby="preview">
-  <div class="top"><h2 id="preview">{t("What your AI gets")}</h2><span class="quiet">{sub}</span></div>
+<div class="panel">
+  <span class="quiet">{sub}</span>
 
   {#if p.sel}
     <div class="tools">
@@ -79,19 +79,7 @@
   {#if p.previewError}
     <p class="error" role="alert">{p.previewError}</p>
   {:else if p.preview}
-    <div class="rows" role="table" aria-label={t("Field, value on this computer, value the AI gets")}>
-      <div class="row head" role="row">
-        <span role="columnheader">{t("Field")}</span><span role="columnheader">{t("Stays on this computer")}</span><span></span><span role="columnheader">{t("Your AI gets")}</span>
-      </div>
-      {#each Object.entries(p.preview.example || {}) as [field, src] (field)}
-        <div class="row" role="row">
-          <span class="mono" role="cell">{field}</span>
-          <span class="mono quiet" role="cell">{text(src)}</span>
-          <span class="quiet" aria-hidden="true">→</span>
-          <span role="cell"><Value out={(p.preview.masked || {})[field]} /></span>
-        </div>
-      {/each}
-    </div>
+    <PrivacyRecord example={p.preview.example || {}} masked={p.preview.masked || {}} />
     <p class="quiet">{t(NOTES[p.level] || "")}</p>
   {/if}
 
@@ -125,25 +113,15 @@
 
   <Model />
   <p class="quiet">{t("Placeholders stay the same for a whole chat, so the AI can say “disable [name 1]” and incentru puts the person’s actual name back before it acts, on the system the person came from.")}</p>
-</section>
+</div>
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:16px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{font-size:20px;font-weight:600}
-  h3{font-size:17px;font-weight:600}
-  .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
-  .quiet{color:var(--text-2);font-size:15px}
-  .tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  .rows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}
-  .row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(140px,1.5fr) 24px minmax(160px,2fr);gap:12px;align-items:start;padding:12px 16px;overflow-wrap:anywhere}
-  .row + .row{border-top:1px solid var(--border)}
-  .head{color:var(--text-2);font-size:14px}
-  .mono{font-family:var(--mono)}
-  .error{padding:14px 18px;border:1px solid var(--bad);border-radius:12px;color:var(--bad)}
-  .texts{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--border)}
-  .text{display:flex;flex-direction:column;gap:8px}
-  .text .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;color:var(--text)}
-  .choice{display:grid;grid-template-columns:minmax(120px,1fr) 3fr;gap:12px}
-  .tag{padding:2px 8px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text-2)}
-  @media (max-width:700px){.row,.choice{grid-template-columns:1fr}}
+  .panel{display:flex;flex-direction:column;gap:12px}
+  .tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .error{color:var(--ba)}
+  .texts{display:flex;flex-direction:column;gap:9px;padding-top:12px;border-top:1px solid var(--ln)}
+  .text{display:flex;flex-direction:column;gap:6px}
+  .text .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+  .choice{display:flex;flex-direction:column;gap:1px}
+  .tag{color:var(--acl);font-size:var(--f-2)}
 </style>

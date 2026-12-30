@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 // Way is a way of doing a job.
@@ -478,8 +480,8 @@ func spamIDs(list []signUp) string {
 	return strings.Join(ids, " ")
 }
 
-// checkSpam checks that every genuine account is still there and that at most missed spam accounts are.
-func checkSpam(d *Demo, before []signUp, missed int) error {
+// checkSpam checks that every genuine account is still there and every spam account is gone.
+func checkSpam(d *Demo, before []signUp) error {
 	after, err := d.subscribers()
 	if err != nil {
 		return err
@@ -497,8 +499,8 @@ func checkSpam(d *Demo, before []signUp, missed int) error {
 			genuine--
 		}
 	}
-	if genuine != 0 || spam != missed {
-		return fmt.Errorf("%d genuine accounts are gone and %d spam accounts are left, want 0 and %d", genuine, spam, missed)
+	if genuine != 0 || spam != 0 {
+		return fmt.Errorf("%d genuine accounts are gone and %d spam accounts are left", genuine, spam)
 	}
 	return nil
 }
@@ -526,14 +528,10 @@ func spamShell(d *Demo, list toolCall) (Session, error) {
 	}
 	r.turn(command("remove", fmt.Sprintf(remove, spamIDs(before))))
 	if r.err == nil {
-		r.err = checkSpam(d, before, 0)
+		r.err = checkSpam(d, before)
 	}
 	return r.Session, r.err
 }
-
-// spamMissed is how many of the demo's spam accounts look like a person's in the facts "Hidden, with
-// hints" gives, so the model has no reason to remove them.
-const spamMissed = 1
 
 func spamIncentru(d *Demo) (Session, []Tool, error) {
 	before, err := d.subscribers()
@@ -571,14 +569,14 @@ func spamIncentru(d *Demo) (Session, []Tool, error) {
 	since := time.Now().UTC().AddDate(0, 0, -30).Format(time.RFC3339)
 	var removals []map[string]any
 	for _, u := range listed.rows {
-		if u.Registered > since && u.Username.Looks != "word" {
+		if u.Registered > since && (u.Username.Looks != masking.ShapeWord || slices.Contains(u.Username.Signs, masking.PromotionalWord)) {
 			removals = append(removals, map[string]any{"user_id": u.UserID, "delete_their_content": true})
 		}
 	}
 	remove.args = map[string]any{"inputs": removals, "why": "Spam sign-ups"}
 	r.change(r.calls(remove)...)
 	if r.err == nil {
-		r.err = checkSpam(d, before, spamMissed)
+		r.err = checkSpam(d, before)
 	}
 	return r.Session, r.client.Tools, r.err
 }
@@ -607,10 +605,10 @@ func spamWritten(d *Demo) (Session, []Tool, error) {
 	id := r.write(`{"name":"Remove spam sign-ups","steps":[
 {"key":"list","system":"website-admin","action":"find_users","input":{"role":{"always":"subscriber"},"max":{"always":1000}}},
 {"key":"remove","system":"website-admin","action":"remove_user",
-"each":{"step":"list","list":"users","where":[{"field":"registered","is":"newer_than_days","value":30},{"field":"username","is":"looks","value":["random","number","word and number"]}]},
+"each":{"step":"list","list":"users","where":[{"field":"registered","is":"newer_than_days","value":30},{"field":"username","is":"looks","value":["random","number","word and number","promotional word"]}]},
 "input":{"user_id":{"item":"user_id"},"delete_their_content":{"always":true}}}]}`, true)
 	if r.err == nil {
-		r.err = checkSpam(d, before, spamMissed)
+		r.err = checkSpam(d, before)
 	}
 	if r.err != nil {
 		return r.Session, r.client.Tools, r.err
@@ -628,7 +626,7 @@ func spamWritten(d *Demo) (Session, []Tool, error) {
 	if _, err := d.runSaved(id); err != nil {
 		return r.Session, r.client.Tools, err
 	}
-	return r.Session, r.client.Tools, checkSpam(d, before, spamMissed)
+	return r.Session, r.client.Tools, checkSpam(d, before)
 }
 
 // write has the model send a job, and returns its id. A job that changes something waits: the user
@@ -671,7 +669,8 @@ type maskedUser struct {
 	UserID     string `json:"user_id"`
 	Registered string `json:"registered"`
 	Username   struct {
-		Looks string `json:"looks"`
+		Looks string   `json:"looks"`
+		Signs []string `json:"signs"`
 	} `json:"username"`
 }
 
@@ -733,7 +732,7 @@ func spamAlone(d *Demo) error {
 			return err
 		}
 	}
-	return checkSpam(d, before, 0)
+	return checkSpam(d, before)
 }
 
 // Last week's figures compared with the week before.

@@ -4,10 +4,12 @@
 package main
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -55,15 +57,6 @@ func recommendedPrivacy(mod *connector.Module, connID string) (rules []local.Cla
 	return rules, exc, true
 }
 
-// everySystemUntouched reports whether the settings for every system are still the ones a new
-// installation has: level masked and no class rule for every connection.
-func everySystemUntouched(m *local.Masking) bool {
-	if m == nil {
-		return true
-	}
-	return m.Level == masking.Masked && !slices.ContainsFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == "" })
-}
-
 // setRecommended replaces connection c's class rules, and the exceptions of the module's privacy
 // controls on it, with what the module recommends. A class rule is written only where it differs
 // from the settings for every system, so the connection keeps following those elsewhere. It
@@ -97,15 +90,6 @@ func setRecommended(data *local.Data, c local.Connection, mod *connector.Module)
 	return true
 }
 
-// applyRecommended gives a new connection what its module recommends, while the settings for
-// every system are untouched; otherwise the connection follows those. It reports whether it did.
-func applyRecommended(data *local.Data, c local.Connection, registry *connector.Registry) bool {
-	if registry == nil || !everySystemUntouched(data.Settings.Masking) {
-		return false
-	}
-	return setRecommended(data, c, registry.Module(c.Connector))
-}
-
 // presetTitle is a preset's title, or the key when there is no such preset.
 func presetTitle(key string) string {
 	if p, ok := masking.PresetByKey(key); ok {
@@ -117,14 +101,21 @@ func presetTitle(key string) string {
 // privacySummary says in a few words what the AI sees of connection id ("" for every system):
 // the preset its settings follow, or the nearest one and what differs from it.
 func privacySummary(s masking.Settings, id string) string {
-	key, exact, changed := s.PresetOn(id)
-	if exact {
-		return presetTitle(key)
-	}
+	key, _, changed := s.PresetOn(id)
 	var what []string
 	for _, c := range changed {
 		r, _ := s.ClassRuleOn(c, id)
 		what = append(what, strings.ToLower(masking.ClassTexts[c].Title)+" "+ruleWords(r))
+	}
+	seen := map[string]bool{}
+	for _, e := range s.Exceptions {
+		if (e.Conn == "" || e.Conn == id) && !seen[e.Field] {
+			seen[e.Field] = true
+			what = append(what, e.Field+" "+ruleWords(s.Rule(e.Field, id)))
+		}
+	}
+	if len(what) == 0 {
+		return presetTitle(key)
 	}
 	return presetTitle(key) + ", except: " + strings.Join(what, "; ")
 }
@@ -146,4 +137,24 @@ func ruleWords(rule string) string {
 		return "shown"
 	}
 	return rule
+}
+
+// aiSees says in short what an AI tool gets to see on conns: nothing, only the fields the owner
+// made an exception for, or more than that.
+func aiSees(s masking.Settings, conns []string) client.AISees {
+	fields := map[string]bool{}
+	for _, conn := range append([]string{""}, conns...) {
+		if preset, exact, _ := s.PresetOn(conn); !exact || preset != masking.HideEverything {
+			return client.AISees{}
+		}
+		for _, e := range s.Exceptions {
+			if e.Conn != "" && e.Conn != conn {
+				continue
+			}
+			if r := s.Rule(e.Field, conn); r != masking.Never && r != masking.Standin {
+				fields[e.Field] = true
+			}
+		}
+	}
+	return client.AISees{None: len(fields) == 0, Fields: slices.Sorted(maps.Keys(fields))}
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // indexReadTime bounds one page an index refresh reads.
@@ -135,7 +136,7 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 		if err != nil {
 			return nil, err
 		}
-		r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, quietLog(), "local-index-",
+		r, err := runOnConnection(rules.Itself(ctx), directory, locksFile, getenv, store, data, c, quietLog(), "local-index-",
 			func(conn *agentv2.Connection) *agentv2.Task {
 				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), MaxOutputBytes: agent.MaxLocalOutputBytes, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 					Connector: c.Connector, Action: action, InputJson: raw, Connection: conn}}}
@@ -193,6 +194,10 @@ func newRefresher(directory, locksFile string, getenv func(string) string, log *
 	}
 	return &index.Refresher{Store: st, Activity: directory, Log: log, Changed: dataChanged(directory),
 		Conns: indexConns(directory, locksFile, getenv), Read: indexRead(directory, locksFile, getenv),
+		KeepValues: func() bool {
+			locks, _, err := nodeLocks(directory, locksFile, getenv)
+			return err == nil && !locks.NoReveal
+		},
 		Every: func() time.Duration {
 			store, err := local.Open(directory)
 			if err != nil {
@@ -351,7 +356,9 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 	}
 	var rows []index.Status
 	slow := map[string][]string{} // by connection, a line for each list that says how often it is worth reading
+	limits := map[string]int{}
 	for _, c := range conns {
+		limits[c.ID] = c.Limit
 		s, ok := all[c.ID]
 		switch {
 		case c.Off:
@@ -398,8 +405,13 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 		if s.State == index.StateRefreshing && s.Fetched > 0 {
 			state += " (" + strconv.Itoa(s.Fetched) + " so far)"
 		}
-		if s.Partial {
+		switch {
+		case s.State == index.StateIdle && s.Limit != limits[s.Conn]:
+			state = "not refreshed since the limit was changed"
+		case s.Partial:
 			state += ", stopped at the limit"
+		case slices.ContainsFunc(s.Lists, func(l index.ListStatus) bool { return l.Short }):
+			state += ", only a part given"
 		}
 		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%s\n", s.Name, state, s.People, s.Groups, s.Records, last)
 		if s.State == index.StateFailed && s.Error != "" {
@@ -407,6 +419,11 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 		}
 		for _, u := range s.Unread {
 			fmt.Fprintf(w, "\t%s\t\t\t\t\n", unreadText(u))
+		}
+		for _, l := range s.Lists {
+			if l.Short {
+				fmt.Fprintf(w, "\t%s: the system gave only %d and has more\t\t\t\t\n", l.Label, l.Given)
+			}
 		}
 		for _, line := range slow[s.Conn] {
 			fmt.Fprintf(w, "\t%s\t\t\t\t\n", line)

@@ -316,6 +316,7 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 | `latest_backup` (Look at the newest backup) | reads | Finds the newest file in the backup folder and tells how old it is, whether that is recent enough, and whether it is less than half the size of the one before. |
 | `list` (List files) | reads | Lists the files and folders in a folder, with their sizes and when they last changed, or every file under it. |
 | `old_files` (Find old files) | reads | Finds the files not changed for a number of days, oldest first. |
+| `read_table` (Read a spreadsheet) | reads | Reads the rows of a spreadsheet or CSV file in the files. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for. |
 | `upload` (Upload a file) | changes | Uploads text as a new file, such as a report. A file that is already there is replaced only when asked. |
 | `usage` (Count files and space) | reads | Counts the files and folders under a folder and the space they take. Stops counting after 100,000. |
 | `watch_backup_old` (Watch: backup missing or old) | reads | Finds whether the newest backup is missing, older than it should be, or much smaller than the one before. |
@@ -323,8 +324,10 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 
 **Privacy defaults** on this connector's connections
 
-- identifier: `folder`, `name`, `path`
-- organisational: `age_hours`, `bytes`, `count`, `entries`, `files`, `first_check`, `folders`, `found`, `items`, `modified`, `more`, `newest`, `partial`, `previous_size`, `recent`, `says`, `size_text`, `size`, `smaller_than_previous`
+- personal: `email`, `name`
+- identifier: `folder`, `id`, `path`
+- text: `title`
+- organisational: `age_hours`, `amount`, `brand`, `bytes`, `category`, `change`, `color`, `colour`, `columns`, `cost`, `count`, `currency`, `discount`, `entries`, `files`, `first_check`, `folders`, `format`, `found`, `in stock`, `items`, `model`, `modified`, `more`, `newest`, `partial`, `people`, `previous_size`, `price`, `prices`, `problem`, `product`, `qty`, `quantity`, `recent`, `row`, `rows`, `says`, `sheet`, `sheets`, `size_text`, `size`, `sku`, `smaller_than_previous`, `stock`, `tax`, `things`, `total`, `unit price`, `unit`, `values`, `vat`, `weight`
 - recommended preset for new connections: `hide-people`
 
 <a id="freshdesk"></a>
@@ -910,7 +913,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 2. Create a dedicated account for incentru in the directory, and note its full name (bind DN) for the sign-in account.
 3. To search only, give the account read access to the entries it should see.
 4. To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.
-5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime).
+5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock.
 
 **Connection fields**
 
@@ -919,7 +922,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `uri` (Directory address) | string | required | The address of your directory server. Use ldaps:// followed by the server name for a protected connection (port 636), or ldap:// for a plain one (port 389). The port is added for you when you leave it out. Your IT administrator can tell you the server name. |
 | `bind_dn` (Sign-in account) | string | required | The full name (bind DN) of the account incentru signs in with, for example cn=incentru,ou=Service Accounts,dc=example,dc=org. Use a dedicated account made for this, not a person's account. |
 | `bind_password` (Password) | string | required, secret | The password of the sign-in account. |
-| `base_dn` (Where to search (base DN)) | string |  | The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, each search must say where to look. |
+| `base_dn` (Where to search (base DN)) | string |  | The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, incentru looks in the whole directory. |
 | `ca_cert` (Certificate of your own authority) | text | advanced | Only needed when the directory uses a certificate from your own organisation rather than a public one. Paste the authority's certificate here (PEM format, it starts with -----BEGIN CERTIFICATE-----). Your IT administrator can give it to you. |
 | `connect_timeout_s` (Connect timeout (seconds)) | integer | advanced | How many seconds to wait for the directory to answer. 10 when empty. |
 | `directory_type` (Type of directory) | select |  | Choose Active Directory if your directory is a Windows domain. Choose Other for any other directory, such as OpenLDAP. |
@@ -935,23 +938,23 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `clone` (Clone an entry) | changes | Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups. |
 | `create_person` (Make an account for a person) | changes | Creates a person's account with a first password. With a colleague, it goes in the same place and gets the same department, company, manager and address, never their groups. The person chooses a new password at the first sign-in where the directory asks for one (must_change). |
 | `delete` (Delete an entry) | changes | Deletes one entry. |
-| `disable` (Disable an account) | changes | Disables an Active Directory account. |
-| `enable` (Enable an account) | changes | Enables an Active Directory account. |
+| `disable` (Disable an account) | changes | Disables a directory account. |
+| `enable` (Enable an account) | changes | Enables a directory account. |
 | `find_available` (Find an available value) | reads | Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added. |
 | `group_add_member` (Add a group member) | changes | Adds an entry to a group. Nothing changes when it is already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes an entry from a group. Nothing changes when it is not a member. |
 | `modify` (Modify an entry) | changes | Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change. |
 | `move` (Move an entry) | changes | Moves an entry into another container, keeping its name. |
-| `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned. |
+| `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned. |
 | `set_password` (Set a password) | changes | Sets the password of an account. The password is not returned. |
 | `unlock` (Unlock an account) | changes | Clears the lockout of an Active Directory account. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `attributes`, `before`, `rows`, `value`
+- personal: `attributes`, `before`, `end_date`, `last_sign_in`, `pw_changed`, `rows`, `value`
 - identifier: `attribute`, `dn`, `group_dn`, `login`, `member_dn`, `new_dn`
 - text: `comment`, `description`, `info`
-- organisational: `changed`, `created`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `moved`, `must_change`, `o`, `ou`, `replayed_memberships`, `tries`
+- organisational: `changed`, `created_at`, `created`, `deleted`, `departmentnumber`, `employeetype`, `how_exact`, `locked_out`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `not_kept`, `o`, `ou`, `pw_must_change`, `replayed_memberships`, `tries`, `turned_off`, `why_not`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
 - recommended preset for new connections: `hide-people`

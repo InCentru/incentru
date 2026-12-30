@@ -11,5 +11,5 @@
 <span class="box"><Icon {name} /></span>
 
 <style>
-  .box{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:var(--tile)}
+  .box{flex:none;display:grid;place-items:center;width:20px;height:20px;color:var(--t2)}
 </style>

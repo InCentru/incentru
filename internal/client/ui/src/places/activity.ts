@@ -16,10 +16,11 @@ export type Kind = "waiting" | "you" | "routine" | "ai" | "noticed";
 /** Chip is a filter above the list; "all" shows every row. */
 export type Chip = "all" | Kind;
 
-export const CHIPS: Chip[] = ["all", "waiting", "you", "routine", "ai", "noticed"];
+export const CHIPS: Chip[] = ["all", "you", "routine", "ai", "noticed"];
 
 /** Entry is one request in the activity log. It holds no values: only names, counts and states. */
 export interface Entry {
+  restart?: Restart;
   time: string;
   tool: string;
   connection?: string;
@@ -45,16 +46,61 @@ export interface Entry {
 }
 
 export interface Refusal {
+  restart?: Restart;
   time: string;
   lock: string;
   what: string;
+}
+
+interface Restart {
+  user: string;
+  file: string;
+  kind: string;
+  entries: number;
+}
+
+export interface RecordBreak {
+  file: string;
+  line: number;
+  kind: string;
+  before?: string;
+  entry?: string;
+  until?: string;
+  time?: string;
+  tool?: string;
+  following: number;
+  archive: string;
+}
+
+export function reason(kind: string): string {
+  switch (kind) {
+    case "unreadable": return t("An entry can't be read and something is missing.");
+    case "unnumbered": return t("An entry has no number.");
+    case "restarted": return t("The numbering starts again.");
+    case "gap": return t("The entries between are missing.");
+    case "changed": return t("One of the two entries was changed.");
+    case "start": return t("The entries before it are missing.");
+    default: return t("The log doesn't fit together");
+  }
+}
+
+function restartRow(time: string, note: Restart): Row {
+  return {
+    key: "restart:" + note.file + time,
+    kind: "you",
+    time,
+    who: note.user,
+    what: t("{user} set the old log aside as {file}.", { user: note.user, file: note.file }),
+    detail: reason(note.kind) + " " + tn(note.entries, "It holds {n} entry.", "It holds {n} entries."),
+  };
 }
 
 export interface RecordCheck {
   name: string;
   intact: boolean;
   entries: number;
-  problem?: string;
+  break?: RecordBreak;
+  cut?: { file: string; line: number; around?: string }[];
 }
 
 export interface ActivityLog {
@@ -281,19 +327,25 @@ export function rows(input: Input): Row[] {
   const runs = new Map((input.runs || []).map((r) => [r.id, r]));
   const byRoutine = new Set((input.routineRuns || []).map((r) => r.task_run).filter(Boolean));
   for (const r of input.runs || []) {
-    if (byRoutine.has(r.id) || r.by_kind === "routine" || r.state === "scheduled") continue;
+    if (byRoutine.has(r.id) || r.by_kind === "routine" || r.state === "scheduled" || r.state === "asked") continue;
     out.push(taskRow(r, names));
   }
   for (const r of input.routineRuns || []) out.push(routineRow(r, runs));
 
+  for (const e of input.log?.entries || []) if (e.restart) out.push(restartRow(e.time, e.restart));
+
   // The AI tools' own requests: not the app's, not a routine's, not a task's steps (their run has
   // a row) and not the requests a held change records (its decision has a row).
   const entries = (input.log?.entries || []).filter(
-    (e) => !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
+    (e) => !e.restart && !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
   );
   out.push(...aiRows(entries, input.sessions || [], names));
 
   for (const r of input.log?.refusals || []) {
+    if (r.restart) {
+      out.push(restartRow(r.time, r.restart));
+      continue;
+    }
     out.push({
       key: "refusal:" + r.time + r.what,
       kind: "ai",
@@ -310,13 +362,6 @@ export function rows(input: Input): Row[] {
 
 /** pick keeps the rows a chip shows. "waiting" shows no rows: only the cards. */
 export const pick = (list: Row[], chip: Chip): Row[] => (chip === "all" ? list : list.filter((r) => r.kind === chip));
-
-/** counts is how many rows each chip shows, and how many changes wait. */
-export function counts(list: Row[], waiting: number): Record<Chip, number> {
-  const out = { all: list.length, waiting, you: 0, routine: 0, ai: 0, noticed: 0 } as Record<Chip, number>;
-  for (const r of list) out[r.kind]++;
-  return out;
-}
 
 export interface Day {
   label: string;

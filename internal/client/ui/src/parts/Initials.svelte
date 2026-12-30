@@ -15,6 +15,6 @@
 <span class={["initials", large && "large"]} aria-hidden="true">{letters}</span>
 
 <style>
-  .initials{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--tile);color:var(--text);font-size:16px;font-weight:600}
-  .large{width:72px;height:72px;font-size:24px}
+  .initials{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--btn);color:var(--t2);font-size:10px;font-weight:600}
+  .large{width:28px;height:28px;font-size:11px}
 </style>

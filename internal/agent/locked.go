@@ -21,6 +21,12 @@ import (
 // taskConnectors lists the connectors t names.
 func taskConnectors(t *agentv2.Task) []string {
 	switch k := t.GetKind().(type) {
+	case *agentv2.Task_TaskFile:
+		var out []string
+		for _, sys := range k.TaskFile.GetSystems() {
+			out = append(out, sys.GetConnector())
+		}
+		return out
 	case *agentv2.Task_Invoke:
 		return []string{k.Invoke.GetConnector()}
 	case *agentv2.Task_Chat:
@@ -77,6 +83,16 @@ func (a *Agent) lockRefusal(t *agentv2.Task) (lock, what string) {
 	if !l.ReadOnly || t.GetDryRun() { // a dry run skips every write already
 		return "", ""
 	}
+	if f := t.GetTaskFile(); f != nil {
+		if f.Op == agentv2.TaskFile_OP_UNDO {
+			return locks.ReadOnly, "undoing a task that changes a system"
+		}
+		if f.Op == agentv2.TaskFile_OP_START {
+			if in, err := a.fileInput(context.Background(), f); err == nil && in.def.Changes() {
+				return locks.ReadOnly, "running a task that changes a system"
+			}
+		}
+	}
 	var calls []*agentv2.Invoke
 	switch k := t.GetKind().(type) {
 	case *agentv2.Task_Invoke:
@@ -104,6 +120,10 @@ func (a *Agent) clearRefusal(t *agentv2.Task) (lock, what string) {
 		return "", ""
 	}
 	switch t.GetKind().(type) {
+	case *agentv2.Task_TaskFile:
+		if t.GetTaskFile().GetOp() != agentv2.TaskFile_OP_DESCRIBE {
+			return locks.RunData, "reporting a task file's data in clear"
+		}
 	case *agentv2.Task_Poll:
 		return locks.RunData, "reporting polled events in clear"
 	case *agentv2.Task_Invoke, *agentv2.Task_ForEach, *agentv2.Task_Surface, *agentv2.Task_Branch, *agentv2.Task_Compute:

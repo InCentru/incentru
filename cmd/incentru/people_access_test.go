@@ -110,7 +110,7 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(e.Watches(), func(w routines.WatchInfo) bool { return w.Ref == routines.LeftAccess }) {
+	if !slices.ContainsFunc(e.Watches(t.Context()), func(w routines.WatchInfo) bool { return w.Ref == routines.LeftAccess }) {
 		t.Error("the check for people who left is not offered")
 	}
 

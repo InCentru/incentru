@@ -59,6 +59,10 @@ func TestSetupFileMovesTheSetupToAnotherComputer(t *testing.T) {
 	ctx := context.Background()
 	a, b := testOps(t, nil), testOps(t, nil)
 	c := setUpComputer(t, a)
+	archive := "activity-until-2026-01-03.log"
+	if err := os.WriteFile(filepath.Join(a.directory, archive), []byte("evidence"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	file, err := a.ExportSetup(ctx, testPassphrase)
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +89,9 @@ func TestSetupFileMovesTheSetupToAnotherComputer(t *testing.T) {
 	res, err := b.ImportSetup(ctx, file.Text, testPassphrase, false, false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(b.directory, archive)); !os.IsNotExist(err) {
+		t.Fatal("the setup moved a log")
 	}
 	if !slices.Equal(res.SystemsAdded, []string{"crm"}) || !res.Settings || !res.SafetyRules {
 		t.Fatalf("import: %+v", res)
@@ -149,7 +156,7 @@ func TestDeleteEverythingLeavesOnlyTheOpenClient(t *testing.T) {
 	ctx := context.Background()
 	ops := testOps(t, nil)
 	setUpComputer(t, ops)
-	for _, name := range []string{"client.json", "client-sessions.json", "activity.log", "client.log"} {
+	for _, name := range []string{"client.json", "client-sessions.json", "activity.log", "activity-until-2026-01-03.log.1", "lock-refusals-until-2026-02-02.jsonl", "client.log"} {
 		if err := os.WriteFile(filepath.Join(ops.directory, name), []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -213,7 +220,7 @@ func saveRoutine(t *testing.T, o *nodeOps, id, clientID string, on bool) {
 	r := contract.Routine{ID: id, Name: "Routine " + id,
 		When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
 		Do:   []contract.Do{{Reports: &contract.DoReports{Clients: []string{clientID}}}}}
-	if err := setupRoutines(o.directory).Add(r, on); err != nil {
+	if err := setupRoutines(o.directory).Add(t.Context(), r, on); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -271,7 +278,7 @@ func TestRoutinesMoveWithTheSetup(t *testing.T) {
 			t.Fatalf("weekly: %+v, %v", w, err)
 		}
 		// Again: what is here stays as it is.
-		if err := e.SetOn("morning", !on); err != nil {
+		if err := e.SetOn(t.Context(), "morning", !on); err != nil {
 			t.Fatal(err)
 		}
 		if res, err = b.ImportSetup(ctx, file.Text, testPassphrase, false, on); err != nil || len(res.RoutinesAdded) != 0 || len(res.RoutinesKept) != 2 {

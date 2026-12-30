@@ -8,7 +8,8 @@
   import { onMount, untrack } from "svelte";
   import { NONE } from "../lib/clients";
   import { fullAddress } from "../lib/address";
-  import { post } from "../lib/api";
+  import { api } from "../lib/api";
+  import { onServer } from "../lib/target.svelte";
   import { takeSettings } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { canSignIn, openWindow } from "../lib/signin";
@@ -32,7 +33,7 @@
   const website = $derived(key === WEBSITE);
 
   // What an address the person typed already said of the system.
-  const given = untrack(() => takeSettings(connector.key));
+  const given = untrack(() => takeSettings(onServer() ? "" : connector.key));
 
   let form = $state<SystemForm>();
   // byHand is set once the person types the sign-in details instead of using the button.
@@ -72,6 +73,12 @@
   let under = $state(untrack(() => (client() === NONE ? "" : client())));
   const clients = $derived(answers().clients || []);
   onMount(() => void ask("clients", "/api/clients").catch(() => {}));
+
+  // A change of server while a check is in flight must never redirect a
+  // sign-in from a local script to a paired machine.
+  function post<T>(path: string, data: unknown) {
+    return api<T>("POST", path, data, given.lines !== undefined);
+  }
 
   function body() {
     if (website) return { name: shownName, connector: WEBSITE, set: { addresses: fullAddress(address) }, secrets: {}, client: under };
@@ -150,27 +157,27 @@
   {#if website}
     <label class="field">
       <span class="label">{t("The website's address")}</span>
-      <input class="input" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
+      <input class="in" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
     </label>
   {:else}
-    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
+    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} lines={given.lines} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
   {/if}
 
   {#if clients.length}
     <label class="field">
       <span class="label">{t("Client")}</span>
-      <select class="input" bind:value={under}>
+      <select class="in" bind:value={under}>
         <option value="">{t("No client")}</option>
         {#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
       </select>
     </label>
   {/if}
 
-  <details class="more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
+  <details class="fold more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
     <summary>{t("More")} · {t("It will be called {name}", { name: shownName || "…" })}</summary>
     <label class="field">
       <span class="label">{t("Name")}</span>
-      <input class="input" value={shownName} oninput={(e) => { naming = true; name = (e.currentTarget as HTMLInputElement).value; }} autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <input class="in" value={shownName} oninput={(e) => { naming = true; name = (e.currentTarget as HTMLInputElement).value; }} autocomplete="off" autocapitalize="off" spellcheck="false" />
       <span class="help">{t("AI tools and your tasks pick this system by its name. Lower-case letters, digits, - and _.")}</span>
     </label>
   </details>
@@ -179,7 +186,7 @@
   {#if problem}<ErrorBox text={problem} />{/if}
 
   <div class="buttons">
-    <Button kind={anyway ? "secondary" : "primary"} size="large" disabled={!!busy || signing} onclick={add}>
+    <Button kind={anyway ? "secondary" : "primary"} disabled={!!busy || signing} onclick={add}>
       {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
     </Button>
     <Button disabled={!!busy || signing} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
@@ -187,13 +194,10 @@
 </section>
 
 <style>
-  .panel{flex:2 1 480px;display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-    .field{display:flex;flex-direction:column;gap:6px}
-  .label{font-size:15px;font-weight:500}
-  .input{height:48px;padding:0 14px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit}
-  .help{font-size:13px;color:var(--text-2)}
-  .more summary{cursor:pointer;color:var(--text-2);font-size:15px}
-  .more[open] summary{margin-bottom:12px}
-  .bare{padding:0;border:0;background:none}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
+  .panel{max-width:560px}
+    .field{display:flex;flex-direction:column;gap:4px;max-width:460px}
+  .label{font-weight:500}
+  .help{font-size:var(--f-2);color:var(--t2)}
+  .more[open] summary{margin-bottom:6px}
+  .bare{padding:0;border:0}
 </style>

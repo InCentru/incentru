@@ -35,16 +35,17 @@ A key lets incentru use your shop without your password. You can take it back at
 ## 2. Install incentru and connect the shop
 
 1. [Download the app](../install.md#download) for your computer and open it.
-2. Choose **Quick start**, click **An online shop**, then **Next**. **WooCommerce** is chosen.
+2. Under the field, click **a shop**, then **WooCommerce**.
 3. Fill in **Shop address**, **Consumer key** (starts with `ck_`) and **Consumer secret** (starts with
    `cs_`).
-4. Click **Check it**. When it passes, click **Add WooCommerce**, then **Next**.
-5. At **Do you use an AI tool?** leave **No, not now** and click **Finish**.
+4. Click **Check it**. When it passes, click **Add WooCommerce**, then **Go on**.
+5. Choose **Morning check** and click **Start with this**. At **Do you use an AI tool?** choose **Not now** and click
+   **Open incentru**.
 
-![The form to connect a WooCommerce shop in Quick start](../images/guide-shop-connect.png)
+![The form to connect a WooCommerce shop in the first start](../images/guide-shop-connect.png)
 
-The key and the secret are kept encrypted on your computer and are never shown again. The last
-screen says what incentru found in the shop.
+The key and the secret are kept encrypted on your computer and are never shown again. Beside Tasks,
+incentru says what it found in the shop.
 
 ## In the first week
 
@@ -77,11 +78,11 @@ put back in stock: use **Update stock after a delivery** for that.
 ### A routine: the morning check
 
 **Morning check** runs every day at 08:00. For a shop it looks for paid orders that have not shipped, and
-tells you what it found, or "All fine". After Quick start it is already on.
+tells you what it found, or "All fine". If you chose it in the first start, it is already on.
 
-To see it, open **Tasks**, then **Runs by itself**. Its last result is under its name. If it is not in
+To see it, open **Tasks**, then **By themselves**. Its last result is in its row. If it is not in
 the list, find it under **Ready-made routines**, click **Turn on**, then **Turn it on**. To try it at
-once, open it and click **Run it now**.
+once, click it, then **Change**, then **Run it now**.
 
 ![Morning check turned on, with what its last run found](../images/guide-shop-routine.png)
 

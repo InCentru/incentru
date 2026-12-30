@@ -151,7 +151,7 @@ func TestAWebsiteDownAndBackIsTwoMessages(t *testing.T) {
 
 func TestTwoRoutinesTellOnce(t *testing.T) {
 	o := newOutside(t)
-	if _, err := o.e.FromReady("morning_check", nil); err != nil {
+	if _, err := o.e.FromReady(t.Context(), "morning_check", nil); err != nil {
 		t.Fatal(err)
 	}
 	o.set(time.Date(2026, 12, 14, 7, 50, 0, 0, time.Local))
@@ -167,7 +167,7 @@ func TestTheMorningCheckAloneTellsAgain(t *testing.T) {
 	if err := o.e.Delete("site-down"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := o.e.FromReady("morning_check", nil); err != nil {
+	if _, err := o.e.FromReady(t.Context(), "morning_check", nil); err != nil {
 		t.Fatal(err)
 	}
 	o.after(0)
@@ -265,7 +265,7 @@ func TestAFewMessagesInARowThenOne(t *testing.T) {
 	o := newOutside(t)
 	r := contract.Routine{Name: "Tell me", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:down"}, Back: true}},
 		Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}}}
-	saved, err := o.e.Save(r)
+	saved, err := o.e.Save(t.Context(), r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func TestARoutineSaysHowItTells(t *testing.T) {
 	run := func(d contract.DoTell) *Run {
 		o.set(o.clock().Add(time.Hour))
 		o.down = []string{fmt.Sprintf("s%d.example.org", o.clock().Unix())}
-		r, err := o.e.Save(contract.Routine{Name: "Tell", When: contract.When{Found: &contract.WhenFound{Watches: []string{"site_down"}}},
+		r, err := o.e.Save(t.Context(), contract.Routine{Name: "Tell", When: contract.When{Found: &contract.WhenFound{Watches: []string{"site_down"}}},
 			Do: []contract.Do{{Tell: &d}}})
 		if err != nil {
 			t.Fatal(err)

@@ -48,3 +48,25 @@ func TestDecideSeveralChangesAtOnce(t *testing.T) {
 		t.Fatalf("no ids: %d", w.Code)
 	}
 }
+
+// TellApproval is DecideApproval with words for the AI tool.
+func (f fakeOps) TellApproval(ctx context.Context, id, words string) (ApprovalDetail, error) {
+	d, err := f.DecideApproval(ctx, id, false, words)
+	d.Tell = true
+	return d, err
+}
+
+func TestTellingAnAIToolNeedsWordsAndIsNoApproval(t *testing.T) {
+	h := newHarness(t)
+	header := map[string]string{"Authorization": "Bearer " + h.session(), "Content-Type": "application/json"}
+	for _, body := range []string{`{"decision":"reject","tell":true,"reason":" "}`, `{"decision":"approve","tell":true,"reason":"only Bo"}`} {
+		if w := h.do("POST", "/api/approvals/aaaaaaaa", body, header); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", body, w.Code)
+		}
+	}
+	w := h.do("POST", "/api/approvals/aaaaaaaa", `{"decision":"reject","tell":true,"reason":"only Bo"}`, header)
+	var d ApprovalDetail
+	if err := json.Unmarshal(w.Body.Bytes(), &d); err != nil || !d.Tell || d.State != "rejected" || d.Reason != "only Bo" {
+		t.Fatalf("%d %v %s", w.Code, err, w.Body)
+	}
+}

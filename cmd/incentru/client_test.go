@@ -163,7 +163,7 @@ func TestClientJoinRefusesAnEnrolledNode(t *testing.T) {
 	if err := store.Save(state); err != nil {
 		t.Fatal(err)
 	}
-	_, err = ops.Join(context.Background(), "a-setup-key", "")
+	_, err = ops.Join(context.Background(), "a-setup-key", "", false)
 	wantProblem(t, err, http.StatusConflict)
 	if v, err := ops.Overview(context.Background()); err != nil || !v.Enrolled {
 		t.Fatalf("overview: %+v %v", v, err)
@@ -485,5 +485,49 @@ func TestClientSignInSetupTakesTheAddressTyped(t *testing.T) {
 	if s.AuthorizeURL != "https://helpdesk.example.org/oauth/authorize" || s.TokenURL != "https://helpdesk.example.org/oauth/token" ||
 		s.ClientID != "incentru" || !s.Fills["example_helpdesk"].Secret["api_token"] || s.HTTP == nil {
 		t.Fatalf("setup: %+v", s)
+	}
+}
+
+func TestTheTestFillsInOnlyWhatNobodyChose(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for name, set := range map[string]map[string]any{"empty": {}, "chosen": {"directory_type": "other"}} {
+		set["uri"] = "ldap://ldap.example.org"
+		set["bind_dn"] = "cn=reader,dc=example,dc=org"
+		if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: name, Connector: "ldap", Set: set,
+			Secrets: map[string]string{"bind_password": "a-secret-password"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store, data, err := ops.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := func(name string) string { return data.Connections[data.Find(name)].ID }
+	// Someone changes the system while its test runs.
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{Name: "empty", Set: map[string]any{"base_dn": "dc=example,dc=org"}}); err != nil {
+		t.Fatal(err)
+	}
+	keep := func(name, out string) map[string]any {
+		t.Helper()
+		if err := keepTested(store, ops.moduleOf("ldap"), id(name), []byte(out)); err != nil {
+			t.Fatal(err)
+		}
+		_, now, err := ops.open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return now.Connections[now.Find(name)].Config
+	}
+	for _, out := range []string{`{"ok":true}`, `{"settings":{"directory_type":"unheard of"}}`, `{"settings":{"nothing":"x","uri":"ldap://other.example.org","bind_password":"x"}}`} {
+		if c := keep("empty", out); c["directory_type"] != nil && c["directory_type"] != "" || c["uri"] != "ldap://ldap.example.org" {
+			t.Errorf("%s: %v", out, c)
+		}
+	}
+	const ad = `{"ok":true,"settings":{"directory_type":"active_directory"}}`
+	if c := keep("empty", ad); c["directory_type"] != "active_directory" || c["base_dn"] != "dc=example,dc=org" {
+		t.Errorf("a type nobody chose: %v", c)
+	}
+	if c := keep("chosen", ad); c["directory_type"] != "other" {
+		t.Errorf("a chosen type became %v", c["directory_type"])
 	}
 }

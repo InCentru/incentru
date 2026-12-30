@@ -21,6 +21,8 @@ check-up, a task and a routine.
   on, or give someone a new password.
 - [Share a ticket without your customer's name](helpdesk-without-customer-names.md): copy a ticket with
   stand-ins in place of names, and put the names back in the reply.
+- [Replace a script](replace-a-script.md): turn an old account clean-up script into a task that you
+  check first, can undo and can run every morning. An AI tool can write the task for you.
 
 ## If you use an AI tool
 

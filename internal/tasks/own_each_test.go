@@ -31,7 +31,7 @@ var someOrders = map[string]any{"orders": []any{
 }}
 
 func TestTheWordsOfConditionsAgree(t *testing.T) {
-	if !slices.Equal(contract.OwnLooks, []string{masking.ShapeNumber, masking.ShapeRandom, masking.ShapeWordAndNumber, masking.ShapeWord}) ||
+	if !slices.Equal(contract.OwnLooks, []string{masking.ShapeNumber, masking.ShapeRandom, masking.ShapeWordAndNumber, masking.ShapeWord, masking.PromotionalWord}) ||
 		!slices.Equal(contract.OwnMailDomains, []string{masking.DomainPublic, masking.DomainDisposable, masking.DomainOwn}) {
 		t.Error("contract and masking have other words")
 	}
@@ -175,6 +175,17 @@ func TestConditionsAreJudgedOnWhatMayBeSeen(t *testing.T) {
 	}
 }
 
+func TestOlderThanDaysReadsDirectoryTimes(t *testing.T) {
+	now := time.Date(2026, 2, 23, 12, 0, 0, 0, time.UTC)
+	condition := contract.OwnWhere{Field: "authTimestamp", Is: contract.WhereOlder, Value: 180.0}
+	for raw, want := range map[string]bool{"20250101080000Z": true, "20260222080000Z": false, "": false} {
+		entry := map[string]any{"authTimestamp": raw}
+		if got := meets(condition, both{entry, entry}, now); got != want {
+			t.Errorf("older_than_days for %q = %t, want %t", raw, got, want)
+		}
+	}
+}
+
 func TestDatesCountedFromTheDayItRuns(t *testing.T) {
 	step := `{"key":"tell","system":"shop","action":"send","input":{"text":{"days_ago":7}}}`
 	e, f := ownEngine(t, nil, map[string]string{"clean": own("", step)})
@@ -184,7 +195,7 @@ func TestDatesCountedFromTheDayItRuns(t *testing.T) {
 	}
 	bad, _ := contract.ParseOwnTask([]byte(own("", strings.Replace(listStep, "find", "a", 1)+`,{"key":"b","system":"desk","action":"send","input":{"text":{"always":"x"},"to":{"days_ago":7}}},
 	 {"key":"c","system":"shop","action":"note","each":{"step":"a","list":"orders","where":[{"field":"login2","is":"empty"}]},"input":{"id":{"item":"id"}}}`)))
-	d, err := e.OwnDef(bad)
+	d, err := e.OwnDef(t.Context(), bad)
 	if err != nil || len(d.Problems) != 2 || d.Problems[0].English() != "Step 2: To does not take a date." ||
 		d.Problems[1].English() != "Step 3: List orders gives no orders.login2." {
 		t.Fatalf("problems: %v %+v", err, d.Problems)
@@ -241,5 +252,27 @@ func TestATaskAnAIToolWroteIsKeptAndSaved(t *testing.T) {
 	st.Now = func() time.Time { return time.Now().Add(WrittenFor + time.Hour) }
 	if _, err := st.Get(w.ID); !errors.Is(err, ErrNotFound) || len(st.List()) != 0 {
 		t.Fatalf("it is kept too long: %v", err)
+	}
+}
+
+func TestPromotionalWordPicksTheSameSignUpsWithHints(t *testing.T) {
+	seen := func(conn string, out any) any {
+		s := masking.Default("")
+		s.Exceptions = []masking.Exception{{Field: "login", Rule: masking.Hints}}
+		return masking.Mask(out, masking.NewTable(), s, conn, "", 0)
+	}
+	for _, view := range []Seen{nil, seen} {
+		where := `{"field":"login","is":"looks","value":"promotional word"}`
+		e, f := ownEngine(t, nil, map[string]string{"clean": own("", listStep+","+eachStep(where))})
+		var rows []any
+		for i, login := range []string{"win.htut", "seo.yeon", "best-deals-4471", "seo-rank-fast", "crypto-win-88", "xx-promo-2207", "loan.nguyen", "maria1987"} {
+			rows = append(rows, map[string]any{"id": i + 1, "login": login, "name": login})
+		}
+		f.outs["list"] = map[string]any{"orders": rows}
+		r := startPlan(t, e, planOwnTask(t, e, "clean", Request{Seen: view}))
+		want := []string{`note {"id":"3","text":"seen"}`, `note {"id":"4","text":"seen"}`, `note {"id":"5","text":"seen"}`, `note {"id":"6","text":"seen"}`}
+		if got := f.changes(); r.State != RunDone || !slices.Equal(got, want) {
+			t.Errorf("hints %t: %s %v", view != nil, r.State, got)
+		}
 	}
 }

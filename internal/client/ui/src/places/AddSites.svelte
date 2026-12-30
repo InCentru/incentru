@@ -99,9 +99,7 @@
   }
 </script>
 
-<PageHeader title={t("Add many websites")} line={t("Each address becomes a system of its own, checked for being up, its certificate, its domain and broken links.")}>
-  <Button href="#connect">{t("Back")}</Button>
-</PageHeader>
+<PageHeader back={{ href: "#connect", label: t("Add a system") }} title={t("Add many websites")} line={t("Each address becomes a system of its own, checked for being up, its certificate, its domain and broken links.")} />
 
 {#if !draft}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -113,8 +111,8 @@
     </label>
     {#if error}<ErrorBox text={error} />{/if}
     <div class="buttons">
-      <Button kind="primary" size="large" disabled={!!busy || !pasted.trim()} onclick={() => read({ text: pasted })}>{busy ? t("Working…") : t("Next")}</Button>
-      <label class="pick">
+      <Button kind="primary" disabled={!!busy || !pasted.trim()} onclick={() => read({ text: pasted })}>{busy ? t("Working…") : t("Next")}</Button>
+      <label class="pickfile">
         <input type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange={choose} disabled={!!busy} />
         <span>{t("Choose a spreadsheet")}</span>
       </label>
@@ -141,7 +139,7 @@
     </label>
     {#if groups.length > 1}<p class="quiet">{groups.map((g) => `${g.name}: ${g.count}`).join(" · ")}</p>{/if}
 
-    <ul class="rows">
+    <ul class="rows lines">
       {#each sorted as r (r.n)}
         <li class:out={r.state !== "ready"}>
           <Dot state={r.state === "ready" ? "ok" : r.state === "wrong" ? "bad" : "none"} />
@@ -160,32 +158,24 @@
     </ul>
     {#if error}<ErrorBox text={error} />{/if}
     <div class="buttons">
-      <Button kind="primary" size="large" disabled={!!busy || !good.length} onclick={add}>
+      <Button kind="primary" disabled={!!busy || !good.length} onclick={add}>
         {busy === "add" ? t("Working…") : tn(good.length, "Add {n} website", "Add {n} websites")}
       </Button>
-      <Button size="large" disabled={!!busy} onclick={again}>{t("Use another list")}</Button>
+      <Button disabled={!!busy} onclick={again}>{t("Use another list")}</Button>
     </div>
     <p class="quiet">{t("incentru checks them one after another in the next few minutes and tells you when one is down.")} <a href={to("routines")}>{t("Change that")}</a></p>
   </section>
 {/if}
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .over{border-color:var(--focus);outline:1px solid var(--focus)}
-  h2{font-size:20px;font-weight:600}
-  .field{display:flex;flex-direction:column;gap:8px;max-width:640px}
-  .label{font-size:16px;font-weight:500}
-  .quiet a{color:var(--text);text-underline-offset:3px}
-  .pick{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border:1px solid var(--border-strong);border-radius:12px;font-weight:500;cursor:pointer}
-  .pick:hover{background:var(--surface-2)}
-  .pick:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-  .pick input{position:absolute;width:1px;height:1px;opacity:0}
-  .rows{max-height:560px;overflow-y:auto;border:1px solid var(--border);border-radius:14px}
-  .rows li{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 8px 8px 18px}
-  .rows li + li{border-top:1px solid var(--border)}
+  .panel{max-width:none}
+  .over{border-radius:var(--r);outline:2px dashed var(--ac);outline-offset:6px}
+  .field{display:flex;flex-direction:column;gap:4px;max-width:460px}
+  .label{font-weight:500}
+  .rows{max-height:560px;overflow-y:auto}
   .site{flex:2 1 0;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
   .name{font-weight:500}
-  .out .name{color:var(--text-2);font-weight:400}
-  .who{flex:1 1 0;min-width:0;font-size:15px;color:var(--text-2);overflow-wrap:anywhere}
-  @media (max-width:640px){.panel{padding:20px 16px}.rows li{flex-wrap:wrap;padding-left:14px}.site{flex-basis:70%}.who{flex-basis:50%}.who:empty{display:none}}
+  .out .name{color:var(--t2);font-weight:400}
+  .who{flex:1 1 0;min-width:0;color:var(--t2);overflow-wrap:anywhere}
+  @media (max-width:640px){.site{flex-basis:70%}.who{flex-basis:50%}.who:empty{display:none}}
 </style>

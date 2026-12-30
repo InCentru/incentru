@@ -242,7 +242,7 @@ func (j *listJob) change(f func(l *RowList)) {
 // does not wait days between its steps. A job runs for a list in one of its systems, as that
 // system's own task.
 func (d Def) ListOffered() bool {
-	if d.Job != nil || d.Problem != nil || d.Written != nil || !d.Changes() || len(d.Fillable()) == 0 {
+	if d.Job != nil || d.Problem != nil || !d.Changes() || len(d.Fillable()) == 0 {
 		return false
 	}
 	return !slices.ContainsFunc(d.Parts, func(p Part) bool {
@@ -309,7 +309,7 @@ func (e *Engine) ReadList(ctx context.Context, id, name string, b []byte, sheet 
 	if e.cfg.Store != nil {
 		remembered = e.cfg.Store.columns()[d.ID]
 	}
-	dr.Match = guess(d, e.searcher(), t.Columns, remembered, sayer(ctx, d))
+	dr.Match = guess(d, e.searcher(ctx), t.Columns, remembered, sayer(ctx, d))
 	e.lists.mu.Lock()
 	defer e.lists.mu.Unlock()
 	e.pruneLists(now)
@@ -435,7 +435,7 @@ func (e *Engine) CheckList(ctx context.Context, req ListRequest) (*RowList, erro
 			}
 		}
 	}
-	searcher := e.searcher()
+	searcher := e.searcher(ctx)
 	rr, err := newRowReader(ctx, d, dr, req, searcher)
 	if err != nil {
 		return nil, err
@@ -445,8 +445,13 @@ func (e *Engine) CheckList(ctx context.Context, req ListRequest) (*RowList, erro
 			e.cfg.Log.Warn("the columns of a list could not be remembered", "err", err)
 		}
 	}
+	// As for a run, the name an AI tool gave its job is not what the list is called.
+	title := d.Title
+	if d.Written != nil {
+		title = WrittenTitle
+	}
 	j := &listJob{d: d, table: &dr.table, format: dr.format, plans: make([]*Plan, len(dr.table.Rows)),
-		list: RowList{ID: newID(), Task: d.ID, Title: d.Title, By: req.By, State: ListChecking, Created: now, Expires: now.Add(PlanTTL)}}
+		list: RowList{ID: newID(), Task: d.ID, Title: title, By: req.By, State: ListChecking, Created: now, Expires: now.Add(PlanTTL)}}
 	if len(d.Parts) > 0 {
 		j.list.Connector = d.Parts[0].Conn.Connector
 	}
@@ -671,7 +676,7 @@ func takesWhole(d Def, in contract.TaskInput) bool {
 	}
 	var defOK func(d Def, key string) bool
 	defOK = func(d Def, key string) bool {
-		for _, st := range d.Stages {
+		for _, st := range d.AllStages() {
 			for k, v := range st.Input {
 				if v.Ask == key && !defOK(st.Def, k) {
 					return false
@@ -801,4 +806,110 @@ func cutName(s string) string {
 		return string(r[:79]) + "…"
 	}
 	return s
+}
+
+// ListGiven are the rows of a spreadsheet that ReadList read, with each column named by the input it fills
+// in. match is as in a ListRequest. The columns that fill in nothing are left out.
+func (e *Engine) ListGiven(ctx context.Context, id, draft string, match map[string]string) (columns []string, rows [][]string, err error) {
+	d, err := e.listDef(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	e.lists.mu.Lock()
+	dr := e.lists.drafts[draft]
+	e.lists.mu.Unlock()
+	if dr == nil || dr.task != d.ID || e.cfg.Now().After(dr.expires) {
+		return nil, nil, fmt.Errorf("spreadsheet %q: %w", draft, ErrNotFound)
+	}
+	if match == nil {
+		match = dr.Match
+	}
+	var at []int
+	for i, c := range dr.table.Columns {
+		to := match[c]
+		if to == "" {
+			continue
+		}
+		if slices.Contains(columns, to) {
+			return nil, nil, &ListError{i18n.F("Two columns fill in the same detail. Choose one of them.")}
+		}
+		at, columns = append(at, i), append(columns, to)
+	}
+	if len(columns) == 0 {
+		return nil, nil, &ListError{i18n.F("No column of the file fills in a detail of the task.")}
+	}
+	for _, r := range dr.table.Rows {
+		row := make([]string, len(at))
+		for i, c := range at {
+			if c < len(r) {
+				row[i] = r[c]
+			}
+		}
+		rows = append(rows, row)
+	}
+	return columns, rows, nil
+}
+
+// InputsOf are the task's inputs for each row, for an AI tool that tries some rows. The columns go to the
+// inputs by their names, and unused are those that go to none. Nobody is looked up: a person or a thing
+// stays as it is written. A row that cannot be read has why in place of its inputs.
+func (e *Engine) InputsOf(ctx context.Context, d Def, columns []string, rows [][]string) (inputs []map[string]any, why []*i18n.Msg, unused []string) {
+	t := &connector.Table{Columns: columns, Rows: rows}
+	named := map[string]string{}
+	for _, c := range columns {
+		if c == FullName || c == FullNameTurns || slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Key == c }) {
+			named[FoldColumn(c)] = c
+		}
+	}
+	match := guess(d, nil, columns, named, sayer(ctx, d))
+	inputs, why = make([]map[string]any, len(rows)), make([]*i18n.Msg, len(rows))
+	for i := range rows {
+		inputs[i] = map[string]any{}
+	}
+	for at, c := range columns {
+		to := match[c]
+		if to == "" {
+			unused = append(unused, c)
+			continue
+		}
+		if to == FullName || to == FullNameTurns {
+			for i := range rows {
+				if x := listCellOf(t, i, at); x.text != "" {
+					inputs[i]["first_name"], inputs[i]["last_name"] = splitFull(x.text, to == FullNameTurns)
+				}
+			}
+			continue
+		}
+		in := d.Inputs[slices.IndexFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Key == to })]
+		r := &colReader{in: in, lang: i18n.From(ctx), words: sayer(ctx, d), whole: takesWhole(d, in)}
+		var cells []listCell
+		for i := range rows {
+			if x := listCellOf(t, i, at); x.text != "" {
+				cells = append(cells, x)
+			}
+		}
+		r.learn(cells)
+		for i := range rows {
+			x := listCellOf(t, i, at)
+			var v any
+			var bad *i18n.Msg
+			switch {
+			case x.text == "":
+				continue
+			case contract.IsIndexKind(in.Type) && in.Many:
+				v = parts(x.full())
+			case contract.IsIndexKind(in.Type):
+				v = x.full()
+			default:
+				v, _, bad = r.read(x)
+			}
+			if bad != nil && why[i] == nil {
+				why[i] = note(i18n.F("%s: %s", i18n.V(c), *bad))
+			}
+			if bad == nil {
+				inputs[i][to] = v
+			}
+		}
+	}
+	return inputs, why, unused
 }

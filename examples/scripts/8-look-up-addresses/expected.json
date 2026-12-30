@@ -1,0 +1,25 @@
+{
+  "run": {
+    "rows": "addresses.txt"
+  },
+  "saved": {
+    "columns": [
+      "Email",
+      "Systems"
+    ],
+    "rows": [
+      [
+        "mei.chen@example.org",
+        "directory, chat, website"
+      ],
+      [
+        "omar.haddad@example.org",
+        "directory, chat"
+      ],
+      [
+        "nobody@example.org",
+        "not found"
+      ]
+    ]
+  }
+}

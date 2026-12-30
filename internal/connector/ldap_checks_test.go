@@ -109,7 +109,7 @@ func checkByKey(t *testing.T, checks []any, key string) map[string]any {
 
 func TestADChecksWithAllRights(t *testing.T) {
 	dir := adDirectory([]string{"userAccountControl", "lockoutTime", "unicodePwd"}, []string{"member"}, []string{"user", "group"})
-	checks, counts, capped := ldapChecks(dir, adConn)
+	checks, counts, capped, _ := ldapChecks(dir, adConn)
 	reach := checkByKey(t, checks, "reach")
 	if reach["detail"] != "dc01.corp.example, over an encrypted connection" {
 		t.Fatalf("reach: %v", reach)
@@ -136,7 +136,7 @@ func TestADChecksWithAllRights(t *testing.T) {
 
 func TestADChecksWithoutRights(t *testing.T) {
 	dir := adDirectory(nil, nil, nil)
-	checks, _, _ := ldapChecks(dir, adConn)
+	checks, _, _, _ := ldapChecks(dir, adConn)
 	if c := checkByKey(t, checks, "allow.create"); c["ok"] != false || !strings.Contains(c["fix"].(string), "svc-incentru") {
 		t.Fatalf("create: %v", c)
 	}
@@ -162,7 +162,7 @@ func TestADPasswordRightFromTheDACL(t *testing.T) {
 		objectACE(aceAllowedObject, rightControlAccess, &guidResetPassword, helpdesk)))}
 	dir.entries[strings.ToLower(testBind)] = map[string][]string{
 		"objectSid": {string(bind)}, "tokenGroups": {string(helpdesk)}}
-	checks, _, _ := ldapChecks(dir, adConn)
+	checks, _, _, _ := ldapChecks(dir, adConn)
 	if pw := checkByKey(t, checks, "allow.password"); pw["ok"] != true {
 		t.Fatalf("password: %v", pw)
 	}
@@ -171,11 +171,11 @@ func TestADPasswordRightFromTheDACL(t *testing.T) {
 func TestLDAPChecksOnAPlainDirectory(t *testing.T) {
 	dir := fakeDirectory{
 		entries: map[string]map[string][]string{"": {"namingContexts": {"dc=example,dc=org"}}},
-		subtree: map[string][]string{ldapCounts[0].filter: many(countCap+5, "x"), ldapCounts[2].filter: {"x"}},
+		subtree: map[string][]string{ldapCounts[0].filter: many(12005, "x"), ldapCounts[2].filter: {"x"}},
 		fail:    map[string]bool{ldapCounts[1].filter: true},
 	}
 	conn := map[string]any{"uri": "ldap://ldap.example.org", "bind_dn": "cn=admin,dc=example,dc=org", "bind_password": "pw"}
-	checks, counts, capped := ldapChecks(dir, conn)
+	checks, counts, capped, _ := ldapChecks(dir, conn)
 	if checkByKey(t, checks, "reach")["detail"] != "ldap.example.org, without encryption" {
 		t.Fatalf("reach: %v", checks)
 	}
@@ -184,8 +184,8 @@ func TestLDAPChecksOnAPlainDirectory(t *testing.T) {
 			t.Fatalf("%s: %v", key, c)
 		}
 	}
-	if counts["people"] != countCap || len(capped) != 1 || capped[0] != "people" {
-		t.Fatalf("capped count: %v %v", counts, capped)
+	if counts["people"] != 12005 || len(capped) != 0 {
+		t.Fatalf("counts: %v, stopped early: %v", counts, capped)
 	}
 	if _, ok := counts["groups"]; ok || counts["folders"] != 1 {
 		t.Fatalf("a failed count was reported: %v", counts)

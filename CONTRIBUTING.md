@@ -72,7 +72,10 @@ screens are built from is at `/app/gallery/`.
 When `web/app` conflicts in a merge, don't merge it by hand: merge the sources and build again. CI
 fails when the committed build is not what the sources make.
 
-`ui/src/lib/router.ts` says which screen each address shows.
+`ui/src/lib/router.ts` says which screen each address shows, and `ui/src/lib/parts.svelte.ts` which
+part of the app has it. `app.js` holds Tasks and what every page shares; the other pages are in
+parts that load when they are opened, or before that while the window is idle. Give a new page to
+one of the components in `ui/src/pages`.
 
 The page runs under a strict content policy: no `style="…"` in markup (use a class, or
 `style:name={…}`), no Svelte transitions, and nothing loaded from another address. The tests check

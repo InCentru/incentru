@@ -3,17 +3,19 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import Button from "./Button.svelte";
+  import Value from "./Value.svelte";
   import { copyText } from "../lib/copies";
   import { t } from "../lib/i18n";
   import type { Block, Inline, Item } from "../lib/markdown";
   import { fillWith, rich, type Lookup } from "../lib/sessions";
 
-  /** The blocks of a Markdown text. With look, each placeholder shows its real value. */
-  let { blocks, look }: { blocks: Block[]; look?: Lookup } = $props();
+  /** The blocks of a Markdown text. With look, each placeholder shows its real value, or the stand-in with ai. */
+  let { blocks, look, ai = false }: { blocks: Block[]; look?: Lookup; ai?: boolean } = $props();
 
   let copied = $state("");
   const words = (s: string) => (look ? rich(look, s) : [s]);
-  const code = (s: string) => (look ? fillWith(look, s) : s);
+  const code = (s: string) => (look && !ai ? fillWith(look, s) : s);
   async function copy(text: string) {
     if (await copyText(text)) {
       copied = text;
@@ -23,7 +25,7 @@
 </script>
 
 {#snippet pieces(list: ReturnType<typeof words>)}
-  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<span class="rv" title={p.title}>{p.text}</span><span class="ph">{p.ph}</span>{:else if "text" in p}{p.text}{/if}{/each}
+  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={ai} title={p.title} tight="always" />{:else if "text" in p}{p.text}{/if}{/each}
 {/snippet}
 
 {#snippet inl(list: Inline[])}
@@ -60,13 +62,13 @@
       <div class="pre">
         <div class="top">
           <span>{b.lang || t("text")}</span>
-          <button type="button" onclick={() => copy(code(b.text))}>{copied === code(b.text) ? t("Copied") : t("Copy")}</button>
+          <Button kind="quiet" size="small" onclick={() => copy(code(b.text))}>{copied === code(b.text) ? t("Copied") : t("Copy")}</Button>
         </div>
         <pre><code>{code(b.text)}</code></pre>
       </div>
     {:else if b.k === "table"}
-      <div class="table">
-        <table>
+      <div class="scroll">
+        <table class="t small">
           <thead><tr>{#each b.head as c, ci (ci)}<th style:text-align={b.align[ci] || null}>{@render inl(c)}</th>{/each}</tr></thead>
           <tbody>
             {#each b.rows as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td style:text-align={b.align[ci] || null}>{@render inl(c)}</td>{/each}</tr>{/each}
@@ -83,32 +85,18 @@
 <div class="md">{@render blk(blocks)}</div>
 
 <style>
-  .md{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
+  .md{display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
   .md :global(p),.md :global(li){white-space:pre-line}
-  .h{font-weight:600;line-height:1.3}
-  .h1{font-size:19px}
-  .h2{font-size:17px}
-  .h3,.h4,.h5,.h6{font-size:15px}
-  hr{width:100%;border:0;border-top:1px solid var(--border)}
-  blockquote{display:flex;flex-direction:column;gap:8px;margin:0;padding-left:14px;border-left:3px solid var(--border-strong);color:var(--text-2)}
-  a{text-underline-offset:3px}
-  code.md-code{padding:1px 5px;border-radius:6px;background:var(--surface-2);font-family:var(--mono);font-size:.9em}
-  .pre{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);overflow:hidden}
-  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 6px 4px 12px;border-bottom:1px solid var(--border);color:var(--text-2);font-size:13px}
-  .top button{min-height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--text-2);cursor:pointer}
-  .top button:hover{background:var(--surface);color:var(--text)}
-  pre{margin:0;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.5}
-  .table{overflow-x:auto}
-  table{border-collapse:collapse;font-size:15px}
-  th,td{padding:6px 12px;border:1px solid var(--border);text-align:left;vertical-align:top}
-  th{background:var(--surface-2);font-weight:600}
-  .list{display:flex;flex-direction:column;gap:4px;padding-left:22px}
+  .h{font-size:var(--f);font-weight:600}
+  .h1{font-size:var(--f-t)}
+  hr{width:100%;border:0;border-top:1px solid var(--ln)}
+  blockquote{display:flex;flex-direction:column;gap:6px;padding-left:10px;border-left:2px solid var(--ln2);color:var(--t2)}
+  code.md-code{padding:1px 4px;border-radius:var(--r-s);background:var(--btn)}
+  .pre{border-radius:var(--r);background:var(--btn);overflow:hidden}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 2px 10px;color:var(--t3);font-size:var(--f-2)}
+  pre{padding:2px 10px 9px;overflow-x:auto;font-size:var(--f-2);line-height:1.6}
+  .list{display:flex;flex-direction:column;gap:3px;padding-left:16px}
   ul.list{list-style:disc}
   ol.list{list-style:decimal}
-  .list li{padding-left:2px}
-  li.task{list-style:none;margin-left:-22px;display:flex;gap:8px;align-items:baseline}
-  li.task input{width:16px;height:16px}
-  .rv{font-weight:500}
-  .ph{margin-left:6px;color:var(--text-2);font-family:var(--mono);font-size:.82em}
-  :global(.no-ph) .ph{display:none}
+  li.task{list-style:none;margin-left:-16px;display:flex;gap:6px;align-items:baseline}
 </style>

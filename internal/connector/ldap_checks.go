@@ -4,9 +4,11 @@
 package connector
 
 import (
+	"cmp"
 	"fmt"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 
@@ -25,9 +27,9 @@ type ldapReader interface {
 }
 
 const (
-	// countCap is where a count stops reading; the output then reports the cap and names the
-	// kind in counts_capped.
-	countCap = 10000
+	// countTime is how long a test counts for, all kinds together. A count that is not done by then
+	// stops after the page it is on; the output then names its kind in counts_capped.
+	countTime = 4 * time.Second
 	// probeOUs is how many containers the create check reads.
 	probeOUs = 20
 	// The Active Directory capability in the rootDSE's supportedCapabilities.
@@ -51,31 +53,28 @@ var (
 	}
 )
 
-// ldapChecks builds the checks and counts for a bound connection.
-func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[string]any, capped []any) {
+// ldapChecks builds the checks and counts for a bound connection. says is whether the directory
+// itself says that it is Active Directory.
+func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[string]any, capped []any, says bool) {
 	account := accountName(str(conn["bind_dn"]))
 	checks = []any{reachCheck(conn), checkMsg("sign_in", i18n.F("Signed in as %s", i18n.V(account)), i18n.Msg{})}
 
 	root := readEntry(c, "", "defaultNamingContext", "namingContexts", "supportedCapabilities")
-	base := str(conn["base_dn"])
-	if base == "" && root != nil {
-		base = root.GetAttributeValue("defaultNamingContext")
-		if base == "" {
-			base = root.GetAttributeValue("namingContexts")
-		}
-	}
+	says = root != nil && hasFold(root.GetAttributeValues("supportedCapabilities"), adCapability)
+	base := cmp.Or(str(conn["base_dn"]), wholeDirectory(root))
 	if base == "" {
-		return checks, nil, nil
+		return checks, nil, nil, says
 	}
-	ad := isAD(conn) || (root != nil && hasFold(root.GetAttributeValues("supportedCapabilities"), adCapability))
+	ad := isAD(conn) || says
 
 	counts = map[string]any{}
 	queries := ldapCounts
 	if ad {
 		queries = adCounts
 	}
+	until := time.Now().Add(countTime)
 	for _, q := range queries {
-		n, over, err := countEntries(c, base, q.filter)
+		n, over, err := countEntries(c, base, q.filter, until)
 		if err != nil {
 			continue
 		}
@@ -96,9 +95,9 @@ func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[str
 		} {
 			checks = append(checks, withDetail(p, why))
 		}
-		return checks, counts, capped
+		return checks, counts, capped, says
 	}
-	return append(checks, adProbes(c, conn, base, account)...), counts, capped
+	return append(checks, adProbes(c, conn, base, account)...), counts, capped, says
 }
 
 // reachCheck says which directory was reached and whether the connection is encrypted.
@@ -115,34 +114,31 @@ func reachCheck(conn map[string]any) map[string]any {
 	return checkMsg("reach", i18n.F("Reached the directory"), enc)
 }
 
-// countEntries counts the entries under base matching filter, a page at a time, stopping at
-// countCap. capped says it stopped there.
-func countEntries(c ldapReader, base, filter string) (n int, capped bool, err error) {
-	paging := ldap.NewControlPaging(500)
+// countEntries counts the entries under base matching filter, a page at a time. over says that it
+// stopped at until, with more to count.
+func countEntries(c ldapReader, base, filter string, until time.Time) (n int, over bool, err error) {
+	paging := ldap.NewControlPaging(1000)
+	req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+		filter, []string{"1.1"}, []ldap.Control{paging})
 	for {
-		req := ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
-			filter, []string{"1.1"}, []ldap.Control{paging})
 		res, err := c.Search(req)
-		if err != nil {
+		if !usable(res, err) {
 			return 0, false, err
 		}
 		n += len(res.Entries)
-		var cookie []byte
-		if ctl, ok := ldap.FindControl(res.Controls, ldap.ControlTypePaging).(*ldap.ControlPaging); ok {
-			cookie = ctl.Cookie
+		if err != nil {
+			return n, true, nil // the directory stopped at a limit of its own
 		}
-		if len(cookie) == 0 {
-			if n > countCap {
-				return countCap, true, nil
-			}
+		ctl, _ := ldap.FindControl(res.Controls, ldap.ControlTypePaging).(*ldap.ControlPaging)
+		if ctl == nil || len(ctl.Cookie) == 0 {
 			return n, false, nil
 		}
-		paging.SetCookie(cookie)
-		if n >= countCap {
+		paging.SetCookie(ctl.Cookie)
+		if !time.Now().Before(until) {
 			// A page size of zero with the cookie tells the server to drop the rest.
 			paging.PagingSize = 0
 			_, _ = c.Search(req)
-			return countCap, true, nil
+			return n, true, nil
 		}
 	}
 }

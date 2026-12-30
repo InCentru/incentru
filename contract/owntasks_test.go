@@ -32,6 +32,30 @@ func TestParseOwnTask(t *testing.T) {
 	}
 }
 
+// What is in the wrong place is named with where it stands and what belongs there, without Go's types.
+func TestOwnTaskSaysWhatBelongsThere(t *testing.T) {
+	step := func(s string) string { return `{"name":"x","steps":[` + s + `]}` }
+	for _, c := range []struct{ file, want string }{
+		{step(`{"key":"a","input":{"id":"7"}}`),
+			`step 1: input: id: this is a text and has to be an object: {"always": the value as it is}, or one with ask, from, item, days_ago, text, formula`},
+		{step(`{"key":"a","input":{"id":{"value":7}}}`),
+			`step 1: input: id: unknown field "value": it can have always, ask, from, item, days_ago, text, formula`},
+		{step(`{"key":"a","input":{"id":{"ask":{"key":"who"}}}}`), `step 1: input: id: ask: this is an object and has to be a text`},
+		{step(`{"key":"a","if":[{"item":"x","is":"empty","not":true}]}`), `step 1: condition 1: unknown field "not": it can have ask, from, item, is, value`},
+		{step(`{"key":"a"},{"key":"b","each":{"step":"a","steps":[{"key":"c","do":"filter"}]}}`), `step 2: each: step 1: unknown field "do": it can have key, `},
+		{`{"name":"x","inputs":{"who":{"type":"text"}},"steps":[]}`, `inputs: this is an object and has to be a list`},
+		{step(`{"key":"a","where":[]}`), `. A step that works on a list is ` + listShape},
+		{step(`{"key":"a","list":"users"}`), `has to be an object. A step that works on a list is ` + listShape},
+		{`{"name":"x","inputs":[{"key":"who","title":"Who"}],"steps":[]}`, `input 1: unknown field "title": it can have key, label, type, required, default`},
+		{`{"name":"x","inputs":[{"key":"file","label":"File","type":"csv"}],"steps":[]}`, `input 1: unknown type "csv": the types are text, long_text, number, `},
+		{`["steps"]`, `this is a list and has to be an object with version, name, `},
+	} {
+		if _, err := ParseOwnTask([]byte(c.file)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s\n got %v\nwant %s", c.file, err, c.want)
+		}
+	}
+}
+
 func TestParseOwnTaskRefuses(t *testing.T) {
 	for _, c := range []struct{ name, old, new, want string }{
 		{"an unknown field", `"optional":true`, `"title":"List orders"`, "unknown field"},
@@ -65,5 +89,28 @@ func TestParseOwnTaskRefuses(t *testing.T) {
 	}
 	if _, err := ParseOwnTask([]byte(strings.Replace(ownTaskFile, "on-hold", strings.Repeat("x", MaxOwnTask), 1))); err == nil {
 		t.Error("a file that is too large was taken")
+	}
+}
+
+func TestTheShapeShownForAListStepIsOne(t *testing.T) {
+	_, err := ParseOwnTask([]byte(`{"version":2,"name":"x","systems":{"dir":{"integration":"ldap"}},"steps":[{"key":"find","system":"dir","action":"search"},` + listShape + `]}`))
+	if err != nil {
+		t.Error(err)
+	}
+}
+
+func TestARefusedDetailSaysWhatToWrite(t *testing.T) {
+	task := func(inputs, step string) string {
+		return `{"version":2,"name":"x","systems":{"chat":{"integration":"mattermost"}},"inputs":[` + inputs + `],"steps":[{"key":"find","system":"chat","action":"list_users"},` + step + `]}`
+	}
+	for _, c := range []struct{ file, want string }{
+		{task(`{"key":"c","label":"C","type":"channel"}`, `{"key":"a","system":"chat","action":"b"}`), "use text: the input then takes the type of the detail"},
+		{task("", `{"key":"a","system":"chat","task":"task:chat:tidy"}`), `write them apart, "system":"chat" and the key "tidy"`},
+		{task(`{"key":"c","label":"C","type":"text"}`, `{"key":"a","list":{"step":"find","list":"users","do":"filter","where":[{"field":"n","is":"is","value":{"ask":"c"}}]}}`),
+			"give the answer to the search of the step that finds the list"},
+	} {
+		if _, err := ParseOwnTask([]byte(c.file)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.file, err, c.want)
+		}
 	}
 }

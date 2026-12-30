@@ -47,9 +47,10 @@ func TestFindEmailOfALargeProvider(t *testing.T) {
 	wantProblem(t, err, 400)
 }
 
-// The mail servers of this test have a certificate of their own, which a program trusts only when
-// it is told before it starts, so the test runs in a process started with it.
-func TestSettingUpEmail(t *testing.T) {
+// trusted is a certificate for mail servers of a test, which a program trusts only when it is told before
+// it starts: the test runs in a process started with it, and here trusted is nil.
+func trusted(t *testing.T) *tls.Config {
+	t.Helper()
 	if os.Getenv("INCENTRU_TEST_MAIL_CA") == "" {
 		web := httptest.NewTLSServer(nil)
 		defer web.Close()
@@ -61,16 +62,23 @@ func TestSettingUpEmail(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(self, "-test.run=^TestSettingUpEmail$", "-test.v")
+		cmd := exec.Command(self, "-test.run=^"+t.Name()+"$", "-test.v")
 		cmd.Env = append(os.Environ(), "INCENTRU_TEST_MAIL_CA="+ca, "SSL_CERT_FILE="+ca)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
-		return
+		return nil
 	}
 	web := httptest.NewTLSServer(nil)
 	defer web.Close()
-	conf := &tls.Config{Certificates: web.TLS.Certificates}
+	return &tls.Config{Certificates: web.TLS.Certificates}
+}
+
+func TestSettingUpEmail(t *testing.T) {
+	conf := trusted(t)
+	if conf == nil {
+		return
+	}
 	relay := &mailRelay{user: "ada@example.org", password: "app-pass"}
 	send := &mailfind.Server{Host: "127.0.0.1", Port: relay.listen(t, conf), Security: "tls", User: "ada@example.org"}
 	read := &mailfind.Server{Host: "127.0.0.1", Port: mailbox(t, conf), Security: "tls", User: "ada@example.org"}

@@ -4,15 +4,14 @@
 -->
 <script lang="ts">
   /** Never the only sign of a state: words always stand next to it. */
-  let { state, size = 8 }: { state: "ok" | "warn" | "bad" | "none"; size?: 8 | 12 } = $props();
+  let { state }: { state: "ok" | "warn" | "bad" | "none" } = $props();
 </script>
 
-<span class={["dot", state, size === 12 && "large"]} aria-hidden="true"></span>
+<span class={["dot", state]} aria-hidden="true"></span>
 
 <style>
-  .dot{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--border-strong)}
-  .large{width:12px;height:12px}
+  .dot{flex:none;display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--t3)}
   .ok{background:var(--ok)}
-  .warn{background:var(--warn)}
-  .bad{background:var(--bad)}
+  .warn{background:var(--wa)}
+  .bad{background:var(--ba)}
 </style>

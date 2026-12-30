@@ -1,0 +1,48 @@
+{
+  "run": {
+    "input": {
+      "channel": "sales"
+    }
+  },
+  "after": [
+    {
+      "system": "chat",
+      "action": "list_channel_members",
+      "input": {
+        "channel_id": "2m4bpsmb6jwj767r3wlgsavwjc"
+      },
+      "columns": [
+        "Username"
+      ],
+      "rows": [
+        [
+          "amara.okafor"
+        ],
+        [
+          "daniel.mensah"
+        ],
+        [
+          "felix.novak"
+        ],
+        [
+          "hana.sato"
+        ],
+        [
+          "jonas.berg"
+        ],
+        [
+          "mei.chen"
+        ],
+        [
+          "omar.haddad"
+        ],
+        [
+          "priya.nair"
+        ],
+        [
+          "tomas.rivera"
+        ]
+      ]
+    }
+  ]
+}

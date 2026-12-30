@@ -81,7 +81,7 @@ export const RULE_RANK: Record<string, number> = { never: 0, standin: 1, hints: 
 export const RULE_HELP: Record<string, string> = {
   never: N_("Left out of what the AI gets."),
   standin: N_("Replaced by a stand-in such as [name 1]."),
-  hints: N_("Replaced by a placeholder, with facts that name nobody: whether an email is at a public or throwaway mail provider, whether a login looks random."),
+  hints: N_("The AI gets a placeholder, facts such as the kind of mail provider or the shape of a login, and possible signs of spam. These signs are not proof."),
   summary: N_("A short summary written on this computer by a local model, names replaced."),
   record: N_("Shown, with the names the record holds replaced by placeholders."),
   real: N_("Shown as it is."),
@@ -245,4 +245,27 @@ export async function moveToEach() {
   load(v);
   p.dirty = false;
   schedulePreview();
+}
+
+/** What the current choices, including unsaved edits, show on one system. */
+export function visibility(conn: string): string {
+  const limits = new Map<string, string>();
+  for (const e of p.exceptions) {
+    if (e.connection && e.connection !== conn) continue;
+    if (RULE_RANK[e.rule] < RULE_RANK[limits.get(e.field) || "real"] || !limits.has(e.field)) limits.set(e.field, e.rule);
+  }
+  const visible = RULED.filter((c) => RULE_RANK[classRuleOn(c, conn)] > RULE_RANK.standin);
+  const fields: string[] = [];
+  for (const [field, rule] of limits) {
+    const cls = p.fields.find((r) => r.connection === conn && r.field === field)?.class || "";
+    if (classRuleOn(cls, conn) === rule && cls) continue;
+    fields.push(rule === "real" ? field : field + " (" + ruleLabel(rule) + ")");
+  }
+  if (!visible.length && [...limits.values()].every((rule) => rule === "real")) {
+    return fields.length ? t("Nothing but {fields}", { fields: fields.join(", ") }) : t("Nothing");
+  }
+  const line = visible.length === 1 && visible[0] === "organisational"
+    ? t("Plain fields such as status and dates")
+    : visible.map((c) => className(c) + " (" + ruleLabel(classRuleOn(c, conn)) + ")").join(", ");
+  return [line || t("Nothing"), ...fields].join(" · ");
 }

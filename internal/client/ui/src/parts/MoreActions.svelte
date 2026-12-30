@@ -15,7 +15,7 @@
 </script>
 
 {#if actions.length}
-  <details>
+  <details class="fold">
     <summary>{t("More you can do")}</summary>
     <div class="inner">
       {#each systems as system (system)}
@@ -29,9 +29,7 @@
 {/if}
 
 <style>
-  summary{width:fit-content;min-height:44px;padding:10px 0;color:var(--text-2);cursor:pointer}
-  summary:hover{color:var(--text)}
-  .inner{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));align-items:start;padding-top:8px}
-  .system{display:flex;flex-direction:column;gap:8px;min-width:0}
-  h3{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+  .inner{display:grid;gap:16px;padding-top:6px}
+  .system{display:flex;flex-direction:column;gap:6px;min-width:0}
+  h3{font-weight:600;overflow-wrap:anywhere}
 </style>

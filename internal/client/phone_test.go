@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/InCentru/incentru/internal/suggest"
 )
 
 // approvalsOps answers the approvals reads with one pending change.
@@ -28,7 +30,7 @@ func (o approvalsOps) ApprovalsNamed(ctx context.Context) (ApprovalsView, error)
 	return o.Approvals(ctx)
 }
 func (approvalsOps) Approval(_ context.Context, id string) (ApprovalDetail, error) {
-	return ApprovalDetail{ApprovalSummary: ApprovalSummary{ID: id, State: "pending"}}, nil
+	return ApprovalDetail{ApprovalSummary: ApprovalSummary{ID: id, State: "pending"}, Story: &ApprovalStory{Reads: 1}, Field: &suggest.Entry{Field: "status"}}, nil
 }
 
 // phoneHarness is a Client with an other address set, so it hands out links for other devices.
@@ -96,6 +98,12 @@ func TestApprovalsLinkCarriesAQRCodeAndOpensAnApprovalsSession(t *testing.T) {
 	if got := h.scope(phone); got != ScopeApprovals {
 		t.Fatalf("phone scope %q", got)
 	}
+	for token, want := range map[string]bool{phone: false, full: true} {
+		w := h.do("GET", "/api/approvals/abcdefgh", "", bearer(token))
+		if has := strings.Contains(w.Body.String(), `"story"`) && strings.Contains(w.Body.String(), `"field":{`); w.Code != 200 || has != want {
+			t.Errorf("what the session did and its hidden field, want %v: %d %s", want, w.Code, w.Body)
+		}
+	}
 	if got := h.scope(full); got != "" {
 		t.Fatalf("full scope %q", got)
 	}
@@ -131,6 +139,7 @@ func TestApprovalsSessionReachesOnlyTheApprovals(t *testing.T) {
 		{"POST", "/api/access/reviews", "{}"},
 		{"PUT", "/api/access/reviews/abcdefgh/marks", `{"marks":{}}`},
 		{"PUT", "/api/access/main", `{"system":"Staff"}`},
+		{"POST", "/api/activity/new", `{"name":"activity","confirm":true}`},
 		{"POST", "/api/access/fine", `{"account":"c1/7","reason":"off","fine":true}`},
 		{"GET", "/api/sessions", ""},
 		{"GET", "/api/machine", ""},

@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 23,
   "kind": "builtin",
   "key": "files",
   "name": "File storage",
@@ -10,6 +10,22 @@
   "description": "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/file-storage.md",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "a file server",
+      "words": [
+        "sftp",
+        "paramiko",
+        "pysftp",
+        "smbclient",
+        "boto3"
+      ],
+      "addresses": [
+        "sftp://",
+        "s3://"
+      ]
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -562,6 +578,162 @@
         }
       }
     },
+    "read_table": {
+      "title": "Read a spreadsheet",
+      "description": "Reads the rows of a spreadsheet or CSV file in the files. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for.",
+      "about": "file",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "title": "File",
+            "x-help": "Such as exports/people.csv.",
+            "type": "string",
+            "description": "the path of a .csv, .tsv, .xlsx or .xlsm file inside the connection's folder, such as exports/people.csv"
+          },
+          "sheet": {
+            "title": "Sheet",
+            "x-help": "Leave empty for the first one.",
+            "type": "string",
+            "description": "the name of a sheet in the spreadsheet; the first one when empty"
+          },
+          "search": {
+            "title": "Text to look for",
+            "x-help": "Only rows with this text in one of their cells.",
+            "type": "string",
+            "description": "text that one of the row's cells must hold"
+          },
+          "columns": {
+            "title": "Columns",
+            "x-help": "The columns to show. Leave empty for all.",
+            "x-more": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the columns to give; all when empty"
+          },
+          "match": {
+            "title": "Exact values",
+            "x-help": "Written as {\"Country\": \"Spain\"}: a column and the value it must hold.",
+            "type": "object",
+            "description": "column name to the value it must hold, such as {\"Country\": \"Spain\"}"
+          },
+          "offset": {
+            "title": "Rows to skip",
+            "type": "integer",
+            "description": "how many matching rows to skip"
+          },
+          "limit": {
+            "title": "How many at most",
+            "x-help": "Up to 1000. Leave empty for 100.",
+            "type": "integer",
+            "description": "how many rows to give, up to 1000; 100 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "description": "the row's number in the spreadsheet"
+                },
+                "values": {
+                  "type": "object",
+                  "description": "each column's cell, by column name"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "how many rows match"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "true when more rows match than are given"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      },
+      "classes": {
+        "amount": "organisational",
+        "brand": "organisational",
+        "category": "organisational",
+        "change": "organisational",
+        "color": "organisational",
+        "colour": "organisational",
+        "columns": "organisational",
+        "cost": "organisational",
+        "count": "organisational",
+        "currency": "organisational",
+        "discount": "organisational",
+        "email": "personal",
+        "first_check": "organisational",
+        "format": "organisational",
+        "found": "organisational",
+        "id": "identifier",
+        "in stock": "organisational",
+        "items": "organisational",
+        "model": "organisational",
+        "more": "organisational",
+        "name": "personal",
+        "people": "organisational",
+        "price": "organisational",
+        "prices": "organisational",
+        "problem": "organisational",
+        "product": "organisational",
+        "qty": "organisational",
+        "quantity": "organisational",
+        "row": "organisational",
+        "rows": "organisational",
+        "says": "organisational",
+        "sheet": "organisational",
+        "sheets": "organisational",
+        "size": "organisational",
+        "size_text": "organisational",
+        "sku": "organisational",
+        "stock": "organisational",
+        "tax": "organisational",
+        "things": "organisational",
+        "title": "text",
+        "total": "organisational",
+        "unit": "organisational",
+        "unit price": "organisational",
+        "values": "organisational",
+        "vat": "organisational",
+        "weight": "organisational",
+        "path": "identifier"
+      }
+    },
     "upload": {
       "title": "Upload a file",
       "description": "Uploads text as a new file, such as a report. A file that is already there is replaced only when asked.",
@@ -801,6 +973,7 @@
   ],
   "translations": {
     "ro": {
+      "a file server": "un server de fișiere",
       "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.": "Vezi ce se află pe un server de fișiere, într-un spațiu de stocare în cloud sau într-un folder: dimensiuni, fișiere vechi și mari, dacă cea mai nouă copie de siguranță există și încărcarea de rapoarte.",
       "Where the files are": "Unde sunt fișierele",
       "One of these: a file server, such as sftp://files.example.org/srv/backups; web storage (WebDAV, such as Nextcloud), such as https://cloud.example.org/remote.php/dav/files/alex/; S3 storage, such as s3://example-backups/daily; or a folder on this computer, such as /srv/backups or ~/Backups.": "Una dintre acestea: un server de fișiere, de exemplu sftp://files.example.org/srv/backups; un spațiu de stocare web (WebDAV, precum Nextcloud), de exemplu https://cloud.example.org/remote.php/dav/files/alex/; un spațiu de stocare S3, de exemplu s3://example-backups/daily; sau un folder de pe acest calculator, de exemplu /srv/backups sau ~/Backups.",
@@ -884,7 +1057,22 @@
       "replace a file of the same name": "înlocuiește un fișier cu același nume",
       "Uploads text as a new file, such as a report. A file that is already there is replaced only when asked.": "Încarcă un text ca fișier nou, cum ar fi un raport. Un fișier care există deja este înlocuit doar la cerere.",
       "Finds whether the newest backup is missing, older than it should be, or much smaller than the one before.": "Verifică dacă cea mai nouă copie de rezervă lipsește, este mai veche decât ar trebui sau este mult mai mică decât cea dinainte.",
-      "Finds the files added since the last check. The first check only notes what is there.": "Găsește fișierele adăugate de la ultima verificare. Prima verificare doar notează ce există."
+      "Finds the files added since the last check. The first check only notes what is there.": "Găsește fișierele adăugate de la ultima verificare. Prima verificare doar notează ce există.",
+      "Read a spreadsheet": "Citește un tabel",
+      "Reads the rows of a spreadsheet or CSV file in the files. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for.": "Citește rândurile unui fișier Excel sau CSV. Alege rândurile ale căror coloane au valorile date (exact, fără a ține cont de majuscule) sau rândurile cu un cuvânt în orice celulă, și doar coloanele cerute.",
+      "File": "Fișier",
+      "Such as exports/people.csv.": "De exemplu exports/people.csv.",
+      "Sheet": "Foaie",
+      "Leave empty for the first one.": "Lasă gol pentru prima.",
+      "Text to look for": "Text de căutat",
+      "Only rows with this text in one of their cells.": "Doar rândurile care au acest text într-una din celule.",
+      "Columns": "Coloane",
+      "The columns to show. Leave empty for all.": "Coloanele de arătat. Lasă gol pentru toate.",
+      "Exact values": "Valori exacte",
+      "Written as {\"Country\": \"Spain\"}: a column and the value it must hold.": "Scris ca {\"Country\": \"Spain\"}: o coloană și valoarea pe care trebuie să o aibă.",
+      "Rows to skip": "Rânduri de sărit",
+      "how many matching rows to skip": "câte rânduri potrivite se sar",
+      "Up to 1000. Leave empty for 100.": "Până la 1000. Lasă gol pentru 100."
     }
   }
 }

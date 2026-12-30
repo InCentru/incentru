@@ -7,7 +7,20 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/go-ldap/ldap/v3"
 )
+
+// foundEntry is an entry as a search gives it when it is asked for the facts Find shows.
+func foundEntry(dn string, attributes map[string]any) map[string]any {
+	raw := map[string][]string{}
+	for k, v := range attributes {
+		raw[k], _ = strings_(v)
+	}
+	facts := factsOf(ldap.NewEntry(dn, raw), time.Now())
+	return map[string]any{"dn": dn, "attributes": attributes, "facts": map[string]any{
+		"last_sign_in": facts["last_sign_in"], "turned_off": facts["turned_off"]}}
+}
 
 // The directory's list of people says whether an account is off or an administrator's only where
 // the directory does.
@@ -28,9 +41,10 @@ func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 		{"on in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "512"}, false, false, nil},
 		{"off in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "514", "adminCount": "1"}, true, true, nil},
 		{"not readable in Active Directory", "active_directory", map[string]any{"cn": "Ada"}, nil, false, nil},
+		{"off in an Active Directory nobody said is one", "", map[string]any{"cn": "Ada", "userAccountControl": "514"}, true, nil, nil},
 	} {
 		read := func(context.Context, string, map[string]any) (map[string]any, error) {
-			return map[string]any{"entries": []any{map[string]any{"dn": "uid=ada", "attributes": c.attributes}}}, nil
+			return map[string]any{"entries": []any{foundEntry("uid=ada", c.attributes)}}, nil
 		}
 		var rows []IndexRow
 		if _, err := ListIndex(context.Background(), k, map[string]any{"directory_type": c.kind}, time.Time{}, read, func(p []IndexRow) bool {

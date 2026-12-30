@@ -44,7 +44,8 @@
   <div class="levels">
     {#each presets() as x (x.key)}
       <button type="button" class="level" aria-pressed={now[1] && now[0] === x.key} disabled={!x.allowed} onclick={() => choose(x)}>
-        <span class="title">{x.title}{#if x.key === "hide-people"}<span class="tag">{t("recommended")}</span>{/if}</span>
+        <span class="mark" aria-hidden="true"></span>
+        <span class="title">{x.title}{#if x.key === "hide-everything"}<span class="tag">{t("where you start")}</span>{/if}</span>
         <span class="help">{x.help}</span>
       </button>
     {/each}
@@ -76,18 +77,17 @@
 </section>
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:16px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{font-size:20px;font-weight:600}
-  .levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-  .level{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:64px;padding:14px 18px;border:1px solid var(--border-strong);border-radius:12px;background:transparent;text-align:left;cursor:pointer}
-  .level:hover:not(:disabled){background:var(--surface-2)}
-  .level[aria-pressed="true"]{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
+  .level + .level{border-top:1px solid var(--ln)}
+  .mark{width:14px;height:14px;margin-top:2px;border:1.5px solid var(--ln2);border-radius:50%}
+  .level[aria-pressed="true"] .mark{border:4.5px solid var(--ac)}
+  .levels{border-block:1px solid var(--ln)}
+  .level{display:grid;grid-template-columns:14px 1fr;gap:0 10px;width:100%;min-height:var(--row);align-content:center;padding:6px 8px 6px 0;border:0;background:none;text-align:left;cursor:pointer;transition:background var(--fast)}
+  .level:hover:not(:disabled){background:var(--hov)}
   .level:disabled{opacity:.5;cursor:default}
-  .title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:600}
-  .tag{padding:2px 8px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;font-weight:500;color:var(--text-2)}
-  .help{color:var(--text-2);font-size:15px}
-  .quiet{color:var(--text-2);font-size:15px}
-  .every{display:flex;flex-direction:column;gap:12px;padding-top:12px;border-top:1px solid var(--border)}
-  ul{padding-left:20px;list-style:disc}
-  .move{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  .title{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-weight:500}
+  .tag{color:var(--t3);font-size:var(--f-2);font-weight:400}
+  .help{grid-column:2;color:var(--t2);font-size:var(--f-2)}
+  .every{display:flex;flex-direction:column;gap:7px;padding-top:9px}
+  ul{padding-left:14px;list-style:disc}
+  .move{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 </style>

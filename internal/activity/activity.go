@@ -34,13 +34,14 @@ const MaxSize = 1 << 20
 // shows (see package chain).
 type Entry struct {
 	chain.Link
-	Time       time.Time `json:"time"`
-	Tool       string    `json:"tool"`
-	Connection string    `json:"connection,omitempty"`
-	Action     string    `json:"action,omitempty"`
-	Change     bool      `json:"change,omitempty"`
-	DryRun     bool      `json:"dry_run,omitempty"`
-	OK         bool      `json:"ok"`
+	Restart    *chain.Restart `json:"restart,omitempty"`
+	Time       time.Time      `json:"time"`
+	Tool       string         `json:"tool"`
+	Connection string         `json:"connection,omitempty"`
+	Action     string         `json:"action,omitempty"`
+	Change     bool           `json:"change,omitempty"`
+	DryRun     bool           `json:"dry_run,omitempty"`
+	OK         bool           `json:"ok"`
 	// Refused is set when incentru did not run the call because it would have carried values to
 	// a connection they did not come from.
 	Refused bool `json:"refused,omitempty"`
@@ -76,6 +77,11 @@ type Entry struct {
 	// ApprovalBy says who approves: empty for the person in the Client, ApprovalByOrg for an
 	// approver of the organisation in InCentru Cloud.
 	ApprovalBy string `json:"approval_by,omitempty"`
+	// Person is the id of the person whose call it was, where rules say who may do what. RefusedBy
+	// says what refused a call incentru did not run: RefusedByRules, or empty for the reasons
+	// Refused gives.
+	Person    string `json:"person,omitempty"`
+	RefusedBy string `json:"refused_by,omitempty"`
 	// App and AppKey are set on an entry made at the request of an app paired with the server:
 	// the app's name and its key's fingerprint, which tells two apps paired under the same name
 	// apart. Both are empty for what was done on the server itself.
@@ -110,6 +116,9 @@ const (
 	ApprovalRejected  = "rejected"
 	ApprovalExpired   = "expired"
 )
+
+// RefusedByRules is Entry.RefusedBy for a call the rules about who may do what don't allow.
+const RefusedByRules = "rules"
 
 // ApprovalByOrg is Entry.ApprovalBy for an approval in InCentru Cloud.
 const ApprovalByOrg = "organisation"
@@ -147,6 +156,7 @@ func (r *Recorder) Record(e Entry) error {
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
 	e.Approval, e.ApprovalID, e.ApprovalBy = clip(e.Approval), clip(e.ApprovalID), clip(e.ApprovalBy)
 	e.App, e.AppKey = clip(e.App), clip(e.AppKey)
+	e.Person, e.RefusedBy = clip(e.Person), clip(e.RefusedBy)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}
@@ -249,6 +259,9 @@ func Summarise(entries []Entry) Summary {
 	s := Summary{Tools: []ToolSummary{}}
 	idx := map[string]int{}
 	for _, e := range entries {
+		if e.Restart != nil {
+			continue
+		}
 		if e.Reveal != "" {
 			s.Reveals++
 			s.Revealed += e.Revealed
@@ -287,6 +300,8 @@ func Describe(line []byte) string {
 	}
 	parts := []string{e.Time.UTC().Format("2006-01-02 15:04 UTC"), e.Tool}
 	switch {
+	case e.Restart != nil:
+		parts = append(parts, e.Restart.String())
 	case e.Reveal != "":
 		parts = append(parts, "reveal")
 	default:

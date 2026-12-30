@@ -5,61 +5,57 @@ The desktop app: what it shows, and how it handles real values.
 The app is the way to look after your systems with incentru, with or without an AI tool. It opens in
 its own window and sits in the tray (the menu bar on a Mac), starts when you sign in to your
 computer, updates itself and tells you when something needs you. Where an AI tool has worked in your
-systems, it also shows that work with the real values filled in. The app has five places, and Settings at the bottom:
-**Home**, **Find**, **Tasks**, **Activity** and **Systems**. Wherever a system or an AI tool
-appears, it carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
+systems, it also shows that work with the real values filled in. The app has four places, **Tasks**,
+**Waiting for you**, **Activity** and **Systems**, and one box, **Find or do**. Wherever a system or an
+AI tool appears, it carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
-![Home, on the demo](images/app-home.png)
+At the foot of the menu stand the AI tool in use and what it sees now, whether it is paused, the
+button between dark and light, and **Settings**. The app looks like your computer until you press that
+button, and then keeps your choice on this computer. **Settings**, **This app**, **Colours** has the way
+back to **Like this computer**.
 
-- **Home** opens with what matters now:
-  - The search field: type a name or a few words and press Enter to look in every system at once.
-    **Ctrl K** (⌘K on a Mac) puts you in it from any page.
-  - **Needs you**: the changes that wait for your OK, with the real names, and each problem found
-    in your systems or on this computer, with the button that fixes it. Showing the names is
-    recorded as a reveal, and under `no_reveal` no names are shown. An AI tool that isn't connected
-    is never listed here: you don't need one. When nothing needs you, this part isn't there.
-  - When your AI tools did the same job several times in the last 30 days and a task covers all of
-    it, a card offers it: **Open the task**, or **Set up a routine** for a job that only reads and was
-    done every day or every week. The routine opens filled in and is off until you turn it on.
-    When no task covers it, the card offers to make one of its steps, or to save the job your AI tool wrote.
-    **No thanks** removes the offer for good. See
-    [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats).
-  - **Do something**: the jobs at hand, such as finding a person, adding a system or checking that
-    your systems still work, and the ready requests of your systems once you use an AI tool.
-  - **Your systems**: each with its state in words and how much is in it, such as "Working ·
-    214 people". With more than 12 systems, Home shows those that need you and a few others, with
-    a link to the rest.
-  - What your AI tools did today, with a link to Activity.
+- **Find or do** opens over any page with its button at the top of the menu or with **Ctrl K** (⌘K on a
+  Mac). It lists the people and things of all your systems, your tasks, what your systems can do, and
+  every page and setting.
+  - The arrows choose, Enter opens a person, a thing, a system or a task beside the page you are on, and
+    Ctrl+Enter opens its own page. Escape closes.
+  - Paste several names at once, one on each line or parted by semicolons or commas. incentru looks for each one,
+    asks you who is meant when several fit, and leads on to what can be done for all of them.
+  - The names you look for and find stay in memory. They are never written to the disk or the address.
 
-  With no system yet, Home offers three ways to start: **Quick start** (the first-run setup,
-  see [First run](#first-run)), a made-up company to try incentru on, or the setup you saved on
-  another computer.
-
-  ![Home with no system yet](images/guide-home-start.png)
-
-  ![Home, with a change that waits and two systems](images/home-approval.png)
-- **Find** looks for people and things in all your systems at once, and shows them by kind. It also
+  ![Find or do, open over Tasks](images/app-find-or-do.png)
+- **Find**, the page behind the box, shows everything found by kind. It also
   finds what you can do, such as "refund". Each
   person, group and thing has a page of its own (see [Find people and things](find.md)). A page or
   a list of results can be saved without names, to send to someone (see
-  [Share without names](share-without-names.md)). **Copy safely**, from Home, does the same with
+  [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
   any text you paste, for any chat, email or forum, and puts the names back in the answer.
-- **Tasks** is the place for everyday jobs in your systems. Once you use an AI tool, it lists the ready
+- **Waiting for you** holds all that needs you, and the menu says how many things that is, as the tray does:
+  - the changes that wait for your OK, the newest first, with the real names. Showing the names is
+    recorded as a reveal, and under `no_reveal` no names are shown;
+  - how many changes wait on each server the app is paired with;
+  - what a routine that tells you "here" found, until you press **Got it**;
+  - each problem found in your systems or on this computer, with the button that fixes it. An AI tool
+    that isn't connected is never listed: you don't need one.
+- **Tasks** is where the app opens, and the place for everyday jobs in your systems. When your AI tools did
+  the same job several times in the last 30 days and a task covers all of it, a card offers it (see
+  [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats)). With no system yet, it offers three ways
+  to start: **Quick start** (see [First start](#first-start)), a made-up company to try incentru on, or
+  the setup you saved on another computer. Once you use an AI tool, it lists the ready
   requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
   a Copy button to paste it into your AI tool; a request that changes something says you approve it
   first when every change waits for approval. [Routines](routines.md) run tasks and checks by
   themselves; the app's menu says when the next one runs, and a change a routine asks for waits
   in **Waiting for you** like any other, under the routine's name. What a routine that tells you
-  "here" found shows on Home under **Needs you** until you press **Got it**.
+  "here" found shows there too, until you press **Got it**.
 - **Activity** is one list of everything that happened, newest first, grouped by day. Buttons at the
-  top narrow it: **Everything**, **Waiting for you** (with how many), **By you**, **By routines**,
-  **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
-  The menu shows on Activity how many changes wait. See Activity below. If you use an AI tool, a line
+  top narrow it: **Everything**, **By you**, **By routines**, **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
+  A line says what your AI tools did today. See Activity below. If you use an AI tool, a line
   under **Everything** says how many jobs your tasks and routines did without AI in the last 30 days,
   and about how many tokens asking an AI tool each time would have used. It opens to say how that is
   worked out, with **Copy** for a text with no names in it. See
   [What the app shows](ai-usage.md#what-the-app-shows).
-- **Clients**: if you look after systems for others, **Home**, **Systems**, **Tasks** and
+- **Clients**: if you look after systems for others, **Tasks**, **Waiting for you**, **Systems** and
   **Activity** can show one client's at a time. See [Clients](clients.md).
 - **Settings** is one page of groups of rows, each row with its value in words (see below).
   Every screen opened from Settings has a **Settings** link at the top to come back.
@@ -78,43 +74,46 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
 
 ![Settings](images/app-settings.png)
 
-## First run
+## First start
 
-The first time you open the app, and while you have no system, it offers to set itself up (`#start`).
-**Finish setup** stays at the bottom of Home until it is done or skipped. It asks you to choose:
+The first time you open the app, it asks three questions (`#start`). **Skip** is on each of them and opens the app;
+**Finish setup** stays in Tasks until it is done or skipped, and goes on with the systems that are already connected. Beside the questions, the parts of the logo stand for your
+answers.
 
-- **Quick start**: three questions, about 2 minutes.
-- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, laptops, chat, shared files, website and
-  shop with invented people, so you can try incentru before connecting anything of yours.
-- **Bring my setup from another computer**: see [Your data](#your-data).
+1. **What should incentru look after first?** One field takes an address, the name of a system or an old script.
 
-Quick start (`#start/quick`) asks:
+   ![What should incentru look after first?](images/first-start-what.png)
 
-1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
-   shared files, a helpdesk, laptops and devices, or something else. Pick any number. Above them, type
-   an address to see what is there and add it at once, as in **Add a system**.
+   - An address: incentru says what is there, and adds it.
+   - A name, or a kind under the field, such as **a helpdesk**: choose the system and sign in. One from the marketplace is
+     brought to this computer first. A link opens the step-by-step guide, when there is one.
+   - A script, chosen or dropped anywhere in the window: incentru lists the systems it works with, each with its lines.
+     What the script says of a sign-in is filled in, and you add the rest. The script stays in memory: a reload forgets it.
 
-   ![What do you look after?](images/first-run-what.png)
+     ![The systems a script works with](images/first-start-script.png)
 
-2. **Sign in to each system you picked**, one at a time, with **Skip for now** on each. Sign-ins are
-   encrypted on this computer and are never sent anywhere else. A system that is in the marketplace
-   and not on this computer yet has **Set up**, which brings it here first.
+   - Add as many systems as you like. Sign-ins are encrypted on this computer and are never sent anywhere else.
+   - **Look around first** opens Example Org, an invented company with a directory, a helpdesk, laptops, a chat, files, a website
+     and a shop. While it is here, a line in Tasks says that it is invented and leads back to the questions.
+   - **I have incentru on another computer** brings its setup from a file: see [Your data](#your-data).
 
-   ![Sign in to a system](images/first-run-sign-in.png)
+2. **What should it do first?** The ready-made routines and tasks that fit what you connected, what your script does, or
+   **Nothing yet**.
 
-3. **Do you use an AI tool?** "No, not now" comes first and is chosen to begin with: everything in
-   the app works without AI. Below it are the AI tools found on this computer (Claude Desktop,
-   Claude Code, Cursor, VS Code, Codex, Gemini CLI, LM Studio) and "Another AI tool", with the text
-   to paste.
+   ![What should it do first?](images/first-start-task.png)
 
-   ![Do you use an AI tool?](images/first-run-ai.png)
+   A routine is offered when at least one of its checks works with a system you connected. Its line names those checks.
 
-Finish adds incentru to the tool you picked, as `incentru setup <id> --write` does, and says how to
-restart the tool so it sees incentru. Then **You're set** turns on and runs the ready checks that
-need no answers. It shows, for each system you added, what its first check found (for a website: how fast
-it answers and until when its certificate and domain are valid), then what the ready checks and the
-health check found. A website also has the switch of **Tell me when the website is down**, which is on.
-**See what to fix** makes a [check-up](check-up.md) of the first of them. The other buttons open the app, run a task or two that answer at once, or add another system.
+3. **Do you use an AI tool?** The AI tools found on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex, Gemini
+   CLI, LM Studio), **Another one** (**An AI tool** when none is found), or **Not now**: everything in the app works without AI. **What you see** and **What your
+   AI sees** show the same invented record both ways.
+
+   ![Do you use an AI tool?](images/first-start-ai.png)
+
+**Open incentru** adds incentru to the tool you picked, as `incentru setup <id> --write` does, and opens Tasks. The task you
+chose stands beside it, and incentru looks once by itself: a routine is turned on and asks before each change (adding a website already turned on **Tell me when the website is down**), a task that
+only looks shows its answer, and any other task is only previewed. Nothing is changed. When a routine finds nothing, it says
+what it looked at. A script opens as the start of a task.
 
 Settings, **Run the first questions again**, opens the questions once more; it only adds, and
 changes nothing that is already set up. A routine you turned off stays off. While the demo runs or its connections are kept, Settings has
@@ -122,66 +121,55 @@ Stop and Remove for it. The demo starts again with the app until it is stopped.
 
 ## The pages in detail
 
-Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
+The app draws at once from what it showed last time, then brings itself up to date. What it keeps for
 that, in your browser, is the names and state of your systems, what the checks said, and counts:
 never a person's name, what a change does or anything found in a system. A phone, or a browser on
 another device, keeps nothing.
 
 The other pages:
 
-- **Activity**: one list, newest first, grouped by day (Today, Yesterday, then dates).
-  - **Waiting for you** are cards at the top of the list. The menu shows how many wait, and so does
-    the page's title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is,
-    until you turn it off), the changes AI tools asked for wait here. Each card says what changes
-    ("Unlock Priya Nair’s account in Example Directory — Account: locked → unlocked"), the value now
-    and after, which AI tool asked and how long it has left, and why your AI tool asked, when it
-    said why. **Approve** and **Decline** are on the card. When several wait, **Approve all**
-    approves them at once. A change waits 10 minutes for a decision.
-  - The rows below are the tasks you ran (with **Undo** when the system allows it), what your
-    routines did, what your AI tools did, the changes people decided, the changes a safety rule
-    stopped, and changes **noticed in systems** that were not made through incentru. A row for AI
-    tools is one per kept AI session: **Read it** opens the conversation, each call in plain words,
-    with the real values behind the placeholders the AI tool received, shown only to the person at
-    this machine (see Reveals below). The AI's replies are shown with their formatting: headings,
-    lists, tables, code and links. A free text that went with a summary is shown as the original
-    text next to the summary the AI got. For Claude Code, Codex CLI, Gemini CLI, VS Code and
-    Cursor, a session can also be shown as the whole chat: your messages and the AI's replies with
-    the real values (see Chats below). Requests with no kept session are grouped, and **See the
-    requests** lists them (tool, connection, action, whether it changed something, how many values
-    were hidden; never the values).
-  - At the bottom, a collapsed **AI sessions on this computer** section sets how long sessions are
-    kept, whether your own messages show too, and deletes them all. A line says the activity record
-    is intact, or what was changed in it.
-  - A phone paired with this computer shows only the changes waiting and today's decisions.
-  - The addresses `#activity`, `#activity/waiting` (also `you`, `routines`, `ai` and `noticed`),
-    `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
-    session) open the matching part.
+- **Waiting for you**: the page's title in the browser tab says how many things wait too, "(2) Tasks". With the `approve_changes` lock on (it is,
+    until you turn it off), the changes AI tools asked for wait here. The list is on the left and the
+    one you chose is next to it; in a narrow window it opens over the list. It says who asked and what
+    changes, each value now and after, how long it has left, and why your AI tool asked, when it
+    said why. A change waits 10 minutes for a decision, or a day when somebody else has to say yes.
+  - **What you see** and **What your AI tool sees** show the same change twice: with the actual values, and with
+    what the AI tool has of them. A value it doesn't have says "hidden". When both are alike, there is no such choice.
+  - The steps of a task are one list. Each says what it does, in which system, each value now and after, and whether it
+    can be taken back; choose that to read how. While the list is longer than the window, the answers stay at the bottom edge.
+  - **Approve** lets the AI tool go ahead once, and the page says when it did and whether it worked. **Refuse** ends the
+    request. **Tell it something** also ends it, and the AI tool reads your words and may ask again.
+    After a task that can be undone, **Take it back** undoes it.
+  - Requests of the same kind stand together as one line, such as "Unlock an account: 18 requests". One button approves
+    those you ticked, once you have looked at each one that does more than its line says. If one fails, its row says why
+    and the others go on.
+  - A task that [stopped because too much would change](tasks.md#stop-when-too-much-would-change) shows how much it
+    would change beside its last 30 runs, and each thing it would change. **Read the list again** looks again and changes nothing;
+    when it is under the brake, **Run it now** runs the routine. **Leave it this time** changes nothing, **Change the brake** sets another number, and
+    the last button makes all the changes, once you say yes a second time.
+  - When a hidden field kept your AI tool from its work, the change offers to show it that field.
+  - **How it got here** lists what the AI tool read and changed before it asked.
+  - What you answered stays in the list, with your answer, until you leave the page. Nothing opens by itself: a link
+    leads to the next one. A change that ended, or was answered on your phone, says so.
 
-  ![Two changes waiting, each with its value now and after](images/approvals-list.png)
+  ![Requests of the same kind, answered together](images/approvals-list.png)
 
-  **See the details** on a change opens **What changes**: each value incentru read, now and after, and under **Details** the others the
-  change sends. To show
-  the value now, incentru reads it from the system just before the change waits (for a directory:
+  To show the value now, incentru reads it from the system just before the change waits (for a directory:
   the entry's account state, the attributes a change sets, or whether someone is in a group),
   with the time it read it. The read is recorded in Activity under "incentru" and its result never
   goes to the AI. When it can't read the values, it says so and shows only the new ones. An
   integration describes its own changes with `preview` (see
   [the declarative language](connector-language.md#showing-a-change-before-it-runs)); for others,
-  such as a web request, the screen lists what the change sends. Below the table: what the change
-  touches, and whether it can be undone ("Can be undone: set the old values back", "Can’t be
-  undone: a deleted entry can’t be brought back", or "incentru can’t tell"). Names and details are
+  such as a web request, the screen lists what the change sends. Below the table of a single change: whether it can be undone ("Can be undone. Set the old values back.", "Can’t be
+  undone. A deleted entry can’t be brought back.", or that incentru can’t tell). Names and details are
   shown as they are, unless the owner keeps none (`no_reveal`), and opening a change is recorded
   as a reveal (how many values, never which). "See the conversation" opens the AI session that
   asked, when it is kept; its chat also has Approve and Decline on the change.
 
-  ![A change with its values now and after](images/approvals-detail.png)
+  ![A change as the AI tool sees it, and how it came to it](images/approvals-detail.png)
 
-  **Decline…** asks why. The reason is optional and goes to the AI tool with its answer ("Not run:
-  the user declined this change … Their reason: …"), so it can try something else. If the reason
-  names someone the AI only knows by a stand-in, the AI reads the stand-in, not the name. A declined
-  change shows the reason you gave.
-
-  ![Declining a change with a reason](images/approvals-reject.png)
+  What you write under **Tell it something** goes to the AI tool with its answer, so it can try something else. If they name someone the AI only knows
+  by a stand-in, the AI reads the stand-in, not the name. The change then shows the words you gave.
 
   When a change starts waiting, the computer shows a notification, "A change waits for your
   approval", saying which AI tool asks for what kind of change in which system (never names or
@@ -197,6 +185,26 @@ The other pages:
   In the session's chat, the change says which of the session's calls read such text, with links
   to them. Invisible characters in a held
   change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
+- **Activity**:
+  - The rows are the tasks you ran (with **Undo** when the system allows it), what your
+    routines did, what your AI tools did, the changes people decided, the changes a safety rule
+    stopped, and changes **noticed in systems** that were not made through incentru. A row for AI
+    tools is one per kept AI session: **Read it** opens the conversation, each call in plain words,
+    with the real values behind the placeholders the AI tool received, shown only to the person at
+    this machine (see Reveals below). The AI's replies are shown with their formatting: headings,
+    lists, tables, code and links. A free text that went with a summary is shown as the original
+    text next to the summary the AI got. For Claude Code, Codex CLI, Gemini CLI, VS Code and
+    Cursor, a session can also be shown as the whole chat: your messages and the AI's replies with
+    the real values (see Chats below). Requests with no kept session are grouped, and **See the
+    requests** lists them (tool, connection, action, whether it changed something, how many values
+    were hidden; never the values).
+  - At the bottom, a collapsed **AI sessions on this computer** section sets how long sessions are
+    kept, whether your own messages show too, and deletes them all. A line says the activity record
+    is intact, or what was changed in it.
+  - A phone paired with this computer shows only the changes waiting and those answered in the last day.
+  - The addresses `#activity`, `#activity/waiting` (also `you`, `routines`, `ai` and `noticed`),
+    `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
+    session) open the matching part.
 - **Systems** lists every system incentru looks after, each with its state in words (Working,
   Stopped or Not checked yet) and a line about it, such as "214 people and 3 groups. Listed 2 minutes
   ago." A stopped system says why in a sentence and has the button that fixes it, such as **Sign in
@@ -265,7 +273,11 @@ The other pages:
   ![The directory form, with "Where do I find this?" open](images/connection-where.png)
   ![A failed test in plain words, with the details open](images/connection-test-failed.png)
   ![Signing in instead of pasting a token](images/connection-sign-in.png)
-- **Privacy**: what the AI gets of your data, in four parts.
+- **Privacy** starts at **Hide everything** on a new installation. A line for each system
+  shows what your AI gets. Choose the line to edit it. When you add a system or your AI needs
+  a hidden plain field, a suggestion says what it would get, such as "open, pending, closed".
+  **Show** shares just that field on that system from the next call.
+  **No thanks** stops that suggestion.
   - **For every system**: a preset of what the AI may see (Hide everything, Hide people, Hide
     personal details only, Show everything; see [Masking](masking.md#what-your-ai-may-see)).
     Other settings that apply to every system (made with
@@ -290,7 +302,8 @@ The other pages:
     add its own controls above the table, such as how ticket text reaches the AI: choosing one sets
     the rule on each of its fields, for that system. The Systems screen links each connection
     here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
-  - **What your AI gets**: a live preview of a record, masked as if it came from the chosen system,
+  - **What your AI gets**, beside the choices (under them on a narrow screen; **Close** or Escape puts
+    it away, and a button at the top brings it back): a live preview of a record, masked as if it came from the chosen system,
     next to what the AI would get. "See it on a real record" reads up to 20 records from the system
     (kept in the page only); otherwise the record is invented. Under Free text, the record's note is shown
     four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
@@ -326,7 +339,7 @@ The other pages:
   - **Server and team**: **Run on a server**, and **InCentru Cloud**.
   - **Your data**: **Back up or move**, and **What incentru keeps** (see [Your data](#your-data)).
   - **This app**: **Language** (a list in the row), **Start when I sign in** (a switch, in the
-    desktop app only), **Updates** (checks, and offers **Install the update**), **Check for updates
+    desktop app only), **Updates** (checks, and offers **Install the update** and [**Update everything**](integrations.md#update-everything)), **Check for updates
     automatically** (a switch), **Help** (opens
     Health and help) and **Run the first questions again**. On a machine that joined an
     organisation, also the system service (installing it needs an administrator, so the app shows
@@ -339,21 +352,40 @@ chart never do).
 
 ## Tasks and routines
 
-**Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
-work, each a short flow: who or what, what happens when there is something to choose, a check of
-every change with its value now and after, and done, with undo. Something that only looks shows its
-results under its form. **Check-up**, first on the page, tells what to fix on a website or in a system
-(see [Check-up](check-up.md)). **Make a task** puts several steps together into a task of your own, which you
-can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an
-AI tool wrote a job for incentru: save it to run it again without the AI tool
-([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)). **Runs by itself** holds your routines, each with a switch, and the
-ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
+On this computer, **Tasks → Start from a script** accepts a file or pasted text. Review what the AI
+will see, correct the stand-ins and choose connections. **Hand it to your AI** copies a request for
+any AI tool. With a connected tool, the page waits for a task to review. [Walk through an
+example](guides/replace-a-script.md). This page is unavailable when viewing a paired server.
+
+**Tasks** is one table: each task's name, the script it took over from, when it runs, its last 14 runs and how the last one
+ended. The more a run changed, the higher its bar. An amber bar is a run that stopped itself, and an outlined one a run that did not work. What waits for you is above the table.
+**By themselves** shows your routines, with the ready-made ones under them. **When you run them** shows the others, then
+everything your systems offer, grouped by the kind of work, and **Check-up**, which tells what to fix on a website or in a
+system (see [Check-up](check-up.md)).
+
+Choose a task to open it beside the table. The arrow keys go from one task to the next, Enter opens it and Escape closes it.
+
+- It shows the steps, when the task runs, its [brake](tasks.md#stop-when-too-much-would-change), the systems it works on and where
+  its result goes. A routine has its switch there.
+- **Check now** looks at what the task would do and changes nothing. **Do these changes** then makes exactly the changes it
+  showed, step by step, and **Take back** undoes them where that is possible.
+- A task that needs something from you first, such as a person, opens on its own page with **Fill in and check**. There you can
+  leave some of the changes out, and a task that works through a table takes
+  [a file or pasted rows](tasks.md#give-a-task-its-rows).
+- **Change** opens the task or the routine to edit it.
+
+The page of a run says what changed, by kind, with what didn't work first. Open a thing to see its values before and after.
+
+**New task** makes a task from steps you choose or from what you did lately, makes a routine, or opens a task from a file
+([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an AI tool wrote a job for incentru:
+save it to run it again without the AI tool ([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)). None of this needs an
+AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 
 ## Guides
 
 Step-by-step [guides](guides/README.md) open from the app: **Help** in Settings lists them all, each with a
-line on what it is for. When Quick start asks you to connect a website, a shop, Google Workspace,
+line on what it is for. When the first start asks you to sign in to a shop, Google Workspace,
 Microsoft 365 or a helpdesk, a link opens the guide for it. **Privacy** links to the one on what your AI
 may see. They open on the web in a new tab.
 
@@ -430,8 +462,8 @@ and how long it stays. Everything is in the state directory the page names.
 **Save your setup** writes `incentru-setup-<date>.incentru`, encrypted with a passphrase of at least
 12 characters that you choose. It holds the connections with their passwords, the privacy
 choices, the local model and its key, your own locks, the tasks and routines you made and the list of integrations the connections
-use. It doesn't hold AI sessions, the activity record, approvals, run history or an organisation's
-membership. Without the passphrase no one can open the file, not even you.
+use. It leaves AI sessions, activity and refusal logs (including files set aside), approvals, run history and an organisation's
+membership on this computer. Without the passphrase no one can open the file, not even you.
 
 On the other computer, **Bring a setup in** (also offered on the first-run page, as "Bring my setup from another computer") opens
 the file with its passphrase and shows what will change before anything does:
@@ -451,8 +483,8 @@ To copy your setup to a server the app is connected to, use
 
 ### Delete everything
 
-**Delete everything** removes everything incentru keeps on this computer, the activity record
-included, after you tick "I understand this can't be undone". Your AI tools stay set up to use
+**Delete everything** removes everything incentru keeps on this computer, including logs set aside,
+after you tick "I understand this can't be undone". Your AI tools stay set up to use
 incentru, and the open app stays open. AI access is paused while the files go; an AI tool
 that calls right after starts a new activity record. On a computer in an organisation, leave the
 organisation first: it keeps track of the activity record, so a deleted record would look like a
@@ -477,9 +509,9 @@ exclamation mark when something needs you.
 Problems incentru can solve itself have a button: **Fix it** or **Connect** writes the AI tool's
 settings, **Try again** checks a system again, **Turn AI access back on**, **Open clock settings**
 and **Update now**. Others link to the page where you fix them, such as **Sign in again** on the
-system's page. Home and Systems show the same problems, each with its button.
+system's page. Waiting for you and Systems show the same problems, each with its button.
 
-The checks that reach your systems and the internet run when you open Home and at most every ten
+The checks that reach your systems and the internet run when you open Waiting for you or Systems and at most every ten
 minutes after that, and when you click **Check again**. Without internet access, the clock and
 update rows say nothing is wrong rather than guess. The same goes for the clock when the automatic
 check for updates is off.
@@ -599,9 +631,9 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   just before an LDAP modify, or the value an earlier call of the session read, marked "as read at"
   its time. Its status says whether it was only checked (a dry run, with what the check found), is
   waiting for your approval (with a link to it), was approved, rejected or expired, or is done.
-  Errors show the system's answer and its own message. Each value is followed by the placeholder
-  the AI tool saw in its place, such as `Jonas Berg [name 2]`; "Show what the AI saw" hides or shows
-  them. Each entry says how many values the AI saw as placeholders and how many free texts were held
+  Errors show the system's answer and its own message. "Show what the AI saw" puts the
+  placeholder the AI tool saw, such as `[name 2]`, in place of each value, and back again; the value
+  stays in its tooltip. Each entry says how many values the AI saw as placeholders and how many free texts were held
   back, and its Details show the request and the answer as they were sent, with placeholders and
   with the real values: nothing else on the screen is raw JSON. "Read a text from the AI tool" fills
   in any pasted text that holds placeholders with that session's values. Each session can be
@@ -666,20 +698,19 @@ characters. The line opens to say what is counted. See
 
 ![What the AI saw in one session, by system](images/session-review.png)
 
-**Worth a look.** Up to five corrections are suggested, never for a field you already chose, one
+**Worth a look.** Up to two corrections are suggested, never for a field you already chose, one
 your organisation's minimum decides, or a password or key:
 
 - **Always hide this**, when values the AI got as they were looked like personal details, judged on
   the whole value: email addresses, phone numbers, bank account numbers (IBAN) or national identity
   numbers. For example: "9 of the values your AI saw looked like email addresses."
-- **Fine to share**, for a field of free text the AI got only as a stand-in in a session where it
-  made changes. Shared, the text reaches the AI with the names of its record hidden.
 - **Fine to share**, for a hidden field that holds a plain detail such as a status or a date.
 
 Fields that hold personal details, identifiers, passwords or keys are never suggested for sharing.
-"Not now" sets a suggestion aside until the page is reloaded.
+"No thanks" declines sharing a field. "Not now" sets a suggestion to hide one aside until the page is reloaded.
 
-**Change.** Every field has a Change button with two choices, then where they apply:
+**Change.** Every field has a **Change it** button. Its menu has two choices, each for one system or for
+all of them:
 
 - **Always hide this** gives the field a stand-in.
 - **Fine to share** sends the field as it is, or, for free text, with the names of its record
@@ -690,8 +721,7 @@ Fields that hold personal details, identifiers, passwords or keys are never sugg
 
 A choice is saved as the field's own choice in the privacy settings, where it appears under
 Privacy, Field by field (see [Masking](masking.md)). The machine's minimum still applies, and
-passwords and keys are never shared. An AI session reads the settings when it starts, so a change
-applies from the AI's next session.
+passwords and keys are never shared. A change applies from the AI's next call, even in a running session.
 
 ![Changing what the AI gets of one field](images/session-review-change.png)
 
@@ -755,8 +785,8 @@ changes waiting for you, and nothing else:
    any other under Open from another device) and save.
 2. Click "Show a code for your phone" and scan the code with the phone's camera, or open the link
    under it. The code works once, for 10 minutes.
-3. The phone opens a page with only the changes waiting for you, today's decisions and each
-   change's detail, with Approve and Decline. It checks for new changes every few seconds; it cannot show notifications. For those, set up the phone under
+3. The phone opens a page with only the changes waiting for you, those answered in the last day and each
+   change's detail, with the same answers. It checks for new changes every few seconds; it cannot show notifications. For those, set up the phone under
    [How to reach you](routines.md#how-to-reach-you).
 
 ![Approve from your phone](images/approvals-settings-phone.png)
@@ -786,8 +816,8 @@ take the place of the local ones while the node runs.
 
 Each line of `activity.log` and `lock-refusals.jsonl` carries `seq`, its entry number counted from
 the record's first entry (it carries on in the new file when the record moves to `.1`), and `prev`,
-the SHA-256 of the previous line's exact bytes. A line that is changed, removed or put in no longer
-fits the line after it.
+the SHA-256 of the previous entry's exact bytes without its newline. The check compares both the
+number and the hash.
 
 ```sh
 incentru activity check
@@ -800,9 +830,29 @@ activity       intact: entries 313–5234 (1–312 rotated out)
 lock-refusals  no entries
 ```
 
-When an entry does not fit, the command names it and the entry before it, by time, tool and
-connection, and exits 1. `--json` prints the same as JSON. The app's Activity screen says whether
-the record is intact.
+A power loss or a full disk can cut a write short. If the next whole entry still has the expected
+number and hash, the entries fit together. An unreadable fragment at the end also counts as a cut
+write unless a later entry shows a break. **Activity** reports it quietly, and the command exits 0
+if that is all it found. `--json` lists the file, line and preceding entry number in `cut`.
+
+When the log doesn't fit together, **Activity** and the command show where the entries stop
+following one another, by time and tool when available, and how many entries fit again at the end.
+**Details** gives the file, line number and the two entries. The command exits 1. Its JSON gives
+the first `break`, its `kind` and the count `following`. The check can't tell why. Someone may
+have edited the file or removed a line, or a very old incentru may have written to it. An entry
+without a number after numbering began is a break.
+
+To keep the evidence and carry on, choose **Start a new log** in **Activity**, or run
+`incentru activity new` and type `yes` in the terminal for each broken record you want to set
+aside. Only someone who can change settings can do this in the app. It is unavailable for intact
+logs and to AI tools.
+
+incentru keeps the old files in the same folder, for example `activity-until-2026-12-02.log` and
+`activity-until-2026-12-02.log.1`, or `lock-refusals-until-2026-12-02.jsonl` and its `.1`. A second
+start that day adds `-2` to the date. Nothing is deleted. The first entry names the system account,
+the old file, the number of entries and the reason the check failed. It continues the last numbered
+entry's number and hash, just as on rotation. Checks then cover the new record. The dated files
+stay outside normal rotation.
 
 On its own, the check cannot see a change to the last entry, the newest entries removed, the older
 file removed (it looks like entries that rotated out), or the whole record written again with new

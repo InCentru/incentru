@@ -18,9 +18,7 @@
 // The person fills in the task's inputs and chooses its steps. Plan works out every change and
 // shows it before anything changes; Start runs exactly what was shown, step by step, now or at a
 // later time; Undo takes back the steps that can be undone. Runs are kept on the machine, sealed
-// under the local key, for 30 days.
-//
-// This is not agentv2.Task, which is one call sent to a node.
+// for 30 days. Supplied files use a separate store for each run.
 package tasks
 
 import (
@@ -32,6 +30,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -41,6 +40,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // Conn is a connection a task can use, with its connector.
@@ -56,16 +56,26 @@ func (c Conn) Module() *contract.Module { return connector.ModuleOf(c.C) }
 // target's own text about a failure.
 type RunFunc func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 
+// PartsFunc is RunFunc for an action that reads a long list: agent.(*Agent).RunLocalParts.
+type PartsFunc func(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (r *agentv2.Result, detail string, streamed bool)
+
 // Config is what an Engine needs.
 type Config struct {
+	Given *GivenFile
 	// Conns returns the connections tasks may use: those whose connector the owner's locks
 	// leave, without the secret store.
 	Conns func() ([]Conn, error)
 	Run   RunFunc
+	// RunParts, when set, reads the tables of a task from the systems that can give a long list in
+	// parts. Others are read page by page with Run.
+	RunParts PartsFunc
 	// Activity, when set, is told of every call a task makes.
 	Activity func(activity.Entry)
 	// Index, when set, returns the index's searcher, which binds people and records.
-	Index func() (*index.Searcher, error)
+	Index func(context.Context) (*index.Searcher, error)
+	// Rules, when set, says who may do what: the engine shows and runs only what the rules in force
+	// allow to the caller in a context (package rules).
+	Rules *rules.Source
 	// Events, when set, returns the changes the index noticed from from on and before to,
 	// incentru's own included: a report's People section counts them.
 	Events func(from, to time.Time) []index.Event
@@ -82,6 +92,9 @@ type Config struct {
 	// ReadOnly, when set, says whether the owner's read_only lock is on: steps that change
 	// something are blocked.
 	ReadOnly func() bool
+	// Changes, when set, gives the changes incentru made since a time, whoever asked for them, and
+	// whether it knows of all of them.
+	Changes func(since time.Time) (made []activity.Entry, all bool)
 	// Changed, when set, is told the connection a step changed.
 	Changed func(conn string)
 	// Finished, when set, is told of a scheduled or waiting run that finished, and of a run
@@ -96,6 +109,9 @@ type Config struct {
 type Engine struct {
 	cfg Config
 
+	// ended, when set, is told whenever a run is over or paused.
+	ended atomic.Pointer[func()]
+
 	mu    sync.Mutex
 	plans map[string]*Plan
 	// reports are the report pages made of plans, by plan id.
@@ -105,10 +121,22 @@ type Engine struct {
 	snaps  map[string][]byte
 	active map[string]bool
 	lists  lists
+	// looks are what the systems answered for examples a moment ago.
+	looks recentReads
+	// found are the names of the values that steps gave when examples were worked out.
+	found foundNames
+	// tables are the rows read for a task's tables that no plan was made with yet.
+	tables tableDrafts
 	// making are the passwords of the runs in hand here, by run and connection, so that every
 	// step of a system sends the same one.
 	making map[string]string
-	seq    int
+	// checks are the plans being worked out in the background.
+	checks map[string]*planCheck
+	// besides are the comparisons with a script being worked out here, by their ids, and besideMu is
+	// held while one that is over is changed.
+	besides  map[string]*planCheck
+	besideMu sync.Mutex
+	seq      int
 }
 
 // New returns an engine.
@@ -120,7 +148,7 @@ func New(cfg Config) *Engine {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{},
-		making: map[string]string{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
+		making: map[string]string{}, checks: map[string]*planCheck{}, besides: map[string]*planCheck{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
 }
 
 // The prefixes of a task's id.
@@ -154,8 +182,10 @@ type Def struct {
 	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
 	// File the file it is written in when it was not made in the app, and Problem why it cannot
 	// run here, when it cannot. Problems are those of all its steps, one for each at most.
-	Own      *contract.OwnTask
-	Stages   []Stage
+	Own    *contract.OwnTask
+	Stages []Stage
+	// Tables are what the task reads before its first step.
+	Tables   []TableDef
 	File     string
 	Problem  *i18n.Msg
 	Problems []i18n.Msg
@@ -203,7 +233,7 @@ func (d Def) Module() *contract.Module {
 	return d.Parts[0].Conn.Module()
 }
 
-func (e *Engine) conns() ([]Conn, error) {
+func (e *Engine) conns(ctx context.Context) ([]Conn, error) {
 	if e.cfg.Conns == nil {
 		return nil, nil
 	}
@@ -211,21 +241,43 @@ func (e *Engine) conns() ([]Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	if set := e.cfg.Rules.Current(); set != nil {
+		who, now := rules.From(ctx), e.cfg.Now()
+		cs = slices.DeleteFunc(cs, func(c Conn) bool { return !set.Sees(who, c.ID, now) })
+	}
 	sort.Slice(cs, func(i, j int) bool { return cs[i].Name < cs[j].Name })
 	return cs, nil
+}
+
+// Kinds says of a connection, by its id, whether the person in ctx may know of it, and which lists of
+// its index entries they may see; nil is all.
+func (e *Engine) Kinds(ctx context.Context) func(conn string) (index.Kinds, bool) {
+	set := e.cfg.Rules.Current()
+	if set == nil {
+		return func(string) (index.Kinds, bool) { return nil, true }
+	}
+	who, now := rules.From(ctx), e.cfg.Now()
+	cs, _ := e.conns(ctx)
+	return func(conn string) (index.Kinds, bool) {
+		i := slices.IndexFunc(cs, func(c Conn) bool { return c.ID == conn })
+		if i < 0 {
+			return nil, who.Machine || who.Itself // kept from a connection that is gone
+		}
+		return set.Kinds(who, conn, cs[i].Module(), now)
+	}
 }
 
 // List returns each recipe that at least one connection joins, then the jobs several connections
 // have a task for, then the other module tasks that run on several connections at once, then each
 // module task with steps on each connection, then the tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []Def
 	for _, r := range contract.Recipes() {
-		if d, ok := e.recipe(r, cs); ok {
+		if d, ok := e.recipe(ctx, r, cs); ok {
 			out = append(out, d)
 		}
 	}
@@ -248,43 +300,81 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 			}
 		}
 	}
+	open := out[:0]
+	for _, d := range out {
+		if e.onlyOpen(ctx, &d) {
+			open = append(open, d)
+		}
+	}
+	out = open
 	for _, f := range e.cfg.Own.List() {
-		out = append(out, e.ownFileDef(f, cs))
+		d := e.ownFileDef(ctx, f, cs)
+		if e.hides(ctx, d, cs) {
+			continue
+		}
+		if us := usesOf(d, Request{}); d.Problem == nil {
+			if _, refused, _ := e.allowed(ctx, us); refused != nil {
+				d.Problem = &refusal(refused).Msg
+			}
+		}
+		out = append(out, d)
 	}
 	return out, nil
 }
 
-// Def returns the task with the id.
+// Def returns the task with the id. A task the rules don't allow is not found, like one that
+// doesn't exist.
 func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
-	cs, err := e.conns()
+	d, err := e.def(ctx, id)
+	if err == nil && (d.Own == nil && !e.onlyOpen(ctx, &d) || e.hides(ctx, d, e.visible(ctx))) {
+		return Def{}, fmt.Errorf("task %q: %w", id, ErrNotFound)
+	}
+	return d, err
+}
+
+// OnEnded has f called whenever a run in this process is over or paused.
+func (e *Engine) OnEnded(f func()) { e.ended.Store(&f) }
+
+func (e *Engine) visible(ctx context.Context) []Conn {
+	cs, _ := e.conns(ctx)
+	return cs
+}
+
+func (e *Engine) def(ctx context.Context, id string) (Def, error) {
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return Def{}, err
+	}
+	if g := e.cfg.Given; g != nil && id == PrefixGiven+g.ID {
+		d, err := e.OwnDef(ctx, g.File)
+		d.ID = id
+		return d, err
 	}
 	if own, ok := strings.CutPrefix(id, PrefixOwn); ok && e.cfg.Own != nil {
 		f, err := e.cfg.Own.Get(own)
 		if err != nil {
 			return Def{}, err
 		}
-		return e.ownFileDef(f, cs), nil
+		return e.ownFileDef(ctx, f, cs), nil
 	}
 	if w, ok := strings.CutPrefix(id, PrefixWritten); ok && e.cfg.Written != nil {
 		x, err := e.cfg.Written.Get(w)
 		if err != nil {
 			return Def{}, err
 		}
-		d, err := e.OwnDef(x.Task)
+		d, err := e.OwnDef(ctx, x.Task)
 		d.ID, d.Written = id, &x
 		return d, err
 	}
-	return e.find(id, cs)
+	return e.find(ctx, id, cs)
 }
 
 // find is the recipe, task or action with the id, on the connections cs.
-func (e *Engine) find(id string, cs []Conn) (Def, error) {
+func (e *Engine) find(ctx context.Context, id string, cs []Conn) (Def, error) {
 	switch {
 	case strings.HasPrefix(id, PrefixRecipe):
 		if r := contract.Recipe(strings.TrimPrefix(id, PrefixRecipe)); r != nil {
-			if d, ok := e.recipe(*r, cs); ok {
+			if d, ok := e.recipe(ctx, *r, cs); ok {
 				return d, nil
 			}
 		}
@@ -320,12 +410,12 @@ func (e *Engine) find(id string, cs []Conn) (Def, error) {
 }
 
 // recipe is the recipe on the connections cs, and whether it is of use here.
-func (e *Engine) recipe(r contract.Task, cs []Conn) (Def, bool) {
+func (e *Engine) recipe(ctx context.Context, r contract.Task, cs []Conn) (Def, bool) {
 	d := recipeDef(r, cs)
 	if isAdmins(d) {
-		d.Parts = e.adminParts(cs)
+		d.Parts = e.adminParts(ctx, cs)
 	}
-	return d, len(d.Parts) > 0 || e.peopleReport(r, nil)
+	return d, len(d.Parts) > 0 || e.peopleReport(ctx, r, nil)
 }
 
 func recipeDef(r contract.Task, cs []Conn) Def {
@@ -453,4 +543,11 @@ func withActionDefaults(inputs []contract.TaskInput, parts []Part) []contract.Ta
 		}
 	}
 	return out
+}
+
+// WithRules returns an engine like e, with nothing running, that keeps to the rules of in.
+func (e *Engine) WithRules(in *rules.Source) *Engine {
+	cfg := e.cfg
+	cfg.Rules = in
+	return New(cfg)
 }

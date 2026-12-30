@@ -151,7 +151,7 @@ func (o *nodeOps) startDemo(ctx context.Context) error {
 	}
 	for _, name := range demoNames(data) {
 		c := data.Connections[data.Find(name)]
-		r, err := o.test(ctx, store, data, c)
+		r, err := o.test(ctx, store, data, c, true)
 		if err != nil {
 			return err
 		}

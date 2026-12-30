@@ -4,12 +4,14 @@
 package connector
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
@@ -48,7 +50,12 @@ func NewLDAP() LDAP {
 	return LDAP{Dial: GuardedDial}
 }
 
-func (LDAP) Manifest() Manifest { return ManifestOf(builtinModule("ldap")) }
+func (LDAP) Manifest() Manifest {
+	m := ManifestOf(builtinModule("ldap"))
+	// The attribute, and the input of add that sets it.
+	m.Structure = []string{"objectclass", "object_class"}
+	return m
+}
 
 // Module is the ldap module.
 func (LDAP) Module() *Module { return builtinModule("ldap") }
@@ -243,10 +250,7 @@ func (l LDAP) open(ctx context.Context, conn map[string]any) (*ldap.Conn, error)
 	}
 	c := ldap.NewConn(raw, secure)
 	c.Start()
-	c.SetTimeout(60 * time.Second)
-	if deadline, ok := ctx.Deadline(); ok {
-		c.SetTimeout(time.Until(deadline))
-	}
+	c.SetTimeout(ldapTimeout(ctx))
 	if on, _ := conn["start_tls"].(bool); on && !secure {
 		if err := c.StartTLS(tlsConfig); err != nil {
 			_ = c.Close()
@@ -458,56 +462,7 @@ func scopeOf(in map[string]any) (int, error) {
 	return scope, nil
 }
 
-func baseOf(conn, in map[string]any) (string, error) {
-	if b := str(in["base_dn"]); b != "" {
-		return b, nil
-	}
-	if b := str(conn["base_dn"]); b != "" {
-		return b, nil
-	}
-	return "", invalidf("no base_dn given and the connection has no default base_dn")
-}
-
 // --- actions ------------------------------------------------------------------------------------
-
-func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
-	filter := str(in["filter"])
-	if filter == "" {
-		return nil, invalidf("'filter' is required (escape values with the ldap_escape transform)")
-	}
-	base, err := baseOf(conn, in)
-	if err != nil {
-		return nil, err
-	}
-	scope, err := scopeOf(in)
-	if err != nil {
-		return nil, err
-	}
-	attributes, ok := strings_(in["attributes"])
-	if !ok {
-		return nil, invalidf("'attributes' must be a list of names")
-	}
-	sizeLimit := max(1, num(in["size_limit"], 1000))
-	pageSize := min(max(1, num(in["page_size"], 500)), sizeLimit)
-
-	c, err := l.open(ctx, conn)
-	if err != nil {
-		return nil, err
-	}
-	defer c.Close()
-	req := ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, sizeLimit, 0, false, filter, attributes, nil)
-	res, err := c.SearchWithPaging(req, uint32(pageSize))
-	if !usable(res, err) {
-		return nil, ldapError("search", err)
-	}
-	entries, rows := []any{}, []any{}
-	for _, e := range res.Entries[:min(len(res.Entries), sizeLimit)] {
-		attrs, row := entryJSON(e)
-		entries = append(entries, map[string]any{"dn": e.DN, "attributes": attrs})
-		rows = append(rows, row)
-	}
-	return map[string]any{"entries": entries, "rows": rows, "count": len(entries)}, nil
-}
 
 func (l LDAP) add(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
 	dn, err := writeDN(conn, in, "dn")
@@ -779,40 +734,105 @@ func (l LDAP) setEnabled(ctx context.Context, conn, in map[string]any, enabled b
 		return nil, err
 	}
 	defer c.Close()
-	req := ldap.NewModifyRequest(dn, nil)
-	switch {
-	case isAD(conn):
-		res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
-			1, 0, false, "(objectClass=*)", []string{"userAccountControl"}, nil))
-		if err != nil {
-			return nil, ldapError("read userAccountControl", err)
-		}
-		if len(res.Entries) == 0 {
-			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
-		}
-		current, _ := strconv.Atoi(res.Entries[0].GetAttributeValue("userAccountControl"))
-		next := current | uacAccountDisable
-		if enabled {
-			next = current &^ uacAccountDisable
-		}
-		req.Replace("userAccountControl", []string{strconv.Itoa(next)})
-	case enabled:
-		req.Delete("pwdAccountLockedTime", nil)
-	default:
-		req.Replace("pwdAccountLockedTime", []string{ppolicyLocked})
+	if isAD(conn) {
+		err = setEnabledAD(c, dn, enabled)
+	} else {
+		err = setEnabledByLock(c, dn, enabled)
 	}
-	if err := c.Modify(req); err != nil {
-		if enabled && !isAD(conn) && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
-			return map[string]any{"dn": dn, "enabled": true}, nil // not locked
-		}
-		if !isAD(conn) && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType) {
-			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this directory does not "+
-				"support the standard account-lock attribute 'pwdAccountLockedTime': load slapd's "+
-				"ppolicy overlay, or disable accounts another way")
-		}
-		return nil, ldapError(map[bool]string{true: "enable", false: "disable"}[enabled], err)
+	if err != nil {
+		return nil, err
 	}
 	return map[string]any{"dn": dn, "enabled": enabled}, nil
+}
+
+func setEnabledAD(c *ldap.Conn, dn string, enabled bool) error {
+	e, err := readOne(c, dn, "userAccountControl")
+	if err != nil {
+		return err
+	}
+	current, _ := strconv.Atoi(e.GetAttributeValue("userAccountControl"))
+	next := current | uacAccountDisable
+	if enabled {
+		next = current &^ uacAccountDisable
+	}
+	req := ldap.NewModifyRequest(dn, nil)
+	req.Replace("userAccountControl", []string{strconv.Itoa(next)})
+	if err := c.Modify(req); err != nil {
+		return ldapError(enableOrDisable(enabled), err)
+	}
+	return nil
+}
+
+// setEnabledByLock turns an account on or off by a lock on its entry: nsAccountLock on 389
+// Directory Server and FreeIPA, pwdAccountLockedTime elsewhere.
+func setEnabledByLock(c *ldap.Conn, dn string, enabled bool) error {
+	e, err := readOne(c, dn, dsMark)
+	if err != nil {
+		return err
+	}
+	ds := e.GetEqualFoldAttributeValue(dsMark) != "" || saysIs389(c)
+	attr, off := "pwdAccountLockedTime", ppolicyLocked
+	if ds {
+		attr, off = "nsAccountLock", "true"
+	}
+	req := ldap.NewModifyRequest(dn, nil)
+	if enabled {
+		req.Delete(attr, nil)
+	} else {
+		req.Replace(attr, []string{off})
+	}
+	err = c.Modify(req)
+	if enabled && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
+		err = nil // not locked
+	}
+	switch {
+	case err != nil && !ds && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType):
+		return Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this directory does not "+
+			"support the standard account-lock attribute 'pwdAccountLockedTime': load slapd's "+
+			"ppolicy overlay, or disable accounts another way")
+	case err != nil:
+		return ldapError(enableOrDisable(enabled), err)
+	case !ds || !enabled:
+		return nil
+	}
+	// A role, or the part of the directory the entry is in, can also give it the lock. That one is
+	// not on the entry, so it is still there now.
+	if e, err = readOne(c, dn, attr); err != nil {
+		return err
+	}
+	if strings.EqualFold(e.GetEqualFoldAttributeValue(attr), "true") {
+		return Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "the account is still turned off: a role "+
+			"or the place it is in turns it off, not the account's own 'nsAccountLock'. Change its "+
+			"roles or move it")
+	}
+	return nil
+}
+
+func enableOrDisable(enabled bool) string {
+	if enabled {
+		return "enable"
+	}
+	return "disable"
+}
+
+// saysIs389 says whether the directory calls itself 389 Directory Server, as FreeIPA's also does.
+// It is for an account that may not read dsMark.
+func saysIs389(c *ldap.Conn) bool {
+	e := readEntry(c, "", "vendorName")
+	return e != nil && strings.EqualFold(e.GetEqualFoldAttributeValue("vendorName"), "389 Project")
+}
+
+// readOne reads one attribute of the entry dn, and says why when it can't.
+func readOne(c *ldap.Conn, dn, attr string) (*ldap.Entry, error) {
+	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
+		1, 0, false, "(objectClass=*)", []string{attr}, nil))
+	if err != nil {
+		return nil, ldapError("read "+attr, err)
+	}
+	if len(res.Entries) == 0 {
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
+	}
+	return res.Entries[0], nil
 }
 
 func (l LDAP) groupChange(ctx context.Context, conn, in map[string]any, add bool) (map[string]any, error) {
@@ -872,10 +892,6 @@ func (l LDAP) findAvailable(ctx context.Context, conn, in map[string]any) (map[s
 	if candidate == "" {
 		return nil, invalidf("'candidate' is required and must be a non-empty string")
 	}
-	base, err := baseOf(conn, in)
-	if err != nil {
-		return nil, err
-	}
 	scope, err := scopeOf(in)
 	if err != nil {
 		return nil, err
@@ -887,6 +903,10 @@ func (l LDAP) findAvailable(ctx context.Context, conn, in map[string]any) (map[s
 		return nil, err
 	}
 	defer c.Close()
+	base, err := searchBase(c, conn, in)
+	if err != nil {
+		return nil, err
+	}
 	for n := 0; n <= tries; n++ {
 		v := candidate
 		if n > 0 {
@@ -998,7 +1018,7 @@ func (l LDAP) clone(ctx context.Context, conn, in map[string]any) (map[string]an
 		return nil, ldapError("clone add", err)
 	}
 	replayed := 0
-	if base, _ := baseOf(conn, in); replay && base != "" {
+	if base, _ := searchBase(c, conn, in); replay && base != "" {
 		groups, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
 			500, 0, false, "(member="+ldap.EscapeFilter(dn)+")", []string{"objectClass"}, nil))
 		if usable(groups, err) {
@@ -1028,7 +1048,8 @@ func setFold(attrs map[string][]string, name string, vals []string) {
 // --- test, discover, search ---------------------------------------------------------------------
 
 // Test binds, asks the directory who the connection is, and reports what the account may do and
-// how many people, groups and folders it can see. Only reads.
+// how many people, groups and folders it can see. When the connection does not say what type of
+// directory it is and the directory does, settings holds the type. Only reads.
 func (l LDAP) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
 	c, err := l.open(ctx, conn)
 	if err != nil {
@@ -1039,7 +1060,10 @@ func (l LDAP) Test(ctx context.Context, conn map[string]any) (map[string]any, er
 	if who, err := c.WhoAmI(nil); err == nil {
 		out["whoami"] = who.AuthzID
 	}
-	checks, counts, capped := ldapChecks(c, conn)
+	checks, counts, capped, ad := ldapChecks(c, conn)
+	if ad && str(conn["directory_type"]) == "" {
+		out["settings"] = map[string]any{"directory_type": "active_directory"}
+	}
 	if len(capped) > 0 {
 		out["counts_capped"] = capped
 	}
@@ -1096,8 +1120,8 @@ func friendlyPath(dn string) string {
 	return strings.Join(parts, " / ")
 }
 
-// Discover describes the directory's structure: naming contexts, containers, object classes and
-// attributes. Never records.
+// Discover describes the directory's structure: naming contexts, containers, object classes,
+// attributes and which everyday facts it keeps about an account. Never records.
 func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any, error) {
 	c, err := l.open(ctx, conn)
 	if err != nil {
@@ -1105,7 +1129,7 @@ func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any
 	}
 	defer c.Close()
 	root, err := c.Search(ldap.NewSearchRequest("", ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0,
-		false, "(objectClass=*)", []string{"namingContexts", "subschemaSubentry"}, nil))
+		false, "(objectClass=*)", []string{"namingContexts", "defaultNamingContext", "subschemaSubentry"}, nil))
 	if err != nil || len(root.Entries) == 0 {
 		return nil, ldapError("read the root DSE", err)
 	}
@@ -1171,8 +1195,85 @@ func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any
 	if contexts == nil {
 		contexts = []string{}
 	}
-	return map[string]any{"naming_contexts": contexts, "containers": containers,
-		"object_classes": classes, "attributes": attributes}, nil
+	out := map[string]any{"naming_contexts": contexts, "containers": containers,
+		"object_classes": classes, "attributes": attributes}
+	base := cmp.Or(str(conn["base_dn"]), wholeDirectory(root.Entries[0]))
+	if base == "" {
+		return out, nil
+	}
+	out["facts"] = describeFacts(ctx, c, conn, base)
+	if names := namesInUse(c, base); len(names) > 0 {
+		out["attributes_in_use"] = asKeys(names)
+	}
+	return out, nil
+}
+
+// asKeys gives names as the keys of an object. An AI tool gets keys as they are, whatever is hidden
+// from it, and a long list would be cut short on its way there.
+func asKeys(names []string) map[string]any {
+	out := make(map[string]any, len(names))
+	for _, n := range names {
+		out[n] = true
+	}
+	return out
+}
+
+// describeFacts says, for each everyday fact, whether this directory keeps it, in which attributes
+// and how exact it is.
+func describeFacts(ctx context.Context, c ldapReader, conn map[string]any, base string) map[string]any {
+	kept := keptOf(conn, base)
+	_ = kept.look(ctx, func() (ldapReader, error) { return c, nil }, base, ldapFactNames())
+	out := map[string]any{}
+	for _, f := range ldapFacts {
+		from, has, sure := kept.sources(f)
+		about := map[string]any{"is_kept": has}
+		switch {
+		case has:
+			var names, exact []string
+			for _, s := range from {
+				names = append(names, s.attr)
+				if s.exact != "" {
+					exact = append(exact, s.attr+": "+s.exact)
+				}
+			}
+			if len(names) > 0 { // else nobody has the attribute now, which is a "no" in this directory
+				about["read_from"] = asKeys(names)
+			}
+			if len(exact) > 0 {
+				about["how_exact"] = strings.Join(exact, " ")
+			}
+		case !sure:
+			about["is_kept"] = nil
+			about["why_not"] = "The directory did not say in time whether it keeps " + f.words + "."
+		case kept.kerberos() && ipaNotKept[f.name] != "":
+			about["why_not"] = ipaNotKept[f.name]
+		default:
+			about["why_not"] = "This directory does not keep " + f.words + ", or the sign-in account may not read it."
+		}
+		out[f.name] = about
+	}
+	return out
+}
+
+// namesInUse are the names of the attributes that a sample of people has. A directory that doesn't
+// publish its schema has them too. It reads names, never values.
+func namesInUse(c ldapReader, base string) []string {
+	res, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 50,
+		int(factLook/time.Second), true, "(|(objectClass=person)(objectClass=user)(objectClass=posixAccount))", []string{"*", "+"}, nil))
+	if !usable(res, err) {
+		return nil
+	}
+	seen := map[string]string{}
+	for _, e := range res.Entries {
+		for _, a := range e.Attributes {
+			if low := strings.ToLower(a.Name); !credentialAttrs[low] {
+				seen[low] = a.Name
+			}
+		}
+	}
+	names := slices.Collect(maps.Values(seen))
+	slices.Sort(names)
+	return names[:min(len(names), discoveryMax)]
 }
 
 // Search finds entries whose common identity attributes contain the query, escaped.

@@ -42,10 +42,11 @@ type Period struct {
 // Section is what one system adds to a report. The People section, made from the changes the
 // index noticed, has no connection.
 type Section struct {
-	Conn      string `json:"conn,omitempty"`
-	ConnID    string `json:"conn_id,omitempty"`
-	Connector string `json:"connector,omitempty"`
-	Family    string `json:"family,omitempty"`
+	Says      []string `json:"says,omitempty"`
+	Conn      string   `json:"conn,omitempty"`
+	ConnID    string   `json:"conn_id,omitempty"`
+	Connector string   `json:"connector,omitempty"`
+	Family    string   `json:"family,omitempty"`
 	// Title is the connection's name, or "People".
 	Title   string    `json:"title"`
 	Figures []*Figure `json:"figures,omitempty"`
@@ -152,19 +153,19 @@ func (e *Engine) periodInput(ctx context.Context, p *Plan) (string, Period) {
 
 // peopleReportOf says whether the task is a report with a People section the index can fill, from
 // the connections with the ids in only.
-func (e *Engine) peopleReportOf(d Def, only []string) bool {
+func (e *Engine) peopleReportOf(ctx context.Context, d Def, only []string) bool {
 	rc := contract.Recipe(strings.TrimPrefix(d.ID, PrefixRecipe))
-	return d.Recipe && rc != nil && e.peopleReport(*rc, only)
+	return d.Recipe && rc != nil && e.peopleReport(ctx, *rc, only)
 }
 
 // peopleReport says whether the recipe is a report with a People section the index can fill, from
 // the connections with the ids in only, or from any when it is nil.
-func (e *Engine) peopleReport(r contract.Task, only []string) bool {
+func (e *Engine) peopleReport(ctx context.Context, r contract.Task, only []string) bool {
 	if !contract.IsReport(r.Key) || (len(r.Sections) > 0 && !slices.Contains(r.Sections, "people")) ||
 		e.cfg.Events == nil || e.cfg.Index == nil {
 		return false
 	}
-	s, err := e.cfg.Index()
+	s, err := e.cfg.Index(ctx)
 	if err != nil || s == nil {
 		return false
 	}
@@ -208,8 +209,8 @@ func (e *Engine) Report(ctx context.Context, p *Plan) *Report {
 		}
 	}
 	if d, err := e.Def(ctx, p.Task); err == nil {
-		if e.peopleReportOf(d, p.req.Only) {
-			r.Sections = append(r.Sections, e.peopleSection(r.Period, r.Before, p.req.Only))
+		if e.peopleReportOf(ctx, d, p.req.Only) {
+			r.Sections = append(r.Sections, e.peopleSection(ctx, r.Period, r.Before, p.req.Only))
 		}
 	}
 	order := func(s *Section) int {
@@ -266,12 +267,15 @@ func sections(p *Plan) []*Section {
 				if sh == nil {
 					continue
 				}
+				sec.Says = append(sec.Says, sh.Says...)
 				base := st.Key + "\x00" + sh.Label
 				seen[base]++
 				if n := seen[base]; n > 1 {
 					base += "\x00" + strconv.Itoa(n)
 				}
 				switch {
+				case sh.Columns == nil && sh.Value == "" && len(sh.Says) > 0:
+					// The sentences are all there is.
 				case sh.Columns == nil:
 					sec.Figures = append(sec.Figures, &Figure{Label: sh.Label, Value: sh.Value, key: base})
 				case len(sh.Rows) == 1 && sh.More == 0 && oneObject(s.Spec, st.Key):
@@ -406,10 +410,16 @@ func signed(f float64) string {
 
 // peopleSection counts the people who joined and left in the period and the period before,
 // from the changes the index noticed in the connections with the ids in only, or in every one
-// when it is nil.
-func (e *Engine) peopleSection(p, before Period, only []string) *Section {
+// when it is nil. Under rules those are the changes the person in ctx may see.
+func (e *Engine) peopleSection(ctx context.Context, p, before Period, only []string) *Section {
 	sec := &Section{Family: "people", Title: i18n.F("People").Key,
 		Note: i18n.F("From the changes incentru noticed in your systems.").Key}
+	ruled, snaps := e.cfg.Rules.Current() != nil, map[string]*index.Snapshot{}
+	if s := e.searcher(ctx); ruled && s != nil {
+		for _, sn := range s.Snaps {
+			snaps[sn.Conn] = sn
+		}
+	}
 	type count struct {
 		joined, left, off int
 		who               [2][][]string
@@ -424,6 +434,9 @@ func (e *Engine) peopleSection(p, before Period, only []string) *Section {
 		seen := [2]map[string]bool{{}, {}}
 		for _, ev := range e.cfg.Events(from, to.AddDate(0, 0, 1)) {
 			if ev.Item.Kind != index.KindPerson || !allowed(only, ev.Conn) {
+				continue
+			}
+			if sn := snaps[ev.Conn]; ruled && (sn == nil || !sn.Shows(ev.Item.Kind, ev.Item.Entry, false)) {
 				continue
 			}
 			id := strings.ToLower(ev.Item.Email)
@@ -533,6 +546,9 @@ func (r *Report) Text(lang string, module func(conn, text string) string) string
 		if s.Problem != nil {
 			b.WriteString("  " + s.Problem.In(lang, func(t string) string { return module(s.Conn, t) }) + "\n")
 		}
+		for _, line := range s.Says {
+			b.WriteString("  " + line + "\n")
+		}
 		for _, f := range s.Figures {
 			label := tr(f.Label)
 			if f.Group != "" {
@@ -585,6 +601,9 @@ func changeWords(lang, c string) string {
 // cells and problems, so a copy or a message can replace them.
 func (r *Report) Cells(f func(string) string) {
 	for _, s := range r.Sections {
+		for i, line := range s.Says {
+			s.Says[i] = f(line)
+		}
 		for _, fg := range s.Figures {
 			fg.Value, fg.Was = f(fg.Value), f(fg.Was)
 		}
@@ -626,6 +645,7 @@ func (r *Report) Clone() *Report {
 	c.Sections = make([]*Section, len(r.Sections))
 	for i, s := range r.Sections {
 		sc := *s
+		sc.Says = append([]string(nil), s.Says...)
 		sc.Figures = make([]*Figure, len(s.Figures))
 		for j, f := range s.Figures {
 			fc := *f

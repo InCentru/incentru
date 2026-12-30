@@ -40,7 +40,8 @@ type IndexEntry struct {
 	Descriptions map[string]string `json:"descriptions,omitempty"`
 	// Logo is the SVG logo of the newest release, as text, when it has one. A client shows it
 	// only as an image.
-	Logo string `json:"logo,omitempty"`
+	Logo        string            `json:"logo,omitempty"`
+	ScriptSigns []IndexScriptSign `json:"script_signs,omitempty"`
 	// Recognise is how the newest release says its system shows itself at an address, so a client
 	// recognises a system whose integration is not installed yet.
 	Recognise *IndexRecognise `json:"recognise,omitempty"`
@@ -56,6 +57,12 @@ type IndexEntry struct {
 	// Latest is the newest release that is not withdrawn, or empty when every one is.
 	Latest   string         `json:"latest"`
 	Releases []IndexRelease `json:"releases"`
+}
+
+type IndexScriptSign struct {
+	contract.ScriptSign
+	Names        map[string]string `json:"names,omitempty"`
+	SecretFields []string          `json:"secret_fields,omitempty"`
 }
 
 // IndexRecognise is a module's recognise with its words in other languages.
@@ -89,6 +96,21 @@ func (e *IndexEntry) Describe(m *contract.Module) {
 				e.SignInNotes[lang] = note
 			}
 		}
+	}
+	e.ScriptSigns = nil
+	for _, sign := range m.ScriptSigns {
+		entry := IndexScriptSign{ScriptSign: sign, Names: map[string]string{}}
+		for lang, catalog := range m.Translations {
+			if v := catalog[sign.Is]; v != "" {
+				entry.Names[lang] = v
+			}
+		}
+		for _, f := range m.Connection.Fields {
+			if f.Secret {
+				entry.SecretFields = append(entry.SecretFields, f.Key)
+			}
+		}
+		e.ScriptSigns = append(e.ScriptSigns, entry)
 	}
 	if m.Recognise == nil {
 		return

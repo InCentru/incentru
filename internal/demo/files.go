@@ -28,8 +28,8 @@ finished work in old-projects.`
 const maxUpload = 10 << 20
 
 // Files is Example Org's shared files, which answer under /files as a WebDAV server does: folders
-// can be listed and made, and files uploaded. Only names, sizes and dates are kept, never what is
-// in a file.
+// can be listed and made, and files uploaded. Only names, sizes and dates are kept, and what is in
+// reports/staff.csv: nothing else can be read.
 type Files struct {
 	// Key is FilesUser's password. Without one nobody gets in.
 	Key string
@@ -44,6 +44,7 @@ type sharedFile struct {
 	folder   bool
 	size     int64
 	modified time.Time
+	text     string // what is in it, when it can be read
 }
 
 // NewFiles returns the shared files as they are at now. The newest backup is three days old.
@@ -63,6 +64,15 @@ func NewFiles(now time.Time) *Files {
 		m := month.AddDate(0, -i, 0)
 		add("reports/shop-"+m.AddDate(0, -1, 0).Format("2006-01")+".csv", 48_000+int64(i)*1_700, m)
 	}
+	// The people in the directory, and two who are not in it yet.
+	staff := "User name,Full name,Department,Start\n"
+	for i, p := range people {
+		staff += p.uid + "," + p.given + " " + p.family + "," + p.department + "," + month.AddDate(-1, -i, 0).Format(time.DateOnly) + "\n"
+	}
+	for _, p := range [][2]string{{"noor.aziz", "Noor Aziz"}, {"leo.fischer", "Leo Fischer"}} {
+		staff += p[0] + "," + p[1] + ",Sales," + month.AddDate(0, 1, 0).Format(time.DateOnly) + "\n"
+	}
+	f.entries["reports/staff.csv"] = sharedFile{size: int64(len(staff)), modified: month, text: staff}
 	add("old-projects/product-video.mp4", 4_800_000_000, now.Add(-days(520)))
 	add("old-projects/brochure.pdf", 18_400_000, now.Add(-days(610)))
 	add("old-projects/office-move-plan.xlsx", 96_000, now.Add(-days(700)))
@@ -102,6 +112,14 @@ func (f *Files) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.list(w, name, have.folder && r.Header.Get("Depth") != "0")
+	case http.MethodGet:
+		if have.text == "" {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		f.log("files: read %s", name)
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		_, _ = io.WriteString(w, have.text)
 	case "MKCOL", http.MethodPut:
 		dir := strings.TrimSuffix(path.Dir("/"+name), "/")
 		if parent := f.entries[strings.TrimPrefix(dir, "/")]; !parent.folder {
@@ -116,8 +134,8 @@ func (f *Files) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.log("files: saved %s", name)
 		w.WriteHeader(map[bool]int{true: http.StatusNoContent, false: http.StatusCreated}[found])
 	default:
-		w.Header().Set("Allow", "PROPFIND, MKCOL, PUT")
-		http.Error(w, "use PROPFIND, MKCOL or PUT", http.StatusMethodNotAllowed)
+		w.Header().Set("Allow", "PROPFIND, GET, MKCOL, PUT")
+		http.Error(w, "use PROPFIND, GET, MKCOL or PUT", http.StatusMethodNotAllowed)
 	}
 }
 

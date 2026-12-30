@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -55,7 +56,7 @@ func serveRoutines(ctx context.Context, directory, locksFile string, getenv func
 			case <-time.After(10 * time.Second):
 			}
 		}
-		if te, err = newTaskEngine(directory, locksFile, getenv, log, nil, nil); err != nil {
+		if te, err = newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil); err != nil {
 			log.Warn("routines cannot run here", "error", err)
 			return
 		}
@@ -73,9 +74,20 @@ func serveRoutines(ctx context.Context, directory, locksFile string, getenv func
 // listed but do not run. server says it is a server's service, which has no app of its own to open.
 func newRoutineEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, te *tasks.Engine,
 	notify func(routines.Notice), server bool) (*routines.Engine, error) {
-	store, err := local.Open(directory)
+	cfg, err := routineConfig(directory, locksFile, getenv, log, te, notify, server)
 	if err != nil {
 		return nil, err
+	}
+	e := routines.New(cfg)
+	te.OnEnded(e.Kick) // a routine can wait for its task's result
+	return e, nil
+}
+
+func routineConfig(directory, locksFile string, getenv func(string) string, log *slog.Logger, te *tasks.Engine,
+	notify func(routines.Notice), server bool) (routines.Config, error) {
+	store, err := local.Open(directory)
+	if err != nil {
+		return routines.Config{}, err
 	}
 	settings := func() local.Settings {
 		data, err := store.Load()
@@ -88,6 +100,7 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 		State: directory,
 		Files: routineFiles(directory, locksFile),
 		Tasks: te,
+		Rules: rules.NewSource(directory),
 		AskAlways: func() bool {
 			inForce, _, err := nodeLocks(directory, locksFile, getenv)
 			return err != nil || inForce.ApproveChanges
@@ -133,15 +146,23 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 	if store.HasKey() {
 		env, err := store.Key()
 		if err != nil {
-			return nil, err
+			return cfg, err
 		}
 		cfg.Env = env
 		idx := index.NewStore(directory, env)
 		cfg.Index = func() *index.Store { return idx }
 		cfg.Mask = routines.StandIns(idx, cfg.OwnWords)
 		if cfg.Approvals, err = approval.New(directory, env, nil); err != nil {
-			return nil, err
+			return cfg, err
 		}
 	}
-	return routines.New(cfg), nil
+	cfg.Visible = func(conn, path string, number bool) bool {
+		data, err := store.Load()
+		if err != nil {
+			return false
+		}
+		s, err := maskingHere(directory, locksFile, getenv, data)
+		return err == nil && s.PathVisible(path, conn, number)
+	}
+	return cfg, nil
 }

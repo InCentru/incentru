@@ -19,9 +19,14 @@ A routine has four parts:
 
 ## In the app
 
-**Tasks → Runs by itself** lists your routines, each with a switch, when it runs and what it did
-last, and the ready-made routines with a button to turn each on. **New routine** opens the editor
-in the four parts above:
+**Tasks → By themselves** lists your routines, each with when it runs, its last 14 runs and what it did
+last, and the ready-made routines with a button to turn each on. Choose a routine to open it beside the list, with its switch.
+
+**Check now** there looks at what the routine's task would do now and changes nothing. The button that follows makes exactly those
+changes. That is a run of the task, not of the routine, so the routine's email and file are not sent or saved. To run
+the whole routine, choose **Change**, then **Run it now**.
+
+**New task → A routine that runs by itself** opens the editor in the four parts above:
 
 - **When**: pick a schedule, a change (one a system watches for, such as a person marked as
   leaving, or "something new", "something turned off" and the like in a system and kind you pick),
@@ -31,7 +36,10 @@ in the four parts above:
   least 500". A condition written in a routine file is kept as written.
 - **Do**: add, remove and reorder the steps. A task step takes fixed values, or, for a change,
   the thing that changed. For [a task you made](tasks.md#making-your-own), you also choose which of its
-  optional steps run.
+  optional steps run. When the task can turn off or remove things, **When it is too much** says when it stops
+  ([below](#a-task-that-can-take-things-away)), and **Save or email the result** keeps
+  [a table of what it did](#save-or-email-what-a-task-did). A task whose rows you give each time can't run by itself: say in the
+  task where they are read.
 - **Ask me first**: on unless you turn it off.
 
 A routine's page also runs it now, shows its recent runs and deletes it. A routine written in a
@@ -92,6 +100,27 @@ Your [locks](locks.md) always apply. With "approve every change" on, a routine a
 you turned asking off for it. With "read only" on, a routine that would change something stops,
 and its run says which lock stopped it.
 
+With an organisation's [rules about who may do what](rules.md), a routine runs for the person who turned it on, and does only
+what they may do when it runs. Only they see it.
+
+### A task that can take things away
+
+A task that goes through a list and can turn off or remove things needs a rule for when that is too much before it can run on
+a schedule: [`stop_if`](tasks.md#stop-when-too-much-would-change), in the task or in the routine. Saving says which rule to
+write, with a number from the task's last runs:
+
+```json
+{"task": {"id": "own:leavers", "stop_if": [{"more_than": 5, "of": "turned_off"}]}}
+```
+
+- In the app, the routine's editor suggests a number for a task that has no rule. You can change it, add rules and remove them.
+- When a rule stops the task, nothing has changed. The run waits for your yes or no, also with `ask_first` set to `false`,
+  and the message says how many things it is about. When the routine runs again before you answer, the newer run takes its
+  place. An older one doesn't run any more. In the app, **Waiting for you** shows the run beside the last 30 and lets you
+  read the list again, leave it this time, change the brake or make all the changes.
+- When a table comes out empty or can't be read, the run fails and nothing changes.
+- A routine you had before without such a rule keeps running, and asks every time.
+
 ## When the computer was asleep
 
 A scheduled routine that was due while the computer slept, or while incentru was not running, runs
@@ -105,11 +134,11 @@ once.
 
 Every run lands in Activity: which routine, and what it found or did, in a sentence. The routine's own
 page starts with everything its last run found, the names of a few of them, and a link to each. What a
-routine that tells you found also waits on Home, under **Needs you**, and counts in the app's menu, until you
+routine that tells you found also waits in **Waiting for you**, and counts in the app's menu, until you
 press **Got it**. A later run that finds nothing takes it off by itself. A routine that also tells
 you when it's over takes each thing off once it is, and says nothing about a check that could not
 run, such as when this computer is offline. While **Tell me when the website is down** is on, its card is
-the only one on Home for a website that is down; without it, Home says that incentru can't reach the
+the only one there for a website that is down; without it, Waiting for you says that incentru can't reach the
 website.
 
 ### How to reach you
@@ -163,7 +192,7 @@ and how many changes incentru noticed. It goes each way you chose for the rest, 
 Runs are kept for 180 days, encrypted with this computer's key. A run keeps sentences, counts and
 the titles of a few things found, with people's details replaced: never values read from your
 systems as they are. Lists a routine saves are CSV files in `lists` in the state directory, with
-people's details replaced. The routines you make are in `routines/routines.json` in the state
+people's details replaced. The [result of a task](#save-or-email-what-a-task-did) is there too, as a CSV or Excel file. The routines you make are in `routines/routines.json` in the state
 directory.
 
 ## On servers
@@ -208,7 +237,7 @@ without a restart. A routine from a file can be turned on and off, but is change
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month`, `quarter` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month or a quarter (1 to 31; a shorter month uses its last day; a quarter starts in January, April, July and October) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
-| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `every:<connector>:<key>` for one task on several systems of a kind, `job:<job>` for a job in the `systems` it names, such as `job:set_password`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on, where `client:<id or name>` stands for a client's; for a task you made, see [below](#systems-of-a-task-you-made)), `reports` (a [report for each client](clients.md#a-report-for-each-client): `report`, such as `recipe:report`, the monthly report without it; `clients`, by id or name, every client that has systems without them; `to`, the addresses for a client that has none), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `every:<connector>:<key>` for one task on several systems of a kind, `job:<job>` for a job in the `systems` it names, such as `job:set_password`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `stop_if`: when it [would change too much](#a-task-that-can-take-things-away), in place of the task's own rules; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on, where `client:<id or name>` stands for a client's; for a task you made, see [below](#systems-of-a-task-you-made)), `reports` (a [report for each client](clients.md#a-report-for-each-client): `report`, such as `recipe:report`, the monthly report without it; `clients`, by id or name, every client that has systems without them; `to`, the addresses for a client that has none), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`), `result` (see [below](#save-or-email-what-a-task-did)) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 
 ### Systems of a task you made
@@ -229,11 +258,45 @@ turned a system off in a step, and the routine's page shows them as ticks.
 {"task": {"id": "own:tell-the-teams", "systems": ["Website@tell"]}}
 ```
 
+### Save or email what a task did
+
+`result`, after a `task`, makes a table of what the task did, once it is done:
+
+```json
+{
+  "name": "Accounts of people who left",
+  "when": {"schedule": {"every": "day", "at": "02:00"}},
+  "ask_first": false,
+  "do": [
+    {"task": {"id": "own:leavers", "stop_if": [{"more_than": 5, "of": "turned_off"}]}},
+    {"result": {"save": "leavers", "email": true, "to": ["it@example.org"], "format": "xlsx"}}
+  ]
+}
+```
+
+| Key of `result` | What it does |
+|---|---|
+| `save` | Saves the table by this name in `lists` in the state directory, in place of the one before. |
+| `email` | `true` emails it: how many things ended how, the first 10 that didn't work, and the table as a file. When the email connection takes no files, the message has a link to the app. |
+| `to` | The addresses, or `input.<key>`. Without it, those in Settings. |
+| `format` | `csv` or `xlsx`; `csv` without it. |
+| `as_they_are` | `true` leaves every value as it is. |
+
+**Without `as_they_are`, the table holds only what AI tools may get.** Every other value is a stand-in such as `[name 1]`,
+also for a person incentru has never seen, and so is what a system said about a failure. When incentru can't tell where a
+value comes from, such as one in a file you gave, it is a stand-in too. You can put the values back on the computer that made
+the table, with **Copy safely**. Your [privacy settings](masking.md) say what AI tools get.
+
+In the app, choose **Save or email the result** under the task.
+
+A task that changed nothing has no result, and the run says so. The columns are those of
+[the task's `result`](tasks.md#the-result-as-a-table).
+
 ### How a file tells you
 
 | Key of `tell` | What it does |
 |---|---|
-| `here` | `true` tells you the way you chose in Settings, and shows it on Home. |
+| `here` | `true` tells you the way you chose in Settings, and shows it in **Waiting for you**. |
 | `level` | Optional, with `here`: `urgent` sends what was found at once, `rest` leaves it for the morning summary. Without it, a website down and a new administrator can't wait, and the rest can. |
 | `via` | Instead of `here`: a list of the only ways to use, at once. `computer`, `email`, `phone`, or the name of a connection you chose in Settings, such as `["team-chat"]`. |
 | `summary` | `true` puts the run in the next morning summary. |

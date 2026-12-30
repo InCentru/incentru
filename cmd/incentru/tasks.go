@@ -24,7 +24,9 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -35,6 +37,8 @@ shows every change first, makes them one step at a time, and can undo them for 3
 same tasks are in the Client and, for AI tools, in incentru's MCP tools.
 
 Commands:
+  script FILE [--hide TEXT] [--show TEXT] [--hand] [--keep-original]
+                             check a local copy, or keep it and print a request for your AI
   list [--json]              the tasks you can run here
       --actions              every single action your systems have, instead
       --system <name>        only those of one system
@@ -46,19 +50,44 @@ Commands:
       --step <id>=on|off     turn an optional step on or off; repeat for each
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
       --yes                  run without asking
+      --over-brake           run it although it would change more than its rules (stop_if) allow
       --json                 print the run as JSON
   run <task> --rows <file>   run it for every row of a spreadsheet (.xlsx or .csv): all rows are
                              checked first, and a row that fails does not stop the others
       --column "<name>=key"  which input a column fills in, when its name does not say
       --save <file>          write the result: the same rows, what happened to each, and the
                              passwords incentru made
+  run <task> --rows <table>=<file>
+                             for a task with tables, the rows of one of them; without the name
+                             when only one can be meant. --column and --save work as above
+      --first <number>       only for so many things from the start of its list: try it with 1
+      --only VALUE           only for this one of the list, such as a login (repeatable)
+      --only-failed          only for those that did not work the last time
   runs [--json]              recent and scheduled runs
   undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named;
                              the id of a list undoes all its rows
+      --outcome <word>       of a run that goes through a list, only what was made, changed,
+                             failed or is left to check
+      --thing <number>       only this thing of its list; repeat for each
+  stop <run>                 stop a run that goes through a list, after the things in hand
+  go-on <run>                go on with a run that stopped, within 24 hours of its start
   cancel <run>               cancel a scheduled run, or the steps a run still waits to run
   written [--json]           the jobs AI tools wrote for incentru, kept for 30 days
   save <written task>        keep one of them as your own task, to run without an AI tool
       --name <name>          what to call it
+      --over <task>          put it in the place of this task of yours, such as one it corrects
+  beside <task> [flags]      try a task beside the script it replaces: what the comparisons found
+      --file <file>          compare the file the script wrote with the table the task gives now
+      --by <column>          the task's column that says which row is which
+      --column "<name>=key"  the task's column for one of the script's, when its name does not say
+      --sheet <name>         the sheet of the script's file
+      --save <file>          write every difference to this .xlsx or .csv file
+  beside before <task>       read what the task would change, before the script runs. --input and
+                             --rows are what you would give to run the task
+  beside after <task>        compare, once the script ran, what it changed with what the task would
+                             have changed. The task changes nothing
+  beside again <task>        compare the script's file once more, with the task as it is now
+  beside delete <task>       delete what the comparisons read; it goes by itself after 7 days
   check <file>               say whether a task you wrote as a file is right, for the systems here
 
 Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
@@ -99,8 +128,26 @@ func namedSystems(directory string, names []string, under string) (ids []string,
 		}
 		id, client = c.ID, c.Name
 	}
-	ids, err = ops.onlySystems(names, id)
+	ids, err = ops.onlySystems(rules.OnMachine(context.Background()), names, id)
 	return ids, client, err
+}
+
+// givenInputs are the inputs of --input, each a key=value.
+func givenInputs(inputs []string) (map[string]any, error) {
+	out := map[string]any{}
+	for _, kv := range inputs {
+		k, v, found := strings.Cut(kv, "=")
+		if !found {
+			return nil, errors.New("--input is key=value, such as --input person=mei.chen@example.org")
+		}
+		var j any
+		if t := strings.TrimSpace(v); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Unmarshal([]byte(t), &j) == nil {
+			out[k] = j
+		} else {
+			out[k] = v
+		}
+	}
+	return out, nil
 }
 
 func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -120,19 +167,45 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&systems, "system", "only the tasks or actions of this system (run: only on it; repeatable)")
 	under := l.flags.String("client", "", "run only on the systems of this client")
 	yes := l.flags.Bool("yes", false, "run without asking")
+	overBrake := l.flags.Bool("over-brake", false, "run it although it would change more than its rules allow")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
-	rows := l.flags.String("rows", "", "run the task for every row of this spreadsheet")
+	first := l.flags.Int("first", 0, "run only for so many things from the start of the list")
+	var chosen repeated
+	l.flags.Var(&chosen, "only", "run only for the person or thing with this name in the list (repeatable)")
+	onlyFailed := l.flags.Bool("only-failed", false, "run only for the things that did not work the last time")
 	save := l.flags.String("save", "", "write what happened to each row to this file")
-	var inputs, steps, columns repeated
+	over := l.flags.String("over", "", "save the task in the place of this one")
+	file := l.flags.String("file", "", "the file the script wrote")
+	by := l.flags.String("by", "", "the task's column that says which row is which")
+	sheet := l.flags.String("sheet", "", "the sheet of the script's file")
+	outcome := l.flags.String("outcome", "", "undo only the things that ended so: made, changed, failed or check")
+	var inputs, steps, columns, things, rows repeated
+	l.flags.Var(&rows, "rows", "run the task for every row of this spreadsheet, or with the rows of a table, as table=file")
+	l.flags.Var(&things, "thing", "undo only the thing with this number")
 	l.flags.Var(&columns, "column", "what a column of the spreadsheet fills in, as name=input")
 	l.flags.Var(&inputs, "input", "an input, as key=value")
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
+	var hide, show repeated
+	var hand, keep bool
+	if cmd == "script" {
+		l.flags.Var(&hide, "hide", "hide every occurrence")
+		l.flags.Var(&show, "show", "show a false match")
+		l.flags.BoolVar(&hand, "hand", false, "keep the copy")
+		l.flags.BoolVar(&keep, "keep-original", false, "also keep the original encrypted")
+	}
 	positional, code, ok := l.parse(args[1:])
 	if !ok {
 		return code
 	}
 	directory := stateDir(*l.dir, getenv)
+	if cmd == "script" {
+		if len(positional) != 1 {
+			return complain(stderr, 2, "give one script file")
+		}
+		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
+		return o.tasksScript(ctx, positional[0], hide, show, hand, keep, stdout, stderr)
+	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	// The first passwords a task makes are shown on a terminal only, never into a pipe or a file:
 	// without one, the app runs such a task and shows them.
@@ -140,12 +213,12 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	if cmd == "run" && !*asJSON && stdinIsTerminal() && stdoutIsTerminal(stdout) {
 		made = tasks.NewMadePasswords()
 	}
-	if cmd == "run" && *rows != "" {
+	if cmd == "run" && len(rows) > 0 {
 		if made = nil; *save != "" {
 			made = tasks.NewMadePasswords() // for the file of --save
 		}
 	}
-	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made)
+	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -161,7 +234,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if len(positional) != 1 {
 			return complain(stderr, 2, "name the file: incentru tasks check <file>")
 		}
-		return tasksCheck(e, positional[0], stdout, stderr)
+		return tasksCheck(ctx, e, positional[0], stdout, stderr)
 	case "list":
 		if *actions {
 			return actionsList(ctx, e, systems.last(), *asJSON, stdout, stderr)
@@ -174,7 +247,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if !ok {
 			return 2
 		}
-		return tasksSave(ctx, e, id, *name, stdout, stderr)
+		return tasksSave(ctx, e, id, *name, *over, stdout, stderr)
+	case "beside":
+		return tasksBeside(ctx, e, positional, besideFlags{file: *file, by: *by, sheet: *sheet, save: *save, columns: columns, inputs: inputs, rows: rows, json: *asJSON}, stdout, stderr)
 	case "show":
 		id, ok := need("task")
 		if !ok {
@@ -192,17 +267,8 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 				return complain(stderr, 1, "%v", err)
 			}
 		}
-		for _, kv := range inputs {
-			k, v, found := strings.Cut(kv, "=")
-			if !found {
-				return complain(stderr, 2, "--input is key=value, such as --input person=mei.chen@example.org")
-			}
-			var j any
-			if t := strings.TrimSpace(v); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Unmarshal([]byte(t), &j) == nil {
-				req.Inputs[k] = j
-			} else {
-				req.Inputs[k] = v
-			}
+		if req.Inputs, err = givenInputs(inputs); err != nil {
+			return complain(stderr, 2, "%v", err)
 		}
 		for _, kv := range steps {
 			k, v, found := strings.Cut(kv, "=")
@@ -217,16 +283,49 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 				return complain(stderr, 2, "--at is a time such as 2026-05-31T18:00:00+02:00")
 			}
 		}
-		if *rows != "" {
+		d, err := e.Def(ctx, id)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if *first < 0 || *first > 0 && *onlyFailed {
+			return complain(stderr, 2, "--first is a number above 0, and not together with --only-failed")
+		}
+		if *first > 0 || *onlyFailed {
+			if !d.HasBlock() {
+				return complain(stderr, 2, "--first and --only-failed are for a task with steps for each one in a list")
+			}
+			req.Pick = &tasks.Choice{First: *first, FailedLast: *onlyFailed}
+		}
+		if len(chosen) > 0 {
+			switch {
+			case req.Pick != nil:
+				return complain(stderr, 2, "--only is not together with --first or --only-failed")
+			case slices.ContainsFunc(chosen, func(x string) bool { return strings.TrimSpace(x) == "" }):
+				return complain(stderr, 2, "--only names one of the list, such as --only ana")
+			case !d.Picks():
+				return complain(stderr, 2, "--only is for a task with steps for each one in a list, or one that compares two lists")
+			}
+			req.Pick = &tasks.Choice{IDs: chosen}
+		}
+		if len(d.Tables) > 0 {
+			if req.Tables, err = givenTables(d, rows, columns); err != nil {
+				return complain(stderr, 2, "%v", err)
+			}
+			return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
+		}
+		if len(rows) > 0 {
+			if len(rows) > 1 {
+				return complain(stderr, 2, "the task takes one spreadsheet: give --rows once")
+			}
 			if *at != "" {
 				return complain(stderr, 2, "a list runs at once: leave out --at")
 			}
 			if req.Only != nil {
 				return complain(stderr, 2, "a list runs on every system of its task: leave out --system and --client")
 			}
-			return tasksRunList(ctx, e, id, req, listFlags{*rows, *save, columns, *yes, *asJSON}, in, stdout, stderr)
+			return tasksRunList(ctx, e, id, req, listFlags{rows.last(), *save, columns, *yes, *asJSON}, in, stdout, stderr)
 		}
-		return tasksRun(ctx, e, id, req, when, *yes, *asJSON, in, stdout, stderr)
+		return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
 	case "runs":
 		return tasksRuns(e, *asJSON, stdout, stderr)
 	case "undo":
@@ -236,6 +335,12 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		if code, isList := tasksUndoList(ctx, e, id, stdout, stderr); isList {
 			return code
+		}
+		if r, err := e.Get(id); err == nil && len(r.Plan.Blocks()) > 0 && len(steps) == 0 {
+			return tasksUndoThings(ctx, e, r, *outcome, things, stdout, stderr)
+		}
+		if *outcome != "" || len(things) > 0 {
+			return complain(stderr, 2, "--outcome and --thing are for a run that goes through a list")
 		}
 		done, r, err := e.Undo(ctx, id, steps, false)
 		if err != nil {
@@ -256,12 +361,21 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		fmt.Fprintf(stdout, "The run is %s.\n", r.State)
 		return 0
+	case "stop", "go-on":
+		id, ok := need("run")
+		if !ok {
+			return 2
+		}
+		if cmd == "stop" {
+			return tasksStop(e, id, stdout, stderr)
+		}
+		return tasksGoOn(ctx, e, id, *asJSON, stdout, stderr)
 	case "cancel":
 		id, ok := need("run")
 		if !ok {
 			return 2
 		}
-		r, err := e.Cancel(id)
+		r, err := e.Cancel(ctx, id)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
@@ -377,7 +491,7 @@ func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool,
 
 // tasksCheck says what is wrong with a task written as a file. Without any system here, only
 // the file itself is checked.
-func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
+func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 	t, err := tasks.ReadOwnFile(path)
 	if err != nil {
 		return complain(stderr, 1, "%s: %v", path, err)
@@ -385,7 +499,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 	if id := strings.TrimSuffix(filepath.Base(path), ".json"); !tasks.ValidOwnID(id) || filepath.Ext(path) != ".json" {
 		return complain(stderr, 1, "%s: name the file <id>.json, the id in lower-case letters, digits, - and _", path)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -393,7 +507,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s: the file is right. No system is set up here, so what its steps run was not checked.\n", path)
 		return 0
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -401,6 +515,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 		return complain(stderr, 1, "%s: %s", path, d.Problem.English())
 	}
 	fmt.Fprintf(stdout, "%s: right: %d steps on %s\n", path, len(t.Steps), strings.Join(d.Systems(), ", "))
+	showTables(stdout, d)
 	return 0
 }
 
@@ -429,9 +544,19 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 	if d.Problem != nil {
 		fmt.Fprintf(stdout, "\nIt cannot run here: %s\n", d.Problem.English())
 	}
+	if len(d.Tables) > 0 {
+		fmt.Fprintln(stdout, "\nTables:")
+		showTables(stdout, d)
+	}
 	fmt.Fprintln(stdout, "\nSteps:")
 	if d.Own != nil {
 		showStages(stdout, d)
+		if len(d.Own.StopIf) > 0 {
+			fmt.Fprintln(stdout, "\nIt stops before anything changes, and asks:")
+			for _, r := range d.Own.StopIf {
+				fmt.Fprintf(stdout, "  %s\n", tasks.StopWords(r).English())
+			}
+		}
 		return 0
 	}
 	showParts(stdout, d.Parts, "")
@@ -482,7 +607,8 @@ func tasksWritten(ctx context.Context, e *tasks.Engine, asJSON bool, stdout, std
 }
 
 // tasksSave keeps a task an AI tool wrote as the person's own.
-func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, stderr io.Writer) int {
+// over, when set, is the saved task it takes the place of.
+func tasksSave(ctx context.Context, e *tasks.Engine, id, name, over string, stdout, stderr io.Writer) int {
 	key, written := strings.CutPrefix(id, tasks.PrefixWritten)
 	if !written || e.Written() == nil {
 		return complain(stderr, 2, "%s is not a job an AI tool wrote: see them with incentru tasks written", id)
@@ -495,6 +621,14 @@ func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, st
 		if _, err := e.Own().Get(x.SavedAs); err == nil {
 			return complain(stderr, 1, "it is saved already, as %s", tasks.PrefixOwn+x.SavedAs)
 		}
+	}
+	x.Task.ID = ""
+	if over != "" {
+		f, err := e.Own().Get(strings.TrimPrefix(over, tasks.PrefixOwn))
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		x.Task.ID, x.Task.Name = f.Task.ID, f.Task.Name
 	}
 	if name != "" {
 		x.Task.Name = name
@@ -511,39 +645,63 @@ func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, st
 func showStages(w io.Writer, d tasks.Def) {
 	titles := map[string]string{}
 	for _, st := range d.Stages {
-		titles[st.Key] = st.Def.Title
-		note := ""
-		if st.Optional {
-			note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
+		showStage(w, d, st, titles, "  ")
+	}
+}
+
+// showStage prints one step, with the steps inside it further to the right. titles are those of the steps
+// before it.
+func showStage(w io.Writer, d tasks.Def, st tasks.Stage, titles map[string]string, indent string) {
+	titles[st.Key] = st.Def.Title
+	note := ""
+	if st.Optional {
+		note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
+	}
+	plain := func(field string) i18n.Msg { return i18n.V(field) }
+	if st.List != nil {
+		titles[st.Key] = tasks.ListTitle(st.List.Do).English()
+		fmt.Fprintf(w, indent+"@%s\t%s%s\n", st.Key, titles[st.Key], note)
+		for _, m := range tasks.ListWords(*st.List, plain, func(step string) i18n.Msg { return i18n.V(fmt.Sprintf("%q (@%s)", titles[step], step)) }) {
+			fmt.Fprintf(w, indent+"    %s\n", m.English())
 		}
-		fmt.Fprintf(w, "  @%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
-		if st.Each != nil {
-			src := d.Stages[slices.IndexFunc(d.Stages, func(x tasks.Stage) bool { return x.Key == st.Each.Step })].Def
-			label := func(field string) i18n.Msg { return tasks.FieldLabel(src.ActionOf(), st.Each.List, field) }
-			for _, m := range tasks.EachWords(*st.Each, i18n.V(fmt.Sprintf("%q", src.Title)), strings.Join(src.Systems(), ", "), label) {
-				fmt.Fprintf(w, "      %s\n", m.In(i18n.English, nil))
-			}
+	} else if st.Block != nil {
+		fmt.Fprintf(w, indent+"@%s\t%s%s\n", st.Key, st.Def.Title, note)
+	} else {
+		fmt.Fprintf(w, indent+"@%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+	}
+	for _, c := range st.If {
+		fmt.Fprintf(w, indent+"    %s\n", tasks.ConditionWords(c, tasks.ConditionLabel(c, func(key string) string { return key })).English())
+	}
+	if st.Each != nil {
+		title, conn, label := d.EachFrom(st)
+		for _, m := range tasks.EachWords(*st.Each, i18n.V(fmt.Sprintf("%q", title)), conn, label) {
+			fmt.Fprintf(w, indent+"    %s\n", m.In(i18n.English, nil))
 		}
-		for _, in := range st.Def.Inputs {
-			v, ok := st.Input[in.Key]
-			switch {
-			case !ok:
-			case v.Ask != "":
-				fmt.Fprintf(w, "      %s: asks for %s\n", in.Label, v.Ask)
-			case v.Item != "":
-				fmt.Fprintf(w, "      %s: %s of each one\n", in.Label, v.Item)
-			case v.DaysAgo != nil:
-				fmt.Fprintf(w, "      %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
-			case v.From != nil:
-				fmt.Fprintf(w, "      %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
-			default:
-				raw, _ := json.Marshal(v.Always)
-				fmt.Fprintf(w, "      %s: always %s\n", in.Label, raw)
-			}
+	}
+	for _, in := range st.Def.Inputs {
+		v, ok := st.Input[in.Key]
+		switch {
+		case !ok:
+		case v.Ask != "":
+			fmt.Fprintf(w, indent+"    %s: asks for %s\n", in.Label, v.Ask)
+		case v.Item != "":
+			fmt.Fprintf(w, indent+"    %s: %s of each one\n", in.Label, v.Item)
+		case v.DaysAgo != nil:
+			fmt.Fprintf(w, indent+"    %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
+		case v.Text != "":
+			fmt.Fprintf(w, indent+"    %s: the text %q\n", in.Label, v.Text)
+		case v.Formula != "":
+			fmt.Fprintf(w, indent+"    %s: worked out as %s\n", in.Label, v.Formula)
+		case v.From != nil:
+			fmt.Fprintf(w, indent+"    %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
+		default:
+			raw, _ := json.Marshal(v.Always)
+			fmt.Fprintf(w, indent+"    %s: always %s\n", in.Label, raw)
 		}
-		if !st.Def.Action {
-			showParts(w, st.Def.Parts, "@"+st.Key)
-		}
+	}
+	showInside(w, d, st, titles, indent+"    ")
+	if !st.Def.Action && st.Block == nil && st.List == nil {
+		showParts(w, st.Def.Parts, "@"+st.Key)
 	}
 }
 
@@ -564,8 +722,27 @@ func showParts(w io.Writer, parts []tasks.Part, stage string) {
 	}
 }
 
-func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, yes, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
-	p, err := e.Plan(ctx, id, req, nil)
+func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, overBrake, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
+	var out *os.File
+	saved := false
+	if save != "" {
+		if ext := strings.ToLower(filepath.Ext(save)); ext != ".csv" && ext != ".xlsx" {
+			return complain(stderr, 2, "--save is a file that ends in .xlsx or .csv")
+		}
+		var err error
+		if out, err = named.OpenFile(save, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); errors.Is(err, os.ErrExist) {
+			return complain(stderr, 1, "%s is there already: choose another name for --save", save)
+		} else if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		defer func() {
+			if !saved {
+				_ = out.Close()
+				_ = named.Remove(save)
+			}
+		}()
+	}
+	p, err := checkTask(ctx, e, id, req, stderr)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -578,6 +755,10 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		return 0
 	}
 	printPlan(stdout, p)
+	for _, s := range p.Blocks() {
+		fmt.Fprintf(stdout, "\n%s, by number\n", s.StageTitle)
+		printThings(stdout, e, s)
+	}
 	if b := p.Blocked(); len(b) > 0 {
 		return complain(stderr, 1, "%s", b[0].English())
 	}
@@ -586,36 +767,57 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		fmt.Fprintf(stdout, "\n%s\n", tasks.NothingMsg().English())
 	}
 	if p.Report || changes == 0 {
+		e.Settled(p, tasks.By{Tool: activity.ClientTool}, "")
+		if out != nil && len(p.Blocks()) > 0 {
+			// What the task went through is its result, also when it changes nothing.
+			if err := saveThings(ctx, e, &tasks.Run{Plan: p}, out); err != nil {
+				return complain(stderr, 1, "the result could not be saved: %v", err)
+			}
+			saved = true
+		}
 		return 0
 	}
+	if p.Brake != nil && !overBrake {
+		fmt.Fprintf(stdout, "\nStopped before anything changed. %s\n", p.Brake.Msg.English())
+		if yes {
+			return complain(stderr, 1, "nothing was changed: look at the list, and add --over-brake to run it all the same")
+		}
+	}
 	if !yes {
-		fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		if p.Brake != nil {
+			fmt.Fprint(stdout, "Do it anyway? [y/N] ")
+		} else {
+			fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		}
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			fmt.Fprintln(stdout, "Nothing was changed.")
 			return 1
 		}
 	}
-	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool}, at)
+	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool, Released: p.Brake != nil}, at)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
 	if r.State == tasks.RunRunning {
-		if r, err = e.Wait(ctx, r.ID); err != nil {
+		if r, err = followRun(ctx, e, r.ID, stderr); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
+	}
+	if out != nil {
+		if err := saveThings(ctx, e, r, out); err != nil {
+			return complain(stderr, 1, "the result could not be saved: %v", err)
+		}
+		saved = true
 	}
 	if asJSON {
 		return printJSON(stdout, stderr, r)
 	}
-	printRun(stdout, r)
+	printEnded(stdout, e, r)
 	if err := printPasswords(stdout, e, r); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	if r.Failed() || r.State == tasks.RunStopped {
-		return 1
-	}
-	return 0
+	return runCode(r)
 }
 
 // stdoutIsTerminal says whether w is a person's screen.
@@ -658,6 +860,9 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 	if !p.At.IsZero() {
 		fmt.Fprintf(w, "It runs at %s.\n", p.At.Local().Format("2006-01-02 15:04"))
 	}
+	for _, t := range p.Tables {
+		fmt.Fprintln(w, t.Words().English())
+	}
 	printCuts(w, p)
 	if p.Report && p.OnEach() {
 		for _, s := range p.Together() {
@@ -681,7 +886,11 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 		return
 	}
 	for _, s := range p.Systems {
-		fmt.Fprintf(w, "\n%s\n", s.Conn)
+		where := s.Conn
+		if where == "" {
+			where = s.StageTitle // a step on a list, which runs on no system
+		}
+		fmt.Fprintf(w, "\n%s\n", where)
 		if s.LeftOut != nil {
 			fmt.Fprintf(w, "  Left out: %s\n", s.LeftOut.English())
 			continue
@@ -779,14 +988,18 @@ func itemMessage(it *tasks.Item) string {
 	return it.Message
 }
 
-// printCuts says which steps leave out a part of their list.
+// printCuts says which steps leave out a part of their list, and what was left out because a fact is
+// not known.
 func printCuts(w io.Writer, p *tasks.Plan) {
-	for _, m := range p.Cuts() {
+	for _, m := range append(p.Cuts(), p.NotKnown()...) {
 		fmt.Fprintf(w, "Note: %s\n", m.English())
 	}
 }
 
 func printShown(w io.Writer, s *tasks.Shown) {
+	for _, line := range s.Says {
+		fmt.Fprintf(w, "      %s\n", line)
+	}
 	if s.Value != "" {
 		fmt.Fprintf(w, "      %s: %s\n", s.Label, s.Value)
 		return

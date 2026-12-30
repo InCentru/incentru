@@ -2,114 +2,154 @@
   Copyright 2026 The InCentru owners
   SPDX-License-Identifier: Apache-2.0
 -->
+<script module lang="ts">
+  import { holds } from "../lib/unsaved";
+
+  let unsavedTask = () => false;
+  holds(() => unsavedTask());
+</script>
+
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { api, get, post } from "../lib/api";
+  import { ruleWords } from "../lib/brake";
   import { saveText } from "../lib/copies";
   import { takeMade, takeSteps } from "../lib/draft";
-  import { t } from "../lib/i18n";
-  import { addStep, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
+  import { addRun, blank, count, MOST_STEPS, tidy } from "../lib/edit";
+  import { Editing, PANE } from "../lib/editing.svelte";
+  import { changes, type Change, type Seen, type Word } from "../lib/editwords";
+  import { N_, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { OwnTask, OwnTaskShared, TaskForm } from "../lib/types";
+  import type { OwnTable, OwnTask, OwnTaskFile, OwnTaskShared, OwnTaskWords, StopRule } from "../lib/types";
+  import EditPane from "../edit/EditPane.svelte";
+  import Row from "../edit/Row.svelte";
+  import { said } from "../edit/say.svelte";
+  import Steps from "../edit/Steps.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
+  import Plus from "../edit/Plus.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
-  import PickStep from "../parts/PickStep.svelte";
-  import StepDetail from "../parts/StepDetail.svelte";
-  import StepEach from "../parts/StepEach.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
 
   const arg = app.route.arg || "";
   /** The task an AI tool wrote that this one is made of, or "". */
-  const written = arg.startsWith("written:") ? arg.slice(8) : "";
-  const id = arg === "new" || written ? "" : arg;
+  let written = $state(arg.startsWith("written:") ? arg.slice(8) : "");
+  const id = arg === "new" || arg.startsWith("written:") ? "" : arg;
   const path = `/api/own-tasks/${encodeURIComponent(id)}`;
   let own = $state.raw<OwnTask>();
-  let model = $state<Model>();
+  let e = $state.raw<Editing>();
+  /** The task of the person that a written one is a newer version of. */
+  let over = $state.raw<OwnTask["over"]>();
   let error = $state("");
   let busy = $state(false);
-  let picking = $state(false);
-  let lost = $state.raw<Lost[]>([]);
   let deleting = $state(false);
   let shared = $state.raw<OwnTaskShared>();
   let saved = $state("");
   let shareBox = $state<HTMLElement>();
+  /** The task as it was before an AI tool changed it, with the one it wrote. */
+  let answer = $state.raw<{ was: Seen; written: string }>();
 
   onMount(async () => {
     try {
       if (id) own = await get<OwnTask>(path);
       const start = own || (written ? await get<OwnTask>(`/api/written-tasks/${encodeURIComponent(written)}`) : takeMade());
-      if (!start) {
-        const made = blank();
-        for (const f of takeSteps()) addStep(made, await get<TaskForm>(`/api/tasks/${encodeURIComponent(f)}`));
-        model = made;
-        picking = !made.steps.length;
-        return;
+      over = start?.over;
+      const made = new Editing(start?.task || blank(), !!own?.file);
+      if (!start) for (const f of takeSteps()) {
+        const form = await made.form(f);
+        if (form) made.change((task) => void addRun(task, form, made.forms));
       }
-      const forms: Record<string, TaskForm | undefined> = {};
-      await Promise.all([...new Set(start.forms)].map(async (f) => {
-        forms[f] = await get<TaskForm>(`/api/tasks/${encodeURIComponent(f)}`).catch(() => undefined);
-      }));
-      const m = toModel(start, forms);
-      model = m;
-      saved = id ? JSON.stringify(toTask(m)) : "";
-    } catch (e) {
-      error = (e as Error).message;
+      await made.check();
+      saved = id ? now(made.task) : "";
+      if (made.task.steps.length || made.task.tables?.length) made.choose("", "name");
+      else made.add({});
+      e = made;
+      unsavedTask = () => changed;
+    } catch (err) {
+      error = (err as Error).message;
     }
   });
+  onDestroy(() => {
+    e?.stop();
+    said.text = "";
+    unsavedTask = () => false;
+  });
 
+  const now = (task: OwnTaskFile) => JSON.stringify(tidy(task));
   const readOnly = $derived(!!own?.file);
-  const changed = $derived(!!model && JSON.stringify(toTask(model)) !== saved);
-  const problem = $derived.by(() => {
-    const m = model && missing(model);
-    switch (m?.what) {
-      case "name": return t("Give the task a name.");
-      case "steps": return t("Add at least one step.");
-      case "label": return t("Write each question.");
-      case "questions": return t("A task can ask at most 12 questions.");
-      case "gone": return t("Step {n} cannot run here: remove it, or add its system again.", { n: m.step });
-      case "systems": return t("Choose where step {n} runs.", { n: m.step });
-      case "each": return t("Step {n}: choose what it goes through.", { n: m.step });
-      case "where": return t("Step {n}: fill in each condition.", { n: m.step });
-      case "item": return t("Step {n}: take at least one detail from each one.", { n: m.step });
-      case "detail": return t("Step {n}: say where {detail} comes from.", { n: m.step, detail: m.label });
-    }
-    return "";
-  });
+  const changed = $derived(!!e && !readOnly && (id ? now(e.task) !== saved || !!written : !!written || now(e.task) !== now(blank())));
+  const problems = $derived(e?.problems || []);
+  const news = $derived<Change[] | undefined>(answer && e ? changes(answer.was, e) : undefined);
+  const cannot = $derived(busy || !!answer || !e?.checked || problems.length > 0);
+  const standing = $derived(readOnly ? "" : !e?.checked ? t("checking…") : problems.length ? tn(problems.length, "{n} thing to put right", "{n} things to put right") : changed ? t("not saved") : id ? t("saved") : "");
 
-  async function pick(form: string) {
-    if (!model) return;
+  /** save keeps the task as one of the person's own; place is the id of the one whose place it takes. */
+  async function save(place = "") {
+    if (!e || busy) return;
     busy = true;
     error = "";
     try {
-      const f = await get<TaskForm>(`/api/tasks/${encodeURIComponent(form)}`);
-      addStep(model, f);
-      picking = false;
-      await tick();
-      document.getElementById("step-" + model.steps.length)?.focus();
-    } catch (e) {
-      error = (e as Error).message;
-    } finally {
-      busy = false;
-    }
-  }
-  async function save() {
-    if (!model || problem) return;
-    busy = true;
-    error = "";
-    try {
-      const k = await post<OwnTask>("/api/own-tasks", { id, written, task: toTask($state.snapshot(model) as Model) });
+      await e.check();
+      if (e.failed || e.problems.length) return;
+      const k = await post<OwnTask>("/api/own-tasks", { id: place || id, written, task: tidy(e.task) });
+      saved = now(e.task);
+      written = "";
       toast(t("Saved."));
-      location.hash = to("task", "own:" + k.id);
-    } catch (e) {
-      error = (e as Error).message;
+      if (place || !id) location.hash = to(place ? "beside" : "task", "own:" + k.id);
+      else own = k;
+    } catch (err) {
+      error = (err as Error).message;
     } finally {
       busy = false;
     }
   }
+  async function checkNow() {
+    if (!e) return;
+    await e.check();
+    if (e.failed) return;
+    toast(e.problems.length ? tn(e.problems.length, "{n} thing to put right", "{n} things to put right") : t("Nothing is wrong. It can run."));
+  }
+
+  /** put makes the task another one, as one change. */
+  const put = (task: OwnTaskFile) => e?.change((x) => {
+    for (const k of Object.keys(x)) delete (x as unknown as Record<string, unknown>)[k];
+    Object.assign(x, structuredClone(task));
+  });
+  function back(a: OwnTaskWords) {
+    if (!e || !a.task || !a.written) return;
+    const was: Seen = { task: e.task, draft: e.draft, forms: e.forms };
+    const { script, left_out } = was.task;
+    put({ ...a.task, ...(script ? { script } : {}), ...(left_out ? { left_out } : {}) });
+    answer = { was, written: a.written };
+  }
+  $effect(() => {
+    if (e) e.marked = (news || []).filter((c) => c.now).map((c) => c.step);
+  });
+  function keep() {
+    written = answer?.written || written;
+    answer = undefined;
+    e?.choose("", "name");
+  }
+  function discard() {
+    if (!answer) return;
+    const { was, written: gone } = answer;
+    put(was.task);
+    answer = undefined;
+    e?.choose("", "name");
+    api("DELETE", "/api/written-tasks/" + encodeURIComponent(gone)).catch(() => {}); // it also goes away by itself
+  }
+
+  function keys(ev: KeyboardEvent) {
+    if (!e || readOnly || answer || ev.altKey || !(ev.ctrlKey || ev.metaKey) || (ev.target as HTMLElement).closest?.("input:not([type=checkbox]),textarea")) return;
+    const key = ev.key.toLowerCase();
+    if (key === "z" && !ev.shiftKey) e.undo();
+    else if ((key === "z" && ev.shiftKey) || key === "y") e.redo();
+    else return;
+    ev.preventDefault();
+  }
+
   async function share() {
     busy = true;
     error = "";
@@ -118,8 +158,8 @@
       await tick();
       shareBox?.focus({ preventScroll: true });
       shareBox?.scrollIntoView({ block: "nearest" });
-    } catch (e) {
-      error = (e as Error).message;
+    } catch (err) {
+      error = (err as Error).message;
     } finally {
       busy = false;
     }
@@ -134,150 +174,123 @@
     busy = true;
     try {
       await api("DELETE", path);
+      saved = e ? now(e.task) : "";
       toast(t("{name} is deleted.", { name: own?.task.name || "" }));
       location.hash = "#tasks";
-    } catch (e) {
-      error = (e as Error).message;
+    } catch (err) {
+      error = (err as Error).message;
       deleting = false;
     } finally {
       busy = false;
     }
   }
+
+  const tableLine = (x: OwnTable): { text: string; parts: Record<string, Word> } => {
+    const list = { part: "label", words: x.label || t("Choose…") };
+    const from = e?.draft?.tables[x.key];
+    if (x.from?.result) return { text: N_("Take {list} from what a task did"), parts: { list } };
+    if (x.from) return { text: N_("Read {list} from {system}"), parts: { list, system: { part: "from", words: from?.system || e?.task.systems?.[x.from.system || ""]?.name || t("Choose…") } } };
+    return { text: N_("Take the rows of {list} from me"), parts: { list } };
+  };
+  const rows = (key: string) => {
+    const n = e?.countOf({ table: key });
+    return n === undefined ? "" : tn(n, "{n} row", "{n} rows", { n: n.toLocaleString() });
+  };
+  const stopParts = (all: StopRule[]) => ({ rules: { part: "stop_if", words: all.map(ruleWords).join(", ") } });
 </script>
 
-<a class="back" href={id ? to("task", "own:" + id) : written ? to("task", arg) : "#tasks"}><Icon name="back" size={18} />{id || written ? t("Back") : t("All tasks")}</a>
+<svelte:window onkeydown={keys} />
 
-{#if model}
-  <PageHeader title={id ? own?.task.name || t("Your task") : t("New task")}
-    line={readOnly ? t("This task is written in a file on this computer. Change it there.") : t("Put together what your systems can do, step after step. Nothing runs until you run it.")} />
+{#snippet plus(words: string, on: boolean, act: () => void)}
+  <button type="button" class="add" aria-controls={PANE} aria-expanded={on} data-add onclick={act}><Plus />{words}</button>
+{/snippet}
 
-  {#if id}
-    <div class="buttons">
-      {#if !own?.problem}<Button disabled={busy || (changed && !readOnly)} onclick={share}>{t("Save to a file")}</Button>{/if}
-      {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
-      {#if changed && !readOnly && !own?.problem}<span class="quiet">{t("Save your changes before you save it to a file.")}</span>{/if}
-    </div>
-    {#if own?.problem}<p class="problem"><Dot state="bad" />{own.problem}</p>{/if}
-    {#if deleting}
-      <div class="confirm" role="group" aria-label={t("Delete")}>
-        <p>{t("Delete {name}? What it did stays in Activity.", { name: own?.task.name || "" })}</p>
-        <div class="buttons"><Button onclick={() => (deleting = false)}>{t("Keep it")}</Button><Button kind="primary" disabled={busy} onclick={drop}>{t("Delete it")}</Button></div>
-      </div>
-    {/if}
-    {#if shared}
-      <section class="confirm" tabindex="-1" bind:this={shareBox} aria-labelledby="share">
-        <h2 id="share">{t("This is all the file will hold")}</h2>
-        <p>{t("Anyone you give it to can add this task and run it on their own systems. It names none of your systems and holds no passwords.")}</p>
-        {#if shared.asked.length}<p>{t("These hold something of yours, so whoever opens the file is asked for them: {details}.", { details: shared.asked.join(", ") })}</p>{/if}
-        {#if shared.reworded}<p>{t("Names and addresses in the task's texts are replaced.")}</p>{/if}
-        <TaskLook look={shared.look} />
-        <div class="buttons"><Button onclick={() => (shared = undefined)}>{t("Cancel")}</Button><Button kind="primary" onclick={saveShared}>{t("Save the file")}</Button></div>
-      </section>
-    {/if}
-  {/if}
-
-  {#if error}<ErrorBox text={error} />{/if}
-
-  <fieldset class="editor" disabled={readOnly}>
-    <div class="panel">
-      <label class="name" for="name">{t("Name")}</label>
-      <input class="in" id="name" maxlength="60" autocomplete="off" bind:value={model.name} placeholder={t("Such as Friday clean-up")} />
-      <label class="name" for="about">{t("Description")}<span class="tag">{" · "}{t("optional")}</span></label>
-      <input class="in" id="about" maxlength="300" autocomplete="off" bind:value={model.description} />
-    </div>
-
-    {#if lost.length}
-      <div class="panel" role="status">
-        {#each lost as l, i (i)}<p class="problem"><Dot state="warn" />{l.label
-          ? t("{detail} in “{step}” came from a step that no longer runs before it. Choose again where it comes from.", { detail: l.label, step: l.step })
-          : t("What “{step}” goes through came from a step that no longer runs before it. Choose it again.", { step: l.step })}</p>{/each}
-      </div>
-    {/if}
-
-    {#each model.steps as step, n (step.key)}
-      <section class="panel" aria-labelledby={"step-" + (n + 1)}>
-        <div class="step-head">
-          <h2 id={"step-" + (n + 1)} tabindex="-1"><span class="n">{n + 1}</span>{step.form?.title || step.base?.action || step.base?.task || step.base?.recipe}</h2>
-          <div class="buttons">
-            <Button kind="quiet" disabled={n === 0} onclick={() => (lost = move(model!, n, -1))}>{t("Move up")}</Button>
-            <Button kind="quiet" disabled={n === model.steps.length - 1} onclick={() => (lost = move(model!, n, 1))}>{t("Move down")}</Button>
-            <Button kind="quiet" onclick={() => (lost = remove(model!, n))}>{t("Remove")}</Button>
-          </div>
-        </div>
-        {#if step.form}
-          {@const names = Object.keys(step.systems)}
-          {@const inputs = step.form.inputs}
-          {@const parts = step.form.steps_by_system.map((s) => ({ ...s, steps: s.steps.filter((st) => st.optional && !st.admin) })).filter((s) => s.steps.length && step.systems[s.system])}
-          <p class="quiet">{names.length === 1 ? names[0] + " · " : ""}{step.form.changes ? t("Makes a change") : t("Only looks")}</p>
-          {#if names.length > 1}
-            <fieldset class="checks">
-              <legend>{t("Where it runs")}</legend>
-              {#each names as name (name)}<label><input type="checkbox" bind:checked={step.systems[name]} />{name}</label>{/each}
-            </fieldset>
-          {/if}
-          <StepEach bind:model {n} />
-          {#each inputs.filter((i) => !i.more || i.required) as input (input.key)}<StepDetail bind:model {n} {input} />{/each}
-          {#if inputs.some((i) => i.more && !i.required)}
-            <details class="more" open={inputs.some((i) => i.more && !i.required && step.details[i.key])}>
-              <summary>{t("More options")}</summary>
-              <div class="inner">{#each inputs.filter((i) => i.more && !i.required) as input (input.key)}<StepDetail bind:model {n} {input} />{/each}</div>
-            </details>
-          {/if}
-          {#if parts.length}
-            <fieldset class="checks">
-              <legend>{t("What it includes")}</legend>
-              {#each parts as p (p.system)}{#each p.steps as st (st.id)}
-                <label><input type="checkbox" bind:checked={step.choices[st.id]} />{parts.length > 1 ? p.system + " · " : ""}{st.title}</label>
-              {/each}{/each}
-            </fieldset>
-          {/if}
-        {:else}
-          <p class="problem"><Dot state="bad" />{t("This step cannot run here: its system is gone, or no longer offers it.")}</p>
-        {/if}
-        <div class="checks">
-          <label><input type="checkbox" bind:checked={step.optional} onchange={() => (step.off = false)} />{t("Can be left out when you run it")}</label>
-          {#if step.optional}<label><input type="checkbox" bind:checked={step.off} />{t("Leave it out unless I turn it on")}</label>{/if}
-        </div>
-      </section>
-    {/each}
-
+{#if e}
+  <PageHeader back={id || arg.startsWith("written:") ? { href: id ? to("task", "own:" + id) : to("task", arg), label: t("Tasks") } : undefined} title={e.task.name || (id ? t("Your task") : t("New task"))} line={readOnly ? t("This task is written in a file on this computer. Change it there.") : undefined}>
+    {#snippet after()}<span class="standing" role="status">{standing}</span>{/snippet}
     {#if !readOnly}
-      {#if picking}
-        <section class="panel" aria-labelledby="add">
-          <h2 id="add">{model.steps.length ? t("What should happen next?") : t("What should happen first?")}</h2>
-          <PickStep onpick={pick} onclose={model.steps.length ? () => (picking = false) : undefined} />
-        </section>
-      {:else if model.steps.length < MOST_STEPS}
-        <div class="buttons"><Button onclick={() => (picking = true)}>{t("Add a step")}</Button></div>
+      <Button kind="quiet" disabled={!e.canUndo || !!answer} onclick={() => e?.undo()}>{t("Undo")}</Button>
+      <Button kind="quiet" disabled={!e.canRedo || !!answer} onclick={() => e?.redo()}>{t("Redo")}</Button>
+      <Button onclick={checkNow}>{t("Check now")}</Button>
+      {#if over}
+        <Button disabled={cannot} onclick={() => save()}>{t("Save as another task")}</Button>
+        <Button kind="primary" disabled={cannot} onclick={() => save(over?.id)}>{t("Save over {name}", { name: over.name })}</Button>
+      {:else}
+        <Button kind="primary" disabled={cannot || !changed} onclick={() => save()}>{t("Save")}</Button>
       {/if}
-      <div class="buttons">
-        <Button kind="primary" size="large" disabled={busy || !!problem || (!!id && !changed)} onclick={save}>{t("Save")}</Button>
-        {#if problem}<span class="quiet">{problem}</span>{/if}
-      </div>
     {/if}
-  </fieldset>
+  </PageHeader>
+  <div class="split edit">
+    <div class="main">
+
+      {#if own?.problem}<p class="problem"><Dot state="bad" />{own.problem}</p>{/if}
+      {#if error || e.failed}<ErrorBox text={error || e.failed} />{/if}
+
+      <div class="steps">
+        <Row {e} step="" text={N_("This task is called {name}")} parts={{ name: { part: "name", words: e.task.name || t("Choose…") } }} first="name" title={t("Name")} />
+        {#each e.task.inputs || [] as q (q.key)}
+          <Row {e} step="" text={N_("Ask {question}")} parts={{ question: { part: "ask." + q.key, words: q.label || t("Choose…") } }} first={"ask." + q.key} title={t("The question")} count={q.required ? "" : t("optional")} />
+        {/each}
+        {#each e.task.tables || [] as x (x.key)}
+          {@const says = tableLine(x)}
+          <Row {e} step={x.key} text={says.text} parts={says.parts} first="label" title={x.label} count={rows(x.key)} />
+        {/each}
+        <Steps {e} steps={e.task.steps} />
+        {#if !readOnly && count(e.task) < MOST_STEPS}{@render plus(t("Add a step"), !!e.adding && !Object.keys(e.adding).length, () => e?.add({}))}{/if}
+        {#if e.task.stop_if?.length}
+          <Row {e} step="" text={"{rules}"} parts={stopParts(e.task.stop_if)} first="stop_if" title={t("When it is too much")} />
+        {:else if !readOnly && e.task.steps.length}
+          {@render plus(t("Stop when it is too much"), e.chosen?.part === "stop_if", () => e?.choose("", "stop_if"))}
+        {/if}
+        {#if e.task.result?.columns.length}
+          <Row {e} step="" text={N_("Show {columns} in the result")} parts={{ columns: { part: "result", words: e.task.result.columns.map((c) => c.name || "…").join(", ") } }} first="result" title={t("Result")} />
+        {:else if !readOnly && e.task.steps.length}
+          {@render plus(t("Show a table once it ran"), e.chosen?.part === "result", () => e?.choose("", "result"))}
+        {/if}
+        {#each problems.filter((p) => !p.step && ["steps", "tables", "stop"].includes(p.part || "")) as p, i (i)}<p class="problem"><Dot state="warn" />{p.says}</p>{/each}
+      </div>
+
+      {#if id}
+        <div class="buttons">
+          {#if !own?.problem}<Button disabled={busy || changed} onclick={share}>{t("Save to a file")}</Button>{/if}
+          {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
+          {#if changed && !own?.problem}<span class="quiet">{t("Save your changes before you save it to a file.")}</span>{/if}
+        </div>
+        {#if deleting}
+          <div class="confirm" role="group" aria-label={t("Delete")}>
+            <p>{t("Delete {name}? What it did stays in Activity.", { name: own?.task.name || "" })}</p>
+            <div class="buttons"><Button onclick={() => (deleting = false)}>{t("Keep it")}</Button><Button kind="primary" disabled={busy} onclick={drop}>{t("Delete it")}</Button></div>
+          </div>
+        {/if}
+        {#if shared}
+          <section class="confirm" tabindex="-1" bind:this={shareBox} aria-labelledby="share">
+            <h2 id="share">{t("This is all the file will hold")}</h2>
+            <p>{t("Anyone you give it to can add this task and run it on their own systems. It names none of your systems and holds no passwords.")}</p>
+            {#if shared.asked.length}<p>{t("These hold something of yours, so whoever opens the file is asked for them: {details}.", { details: shared.asked.join(", ") })}</p>{/if}
+            {#if shared.reworded}<p>{t("Names and addresses in the task's texts are replaced.")}</p>{/if}
+            <TaskLook look={shared.look} />
+            <div class="buttons"><Button onclick={() => (shared = undefined)}>{t("Cancel")}</Button><Button kind="primary" onclick={saveShared}>{t("Save the file")}</Button></div>
+          </section>
+        {/if}
+      {/if}
+      <p class="sr" aria-live="polite">{said.text}</p>
+    </div>
+    <EditPane {e} {id} {news} onback={back} onkeep={keep} ondiscard={discard} />
+  </div>
 {:else if error}
   <PageHeader title={t("This task is not here")} line={t("It may have been deleted.")} />
   <ErrorBox text={error} />
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .editor{display:flex;flex-direction:column;gap:20px;margin:0;padding:0;border:0;min-width:0}
-  .editor:disabled{opacity:.75}
-  h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600}
-  h2:focus{outline:none}
-  .n{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border:1px solid var(--border-strong);border-radius:50%;font-size:15px}
-  .name{font-weight:500}
-  .tag{color:var(--text-2);font-weight:400}
-  .step-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
-  .checks{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;border:0}
-  .checks legend{margin-bottom:8px;font-weight:500}
-  .checks label{display:flex;align-items:center;gap:12px;cursor:pointer}
-  .more > summary{width:fit-content;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
-  .more .inner{display:flex;flex-direction:column;gap:18px;padding-top:8px}
-  .problem{display:flex;align-items:center;gap:10px}
-  .confirm{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .standing{margin-left:4px;color:var(--t3)}
+  .edit{--pane-w:420px;margin-top:calc(-1 * var(--gap))}
+  .main{padding-top:18px}
+  .main{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .steps{display:flex;flex-direction:column;width:100%;max-width:700px}
+  .add{display:flex;align-items:center;gap:12px;align-self:flex-start;min-height:34px;padding:0 10px 0 11px;border:0;border-radius:7px;background:none;color:var(--t3);font:inherit;cursor:pointer;transition:color .12s,background .12s}
+  .add:hover,.add[aria-expanded="true"]{color:var(--t1);background:var(--hov)}
   .confirm:focus{outline:none}
+  @media (max-width:1140px){.edit{--pane-w:340px}}
+  @media (pointer:coarse){.add{min-height:44px}}
 </style>

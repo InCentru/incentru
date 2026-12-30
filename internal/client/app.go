@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/statedir"
@@ -165,10 +167,11 @@ func (s *Server) appState(ctx context.Context) AppState {
 	if v, err := s.ops.Shortcuts(ctx); err == nil {
 		out.Shortcuts = v
 	}
+	// What counts here is what waitingFor counts for the page, so both show the same number.
 	if v, err := s.ops.Approvals(ctx); err == nil {
 		var waiting []ApprovalSummary
 		for _, c := range v.Changes {
-			if c.State == approval.Pending {
+			if c.State == approval.Pending && !c.NotYours {
 				waiting = append(waiting, c)
 			}
 		}
@@ -200,11 +203,11 @@ func (s *Server) appState(ctx context.Context) AppState {
 	}
 	if rs, err := s.ops.Routines(ctx); err == nil {
 		for _, r := range rs {
-			// What a routine found and told of here, as Home shows it until it is marked as seen.
+			// What a routine found and told of here, as Waiting for you shows it until it is marked as seen.
 			if r.Unseen != "" {
 				out.Needs.Count++
 				if len(out.Needs.More) < maxMore {
-					out.Needs.More = append(out.Needs.More, AppItem{Text: i18n.T(lang, "%s found something", CleanText(r.Name)), Route: "home"})
+					out.Needs.More = append(out.Needs.More, AppItem{Text: i18n.T(lang, "%s found something", CleanText(r.Name)), Route: "approvals"})
 				}
 			}
 		}
@@ -236,7 +239,7 @@ func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	var out []AppItem
 	for _, a := range v.Areas {
 		for _, it := range a.Items {
-			if !it.Problem || it.Fix == nil || it.Watched || notNeeded[it.ID] {
+			if !needsPerson(it) {
 				continue
 			}
 			route := "health"
@@ -249,10 +252,54 @@ func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	return out, true
 }
 
+// needsPerson says a check found a problem the person can fix and is not told of elsewhere.
+func needsPerson(it health.Item) bool {
+	return it.Problem && it.Fix != nil && !it.Watched && !notNeeded[it.ID]
+}
+
+// learnProblems counts the problems in an answer a page asked for, so the menu's number follows
+// what the page shows.
+func (s *Server) learnProblems(v health.View, err error) (health.View, error) {
+	if err == nil {
+		n := 0
+		for _, a := range v.Areas {
+			for _, it := range a.Items {
+				if needsPerson(it) {
+					n++
+				}
+			}
+		}
+		s.problems.learn(n, s.now())
+	}
+	return v, err
+}
+
+// waitingFor counts what waits for the person behind r, given the changes that wait for their
+// approval: those, the changes on paired servers, what routines found, and the problems they can fix.
+func (s *Server) waitingFor(r *http.Request, changes int) int {
+	scope := requestScope(r)
+	if scope == ScopeApprovals || scope == ScopeDeviceApprovals { // these see the changes alone
+		return changes
+	}
+	rights, n := rightsOf(r), changes
+	if scope == "" && rights.may(needs("GET", "/api/servers")) {
+		n += int(s.serverWaiting.Load())
+	}
+	if rights.may(needs("GET", "/api/routine-findings")) {
+		if runs, err := s.ops.UnseenRoutineRuns(r.Context()); err == nil {
+			n += len(runs)
+		}
+	}
+	if rights.may(needs("GET", "/api/health")) {
+		n += s.problems.recent(r.Context(), s.now, s.findProblems)
+	}
+	return n
+}
+
 // notNeeded are the checks that are no reason to call the person: an AI tool is optional (also
-// one whose settings file incentru can't read), a first system is offered on Home, and pausing was
-// their own choice, shown on every page. Home leaves out the same ones (ui/src/places/home.ts), so
-// both show the same number.
+// one whose settings file incentru can't read), the first start asks for a system, and pausing was
+// their own choice, shown on every page. Waiting for you leaves out the same ones
+// (ui/src/places/waiting.ts), so both show the same number.
 var notNeeded = map[string]bool{"ai-none": true, "ai-unreadable": true, "system-none": true, "paused": true}
 
 // problemsWait is how long the app's menu waits for the problems before it shows the last ones
@@ -264,13 +311,52 @@ const problemsWait = 500 * time.Millisecond
 type problems struct {
 	mu      sync.Mutex
 	list    []AppItem
+	count   int           // how many were found last, here or by a page
+	counted time.Time     // when that was; zero for never
 	running chan struct{} // closed when the search that runs now is done; nil when none runs
 }
 
 // latest starts find unless it runs already, and returns what it found, or the last list when
 // it takes longer than problemsWait.
 func (p *problems) latest(ctx context.Context, find func(context.Context) ([]AppItem, bool)) []AppItem {
+	done := p.search(ctx, find)
+	wait := time.NewTimer(problemsWait)
+	defer wait.Stop()
+	select {
+	case <-done:
+	case <-wait.C:
+	}
 	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.list
+}
+
+// problemsFresh is how long the number of problems is good for before the page's menu looks again.
+const problemsFresh = 5 * time.Minute
+
+// recent is how many problems were found last. It never waits: when the number is older than
+// problemsFresh, a search starts and the next answer has what it finds.
+func (p *problems) recent(ctx context.Context, now func() time.Time, find func(context.Context) ([]AppItem, bool)) int {
+	p.mu.Lock()
+	n, old := p.count, p.counted.IsZero() || now().Sub(p.counted) > problemsFresh
+	p.mu.Unlock()
+	if old {
+		p.search(ctx, find)
+	}
+	return n
+}
+
+// learn keeps the number of problems a page was just told of.
+func (p *problems) learn(n int, at time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.count, p.counted = n, at
+}
+
+// search starts find unless it runs already. The channel closes when it is done.
+func (p *problems) search(ctx context.Context, find func(context.Context) ([]AppItem, bool)) chan struct{} {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	done := p.running
 	if done == nil {
 		done = make(chan struct{})
@@ -281,22 +367,13 @@ func (p *problems) latest(ctx context.Context, find func(context.Context) ([]App
 			p.mu.Lock()
 			defer p.mu.Unlock()
 			if ok {
-				p.list = list
+				p.list, p.count, p.counted = list, len(list), time.Now()
 			}
 			p.running = nil
 			close(done)
 		}()
 	}
-	p.mu.Unlock()
-	wait := time.NewTimer(problemsWait)
-	defer wait.Stop()
-	select {
-	case <-done:
-	case <-wait.C:
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.list
+	return done
 }
 
 // askWho is who asks for change c, as the app's menu heads it.

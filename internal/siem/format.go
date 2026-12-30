@@ -78,6 +78,8 @@ var ChainAlert = Kind{"chain-broken", "Activity log does not follow on", 9}
 func kindOf(e *activity.Entry) Kind {
 	var k Kind
 	switch {
+	case e.Restart != nil:
+		return Kind{"log-start", "New activity log", 4}
 	case e.Refused:
 		k = Kinds[0]
 	case e.Reveal != "":
@@ -134,7 +136,11 @@ func (f Format) Entry(line []byte, host string) Event {
 	ext.add("dvchost", host)
 	ext.label("cs1", "tool", e.Tool)
 	ext.label("cs2", "connection", e.Connection)
-	ext.add("act", e.Action)
+	if e.Restart != nil {
+		ext.add("act", e.Restart.String())
+	} else {
+		ext.add("act", e.Action)
+	}
 	outcome := "success"
 	if e.Refused {
 		outcome = "refused"

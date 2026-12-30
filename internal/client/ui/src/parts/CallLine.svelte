@@ -5,9 +5,11 @@
 <script lang="ts">
   import { decide } from "../lib/approvals";
   import { copyText } from "../lib/copies";
+  import { saw as show } from "../lib/saw.svelte";
   import { t } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
   import { MAX_ROWS, callState, callView, clock, pretty, sawLine, summaryView, valuePieces, type Block, type Call, type Piece, type Values } from "../lib/sessions";
+  import Value from "./Value.svelte";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
 
@@ -63,7 +65,7 @@
 </script>
 
 {#snippet pieces(list: Piece[])}
-  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<span class="rv" title={p.title}>{p.text}</span><span class="ph">{p.ph}</span>{:else if p.k === "held"}<span class="held" title={p.title}>{@render pieces(p.kids)}</span>{:else if p.k === "date"}<span title={p.title}>{p.text}</span>{:else}<span class={p.k}>{p.text}</span>{/if}{/each}
+  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={show.ai} title={p.title} tight="always" />{:else if p.k === "held"}<span class="held" title={p.title}>{@render pieces(p.kids)}</span>{:else if p.k === "date"}<span title={p.title}>{p.text}</span>{:else}<span class={p.k}>{p.text}</span>{/if}{/each}
 {/snippet}
 
 {#snippet value(v: unknown)}{@render pieces(valuePieces(s, v))}{/snippet}
@@ -81,11 +83,11 @@
     </dl>
   {:else if b.k === "table"}
     <div class="stack">
-      <div class="wrap">
-        <table>
+      <div class="scroll">
+        <table class="t small">
           <thead><tr>{#each b.cols as c, i (i)}<th scope="col">{c}</th>{/each}</tr></thead>
           <tbody>
-            {#each all ? b.rows : b.rows.slice(0, MAX_ROWS) as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td>{@render pieces(c)}</td>{/each}</tr>{/each}
+            {#each all ? b.rows : b.rows.slice(0, MAX_ROWS) as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td data-label={b.cols[ci]}><span>{@render pieces(c)}</span></td>{/each}</tr>{/each}
           </tbody>
         </table>
       </div>
@@ -97,8 +99,8 @@
       {/if}
     </div>
   {:else if b.k === "change"}
-    <div class="wrap">
-      <table class="chg">
+    <div class="scroll">
+      <table class="t small chg">
         <thead><tr><th scope="col">{t("Field")}</th>{#if b.hasBefore}<th scope="col">{t("Before")}</th>{/if}<th scope="col">{t("After")}</th></tr></thead>
         <tbody>
           {#each b.rows as r, i (i)}
@@ -123,11 +125,11 @@
   {/if}
 {/snippet}
 
-<details class={["call", marked && "marked", st.pending && "attn"]} id={"call-" + line.n} bind:open>
+<details class={["fold call", marked && "marked", st.pending && "attn"]} id={"call-" + line.n} bind:open>
   <summary>
     <Dot state={st.dot} />
-    <span class="head">{view.head}</span>
-    <span class="meta">{st.kind}{#if line.connection} · {line.connection}{/if} · {clock(line.time)}</span>
+    <span class="head">{@render pieces(view.head)}</span>
+    <span class="meta">{[st.kind, line.connection, clock(line.time)].filter(Boolean).join(" · ")}</span>
   </summary>
   <div class="body">
     {#each view.body as b, i (i)}{@render blk(b)}{/each}
@@ -153,11 +155,11 @@
       </div>
     {/each}
     {#if saw}<p class="faint small">{saw}</p>{/if}
-    <details class="raw" bind:open={detailsOpen}>
+    <details class="fold raw" bind:open={detailsOpen}>
       <summary>{t("Details")}</summary>
       {#each raw as r (r.label)}
         <div class="stack">
-          <div class="row-end"><span class="gl">{r.label}</span><button type="button" class="copy" onclick={() => copy(r.text)}>{copied === r.text ? t("Copied") : t("Copy")}</button></div>
+          <div class="row-end"><span class="gl">{r.label}</span><Button kind="quiet" size="small" onclick={() => copy(r.text)}>{copied === r.text ? t("Copied") : t("Copy")}</Button></div>
           <pre>{r.text}</pre>
         </div>
       {/each}
@@ -166,49 +168,31 @@
 </details>
 
 <style>
-  .call{border:1px solid var(--border);border-radius:12px;background:var(--surface);min-width:0}
-  .call.marked{border-color:var(--text-2)}
-  .call.attn{border-color:var(--warn)}
-  summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;cursor:pointer;list-style:none}
-  summary::-webkit-details-marker{display:none}
+  .call{min-width:0;border-top:1px solid var(--ln)}
+  .call.marked{border-radius:var(--r);background:var(--sel)}
   .head{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}
-  .meta{flex:none;color:var(--text-2);font-size:13px}
-  .body{display:flex;flex-direction:column;gap:12px;padding:4px 14px 14px;min-width:0}
-  .stack{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .meta{flex:none;color:var(--t3);font-size:var(--f-2);font-weight:400}
+  .body{display:flex;flex-direction:column;gap:8px;min-width:0;padding:2px 0 12px 15px}
+  .stack{display:flex;flex-direction:column;gap:4px;min-width:0}
   .text{overflow-wrap:anywhere;white-space:pre-line}
-  .text.faint,.faint{color:var(--text-2)}
-  .small,.text.small{font-size:14px}
-  .text.mute,.mute{color:var(--text-2)}
+  .text.faint,.faint,.text.mute,.mute{color:var(--t2)}
+  .small,.text.small{font-size:var(--f-2)}
   .text.strong,.strong{font-weight:600}
-  .ul{display:flex;flex-direction:column;gap:4px;padding-left:18px;list-style:disc;font-size:15px}
-  .kv{display:flex;flex-direction:column;gap:6px;margin:0}
-  .kv .row{display:grid;grid-template-columns:minmax(80px,200px) 1fr;gap:4px 16px}
+  .ul{display:flex;flex-direction:column;gap:3px;padding-left:12px;list-style:disc}
+  .kv{display:flex;flex-direction:column;gap:3px}
+  .kv .row{display:grid;grid-template-columns:minmax(80px,200px) 1fr;gap:3px 12px}
   .kv .row.nest{grid-template-columns:1fr}
-  dt{color:var(--text-2);font-size:14px}
-  dd{margin:0;min-width:0}
-  .wrap{overflow-x:auto}
-  table{border-collapse:collapse;font-size:15px}
-  th,td{padding:6px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;overflow-wrap:anywhere}
-  thead th{color:var(--text-2);font-size:13px;font-weight:500}
-  tbody th{font-weight:500;white-space:nowrap}
+  dt{color:var(--t3);font-size:var(--f-2)}
+  dd{min-width:0}
+  .t td,.t tbody th{vertical-align:top}
   .asof{display:block}
-  .row-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-  .status{font-size:15px}
+  .row-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
   .status.ok{color:var(--ok)}
-  .status.bad{color:var(--bad)}
-  .decide{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-2)}
-  .decide p{font-size:15px}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
-  .decide :global(.button){min-height:44px;padding:6px 18px;font-size:15px}
-  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
-  .gl{color:var(--text-2);font-size:13px;font-weight:500}
-  .raw>summary{min-height:36px;padding:0;color:var(--text-2);font-size:14px}
-  .raw[open]{display:flex;flex-direction:column;gap:12px}
-  pre{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-family:var(--mono);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
-  .copy{min-height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--text-2);cursor:pointer}
-  .copy:hover{background:var(--surface-2);color:var(--text)}
-  .rv{font-weight:500}
-  .ph{margin-left:6px;color:var(--text-2);font-family:var(--mono);font-size:.82em}
-  .held{text-decoration:underline dotted;text-underline-offset:3px}
-  :global(.no-ph) .ph{display:none}
+  .status.bad{color:var(--ba)}
+  .decide{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--r);background:var(--wa-w)}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+  .gl{color:var(--t3);font-size:var(--f-2)}
+  .raw[open]{display:flex;flex-direction:column;gap:8px}
+  pre{max-height:360px;padding:8px 10px;border-radius:var(--r);background:var(--btn);font-size:var(--f-2);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
+  .held{text-decoration:underline dotted}
 </style>

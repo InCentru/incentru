@@ -61,14 +61,11 @@ const [demoLink, freshLink, dir] = process.argv.slice(2);
       await page.getByRole("link", { name: "Check up " + name, exact: true }).click();
       await page.waitForSelector(".sum", { timeout: 60000 });
     };
-    // The quick start at the sign-in of the tile.
-    const quick = (tile) => async (page) => {
-      await page.locator("button.tile", { hasText: tile }).click();
-      await page.getByRole("button", { name: "Next", exact: true }).click();
-      const bring = page.getByRole("button", { name: "Set up", exact: true });
-      const form = page.getByRole("button", { name: /^Add / });
-      await bring.or(form).first().waitFor();
-      if (await bring.count()) await bring.click();
+    // The first start at the sign-in of the system.
+    const quick = (system) => async (page) => {
+      await page.getByRole("textbox").first().fill(system);
+      await page.locator("button.line", { hasText: system }).first().click();
+      const form = page.locator(".under").getByRole("button", { name: /^(Add|Sign in with) / }).first();
       await form.waitFor();
       return form;
     };
@@ -79,13 +76,13 @@ const [demoLink, freshLink, dir] = process.argv.slice(2);
     };
     const task = (id) => "task/" + encodeURIComponent(id);
 
-    // The quick start keeps its place for a window, so each page starts at the first question.
+    // The first start keeps its place for a window, so each page starts at the first question.
     const forms = [
-      shot(fresh, "shop-connect", "start/quick", quick("An online shop")),
+      shot(fresh, "shop-connect", "start/quick", quick("WooCommerce")),
       shot(fresh, "office-google-connect", "start/quick", quick("Google Workspace")),
       shot(fresh, "office-microsoft-connect", "start/quick", quick("Microsoft 365")),
-      shot(fresh, "helpdesk-connect", "start/quick", quick("A helpdesk")),
-      shot(fresh, "site-connect", "connect/wordpress", async (page) => button(page, "Add WordPress")),
+      shot(fresh, "helpdesk-connect", "start/quick", quick("Zendesk")),
+      shot(fresh, "site-connect", "connect/wordpress", async (page) => button(page, /^(Add|Sign in with) WordPress/)),
     ];
     const checkUps = [
       shot(demo, "site-check-up", "checkups", checkUp("website")),

@@ -19,6 +19,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preflight"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/setupkey"
 	"github.com/InCentru/incentru/internal/statedir"
@@ -55,7 +56,7 @@ Commands:
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
   admit       Admit this enrolled node to the org key, with a setup key an administrator made
-  activity    Check that this machine's activity record and lock refusal record were not changed
+  activity    Check or export activity records, or set a broken log aside
   data        Show what incentru keeps here; save your setup to an encrypted file, bring one in,
               or delete everything
   locks       Try locks against past AI calls before turning them on
@@ -135,6 +136,13 @@ func main() {
 var keepsInstalled = map[string]bool{"version": true, "--version": true, "up": true, "server": true, "service": true,
 	"relay": true, "preflight": true, "health": true, "recover": true, "trust": true, "admit": true}
 
+// typedHere holds the commands whose work the rules about who may do what don't narrow: somebody types
+// them on the machine, and whoever has its files has the machine. The others serve somebody else, an
+// AI tool or the app, or run on their own, and say for whom they work.
+var typedHere = map[string]bool{"connection": true, "clients": true, "connector": true, "integrations": true, "tasks": true,
+	"routines": true, "checkup": true, "access": true, "index": true, "data": true, "apply": true, "setup": true, "reach": true,
+	"settings": true, "activity": true}
+
 // ofTheMachine holds the commands about the systems a machine looks after, which a person who
 // looks after a server types there too.
 var ofTheMachine = map[string]bool{"status": true, "connection": true, "integrations": true, "routines": true, "tasks": true,
@@ -184,6 +192,9 @@ func flagValues(args []string, name string) []string {
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
 		return openClient(ctx, stdout, stderr, getenv)
+	}
+	if typedHere[args[0]] {
+		ctx = rules.OnMachine(ctx)
 	}
 	switch args[0] {
 	case "version", "--version":

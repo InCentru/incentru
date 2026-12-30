@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -24,6 +26,8 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/values"
 )
 
 // Limits on planning.
@@ -50,11 +54,26 @@ type Request struct {
 	// Each are the people the task runs for, one after the other, in place of its one person
 	// input. The other inputs, steps and systems are the same for everyone. See Def.Many.
 	Each []Each `json:"each,omitempty"`
+	// Tables are what a person gives for the tables of the task, by their keys.
+	Tables map[string]TableGiven `json:"-"`
+	// Pick, when set, takes only some of the things of the task's list.
+	Pick *Choice `json:"pick,omitempty"`
+	// StopIf, when not nil, is when the plan would change too much, in place of what the task says.
+	StopIf []contract.OwnStop `json:"stop_if,omitempty"`
 	// Seen, when set, is what whoever asks for the plan may see of what a step gives. The
 	// conditions of an own task's steps are then judged on that.
 	Seen Seen `json:"-"`
 	// Carry, when set besides Seen, decides which values of earlier steps later ones may use.
 	Carry Carry `json:"-"`
+	// Worked, when set besides Seen, is told of what a task worked out from hidden values.
+	Worked Worked `json:"-"`
+	// sample asks for what the texts and formulas come to, and only reads. See Engine.Sample.
+	sample bool
+	// look, set besides sample, asks only for examples of one value. See Engine.Examples.
+	look *looking
+	// beside, when set, asks for what the task would do beside the script it replaces. Nothing can
+	// start from such a plan. See Engine.StartBefore.
+	beside *besideAsk
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -66,11 +85,17 @@ type Prepare func(conn string, inputs map[string]any) (map[string]any, error)
 // Plan is a task worked out before it runs: every step of every system, with what each change
 // does. It runs as it is.
 type Plan struct {
-	ID      string    `json:"id"`
-	Task    string    `json:"task"`
-	Title   string    `json:"title"`
-	Created time.Time `json:"created"`
-	Expires time.Time `json:"expires"`
+	// GivenTarget is a hash of a supplied file and the ids of its connections, and GivenSettings
+	// one that also covers the settings of the connections.
+	GivenTarget   string `json:"given_target,omitempty"`
+	GivenSettings string `json:"given_settings,omitempty"`
+	// Who is who it was worked out for.
+	Who     rules.Caller `json:"who,omitzero"`
+	ID      string       `json:"id"`
+	Task    string       `json:"task"`
+	Title   string       `json:"title"`
+	Created time.Time    `json:"created"`
+	Expires time.Time    `json:"expires"`
 	// Inputs are the inputs as checked, before they are bound to a connection.
 	Inputs  map[string]any `json:"inputs,omitempty"`
 	Systems []*System      `json:"systems"`
@@ -91,16 +116,46 @@ type Plan struct {
 	// run that needs them stops: they are not kept with a run that starts later.
 	BySeen  bool `json:"by_seen,omitempty"`
 	ByCarry bool `json:"by_carry,omitempty"`
+	// Version2 says the plan is of a task of version 2 (contract.OwnTaskVersion).
+	Version2 bool `json:"version2,omitempty"`
+	// File stands for what the task's file said when the plan was made: see fileSum.
+	File string `json:"file,omitempty"`
+	// Uses are the actions the plan may run, and Needs whose OK its changes wait for, one entry for
+	// each set of people: see package rules.
+	Uses  []Use        `json:"uses"`
+	Needs []rules.Need `json:"needs,omitempty"`
+	// Tables are those the task read before its first step.
+	Tables []*PlanTable `json:"tables,omitempty"`
+	// Brake says the plan would change too much, when it would: it then starts only with By.Released.
+	Brake *Braked `json:"brake,omitempty"`
 
-	by By
+	// rules are when the plan would change too much, and last the counts of the run before.
+	rules []contract.OwnStop
+	last  *Counts
+	// kept says a person left things out after the check (LeaveOut).
+	kept bool
+	by   By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
 	// seen and carry are those of the request.
-	seen  Seen
-	carry Carry
+	seen   Seen
+	carry  Carry
+	worked Worked
 	// form is the task's inputs.
 	form []contract.TaskInput
+	// in is where the plan of one thing of a block is, and budget how many things the whole run
+	// goes through.
+	in     *inside
+	store  *Store
+	budget *atomic.Int64
+	// picksIn is that of the task (Def.picksIn).
+	picksIn map[string][]string
+	// gathers are those of the task (Def.gathers).
+	gathers map[string]bool
+	// open are the kept tables, and changing says the task changes something.
+	open     *openTables
+	changing bool
 }
 
 // System is the task's steps on one connection, for one person when the plan is for several.
@@ -112,6 +167,12 @@ type System struct {
 	Connector string `json:"connector"`
 	// LeftOut says why the task does not run here, when it does not.
 	LeftOut *i18n.Msg `json:"left_out,omitempty"`
+	// Unsure says it was left out without knowing that it should be: a fact a condition reads is not
+	// known, or its answers could not be filled in.
+	Unsure bool `json:"unsure,omitempty"`
+	// Aside is the system as it would be if the condition that leaves it out held. Only a
+	// comparison with a script works it out, to see whether the script went by the condition.
+	Aside *System `json:"aside,omitempty"`
 	// Off says the person turned the system off.
 	Off bool `json:"off,omitempty"`
 	// Blocked says why the task cannot run here, when the new person's login or address is taken.
@@ -140,6 +201,61 @@ type System struct {
 	// they run, with the details known before that in Known.
 	Later bool           `json:"later,omitempty"`
 	Known map[string]any `json:"known,omitempty"`
+	// If are the conditions of the step, and List what it does with a list. A list step has no
+	// connection: Conn is empty.
+	If   []contract.OwnCondition `json:"if,omitempty"`
+	List *contract.OwnList       `json:"list,omitempty"`
+	// Facts are the facts the conditions read, by the field on a thing of the list or conditionKey,
+	// and NotKnown how many things were left out only because one of them is not known.
+	Facts    map[string]Fact `json:"facts,omitempty"`
+	NotKnown []NotKnown      `json:"not_known,omitempty"`
+	// Table is the id of the kept table with what a list step gave, when that is not in the plan.
+	Table string `json:"table,omitempty"`
+	// Tables are the ids of the kept tables with the lists of a comparison, by their names, and Holes
+	// why something can be missing from a list it compared, by contract.SideFirst or
+	// contract.SideSecond. Picked says it kept only the ones the person chose.
+	Tables map[string]string   `json:"tables,omitempty"`
+	Holes  map[string]i18n.Msg `json:"holes,omitempty"`
+	Picked bool                `json:"picked,omitempty"`
+	// Apart is how many rows a comparison was not sure of, whether the person chose them or not.
+	Apart int `json:"apart,omitempty"`
+	// Part says a block went through only a part of its things: those a person chose, or the changed ones.
+	Part bool `json:"part,omitempty"`
+	// Whole is the list of the output a later step goes through or looks something up in, so it is
+	// read to its end, and CutAt how many things were read when that did not work.
+	Whole string `json:"whole,omitempty"`
+	CutAt int    `json:"cut_at,omitempty"`
+	// Things is what a block does for each thing in its list. Conn is empty then, too.
+	Things *Things `json:"things,omitempty"`
+	// Answers are those a text or a formula needs that is worked out when the step runs.
+	Answers map[string]Answer `json:"answers,omitempty"`
+
+	// read reads a table in place of the stage's one action.
+	read func(ctx context.Context, action string, in map[string]any, info callInfo) string
+	// listSeen is the copy of what a list step gave that whoever asked for the plan may see, and
+	// copied that of any other step, once something needed it.
+	listSeen any
+	copyLock sync.Mutex
+	// lost is what is lost in the things of a block, once a step had to know.
+	lost lostCache
+	// handed are the details taken from earlier steps or from the thing in hand, as they were worked
+	// out for this plan. They tell the repeated things of a block apart.
+	handed []handedValue
+	// sampled are the details as they were worked out for a sample.
+	sampled map[string]any
+	// warn is what a person should know of what a list step gave, and differs how many values of the
+	// two lists it compared are not the same.
+	warn        []i18n.Msg
+	differs     int
+	apartGroups []*apartGroup
+	// unmet says a condition left the step out, and gives what a block gave, once it was needed.
+	unmet bool
+	// seen are the rows of a block that takes only the changed ones.
+	seen *blockSeen
+	// aside says of each row of a block whether the conditions leave it out, for a comparison.
+	aside  []byte
+	gives  *both
+	copied *both
 
 	conn Conn
 	// now is when the plan was made: the steps' now, the same for the whole run.
@@ -163,6 +279,7 @@ type Step struct {
 	WaitDays int    `json:"wait_days,omitempty"`
 	// Later says the step's input is worked out when it runs, from a step before it.
 	Later bool `json:"later,omitempty"`
+	Begun bool `json:"begun,omitempty"`
 	// Names are what the step goes through, such as the groups it adds someone to, when that is
 	// known although the rest of its input is worked out when it runs.
 	Names []string `json:"names,omitempty"`
@@ -230,6 +347,7 @@ type Item struct {
 
 // Shown is what a step that reads shows: one value, or a table.
 type Shown struct {
+	Says    []string   `json:"says,omitempty"`
 	Label   string     `json:"label"`
 	Value   string     `json:"value,omitempty"`
 	Columns []string   `json:"columns,omitempty"`
@@ -271,6 +389,15 @@ func (it *Item) Idle() bool { return it.Same && !it.Anyway }
 func (p *Plan) Changes() (changes, systems int) {
 	in := map[string]bool{}
 	for _, s := range p.Systems {
+		if s.Things != nil && s.LeftOut == nil && !s.Off {
+			if s.Things.Changes > 0 {
+				changes += s.Things.Changes
+				for _, c := range s.Things.Conns {
+					in[c] = true
+				}
+			}
+			continue
+		}
 		n := 0
 		for _, st := range s.Steps {
 			if !st.Changes || !st.On || st.Skipped || s.LeftOut != nil || s.Off {
@@ -313,6 +440,9 @@ func (p *Plan) Nothing() bool {
 		return false
 	}
 	return slices.ContainsFunc(p.Systems, func(s *System) bool {
+		if s.Things != nil && s.LeftOut == nil && !s.Off && s.Things.Counts[ThingAlready] > 0 {
+			return true
+		}
 		return s.LeftOut == nil && !s.Off && slices.ContainsFunc(s.Steps, func(st *Step) bool {
 			return st.On && !st.Skipped && slices.ContainsFunc(st.Items, func(it *Item) bool { return it.Same })
 		})
@@ -332,6 +462,25 @@ func (p *Plan) Cuts() []i18n.Msg {
 		for _, m := range s.cuts() {
 			if !slices.ContainsFunc(out, func(o i18n.Msg) bool { return o.English() == m.English() }) {
 				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
+// HiddenLast says which lists are not sorted as a person would see them, because the AI tool cannot
+// see some of the values, once per message.
+func (p *Plan) HiddenLast() []i18n.Msg {
+	var out []i18n.Msg
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut != nil || s.List == nil || s.List.Do != contract.ListSort {
+			continue
+		}
+		for _, it := range s.Steps[0].Items {
+			for _, m := range it.Warnings {
+				if !slices.ContainsFunc(out, func(o i18n.Msg) bool { return o.English() == m.English() }) {
+					out = append(out, m)
+				}
 			}
 		}
 	}
@@ -458,14 +607,18 @@ func newID() string {
 // run. Nothing changes. prepare may be nil.
 func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepare) (*Plan, error) {
 	d, err := e.Def(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		err = e.Hidden(ctx, id, req.By)
+	}
 	if err != nil {
 		return nil, err
 	}
-	p, err := e.plan(ctx, d, req, prepare, planFrom{searcher: e.searcher(), conns: e.conns})
+	p, err := e.plan(ctx, d, req, prepare, planFrom{searcher: e.searcher(ctx), conns: e.conns})
 	if err != nil {
 		return nil, err
 	}
 	now := e.cfg.Now()
+	p.Expires = now.Add(PlanTTL) // the check itself can take long
 	e.mu.Lock()
 	for k, old := range e.plans {
 		if now.After(old.Expires) {
@@ -473,8 +626,10 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 			delete(e.reports, k)
 		}
 	}
+	p.Who = rules.From(ctx)
 	e.plans[p.ID] = p
 	e.mu.Unlock()
+	e.rememberTables(d.ID, req.Tables)
 	return p, nil
 }
 
@@ -482,7 +637,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 // share it.
 type planFrom struct {
 	searcher *index.Searcher
-	conns    func() ([]Conn, error)
+	conns    func(context.Context) ([]Conn, error)
 	// person, when set, is who the task makes accounts for, already worked out.
 	person *NewPerson
 }
@@ -497,11 +652,15 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		if d, err = d.only(req.Only); err != nil {
 			return nil, err
 		}
-		if len(d.Parts) == 0 && !e.peopleReportOf(d, req.Only) {
+		if len(d.Parts) == 0 && !e.peopleReportOf(ctx, d, req.Only) {
 			return nil, &InputError{Msg: i18n.F("None of the systems you chose can do this.")}
 		}
 	}
 	if err := d.chosen(req.Only); err != nil {
+		return nil, err
+	}
+	uses, needs, err := e.mayPlan(ctx, d, req)
+	if err != nil {
 		return nil, err
 	}
 	if d.Every && len(d.Parts) > MaxSystems {
@@ -513,6 +672,11 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		return nil, err
 	}
 	req.Inputs = fillPlaces(d, req.Inputs, from.searcher)
+	if d.Own != nil {
+		if req.Inputs, err = d.findTyped(req.Inputs, nil, from.searcher); err != nil {
+			return nil, err
+		}
+	}
 	checked, left, err := check(d.Needed(req.Steps), req.Inputs, now)
 	if err != nil {
 		return nil, err
@@ -522,7 +686,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 			delete(checked, k)
 		}
 	}
-	conns, err := from.conns()
+	conns, err := from.conns(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -536,9 +700,13 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		d.Title = WrittenTitle
 	}
 	searcher := from.searcher
-	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs,
-		Person: from.person}
+	file := ""
+	if d.Own != nil && d.Version2() {
+		file = fileSum(d.Own)
+	}
+	p := &Plan{File: file, ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(), picksIn: d.picksIn(), gathers: d.gathers(),
+		Person: from.person, open: newOpenTables(nil)}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
@@ -596,6 +764,17 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
 	})
+	if p.rules = req.StopIf; p.rules == nil && d.Own != nil {
+		p.rules = d.Own.StopIf
+	} else if d.Own != nil && d.unstopped(p.rules) != nil {
+		p.rules = slices.Concat(p.rules, d.Own.StopIf) // a comparison is never without the rules it needs
+	}
+	if len(p.rules) > 0 {
+		if e.cfg.Given == nil {
+			p.last = e.lastCounts(p.Task)
+		}
+		p.Brake = p.brake(p.rules, p.last)
+	}
 	return p, nil
 }
 
@@ -641,7 +820,7 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		if d.joining() {
 			if p.Person == nil {
 				var err error
-				conns, _ := from.conns()
+				conns, _ := from.conns(ctx)
 				if p.Person, err = newPerson(d.Inputs, from.searcher, conns, in); err != nil {
 					return s, err
 				}
@@ -736,7 +915,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 		st := e.addStep(s, cs, req)
 		if !st.On || s.LeftOut != nil || s.Off {
 			if cs.Admin && s.LeftOut == nil && !s.Off {
-				if _, names, ok := e.each(s, cs, unknown, results); ok {
+				if _, names, ok := e.each(ctx, s, cs, unknown, results); ok {
 					st.Left, st.Skipped = names, len(names) == 0
 				}
 			}
@@ -746,7 +925,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 		if dependsOn(cs, unknown) || cs.WaitDays > 0 {
 			st.Later = true
 			if cs.WaitDays == 0 {
-				if items, names, ok := e.each(s, cs, unknown, results); ok {
+				if items, names, ok := e.each(ctx, s, cs, unknown, results); ok {
 					if cs.Each != "" {
 						st.each = st.cut(items)
 						st.Names = names[:len(st.each)]
@@ -757,7 +936,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 				}
 			}
 			if st.Changes && st.Later {
-				st.Does = e.laterDoes(p, s, st, cs, results)
+				st.Does = e.laterDoes(ctx, p, s, st, cs, results)
 			}
 			unknown[cs.Key] = true
 			continue
@@ -791,7 +970,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			changed = true
 			unknown[cs.Key] = true
 			for _, it := range items {
-				it.Names = e.namesFor(p, s, cs, it.Item, it.Input)
+				it.Names = e.namesFor(ctx, p, s, cs, it.Item, it.Input)
 				jobs.add(func(ctx context.Context) { e.previewItem(ctx, p, s, st, cs, it) })
 			}
 			continue
@@ -838,7 +1017,7 @@ func (e *Engine) listSteps(s *System, req Request, later bool) {
 // that has not run. For a step that runs once, the one name is its title. ok is false when they
 // are not known; there are none when the step's when does not hold. They are the whole list, which
 // can be longer than what a step runs for.
-func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, results map[string]any) (items []any, names []string, ok bool) {
+func (e *Engine) each(ctx context.Context, s *System, cs contract.Step, unknown map[string]bool, results map[string]any) (items []any, names []string, ok bool) {
 	if dependsOn(contract.Step{When: cs.When, Each: cs.Each}, unknown) {
 		return nil, nil, false
 	}
@@ -860,7 +1039,7 @@ func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, resu
 		return nil, nil, false
 	}
 	items, _ = v.([]any)
-	snap := snapOf(e.searcher(), s.conn)
+	snap := snapOf(e.searcher(ctx), s.conn)
 	for _, x := range items {
 		names = append(names, itemName(x, snap))
 	}
@@ -1005,7 +1184,7 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 	var outs []any
 	ok := true
 	for _, it := range st.Items {
-		out, msg := e.call(ctx, s, it.Input, cs.Action, false, callInfo{task: p.Task, step: it.ID, by: p.by})
+		out, msg := e.readItem(ctx, s, cs.Action, it.Input, callInfo{task: p.Task, step: it.ID, by: p.by})
 		it.State, it.Out, it.Message = StateRead, out, msg
 		if msg != "" {
 			it.State, ok = StateFailed, false
@@ -1017,7 +1196,7 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 		if cs.Taken != "" && s.Blocked == nil {
 			s.Blocked = e.takenHere(s, cs, it, results)
 		}
-		it.Shown = shown(cs, s, results, it, e)
+		it.Shown = shown(ctx, cs, s, results, it, e)
 		outs = append(outs, out)
 	}
 	st.State = StateRead
@@ -1025,6 +1204,26 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 		st.State = StateFailed
 	}
 	results[cs.Key] = stepResult(cs, ok, true, outs)
+}
+
+// readItem runs a read action, and reads its list to the end when a later step needs all of it.
+func (e *Engine) readItem(ctx context.Context, s *System, action string, in map[string]any, info callInfo) (out any, msg string) {
+	switch {
+	case s.read != nil:
+		return nil, s.read(ctx, action, in, info)
+	case s.Whole == "" || !s.readOnly(action):
+		return e.call(ctx, s, in, action, false, info)
+	}
+	in = s.action(action).FirstPart(in)
+	if out, msg = e.call(ctx, s, in, action, false, info); msg != "" {
+		return out, msg
+	}
+	all, cut, msg := e.readWhole(ctx, s, action, s.Whole, in, out, info)
+	if cut {
+		m, _ := all.(map[string]any)
+		s.CutAt = max(1, lengthOf(m, s.Whole))
+	}
+	return all, msg
 }
 
 // takenHere is why the task cannot run on the system, by what the step read about the new
@@ -1059,11 +1258,11 @@ func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
 
 // look reads the values now that the item's change is about, and makes its preview of them.
 func (e *Engine) look(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
-	plan := preview.For(e.change(p, s, cs, st.Title, it.Input, it.Names))
+	plan := preview.For(e.change(ctx, p, s, cs, st.Title, it.Input, it.Names))
 	var before map[string]any
 	failed := false
 	if plan.Read != "" {
-		before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.read), s.conn.C, &s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
+		before, failed = preview.ReadBefore(rules.PreviewOf(ctx, cs.Action), preview.RunFunc(e.read), s.conn.C, &s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
 		e.record(callInfo{step: it.ID}, s, plan.Read, false, !failed, true)
 	}
 	it.Preview, it.Before = plan.Make(before, failed, e.cfg.Now(), nil), before
@@ -1125,35 +1324,66 @@ type callInfo struct {
 	task, run, step string
 	by              By
 	undo            bool
+	// unsure, when set, is told that a call failed and may still have changed something.
+	unsure *bool
 }
 
 // call runs one action on the system, as a dry run when dry is set. It returns the output, and
 // a message in plain words when the call failed.
 func (e *Engine) call(ctx context.Context, s *System, input map[string]any, action string, dry bool, info callInfo) (any, string) {
+	out, msg, _ := e.callTask(ctx, s, input, action, dry, info, &agentv2.Task{}, nil)
+	return out, msg
+}
+
+// callParts runs an action that gives a long list, or a part of one. each gets the parts, as JSON,
+// when the action's connector gives them one by one; streamed says so. Otherwise out is what it
+// gave.
+func (e *Engine) callParts(ctx context.Context, s *System, input map[string]any, action string, info callInfo, each func(part []byte) error) (out any, msg string, streamed bool) {
+	return e.callTask(ctx, s, input, action, false, info, &agentv2.Task{TimeoutMs: uint64(listTime.Milliseconds()), MaxOutputBytes: listBytes}, each)
+}
+
+// callTask runs the action as the task t, whose limits it keeps.
+func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, action string, dry bool, info callInfo, t *agentv2.Task, each func(part []byte) error) (any, string, bool) {
 	if input == nil {
 		input = map[string]any{}
 	}
 	raw, err := json.Marshal(input)
 	if err != nil {
-		return nil, err.Error()
+		return nil, err.Error(), false
 	}
 	pc, err := s.conn.Proto()
 	if err != nil {
-		return nil, err.Error()
+		return nil, err.Error(), false
 	}
 	e.mu.Lock()
 	e.seq++
 	id := fmt.Sprintf("task-%d", e.seq)
 	e.mu.Unlock()
-	r, detail := e.run(ctx, &agentv2.Task{TaskId: id, DryRun: dry, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
-		Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}}, sentOnce(s.action(action)))
+	t.TaskId, t.DryRun, t.Kind = id, dry, &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}
+	var r *agentv2.Result
+	var detail string
+	streamed := false
+	recent, _ := ctx.Value(readsKey{}).(*recentReads)
+	recentKey := ""
+	if recent != nil {
+		recentKey = strings.Join([]string{s.ConnID, s.Connector, action, string(raw)}, "\x00")
+		r = recent.find(recentKey, e.cfg.Now())
+	} else if each != nil && e.cfg.RunParts != nil {
+		r, detail, streamed = e.cfg.RunParts(ctx, t, each)
+	}
+	if r == nil || !streamed && r.GetFailed().GetError().GetCode() == agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED {
+		r, detail = e.run(ctx, t, sentOnce(s.action(action)))
+		if recent != nil && s.readOnly(action) && r.GetSucceeded() != nil {
+			recent.keep(recentKey, r, e.cfg.Now())
+		}
+	}
 	var out any
 	if ok := r.GetSucceeded(); ok != nil {
 		_ = json.Unmarshal(ok.GetOutputJson(), &out)
 		if !dry && info.task != "" {
 			e.record(info, s, action, !s.readOnly(action), true, false)
 		}
-		return out, ""
+		return out, "", streamed
 	}
 	msg := "the step gave no result"
 	if f := r.GetFailed(); f != nil {
@@ -1163,10 +1393,13 @@ func (e *Engine) call(ctx context.Context, s *System, input map[string]any, acti
 		}
 		_ = json.Unmarshal(f.GetOutputJson(), &out)
 	}
+	if info.unsure != nil {
+		*info.unsure = !refusedWhole(r.GetFailed(), s.action(action))
+	}
 	if !dry && info.task != "" {
 		e.record(info, s, action, !s.readOnly(action), false, false)
 	}
-	return out, msg
+	return out, msg, streamed
 }
 
 func (s *System) readOnly(action string) bool {
@@ -1195,7 +1428,7 @@ func (e *Engine) record(info callInfo, s *System, action string, change, ok, pre
 }
 
 // shown is what a read step's item shows.
-func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Engine) *Shown {
+func shown(ctx context.Context, cs contract.Step, s *System, results map[string]any, it *Item, e *Engine) *Shown {
 	if it.Message != "" {
 		return nil
 	}
@@ -1207,6 +1440,10 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 				order = a.OutputOrder
 			}
 			sh := autoShow(s.Spec.Title, it.Out, order)
+			sh.Says = sentences(a, it.Out)
+			if out, ok := it.Out.(map[string]any); ok && len(out) == 1 && out["says"] != nil && len(sh.Says) > 0 {
+				sh.Columns, sh.Rows = nil, nil
+			}
 			tables := sh.Parts
 			if len(tables) == 0 {
 				tables = []*Shown{sh}
@@ -1214,13 +1451,14 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 			for _, t := range tables {
 				t.Cut = len(t.Rows) > 0 && cutList(a, it.Input, it.Out, len(t.Rows)+t.More)
 			}
-			e.link(sh, s, cs.Action, it.Out, order)
+			e.link(ctx, sh, s, cs.Action, it.Out, order)
 			return sh
 		}
 		return nil
 	}
 	vars := s.vars(results, map[string]any{"out": it.Out, "item": it.Item})
-	sh := &Shown{Label: cs.Show.Label}
+	a := s.action(cs.Action)
+	sh := &Shown{Label: cs.Show.Label, Says: sentences(a, it.Out)}
 	if cs.Show.Value != "" {
 		v, err := connector.EvalTask(cs.Show.Value, vars)
 		if err != nil {
@@ -1250,7 +1488,7 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 		}
 		sh.Rows = append(sh.Rows, row)
 	}
-	sh.Cut = len(list) > 0 && cutList(s.action(cs.Action), it.Input, it.Out, len(list))
+	sh.Cut = len(list) > 0 && cutList(a, it.Input, it.Out, len(list))
 	return sh
 }
 
@@ -1323,13 +1561,29 @@ func (p *Plan) Binding() []any {
 				from[g.Key] = g.OwnValue
 				if g.Ask != "" {
 					answers[g.Key] = p.Inputs[g.Ask]
+				} else if g.Text != "" || g.Formula != "" {
+					for _, r := range g.Reads() {
+						if r.Path[0] == values.NameAsk {
+							answers["ask."+r.Path[1]] = p.Inputs[r.Path[1]]
+						}
+					}
 				}
 			}
 			b := map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers}
 			if sys.Each != nil {
 				b["each"] = sys.Each.OwnEach
 			}
+			if len(sys.If) > 0 {
+				b["if"] = sys.If
+			}
+			if sys.List != nil {
+				b["list"] = sys.List
+			}
 			out = append(out, b)
+		}
+		if sys.Things != nil && !sys.Off && sys.LeftOut == nil {
+			out = append(out, map[string]any{"block": sys.Stage, "each": sys.Each.OwnEach, "things": sys.Things.Digest})
+			continue
 		}
 		for _, st := range sys.Steps {
 			if !st.On || st.Skipped || !st.Changes && !(waits && st.Later) {
@@ -1358,5 +1612,14 @@ func (p *Plan) Binding() []any {
 	if p.Person != nil && p.Person.Start != "" {
 		out = append(out, map[string]any{"start": p.Person.Start})
 	}
+	if b := p.Brake; b != nil {
+		out = append(out, map[string]any{"brake": b.Rule, "n": b.N})
+	}
 	return out
+}
+
+// Bound is Binding as text, to keep and to compare with that of a later plan.
+func (p *Plan) Bound() string {
+	raw, _ := json.Marshal(p.Binding())
+	return string(raw)
 }

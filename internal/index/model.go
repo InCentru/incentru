@@ -164,6 +164,9 @@ type Snapshot struct {
 	Labels map[string]string `json:"labels,omitempty"`
 	// Entries are the module's index entries, in order, with whether this refresh could read them.
 	Entries []SnapshotEntry `json:"entries,omitempty"`
+
+	// shows is set when only some of the kinds were kept, and tells which.
+	shows func(kind, entry string, members bool) bool
 }
 
 // SnapshotEntry is one entry of the module's index section.
@@ -174,6 +177,8 @@ type SnapshotEntry struct {
 	// this entry's list. The entry then keeps what the previous snapshot had of it. It is notRead
 	// for an entry that was never read.
 	Unread string `json:"unread,omitempty"`
+	// Short says that the system gave only a part of the list and has more.
+	Short bool `json:"short,omitempty"`
 }
 
 // notRead is the Unread of an entry no refresh has read yet, because another list or this one
@@ -208,10 +213,11 @@ func (s *Snapshot) upgrade() {
 }
 
 // PeopleWhole says the snapshot holds every person of the system: the list was read to its end
-// at least once, was not cut at the size limit, and was not refused in the last refresh.
+// at least once, was not cut at the size limit or by the system itself, and was not refused in the
+// last refresh.
 func (s *Snapshot) PeopleWhole() bool {
 	e := s.entry(KindPerson, "")
-	return !s.LastFull.IsZero() && !s.Partial && len(s.Accounts) > 0 && (e == nil || e.Unread == "")
+	return !s.LastFull.IsZero() && !s.Partial && len(s.Accounts) > 0 && (e == nil || e.Unread == "") && !s.short(KindPerson)
 }
 
 // PeopleRead says whether the system's list of people was read, and whether the system refused it
@@ -240,12 +246,17 @@ func (s *Snapshot) PeopleRead() (read, refused bool) {
 }
 
 // GroupsWhole says the snapshot holds every person and every group of the system, and so all the
-// groups someone is in: PeopleWhole holds, no list of groups was refused in the last refresh, and
-// it read the members of each.
+// groups someone is in: PeopleWhole holds, no list of groups was refused in the last refresh or
+// cut by the system, and it read the members of each.
 func (s *Snapshot) GroupsWhole() bool {
-	return s.PeopleWhole() && !s.MembersUnread && !slices.ContainsFunc(s.Entries, func(e SnapshotEntry) bool {
+	return s.PeopleWhole() && !s.MembersUnread && !s.short(KindGroup) && !slices.ContainsFunc(s.Entries, func(e SnapshotEntry) bool {
 		return e.Kind == KindGroup && e.Unread != ""
 	})
+}
+
+// short says that the system gave only a part of a list of the kind.
+func (s *Snapshot) short(kind string) bool {
+	return slices.ContainsFunc(s.Entries, func(e SnapshotEntry) bool { return e.Kind == kind && e.Short })
 }
 
 // lists says whether the snapshot listed the entry (kind, entry), or was refused it.

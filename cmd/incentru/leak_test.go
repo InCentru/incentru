@@ -23,6 +23,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/scripts"
+
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/local"
@@ -607,6 +609,9 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool("search", map[string]any{"connection": dir, "query": aMail})
 	ai.tool("search", map[string]any{"connection": dir, "query": markedDepartment, "limit": 5})
 	ai.tool("search", map[string]any{"connection": api, "query": aMail})
+	for _, f := range []string{"mail", "departmentNumber"} {
+		ai.tool("ask_to_see", map[string]any{"connection": dir, "field": f, "why": "find " + aMail + " in " + markedDepartment})
+	}
 	ai.tool("find", map[string]any{"query": aMail})
 	ai.tool("find", map[string]any{"query": markedDepartment})
 	ai.tool("find", map[string]any{"query": "e", "limit": 50})
@@ -752,4 +757,48 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool(search, map[string]any{"input": "not an object"})
 	ai.request("tools/call", map[string]any{})
 	ai.request("no/such/method", nil)
+}
+
+// saveExampleScript exercises the app and MCP with the example task as the
+// job sent by the caller. The same checks then run against the saved task.
+func saveExampleScript(t *testing.T, r *demoRig, name string, raw, spec []byte) string {
+	t.Helper()
+	ctx := t.Context()
+	marker := randomMarker(true)
+	raw = append(raw, []byte("\n# password = "+marker+"\n# "+marker+"@example.org\n")...)
+	src := scripts.Source{Name: name, Raw: raw, KeepOriginal: true}
+	preview, err := r.ops.ReadScript(ctx, src, false)
+	if err != nil || preview.ID != "" {
+		t.Fatalf("preview: %v", err)
+	}
+	x, err := r.ops.ReadScript(ctx, src, true)
+	if err != nil || x.ID == "" || strings.Contains(x.Request, marker) {
+		t.Fatalf("copy: %v", err)
+	}
+	ai := startAISide(t, r.env, map[string]string{marker: "script marker", "Winter2019!": "script password", "EXAMPLE-DEMO-ONLY": "script key", "ldap.example.org": "server"})
+	ai.request("prompts/get", map[string]any{"name": "start-from-script", "arguments": map[string]string{"script": x.Name}})
+	if text, ok := ai.tool("tasks", map[string]any{"script": x.ID}); !ok || !strings.Contains(text, "[password ") {
+		t.Fatalf("script: %s", text)
+	}
+	var job map[string]any
+	if err = json.Unmarshal(spec, &job); err != nil {
+		t.Fatal(err)
+	}
+	job["script"] = x.ID
+	text, _ := ai.tool("run_task", map[string]any{"job": job, "dry_run": true})
+	ai.finish()
+	view, err := r.ops.Script(ctx, x.ID)
+	if err != nil || view.Task == "" {
+		t.Fatalf("waiting for task: %v %s", err, text)
+	}
+	written := strings.TrimPrefix(view.Task, "written:")
+	draft, err := r.ops.WrittenTask(ctx, written)
+	if err != nil || draft.Task.Script == nil || draft.Task.Script.ID != x.ID {
+		t.Fatalf("written task: %v", err)
+	}
+	saved, err := r.ops.SaveOwnTask(ctx, "", written, draft.Task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "own:" + saved.ID
 }

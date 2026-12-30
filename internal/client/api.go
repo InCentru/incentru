@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/suggest"
 
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/health"
@@ -65,11 +66,20 @@ func pageFiles() http.Handler {
 		}
 		return err
 	})
+	build, _ := fs.ReadFile(static, "app/build.txt")
+	mark := strings.TrimSpace(string(build))
 	files := http.FileServerFS(static)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = appPage
+		}
+		// A window opened before an update asks for the parts of its own build. A part of another one
+		// does not fit the script it runs, so it gets none, and loads itself again.
+		if asked := r.URL.Query().Get("build"); asked != "" && asked != mark {
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
+			return
 		}
 		if tag, ok := tags[name]; ok {
 			w.Header().Set("ETag", tag)
@@ -162,7 +172,13 @@ func (s *Server) routes() http.Handler {
 		s.stopOnce.Do(func() { close(s.stop) })
 	})
 	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))
+		answer(w, s, call(func() (Overview, error) {
+			v, err := s.ops.Overview(r.Context())
+			if err == nil {
+				v.Waiting = s.waitingFor(r, v.ApprovalsPending)
+			}
+			return v, err
+		}))
 	})
 	mux.HandleFunc("GET /api/guides", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, guides(r.Context()))
@@ -332,6 +348,8 @@ func (s *Server) routes() http.Handler {
 	s.peopleAccessRoutes(mux)
 	s.reviewRoutes(mux)
 	s.checkUpRoutes(mux)
+	s.besideRoutes(mux)
+	s.updateRoutes(mux)
 	s.taskRoutes(mux)
 	s.listRoutes(mux)
 	s.clientRoutes(mux)
@@ -340,6 +358,7 @@ func (s *Server) routes() http.Handler {
 	s.jobRoutes(mux)
 	s.usageRoutes(mux)
 	s.copyRoutes(mux)
+	s.scriptRoutes(mux)
 	s.clipRoutes(mux)
 	s.serverRoutes(mux)
 	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
@@ -385,6 +404,36 @@ func (s *Server) routes() http.Handler {
 			days = n
 		}
 		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context(), days) }))
+	})
+	mux.HandleFunc("POST /api/activity/new", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name    string `json:"name"`
+			Confirm bool   `json:"confirm"`
+		}
+		if !decode(w, r, &req) {
+			return
+		}
+		if !req.Confirm {
+			fail(w, http.StatusBadRequest, "Confirm that you want to start a new log.")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (string, error) { return s.ops.StartNewLog(r.Context(), req.Name) }))
+	})
+	mux.HandleFunc("GET /api/suggestions", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]suggest.Entry, error) {
+			return s.ops.Suggestions(r.Context(), r.URL.Query().Get("connection"))
+		}))
+	})
+	mux.HandleFunc("POST /api/suggestions", func(w http.ResponseWriter, r *http.Request) {
+		var a SuggestionAnswer
+		if !decode(w, r, &a) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (string, error) { return "", s.ops.AnswerSuggestion(r.Context(), a) }))
 	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))
@@ -463,8 +512,9 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/join", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			SetupKey string `json:"setup_key"`
-			Name     string `json:"name"`
+			TellSystems bool   `json:"tell_systems"`
+			SetupKey    string `json:"setup_key"`
+			Name        string `json:"name"`
 		}
 		if !decode(w, r, &in) {
 			return
@@ -473,7 +523,7 @@ func (s *Server) routes() http.Handler {
 		defer cancel()
 		s.write.Lock()
 		defer s.write.Unlock()
-		answer(w, s, call(func() (JoinResult, error) { return s.ops.Join(ctx, in.SetupKey, in.Name) }))
+		answer(w, s, call(func() (JoinResult, error) { return s.ops.Join(ctx, in.SetupKey, in.Name, in.TellSystems) }))
 	})
 	mux.HandleFunc("POST /api/recover", func(w http.ResponseWriter, r *http.Request) {
 		kit, ok := readKit(w, r)
@@ -567,7 +617,13 @@ func (s *Server) routes() http.Handler {
 		if !ok {
 			return
 		}
-		answer(w, s, call(func() (ApprovalDetail, error) { return s.ops.Approval(r.Context(), id) }))
+		answer(w, s, call(func() (ApprovalDetail, error) {
+			d, err := s.ops.Approval(r.Context(), id)
+			if scope := requestScope(r); scope == ScopeApprovals || scope == ScopeDeviceApprovals {
+				d.Story, d.Field = nil, nil // these see the change alone
+			}
+			return d, err
+		}))
 	})
 	mux.HandleFunc("POST /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := approvalID(w, r)
@@ -577,6 +633,7 @@ func (s *Server) routes() http.Handler {
 		var in struct {
 			Decision string `json:"decision"`
 			Reason   string `json:"reason"`
+			Tell     bool   `json:"tell"`
 		}
 		if !decode(w, r, &in) {
 			return
@@ -585,10 +642,14 @@ func (s *Server) routes() http.Handler {
 			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
 			return
 		}
+		if in.Tell && (in.Decision != "reject" || strings.TrimSpace(in.Reason) == "") {
+			fail(w, http.StatusBadRequest, "write what to tell the AI tool, and don't approve the change")
+			return
+		}
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ApprovalDetail, error) {
-			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
+			return s.decide(r.Context(), id, in.Decision == "approve", in.Reason, in.Tell)
 		}))
 	})
 	// Several changes at once: each is decided on its own, and the answer says how each went.
@@ -597,12 +658,17 @@ func (s *Server) routes() http.Handler {
 			IDs      []string `json:"ids"`
 			Decision string   `json:"decision"`
 			Reason   string   `json:"reason"`
+			Tell     bool     `json:"tell"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
 		if in.Decision != "approve" && in.Decision != "reject" {
 			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
+			return
+		}
+		if in.Tell && (in.Decision != "reject" || strings.TrimSpace(in.Reason) == "") {
+			fail(w, http.StatusBadRequest, "write what to tell the AI tool, and don't approve the change")
 			return
 		}
 		if len(in.IDs) == 0 || len(in.IDs) > maxDecide {
@@ -621,7 +687,7 @@ func (s *Server) routes() http.Handler {
 				out.Results = append(out.Results, res)
 				continue
 			}
-			d, err := s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
+			d, err := s.decide(r.Context(), id, in.Decision == "approve", in.Reason, in.Tell)
 			var p *Problem
 			switch {
 			case err == nil:
@@ -860,10 +926,10 @@ func (s *Server) routes() http.Handler {
 		reply(w, map[string]int{"signed_out": s.endSessions(scope)})
 	})
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), false) }))
+		answer(w, s, call(func() (health.View, error) { return s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false)) }))
 	})
 	mux.HandleFunc("POST /api/health/check", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), true) }))
+		answer(w, s, call(func() (health.View, error) { return s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), true)) }))
 	})
 	// Turning AI access back on and listening on the other address again are the server's
 	// own; every other fix is the node's.
@@ -895,7 +961,7 @@ func (s *Server) routes() http.Handler {
 				if err := statedir.SetPaused(s.stateDir, false); err != nil {
 					return health.View{}, err
 				}
-				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v, err := s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false))
 				v.Message = i18n.Tc(r.Context(), "AI access is on again.")
 				return v, err
 			case health.ActionRetryPhone:
@@ -905,11 +971,11 @@ func (s *Server) routes() http.Handler {
 						return health.View{}, Problemf(http.StatusConflict, "Phone access is still off: another program on this computer is using the address it needs.")
 					}
 				}
-				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v, err := s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false))
 				v.Message = i18n.Tc(r.Context(), "Phone access is on again.")
 				return v, err
 			default:
-				return s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject)
+				return s.learnProblems(s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject))
 			}
 		}))
 	})
@@ -985,7 +1051,12 @@ func (s *Server) routes() http.Handler {
 	})
 	// What the session that asks may do: "" for everything, "approvals" for approving changes.
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())})
+		v := MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())}
+		if x := rightsOf(r); x.Rules {
+			v.Rules, v.Person, v.Manages, v.Here = true, x.Name, x.Manages, x.Here
+			v.Named = x.Person != ""
+		}
+		reply(w, v)
 	})
 	// A language's translations, for the page to load before it shows anything. They are the
 	// same for everyone, so they need no session.
@@ -1117,6 +1188,17 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNode(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("PUT /api/node/systems", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNodeSystems(r.Context(), in.On) }))
 	})
 	mux.HandleFunc("POST /api/leave", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -1282,6 +1364,14 @@ type MeView struct {
 	Scope string `json:"scope"`
 	// Language is the language chosen in Settings, or "" to follow the computer.
 	Language string `json:"language"`
+	// Rules says there are rules about who may do what here. Then Named says they name the person
+	// behind this session, Person is their name, Manages says whether they may change what this
+	// machine has, and Here whether this is their own computer.
+	Rules   bool   `json:"rules,omitempty"`
+	Named   bool   `json:"named,omitempty"`
+	Person  string `json:"person,omitempty"`
+	Manages bool   `json:"manages,omitempty"`
+	Here    bool   `json:"here,omitempty"`
 }
 
 // qrDataURL draws text as a QR code: a PNG image, as a data: URL.
@@ -1302,4 +1392,12 @@ func writeLogo(w http.ResponseWriter, svg []byte) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(svg)
+}
+
+// decide answers the change id: yes, no, or no with words for the AI tool to follow.
+func (s *Server) decide(ctx context.Context, id string, approve bool, reason string, tell bool) (ApprovalDetail, error) {
+	if tell {
+		return s.ops.TellApproval(ctx, id, reason)
+	}
+	return s.ops.DecideApproval(ctx, id, approve, reason)
 }

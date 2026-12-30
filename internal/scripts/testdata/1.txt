@@ -1,0 +1,19 @@
+# Example of an old script. Don't run it.
+# Copyright 2026 The InCentru owners
+# SPDX-License-Identifier: Apache-2.0
+
+$site = 'https://[server 1]/api'
+$headers = @{ Authorization = 'Bearer [key 1]' }
+$missing = @()
+Import-Csv '[file 1]' | ForEach-Object {
+    $email = $_.person
+    $user = Invoke-RestMethod "$site/users?email=$email" -Headers $headers
+    if ($user) {
+        $body = @{ role = $_.role } | ConvertTo-Json
+        Invoke-RestMethod "$site/users/$($user.id)" -Method Patch -Headers $headers `
+            -ContentType 'application/json' -Body $body | Out-Null
+    } else {
+        $missing += $email
+    }
+}
+$missing | Set-Content '[file 2]'

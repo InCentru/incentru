@@ -23,8 +23,8 @@
 {/if}
 
 <style>
-  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-  li{display:flex;align-items:baseline;gap:10px;font-size:15px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
-  div{min-width:0;display:flex;flex-direction:column;gap:2px}
-  .note{color:var(--text-2)}
+  ul{display:flex;flex-direction:column;gap:5px}
+  li{display:flex;align-items:baseline;gap:7px;overflow-wrap:anywhere}
+  div{min-width:0;display:flex;flex-direction:column}
+  .note{color:var(--t2)}
 </style>

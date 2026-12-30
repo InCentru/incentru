@@ -63,7 +63,7 @@ func TestATaskIsMadeOfWhatRan(t *testing.T) {
 	reset := runAction(t, e, "action:desk:reset", Request{Inputs: map[string]any{"who": "mei", "password": "s3cret-Word"}})
 	tidy := runAction(t, e, "task:shop:tidy", Request{Inputs: map[string]any{"id": "5"}, Steps: map[string]bool{"shop/tell": false}})
 
-	made, err := e.OwnFromRuns([]string{offShop.ID, again.ID, off.ID, first.ID, reset.ID, tidy.ID})
+	made, err := e.OwnFromRuns(t.Context(), []string{offShop.ID, again.ID, off.ID, first.ID, reset.ID, tidy.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,16 +88,16 @@ func TestATaskIsMadeOfWhatRan(t *testing.T) {
 		t.Fatalf("a step left out comes back: %s", raw)
 	}
 	made.Name = "Again"
-	if d, err := e.OwnDef(made); err != nil || d.Problem != nil {
+	if d, err := e.OwnDef(t.Context(), made); err != nil || d.Problem != nil {
 		t.Fatalf("the task cannot run: %v %v", err, d.Problem)
 	}
 
 	mine := startPlan(t, e, planOwnTask(t, e, "clean", Request{Inputs: map[string]any{"text": "x"}}))
 	var problem *ProblemError
-	if _, err := e.OwnFromRuns([]string{mine.ID}); !errors.As(err, &problem) {
+	if _, err := e.OwnFromRuns(t.Context(), []string{mine.ID}); !errors.As(err, &problem) {
 		t.Fatalf("an own task became a step: %v", err)
 	}
-	if one, err := e.OwnFromRuns([]string{first.ID}); err != nil || one.Name == "" {
+	if one, err := e.OwnFromRuns(t.Context(), []string{first.ID}); err != nil || one.Name == "" {
 		t.Fatalf("one run: %v %q", err, one.Name)
 	}
 }
@@ -127,12 +127,19 @@ func TestASharedTaskHoldsNothingOfItsMaker(t *testing.T) {
 	scan := func(s string) string {
 		return strings.NewReplacer("mei@example.org", "[email 1]", "Mei", "[name 1]").Replace(s)
 	}
+	d.Own.Script = &contract.OwnScript{Name: "mei.py"}
+	d.Own.LeftOut = []contract.OwnLeftOut{{What: "print", Lines: "1"}}
+	d.Own.Steps[0].Lines = "2"
+	d.Own.Inputs[0].Lines = "3"
+	if err := contract.CheckOwnTask(*d.Own); err != nil {
+		t.Fatal(err)
+	}
 	got, err := d.Share(scan)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(got.Task)
-	for _, s := range []string{"mei", "Mei", `"id":"c`, `"name":"desk"`} {
+	for _, s := range []string{"mei", "Mei", "left_out", "lines", "script", `"id":"c`, `"name":"desk"`} {
 		if strings.Contains(string(raw), s) {
 			t.Errorf("the file holds %s: %s", s, raw)
 		}
@@ -148,7 +155,7 @@ func TestASharedTaskHoldsNothingOfItsMaker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the file cannot be opened: %v", err)
 	}
-	if d, err := e.OwnDef(back); err != nil || d.Problem != nil || !slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == index.KindPerson }) {
+	if d, err := e.OwnDef(t.Context(), back); err != nil || d.Problem != nil || !slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == index.KindPerson }) {
 		t.Fatalf("the file cannot run: %v %v", err, d.Problem)
 	}
 	if f, _ := own.Get("off"); f.Task.Systems["desk"].ID != "c2" || f.Task.Steps[0].Key != "mei_off" {

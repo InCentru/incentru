@@ -36,7 +36,7 @@
 </script>
 
 <div class="scroll">
-  <table>
+  <table class="t small stack">
     <thead><tr>
       {#if without}<th scope="col"><span class="sr">{t("Do it")}</span></th>{/if}
       <th scope="col">{t("Row")}</th><th scope="col">{t("Name")}</th>{#if says}<th scope="col">{t("What")}</th>{/if}
@@ -80,26 +80,13 @@
 {/if}
 
 <style>
-  .scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px}
-  table{width:100%;border-collapse:collapse;font-size:15px}
-  th,td{padding:12px 16px;text-align:left;vertical-align:top;border-top:1px solid var(--border);overflow-wrap:anywhere}
-  th{border-top:0;color:var(--text-2);font-weight:500;background:var(--surface-2)}
-  td ul{display:flex;flex-direction:column;gap:6px}
-  td li{display:flex;flex-direction:column;gap:2px}
-  .quiet{color:var(--text-2);font-size:14px}
-  .tick{width:52px}
-  .tick input{width:20px;height:20px}
-  .undo{padding:4px 8px;text-align:right}
-  .off td:not(.tick){opacity:.55}
-  .state{display:flex;align-items:baseline;gap:8px}
+  td ul{display:flex;flex-direction:column;gap:3px}
+  td li{display:flex;flex-direction:column}
+  .quiet{color:var(--t2);font-size:var(--f-2)}
+  .tick{width:34px}
+  .undo{text-align:right}
+  .off td:not(.tick){color:var(--t3)}
   @media (max-width:640px){
-    .scroll{overflow:visible}
-    thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    tr{display:block;padding:8px 0;border-top:1px solid var(--border)}
-    tbody tr:first-child{border-top:0}
-    td{display:grid;grid-template-columns:72px 1fr;gap:12px;padding:4px 16px;border-top:0}
-    td::before{content:attr(data-label);color:var(--text-2)}
-    td > *{grid-column:2}
     .tick{width:auto}
     .tick:empty,.undo:empty{display:none}
     .undo{text-align:left}

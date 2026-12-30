@@ -14,7 +14,6 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
 
   interface Tool {
     id: string;
@@ -73,7 +72,6 @@
   }
 </script>
 
-<ToSettings />
 <PageHeader title={t("AI tools")} line={t("incentru works without one. Add it to an AI tool to let the tool use your systems while it sees only stand-ins.")} />
 
 {#if onServer()}
@@ -92,16 +90,12 @@
           <div class="row">
             <div class="grow">
               <strong>{tool.name}</strong>
-              <span class="state"><Dot state={tool.configured ? "ok" : "warn"} size={12} />{tool.configured ? t("incentru is added") : t("incentru is not added yet")}</span>
+              <span class="state"><Dot state={tool.configured ? "ok" : "warn"} />{tool.configured ? t("incentru is added") : t("incentru is not added yet")}</span>
               {#each said[tool.id] ?? [] as m}<p class="quiet">{m}</p>{/each}
               {#if tool.configured && tool.restart}<p class="quiet">{tool.restart}</p>{/if}
               {#if failed[tool.id]}<ErrorBox text={failed[tool.id]} />{/if}
             </div>
-            {#if !tool.configured}
-              <Button kind="primary" size="large" disabled={!!busy || !tool.can_write} onclick={() => add(tool)}>{t("Add incentru to it")}</Button>
-            {:else}
-              <Button disabled={!!busy || !tool.can_write} onclick={() => add(tool)}>{t("Add incentru to it")}</Button>
-            {/if}
+            <Button disabled={!!busy || !tool.can_write} onclick={() => add(tool)}>{t("Add incentru to it")}</Button>
           </div>
         {/each}
       </section>
@@ -127,14 +121,11 @@
 {/if}
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:14px;max-width:65ch;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{margin:0;font-size:20px}
-  .row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  .grow{flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px}
-  .state{display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px}
-  .quiet{margin:0;color:var(--text-2)}
-  .buttons{display:flex;gap:12px;flex-wrap:wrap}
-  .in{min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit}
-  pre{margin:0;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);font-family:var(--mono);font-size:13px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-  a{color:var(--text)}
+  strong{font-weight:500}
+  .panel{max-width:760px}
+  .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--ln)}
+  .grow{flex:1;min-width:200px;display:flex;flex-direction:column;gap:1px}
+  .state{display:inline-flex;align-items:center;gap:7px;color:var(--t2)}
+  .in{max-width:320px}
+  pre{padding:9px 11px;border-radius:var(--r);background:var(--btn);font-size:var(--f-2);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>

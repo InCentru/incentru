@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
@@ -153,6 +154,11 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			Summarizer: summarizer,
 			FieldModel: fieldModel(summarizer),
 			History:    runHistory,
+			Activity: func(e activity.Entry) {
+				if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
+					log.Warn("the activity log cannot be written", "error", err)
+				}
+			},
 		}
 	}
 
@@ -161,7 +167,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	go runIndex(ctx, directory, *locksFile, getenv, log)
 	// Tasks scheduled in the Client, and the steps that wait some days, run here too; the Client
 	// and this share the work, one at a time.
-	if e, err := newTaskEngine(directory, *locksFile, getenv, log, nil, nil); err != nil {
+	if e, err := newTaskEngine(directory, *locksFile, getenv, log, nil, nil, nil); err != nil {
 		log.Warn("scheduled tasks cannot run here", "error", err)
 	} else {
 		go runDue(ctx, e, log)
@@ -234,6 +240,9 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	}
 	cfg := agentConfig(registry, inForce)
 	cfg.Admins = admins
+	server := isServer(directory, getenv)
+	cfg.Systems = systemsConfig(directory, server, inForce)
+	log.Info(systemsNotice(cfg.Systems.Told(localData, state.OrgID), server))
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var restart atomic.Bool

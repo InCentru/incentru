@@ -5,7 +5,12 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -16,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -55,7 +61,7 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 		Registry: registry, Log: r.log, Locks: inForce, Recorder: locks.NewRecorder(r.directory, quietLog()),
 		Secrets:    agent.LocalSecrets(r.getenv, r.getenv("INCENTRU_SECRETS_DIR")),
 		LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: r.directory,
-		Changed: noteIndexChange(r.directory, r.log),
+		Changed: noteIndexChange(r.directory, r.log), Rules: rules.NewSource(r.directory),
 	}
 	if store.HasKey() {
 		if cfg.Local, err = store.Key(); err != nil {
@@ -70,31 +76,57 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 }
 
 func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	result, detail, _ := r.runParts(ctx, t, nil)
+	return result, detail
+}
+
+func (r *taskRunner) runParts(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (*agentv2.Result, string, bool) {
 	a, _, err := r.agent()
 	if err != nil {
 		return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{NoSideEffects: true, Error: &agentv2.TaskError{
-			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, ""
+			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, "", false
 	}
-	return a.RunLocalDetail(ctx, t)
+	return a.RunLocalParts(ctx, t, each)
+}
+
+// changesSince gives the changes in the activity log from since on. all says the log still goes
+// back that far.
+func changesSince(directory string, since time.Time) (made []activity.Entry, all bool) {
+	entries, err := activity.Read(directory, time.Time{})
+	if err != nil {
+		return nil, false
+	}
+	_, err = os.Stat(filepath.Join(directory, activity.File+".1"))
+	all = errors.Is(err, fs.ErrNotExist) || len(entries) > 0 && entries[0].Time.Before(since)
+	for _, x := range entries {
+		if x.Change && !x.Time.Before(since) {
+			made = append(made, x)
+		}
+	}
+	return made, all
 }
 
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
 // `incentru tasks`. Without a local key nothing is indexed and runs are not kept, so a run
 // cannot be scheduled. made, when set, keeps the passwords runs make, for the person to see once.
-func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords) (*tasks.Engine, error) {
+// cache, when set, is the index the caller has open already.
+func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords, cache *index.Cache) (*tasks.Engine, error) {
 	store, err := local.Open(directory)
 	if err != nil {
 		return nil, err
 	}
 	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log}
+	inRules := rules.NewSource(directory)
 	cfg := tasks.Config{
-		Conns: func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
-		Run:   runner.run,
+		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
+		Run:      runner.run,
+		RunParts: runner.runParts,
 		Activity: func(e activity.Entry) {
 			if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+		Changes: func(since time.Time) ([]activity.Entry, bool) { return changesSince(directory, since) },
 		ReadOnly: func() bool {
 			_, inForce, err := runner.agent()
 			return err == nil && inForce.ReadOnly
@@ -102,6 +134,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		Finished: finished,
 		Own:      ownTasks(directory, locksFile),
 		Made:     made,
+		Rules:    inRules,
 		Log:      log,
 	}
 	if store.HasKey() {
@@ -109,8 +142,12 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		if err != nil {
 			return nil, err
 		}
-		cache := &index.Cache{Store: index.NewStore(directory, env)}
-		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
+		if cache == nil {
+			cache = &index.Cache{Store: index.NewStore(directory, env)}
+		}
+		cfg.Index = func(ctx context.Context) (*index.Searcher, error) {
+			return seenIndex(ctx, cache, inRules, cfg.Conns)
+		}
 		cfg.Events = cache.Store.AllEvents
 		cfg.Store = tasks.NewStore(directory, env)
 		cfg.Written = tasks.NewWrittenStore(directory, env)
@@ -140,6 +177,26 @@ func taskConns(store *local.Store, directory, locksFile string, getenv func(stri
 		}
 	}
 	return out, nil
+}
+
+// seenIndex is the searcher over what the person in ctx may see of the index, by the rules in force.
+func seenIndex(ctx context.Context, cache *index.Cache, in *rules.Source, conns func() ([]tasks.Conn, error)) (*index.Searcher, error) {
+	set := in.Current()
+	if set == nil {
+		return cache.Searcher(nil)
+	}
+	cs, err := conns()
+	if err != nil {
+		return nil, err
+	}
+	who, now := rules.From(ctx), time.Now()
+	return cache.SearcherOf(func(id string) (index.Kinds, bool) {
+		i := slices.IndexFunc(cs, func(c tasks.Conn) bool { return c.ID == id })
+		if i < 0 {
+			return nil, who.Machine || who.Itself // kept from a connection that is gone
+		}
+		return set.Kinds(who, id, cs[i].Module(), now)
+	})
 }
 
 // runDue starts the tasks whose time has come, every minute and soon after the computer wakes,

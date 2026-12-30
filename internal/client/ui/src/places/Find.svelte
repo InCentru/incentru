@@ -10,6 +10,7 @@
   import { answers, ask, finding, keep } from "../lib/store.svelte";
   import type { FindGroup, FindResult, IndexView } from "../lib/types";
   import { names, when } from "../lib/when";
+  import { keeps, manages } from "../lib/target.svelte";
   import ActionRows from "../parts/ActionRows.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
@@ -51,6 +52,7 @@
   const first = $derived(systems.filter((s) => s.state === "waiting" || (s.state === "refreshing" && !s.last)).map((s) => s.system));
   const failed = $derived(inState("failed"));
   const unsupported = $derived(inState("unsupported"));
+  const short = $derived(systems.filter((s) => s.short && s.state !== "off").map((s) => s.system));
   // The oldest list says how old the answers can be.
   const refreshed = $derived(systems.filter((s) => s.state !== "off" && s.last).map((s) => s.last!).sort()[0]);
 
@@ -105,7 +107,7 @@
     clearTimeout(timer);
     timer = setTimeout(() => q !== finding.text && search(q), 200);
   };
-  // The search changes from outside too: on Home, or with a link. Coming back from a page finds
+  // The search changes from outside too: in "Find or do", or with a link. Coming back from a page finds
   // its results still here, and asks for nothing.
   $effect(() => {
     const q = finding.text;
@@ -185,7 +187,7 @@
 </script>
 
 {#snippet toDo()}
-  {#if asksCheckUp(finding.text) && !finding.chip}
+  {#if keeps() && asksCheckUp(finding.text) && !finding.chip}
     <Section id="check-up" title={t("Check-up")}>
       <p><a href="#checkups">{t("See what to fix on a website or in a system")}</a></p>
     </Section>
@@ -220,7 +222,7 @@
 {#if none}
   <Empty icon="plug" title={t("No system to look in yet")}>
     {t("Add a system first. incentru then keeps a list of the people and things in it, so you can find them here.")}
-    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
+    {#snippet buttons()}{#if manages()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
   </Empty>
 {:else}
   {#if browsing}
@@ -279,6 +281,9 @@
   {#each failed as system (system)}
     <p class="note">{t("{system} could not be looked through, so what is here may be old.", { system })} <a href={to("connections", system)}>{t("See what is wrong")}</a></p>
   {/each}
+  {#each short as system (system)}
+    <p class="note">{t("{system} gave only a part of its list, so not everything is found here.", { system })} <a href={to("connections", system)}>{t("See what to do")}</a></p>
+  {/each}
   {#if unsupported.length}<p class="note">{t("incentru can't look inside {systems} yet.", { systems: names(unsupported) })}</p>{/if}
   {#if problem}<ErrorBox text={problem} />{/if}
 
@@ -292,15 +297,14 @@
 {/if}
 
 <style>
-  .search{display:flex;flex-direction:column;gap:14px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .note,.foot{color:var(--text-2);font-size:15px}
-  .note a,.foot a{color:var(--text);text-underline-offset:3px}
-  .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-  .browse h2{font-size:20px;font-weight:600}
-  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px}
+  .search{display:flex;flex-direction:column;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .note,.foot{color:var(--t2)}
+  .note a,.foot a{color:var(--t1)}
+  .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:var(--f-2)}
   .foot p{flex:0 1 80ch}
   @media (max-width:640px){
-    .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
+    .chips{flex-wrap:nowrap;margin:0 -12px;padding:2px 12px;overflow-x:auto;scrollbar-width:none}
   }
 </style>

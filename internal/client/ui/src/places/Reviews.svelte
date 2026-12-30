@@ -48,7 +48,9 @@
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { dateStyle: "long" });
 </script>
 
-<PageHeader title={t("Access reviews")} line={t("Go through who has access, and say of every account whether it stays. The list is kept as it was on the day.")} />
+<PageHeader title={t("Access reviews")} line={t("Go through who has access, and say of every account whether it stays. The list is kept as it was on the day.")}>
+  {#if list?.length}<Button kind="primary" disabled={busy} onclick={start}>{t("Start an access review")}</Button>{/if}
+</PageHeader>
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if list && !list.length}
@@ -56,12 +58,11 @@
     {t("Start one now, or turn on the routine that makes one every quarter.")}
     {#snippet buttons()}
       <Button kind="primary" disabled={busy} onclick={start}>{t("Start an access review")}</Button>
-      <Button href="#routines">{t("Routines")}</Button>
+      <Button href="#routines">{t("Tasks")}</Button>
     {/snippet}
   </Empty>
 {:else if list}
-  <div><Button kind="primary" disabled={busy} onclick={start}>{t("Start an access review")}</Button></div>
-  <ul>
+  <ul class="lines">
     {#each list as r (r.id)}
       <li>
         <div class="what">
@@ -86,12 +87,9 @@
 {/if}
 
 <style>
-  ul{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding:16px 20px}
-  li + li{border-top:1px solid var(--border)}
-  .what{display:flex;flex-direction:column;gap:4px;min-width:0}
-  a{color:var(--text);font-weight:600;text-underline-offset:3px}
-  .quiet{color:var(--text-2);font-size:14px}
-  .state{display:flex;align-items:center;gap:8px;font-size:15px}
-  .buttons{display:flex;flex-wrap:wrap;gap:8px}
+  a:hover{text-decoration:underline}
+  .what{flex:1 1 260px;display:flex;flex-direction:column;min-width:0}
+  a{font-weight:500;text-decoration:none}
+  .quiet{color:var(--t2);font-size:var(--f-2)}
+  .state{display:flex;align-items:center;gap:6px}
 </style>

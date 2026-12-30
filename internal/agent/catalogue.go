@@ -125,3 +125,45 @@ func PreviewSchemas(dir string, reg *connector.Registry, id, key string, declare
 	f.declare(id, key, declared)
 	return masking.Unobserved(f)
 }
+
+// Previews reads what dir has once and gives PreviewSchemas for each connection it is asked for,
+// worked out once, with the fields known of the connection and their types.
+func Previews(dir string, reg *connector.Registry) func(id, key string, declared map[string]connector.FieldClass) (masking.Schemas, map[string]string) {
+	f := newFieldClasses(reg, dir, slog.New(slog.DiscardHandler))
+	return func(id, key string, declared map[string]connector.FieldClass) (masking.Schemas, map[string]string) {
+		f.declare(id, key, declared)
+		types := map[string]string{}
+		for name := range f.conns[id].Fields {
+			types[name] = ""
+		}
+		for _, src := range []map[string]connector.FieldClass{f.conns[id].Schema, declared, f.moduleFields(key)} {
+			for name, fc := range src {
+				if types[name] == "" {
+					types[name] = fc.Type
+				}
+			}
+		}
+		return settled{id, f.Classes(id), f.Evidence(id)}, types
+	}
+}
+
+// settled is what is known of one connection's fields at one moment.
+type settled struct {
+	conn    string
+	classes map[string]masking.Classed
+	found   map[string]masking.Found
+}
+
+func (s settled) Classes(conn string) map[string]masking.Classed {
+	if conn != s.conn {
+		return nil
+	}
+	return s.classes
+}
+
+func (s settled) Evidence(conn string) map[string]masking.Found {
+	if conn != s.conn {
+		return nil
+	}
+	return s.found
+}

@@ -24,7 +24,7 @@ have a client.
 
 ## One client at a time
 
-Once you have a client, **Home**, **Systems**, **Tasks** and **Activity** have a **Client** list:
+Once you have a client, **Tasks**, **Waiting for you**, **Activity** and **Systems** have a **Client** list:
 **All clients**, one of your clients, or **No client**. With one chosen, those pages show that
 client's systems, and the changes that wait for your OK on them. Choose **All clients** to see
 everything again.
@@ -78,7 +78,7 @@ account numbers in it are replaced, as in [a saved report](reports.md#saving-a-r
 the client's name in its title.
 
 - For one client: **Send every month**, on the client's page.
-- For every client: turn on the routine **A report for each client** in **Routines**.
+- For every client: turn on the routine **A report for each client** in **Tasks → By themselves**.
 
 The email goes through the email connection chosen under
 [How to reach you](routines.md#how-to-reach-you), with the report as a PDF when that connection

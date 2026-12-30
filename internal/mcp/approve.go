@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // approvalKey holds, for record, what the approve_changes gate did with a call: one of the
@@ -79,9 +81,11 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 // marks the action as one that always waits for approval (always_approve). otherwise is what the
 // answer says of a change held for neither the lock nor such reads.
 //
+// needs are the OKs the rules about who may do what ask for.
+//
 // fill, when not nil, describes a change the gate is about to keep, for the person who decides
 // (its preview, or a task's steps); it runs only then, not for a call already waiting.
-func (s *server) hold(tool, conn, action, otherwise string, input any, filled []byte, fill func(*approval.Change)) (map[string]any, string) {
+func (s *server) hold(tool, conn, action, otherwise string, needs []rules.Need, input any, filled []byte, fill func(*approval.Change)) (map[string]any, string) {
 	st := s.cfg.Approvals
 	reads, readsMore := s.sessionReads()
 	why := "on this machine every change waits until the user approves it in the app"
@@ -94,6 +98,8 @@ func (s *server) hold(tool, conn, action, otherwise string, input any, filled []
 	default:
 		why = otherwise
 	}
+	set, _ := s.rulesNow()
+	whose := approvers(set, needs)
 	if st == nil {
 		r := textResult("Not run: "+why+", but this machine cannot keep changes for approval here, so "+
 			"nothing was changed. Tell the user; the log of `incentru mcp` says why.", true)
@@ -112,12 +118,17 @@ func (s *server) hold(tool, conn, action, otherwise string, input any, filled []
 			case approval.Pending:
 				if !c.Expired(time.Now()) {
 					return s.approvalAnswer(activity.ApprovalRequested, id,
-						fmt.Sprintf("Still not run: it waits for the user's approval in the app%s. "+
-							"Once they approve, make the same call again.", s.where(id))), ""
+						fmt.Sprintf("Still not run: it waits until %s approves it in the app%s. "+
+							"Once approved, make the same call again.", whose, s.where(id))), ""
 				}
 			case approval.Rejected:
 				delete(s.heldCalls, key)
-				text := "Not run: the user rejected this change in the app. Do not try it again unless they ask."
+				if c.Tell && c.Reason != "" {
+					return s.approvalAnswer(activity.ApprovalRejected, id, "Not run: the user answered instead of approving. "+
+						"Their answer: "+cut(s.table.HideKnown(c.Reason), maxComment, "…")+
+						" You may ask again with a change that follows it."), ""
+				}
+				text := "Not run: " + rejecter(needs) + " rejected this change in the app. Do not try it again unless the user asks."
 				if c.Reason != "" {
 					text += " Their reason: " + cut(s.table.HideKnown(c.Reason), maxComment, "…")
 				}
@@ -137,6 +148,7 @@ func (s *server) hold(tool, conn, action, otherwise string, input any, filled []
 	if !s.holds() {
 		c.Read, c.ReadMore = reads, readsMore
 	}
+	s.asked(&c, needs)
 	if fill != nil {
 		fill(&c)
 	}
@@ -157,27 +169,53 @@ func (s *server) hold(tool, conn, action, otherwise string, input any, filled []
 	}
 	s.heldCalls[key] = c.ID
 	reason := ""
-	if !s.holds() { // with the lock on, every change waits, and the instructions say so
+	if !s.holds() || others(needs) { // with the lock on, every change waits, and the instructions say so
 		reason = " It waits because " + why + "."
 	}
 	r := s.approvalAnswer(activity.ApprovalRequested, c.ID, fmt.Sprintf(
-		"Not run yet: the user must approve it in the app within %s%s.%s Give them the link. Once they approve, "+
+		"Not run yet: %s must approve it in the app within %s%s.%s Give %s the link. Once approved, "+
 			"make the same call again in this session; it runs once.",
-		approvalWaits, s.where(c.ID), reason))
+		whose, waitsFor(needs), s.where(c.ID), reason, themOrUser(needs)))
 	if len(c.Read) > 0 {
 		r[outsideKey] = readLines(c.Read)
 	}
 	return r, ""
 }
 
-// useApproval uses up the user's approval id of the call named key, just before the change runs.
-// It reports false when the approval was already used or expired.
-func (s *server) useApproval(key, id string) bool {
+// waitsWhy is why a change waits: because the rules say so, or otherwise.
+func waitsWhy(asks bool, otherwise string) string {
+	if asks {
+		return "the rules about who may do what let this change run only after an OK"
+	}
+	return otherwise
+}
+
+func rejecter(needs []rules.Need) string {
+	if others(needs) {
+		return "somebody who decides on it"
+	}
+	return "the user"
+}
+
+func themOrUser(needs []rules.Need) string {
+	if others(needs) {
+		return "the user"
+	}
+	return "them"
+}
+
+// useApproval uses up the approval id of the call named key, just before the change runs. The
+// context it returns carries whose OK the change has. It reports false when the approval was already
+// used or expired. Without an id nothing waited and nothing is used up.
+func (s *server) useApproval(ctx context.Context, key, id string) (context.Context, bool) {
+	if id == "" {
+		return ctx, true
+	}
 	s.heldMu.Lock()
 	defer s.heldMu.Unlock()
 	delete(s.heldCalls, key)
-	_, err := s.cfg.Approvals.Use(s.session, id)
-	return err == nil
+	c, err := s.cfg.Approvals.Use(s.session, id)
+	return rules.WithOK(ctx, c.OKs()...), err == nil
 }
 
 // where is the Client's link to change id and where to find it without the link, as the answers
@@ -232,9 +270,9 @@ func previewText(p *approval.Preview) string {
 	if p == nil {
 		return ""
 	}
-	parts := []string{p.Summary, p.Does, p.Target}
+	parts := []string{p.Summary, p.Does, p.Target, p.UndoHow}
 	for _, r := range p.Rows {
-		parts = append(parts, r.Before, r.After)
+		parts = append(parts, r.Field, r.Before, r.After)
 	}
 	return " " + strings.Join(parts, " ")
 }

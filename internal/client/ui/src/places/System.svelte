@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { sure } from "../lib/sure.svelte";
   import { untrack } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { t, tn } from "../lib/i18n";
@@ -10,10 +11,14 @@
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
   import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
+  import { keeps, manages } from "../lib/target.svelte";
   import type { ConnectionDetail, ConnectorInfo, IntegrationEntry, Integrations, TestResult as Result } from "../lib/systemtypes";
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
+  import { updatedNow, updating } from "../lib/updateall.svelte";
   import ActionGroups from "../parts/ActionGroups.svelte";
+  import { type Offer, offers } from "../parts/suggestions";
+  import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -34,6 +39,7 @@
   let detail = $state<ConnectionDetail | null>(null);
   let connector = $state<ConnectorInfo | null>(null);
   let advice = $state<Advice[]>([]);
+  let offered = $state<Offer[]>([]);
   let tasks = $state.raw<TaskSummary[]>([]);
   let watches = $state.raw<SystemWatch[]>([]);
   let error = $state("");
@@ -44,14 +50,16 @@
   async function load(who: string) {
     error = "";
     try {
-      const [d, all] = await Promise.all([
+      const [d, all, o] = await Promise.all([
         get<ConnectionDetail>(`/api/connections/${encodeURIComponent(who)}`),
         get<ConnectorInfo[] | null>("/api/connectors"),
+        manages() && !detail ? offers(who) : null,
       ]);
       if (who !== name) return;
+      if (o) offered = o;
       detail = d;
       connector = (all || []).find((c) => c.key === d.connector) || null;
-      get<Integrations>("/api/integrations").then((m) => { if (who === name) market = m.entries.find((e) => e.key === d.connector); }, () => {});
+      if (manages()) get<Integrations>("/api/integrations").then((m) => { if (who === name) market = m.entries.find((e) => e.key === d.connector); }, () => {});
     } catch (e) {
       error = (e as Error).message;
     }
@@ -60,11 +68,12 @@
     ask("connections", "/api/connections").catch(() => {});
     ask("clients", "/api/clients").catch(() => {});
     ask("actions", "/api/actions").catch(() => {});
-    if (!answers().health) ask("health", "/api/health").catch(() => {});
+    if (manages() && !answers().health) ask("health", "/api/health").catch(() => {});
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = todo(k || [])), () => (tasks = []));
     get<SystemWatch[] | null>(`/api/connections/${encodeURIComponent(who)}/watches`).then((l) => { if (who === name) watches = l || []; }, () => {});
-    get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
-    get<{ items: Advice[] | null }>("/api/recommendations")
+    if (keeps()) get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
+    if (!manages()) advice = [];
+    else get<{ items: Advice[] | null }>("/api/recommendations")
       // Advice that only leads back to this page says nothing the page doesn't already show.
       .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed && a.link !== to("connections", who))), () => (advice = []));
   }
@@ -72,6 +81,7 @@
     void app.routeId;
     const who = name;
     detail = connector = null;
+    offered = [];
     checkedUp = undefined;
     market = undefined;
     watches = [];
@@ -92,7 +102,7 @@
   /** An AI tool is connected, so what it sees and does here matters. */
   const ai = $derived(!!answers().overview?.ai_connected);
   const broken = $derived(failedChecks(test));
-  const toFix = $derived(!!card?.fix || broken.length > 0 || advice.length > 0);
+  const toFix = $derived((!!card?.fix && manages()) || broken.length > 0 || advice.length > 0);
 
   let busy = $state("");
   let failed = $state<Record<string, string>>({});
@@ -107,11 +117,16 @@
     busy = "";
   }
 
-  // check tests the system again and keeps what the checks now say.
+  // check tests the system again and keeps what the checks now say. The test may have filled in a
+  // setting nobody chose, so the settings are read again.
   const check = () => run("check", async () => {
-    const r = await post<Result>(`/api/connections/${encodeURIComponent(name)}/test`, {});
+    const who = name;
+    const r = await post<Result>(`/api/connections/${encodeURIComponent(who)}/test`, {});
+    if (who !== name) return;
     if (detail) detail = { ...detail, last_test: r };
-    keep({ health: await get<Health>("/api/health") });
+    const now = await get<ConnectionDetail>(`/api/connections/${encodeURIComponent(who)}`);
+    if (who === name) detail = { ...now, last_test: r };
+    if (manages()) keep({ health: await get<Health>("/api/health") });
   });
 
   // update puts the marketplace's version of the integration in place, then checks the system with it.
@@ -191,8 +206,8 @@
     toast(t("Saved."));
   });
 
-  function remove() {
-    if (!confirm(t("Remove {name}? incentru forgets its sign-in and stops looking after it. Nothing changes in {name} itself.", { name }))) return;
+  async function remove() {
+    if (!(await sure(t("Remove {name}? incentru forgets its sign-in and stops looking after it. Nothing changes in {name} itself.", { name }), t("Remove")))) return;
     run("remove", async () => {
       await api("DELETE", `/api/connections/${encodeURIComponent(name)}`);
       refreshOverview().catch(() => {});
@@ -205,13 +220,14 @@
 </script>
 
 <PageHeader title={name} line={connector?.description}>
-  {#snippet picture()}<Mark url={detail?.logo || card?.logo} label={detail?.connector || name} size={48} />{/snippet}
-  {#if card}<p class="state"><Dot state={card.dot} size={12} />{card.state}</p>{/if}
+  {#snippet picture()}<Mark url={detail?.logo || card?.logo} label={detail?.connector || name} />{/snippet}
+  {#if card}<p class="state"><Dot state={card.dot} />{card.state}</p>{/if}
 </PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if detail}
+  {#if manages()}<Suggestions bind:entries={offered} changed={() => load(name)} />{/if}
   <Section id="doing" title={t("How it's doing")}>
     <div class="tiles">
       <div class="tile">
@@ -234,29 +250,30 @@
         {/each}
       </ul>
     {/if}
+    {#if market?.why && !updatedNow(market.key)}<p class="note">{market.why}</p>{/if}
     {#if test && !test.works}<TestResult result={test} />{/if}
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div class="buttons">
       <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button>
-      {#if !toFix}<Button href={newCheckUp(name)}>{t("See what to fix")}</Button>{/if}
+      {#if !toFix && keeps()}<Button href={newCheckUp(name)}>{t("See what to fix")}</Button>{/if}
     </div>
     {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
   </Section>
 
-  {#if market?.update}
+  {#if market?.update && !updatedNow(market.key)}
     <article class="problem offer">
-      <p>{t("A newer version of the {name} integration is available. You have {version}.", { name: market.name, version: market.installed || market.bundled || "" })}</p>
+      <p>{t("A newer version of the {name} integration is available. You have {version}.", { name: market.name, version: market.current || market.installed || market.bundled || "" })}</p>
       {#if market.withdrawn}<p>{t("Its maker withdrew it: {reason}", { reason: market.withdrawn })}</p>{/if}
       {#if failed.update}<ErrorBox text={failed.update} />{/if}
       <div class="buttons">
-        <Button disabled={!!busy} onclick={update}>{busy === "update" ? t("Working…") : t("Update to {version}", { version: market.update })}</Button>
+        <Button disabled={!!busy || updating()} onclick={update}>{busy === "update" ? t("Working…") : t("Update to {version}", { version: market.update })}</Button>
       </div>
     </article>
   {:else if failed.update}<ErrorBox text={failed.update} />{/if}
 
   {#if toFix}
     <Section id="fix" title={t("What needs a fix")}>
-    {#if card?.fix}
+    {#if card?.fix && manages()}
       <article class="problem">
         <p>{card.line}</p>
         {#if failed.fix}<ErrorBox text={failed.fix} />{/if}
@@ -267,26 +284,26 @@
       </article>
     {/if}
       {#if broken.length || advice.length}
-        <ul class="tasks">
+        <ul class="tasks lines one">
           {#each broken as c, i (i)}
             <li class="item"><span><Dot state="bad" /> {c.title}{#if c.detail}<span class="note">{" · " + c.detail}</span>{/if}</span>{#if c.fix}<span class="note">{c.fix}</span>{/if}</li>
           {/each}
           {#each advice as a (a.id)}
-            <li><a href={a.link || "#"}><span>{a.message}</span>{#if a.action}<span class="note">{a.action}</span>{/if}</a></li>
+            <li><a class="whole" href={a.link || "#"}><span>{a.message}</span>{#if a.action}<span class="note">{a.action}</span>{/if}</a></li>
           {/each}
         </ul>
       {/if}
-      <div class="buttons"><Button href={newCheckUp(name)}>{t("See what to fix")}</Button></div>
+      {#if keeps()}<div class="buttons"><Button href={newCheckUp(name)}>{t("See what to fix")}</Button></div>{/if}
     </Section>
   {/if}
 
   {#if tasks.length || actions.length}
     <Section id="todo" title={t("What you can do")} more={tasks.length ? { label: t("All tasks"), href: to("tasks", name) } : undefined}>
       {#if tasks.length}
-        <ul class="tasks">
+        <ul class="tasks lines one">
           {#each tasks as task (task.id)}
             {@const line = todoLine(task, tasks)}
-            <li><a href={to("task", task.id)}><span>{task.title}</span>{#if line}<span class="note">{line}</span>{/if}</a></li>
+            <li><a class="whole" href={to("task", task.id)}><span>{task.title}</span>{#if line}<span class="note">{line}</span>{/if}</a></li>
           {/each}
         </ul>
       {/if}
@@ -315,8 +332,9 @@
     </Section>
   {/if}
 
+  {#if manages()}
   <Section id="watch" title={t("What incentru watches here")} more={{ label: t("All routines"), href: "#routines" }}>
-    <div class="rows">
+    <div class="rows lines">
       <div class="row">
         <div class="words">
           <span class="what">{t("What's here, and what changes")}</span>
@@ -347,7 +365,7 @@
       {#if clients.length}
         <label class="client">
           <span>{t("Client")}</span>
-          <select class="select" value={detail.client || ""} disabled={!!busy} onchange={(e) => under(e.currentTarget.value)}>
+          <select class="in select" value={detail.client || ""} disabled={!!busy} onchange={(e) => under(e.currentTarget.value)}>
             <option value="">{t("No client")}</option>
             {#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
           </select>
@@ -355,14 +373,14 @@
         </label>
         {#if failed.client}<ErrorBox text={failed.client} />{/if}
       {/if}
-      <div class="rows">
+      <div class="rows lines">
         {#if list && list.state !== "off"}
           <div class="row">
             <label class="words" for="keep-up-to">
               <span class="what">{t("How many to keep")}</span>
               <span class="note">{t("A very large system is listed only up to this many.")}</span>
             </label>
-            <select id="keep-up-to" class="select" value={list.limit} disabled={!!busy}
+            <select id="keep-up-to" class="in select" value={list.limit} disabled={!!busy}
               onchange={(e) => setList({ limit: Number((e.currentTarget as HTMLSelectElement).value) })}>
               {#each [...new Set([...LIMITS, list.limit || 0])].filter(Boolean).sort((a, b) => a - b) as n (n)}
                 <option value={n}>{t("Up to {n}", { n: n.toLocaleString() })}</option>
@@ -405,7 +423,7 @@
               <span class="what">{t("What AI tools are told about it")}</span>
               <span class="note">{t("Left empty, they get the system's own description.")}</span>
             </label>
-            <textarea id="about" class="select area" bind:value={about} rows="3"></textarea>
+            <textarea id="about" class="in select area" bind:value={about} rows="3"></textarea>
             {#if failed.about}<ErrorBox text={failed.about} />{/if}
             <Button disabled={!!busy} onclick={describe}>{t("Save")}</Button>
           </div>
@@ -428,41 +446,30 @@
       <div><Button kind="quiet" disabled={!!busy} onclick={remove}>{t("Remove this system")}</Button></div>
     </div>
   </details>
+  {/if}
 {/if}
 
 <style>
-  .state{display:flex;align-items:center;gap:8px;font-weight:500}
-  .client{display:flex;flex-wrap:wrap;align-items:center;gap:12px;color:var(--text-2);font-size:15px}
-  .client a{text-underline-offset:3px}
-  .problem{display:flex;flex-direction:column;gap:14px;padding:20px 24px;border:1px solid var(--bad);border-radius:16px;background:var(--surface)}
-  .offer{border-color:var(--border)}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
-  .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}
-  .tile{display:flex;flex-direction:column;gap:4px;padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);text-align:left;color:var(--text);font:inherit}
+  .tasks a > span:first-child,.item > span:first-child{flex:0 1 340px}
+  .open:hover .value{color:var(--acl)}
+  .state{display:flex;align-items:center;gap:7px;color:var(--t2)}
+  .client{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--t2)}
+  .problem{display:flex;flex-direction:column;gap:9px;padding:12px 14px;border-radius:var(--r);background:var(--ba-w)}
+  .offer{background:var(--btn)}
+  .tiles{display:flex;flex-wrap:wrap;gap:8px 32px}
+  .tile.open{min-height:var(--ctl);min-width:44px}
+  .tile{display:flex;flex-direction:column;padding:0;border:0;background:none;text-align:left}
   .tile.open{cursor:pointer}
-  .tile.open:hover{background:var(--tile)}
-  .label{font-size:14px;color:var(--text-2)}
+  .label{font-size:var(--f-2);color:var(--t3)}
   .label::first-letter{text-transform:uppercase}
-  .value{font-size:22px;font-weight:600;overflow-wrap:anywhere}
-  .note{font-size:14px;color:var(--text-2)}
-  .checks{list-style:none;display:flex;flex-direction:column;gap:8px}
-  .checks li{display:flex;align-items:center;gap:10px}
-  .tasks{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .tasks li + li{border-top:1px solid var(--border)}
-  .tasks a{display:flex;flex-direction:column;gap:2px;min-height:56px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
-  .tasks .item{display:flex;flex-direction:column;gap:2px;padding:14px 24px}
-  .tasks a:hover{background:var(--tile)}
-  .rows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 24px;min-height:64px}
-  .row + .row{border-top:1px solid var(--border)}
-  .words{flex:1 1 320px;display:flex;flex-direction:column;gap:2px}
+  .value{font-size:var(--f-t);font-weight:500;overflow-wrap:anywhere}
+  .note{font-size:var(--f-2);color:var(--t2)}
+  .checks{display:flex;flex-direction:column;gap:5px}
+  .checks li{display:flex;align-items:baseline;gap:7px}
+  .row{justify-content:space-between}
+  .words{flex:1 1 320px;display:flex;flex-direction:column}
   .what{font-weight:500}
-  .select{height:48px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit}
-  .area{height:auto;padding:12px;width:100%;resize:vertical}
-  .fold{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .fold > summary{cursor:pointer;padding:18px 24px;font-size:18px;font-weight:600}
-  .fold.small{border:0;background:none}
-  .fold.small > summary{padding:0;font-size:15px;font-weight:500;color:var(--text-2)}
-  .inner{display:flex;flex-direction:column;gap:18px;padding:0 24px 24px}
-  .fold.small .inner{padding:14px 0 0}
+  .select{width:auto;max-width:100%}
+  .area{width:100%}
+  .inner{display:flex;flex-direction:column;gap:14px;padding-top:6px}
 </style>

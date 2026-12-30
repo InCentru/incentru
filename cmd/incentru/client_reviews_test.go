@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,8 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/internal/access"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -83,7 +87,7 @@ func TestAnAccessReviewEndsInOneTaskAndAFile(t *testing.T) {
 	if len(plan.Systems) == 0 || plan.Systems[0].For == nil || !leaving[plan.Systems[0].For.Name] {
 		t.Fatalf("plan: %+v", plan.Systems)
 	}
-	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,6 +142,71 @@ func TestAnAccessReviewEndsInOneTaskAndAFile(t *testing.T) {
 	}
 	if list, err := ops.Reviews(ctx); err != nil || len(list) != 0 {
 		t.Errorf("after the delete: %+v, %v", list, err)
+	}
+}
+
+func TestAFinishedReviewOfThousandsComesInPages(t *testing.T) {
+	env, directory := startIndexedDemoWith(t, func(context.Context, string) error { return nil })
+	ops := &nodeOps{directory: directory, getenv: func(name string) string { return env[name] }}
+	ctx := context.Background()
+	s, err := ops.reviews()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := ops.index()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.Def(ctx, leavingTask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 1,100 people have an account in a system the task takes accounts away in, and one in a
+	// system incentru does not know any more.
+	var in *index.Snapshot
+	for id := range c.Store.Stamps() {
+		if snap, err := c.Store.Load(id); err == nil && slices.Contains(d.Systems(), snap.ConnName) && len(snap.Accounts) > 0 {
+			in = snap
+		}
+	}
+	if in == nil {
+		t.Fatal("the task has no system")
+	}
+	in.Accounts = nil
+	r := &access.Review{Head: access.Head{ID: copies.NewID(), Made: time.Now().UTC()}}
+	marks := map[string]string{}
+	for i := range 1100 {
+		id := fmt.Sprintf("many-%d", i)
+		in.Accounts = append(in.Accounts, index.Account{ID: id, Name: "Person " + id, Login: id})
+		here, gone := index.AccountKey(in.Conn, id), "gone/"+id
+		r.Rows = append(r.Rows, access.ReviewRow{Person: id, Name: "Person " + id, Accounts: []access.ReviewAccount{
+			{Key: here, Conn: in.Conn, System: in.ConnName, Login: id}, {Key: gone, Conn: "gone", System: "Old system", Login: id}}})
+		marks[here], marks[gone] = access.Remove, access.Remove
+	}
+	r.People, r.Accounts = 1100, 2200
+	if err := errors.Join(c.Store.Save(in), s.Add(r), s.Mark(r.ID, marks), s.Finish(r.ID, "", time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := ops.ReviewByHand(ctx, r.ID, "gone/many-3", true); err != nil {
+		t.Fatal(err)
+	}
+	v, err := ops.Review(ctx, r.ID, client.ReviewQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Rounds) != maxRounds || v.RoundsTotal != 11 || len(v.Rounds[9]) != tasks.MaxEach {
+		t.Errorf("%d rounds of %d", len(v.Rounds), v.RoundsTotal)
+	}
+	if len(v.ByHand) != accessRows || v.HandTotal != 1100 || v.HandLeft != 1099 || v.Taken != 1 || len(v.Rows) != accessRows {
+		t.Errorf("%d by hand of %d, %d left, %d taken, %d rows", len(v.ByHand), v.HandTotal, v.HandLeft, v.Taken, len(v.Rows))
+	}
+	next, err := ops.Review(ctx, r.ID, client.ReviewQuery{HandOffset: 1050})
+	if err != nil || len(next.ByHand) != 50 || next.ByHand[0].Account != "gone/many-1050" || next.HandTotal != 1100 {
+		t.Errorf("the last page: %d by hand of %d, %v", len(next.ByHand), next.HandTotal, err)
 	}
 }
 

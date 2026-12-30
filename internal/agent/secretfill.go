@@ -26,6 +26,9 @@ type filled struct {
 	// rotated, for a stream task, records the connection secrets it opened, so that one the
 	// target replaces can be reported with the result.
 	rotated *rotatedSecrets
+	// parts is that of the task, and streamed is set once the connector gave something in parts.
+	parts    func(part []byte) error
+	streamed bool
 }
 
 func (f *filled) add(v string) {

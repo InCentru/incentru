@@ -6,6 +6,7 @@ package contract
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -40,9 +41,48 @@ const (
 	WordList = "x-list"
 	// WordMore says whether the input is under "More options", when the usual place is wrong.
 	WordMore = "x-more"
+	// WordQuery says the text is read as a query, or as a name with a grammar of its own, in one of
+	// QueryKinds. A value put into it has to be escaped, so that it stays one value.
+	WordQuery = "x-query"
 	// WordLong says a text is of several lines, such as the body of an email.
 	WordLong = "x-long"
 )
+
+// WordFact is a word of an output schema's property: the property is a fact that comes only when
+// the action is asked for it, and its value is the key of the input that asks, a list whose enum has
+// the property's name. A fact that is null is not known, which is neither yes nor no nor an old
+// date. The keys of an output's not_kept are the facts that the system keeps for nobody.
+const WordFact = "x-fact"
+
+// FactsNotKept is the field of an action's output whose keys are the facts the system doesn't keep.
+const FactsNotKept = "not_kept"
+
+// FactsLanguage is the declarative language version a module needs for WordFact.
+const FactsLanguage = 24
+
+// The values of WordQuery: an LDAP filter, a distinguished name and an SQL statement.
+const (
+	QueryLDAP = "ldap"
+	QueryDN   = "dn"
+	QuerySQL  = "sql"
+)
+
+// QueryKinds are the values WordQuery can have.
+var QueryKinds = []string{QueryLDAP, QueryDN, QuerySQL}
+
+func checkQueryWord(p map[string]any) error {
+	if v, ok := p[WordQuery]; ok {
+		if s, _ := v.(string); !slices.Contains(QueryKinds, s) {
+			return fmt.Errorf("%s is one of %s", WordQuery, strings.Join(QueryKinds, ", "))
+		}
+	}
+	for _, in := range InnerProperties(p) {
+		if err := checkQueryWord(in.Schema); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // The values of WordField that need RefLanguage: the thing's title, and its ref in the index.
 const (

@@ -55,7 +55,20 @@ are raised when:
 - the last entry sent changed after it was sent;
 - the log ends before the last entry sent, because it was cut or replaced. The export then sends the
   log as it is now, from its start;
-- a line cannot be read, or has no entry number.
+- a line has no entry number after numbering began, or an unreadable line is followed by an
+  entry whose number or hash does not fit.
+
+A write cut short by power loss or a full disk can leave a fragment. The follower waits for the
+next whole entry. If it follows the last one sent, the fragment is skipped without an alert.
+`incentru activity check --json` lists such writes in `cut`.
+
+A break alone cannot identify its cause. The file may have been edited, a line removed, or a
+very old incentru may have written to it. A person can [start a new log](client.md#checking-the-records)
+only after a break. The dated files stay beside the new log. Its first entry continues the number
+and hash and carries a `restart` object with the system account (`user`), old file name (`file`),
+reason (`kind`) and entry count (`entries`). A follower behind that entry reads the older files
+first. The original break can raise an alert, but starting the new log creates no gap. Keep the
+files in place until the follower catches up, before the note rotates out.
 
 An alert is a JSON object with an `alert` field in JSON lines, and the CEF event `chain-broken`
 (severity 9) in CEF. Each alert is sent once.
@@ -75,7 +88,8 @@ copy. The fields:
 | `change` | Set when the action changes something. |
 | `dry_run` | Set when a change was only checked, not sent. |
 | `ok` | Whether the call succeeded. |
-| `refused` | Set when incentru did not run the call because it would have carried values to a connection they did not come from. |
+| `refused` | Set when incentru did not run the call: because it would have carried values to a connection they did not come from, or for the reason in `refused_by`. |
+| `refused_by` | `rules` when the rules about who may do what refused the call. |
 | `hidden` | How many values were hidden behind placeholders. |
 | `texts`, `summaries` | How many of those were free texts held back whole, and how many of those went with a summary a local model wrote. |
 | `reveal` | Set when a person was shown values: `session`, `chat`, `text` or `approval`. |
@@ -87,6 +101,7 @@ copy. The fields:
 | `approval` | On a change that waits for approval: `requested`, `approved`, `rejected` or `expired`. |
 | `approval_id` | The held change's id. |
 | `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the app. |
+| `person` | The id of the person whose call it was, as the rules about who may do what name them. Left out without such rules. |
 | `app` | The name of the app paired with the server that asked for the call or made the decision; empty for what was done on the server itself. |
 | `app_key` | That app's key fingerprint, which tells apart two apps paired under the same name. |
 
@@ -117,6 +132,7 @@ Each event is one line:
 
 | Signature ID | Name | Severity | When |
 |---|---|---|---|
+| `log-start` | New activity log | 4 | A person set the old log aside. `act` describes who, which file and why. |
 | `refused` | Call refused | 7 | `refused` is set. |
 | `reveal` | Values shown to a person | 6 | `reveal` is set. |
 | `approval-<state>` | Change approval `<state>` | 4 | `approval` is set. |

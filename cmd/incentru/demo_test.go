@@ -24,6 +24,7 @@ import (
 
 func TestDemoAnswersThroughMCPWithPlaceholders(t *testing.T) {
 	env := standaloneEnv(t)
+	useHidePeople(t, env)
 	getenv := func(name string) string { return env[name] }
 	directory := stateDir("", getenv)
 	store, err := local.Open(directory)
@@ -332,6 +333,7 @@ func tool(name string, input any) string {
 // departments come through as they are while people stay placeholders.
 func TestDemoRunsTheManagerPrompt(t *testing.T) {
 	env, received := demoSession(t)
+	useHidePeople(t, env)
 	parse := func(text string) map[string]any {
 		var m map[string]any
 		if err := json.Unmarshal([]byte(text), &m); err != nil {
@@ -564,6 +566,16 @@ func TestDemoNamesAreReadableAndMarked(t *testing.T) {
 	}
 	if own := data.Connections[data.Find("helpdesk")]; own.Demo != "" {
 		t.Fatalf("the person's helpdesk was taken over: %+v", own)
+	}
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	connections, err := ops.Connections(ctx)
+	if err != nil || len(connections) != len(data.Connections) {
+		t.Fatalf("listed %d systems: %v", len(connections), err)
+	}
+	for _, c := range connections {
+		if c.Demo != (c.Name != "helpdesk") {
+			t.Errorf("unexpected demo flag for %s: %v", c.Name, c.Demo)
+		}
 	}
 	start()
 	if code, out, errOut := invoke(t, env, "demo", "--remove"); code != 0 {

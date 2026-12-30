@@ -95,7 +95,7 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 		t.Fatal("the preview turned the account off")
 	}
 
-	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

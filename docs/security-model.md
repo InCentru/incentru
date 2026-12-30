@@ -37,7 +37,8 @@ They receive:
 - Lists longer than `--rows` (default 20) in compact form: the count, the field names, the first
   `--rows` rows, masked, and an id. With the id the model can read the rest of the list, masked the same
   way, and count its items by a field. The count is made from the masked values.
-- Links to the app, which hold a session id and a call number and nothing else.
+- Links to the app, including links with a system and field name for a privacy choice.
+  A suggestion never gives the AI an example value from the system.
 
 A field whose name says it holds secret material (a password, a token, a credential, an API key) is
 never sent at any level, and neither is any credential a connection uses: secrets are opened on the
@@ -53,25 +54,56 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 
 - `local.key`, the machine's local key, and `local.json`, the connections with their secrets encrypted
   under that key.
+- `suggestions.json` holds the connection id, field, action, reason category, count and last
+  occurrence for up to 30 days after the latest request. Up to three examples and the AI's
+  explanation are encrypted with `local.key` and omitted under `no_reveal`. The app treats that
+  explanation as quoted text. The setup export leaves this file out.
 - `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it and the
   sizes of the texts read and sent, encrypted with `local.key` (files 0600, directories 0700).
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
-  the line before it, so `incentru activity check` shows an entry that was changed, removed or put
-  in. An enrolled node reports each record's head (an entry number and a hash) to InCentru Cloud.
+  the previous entry. An enrolled node reports each record's head (an entry number and a hash)
+  to InCentru Cloud. `incentru activity check` shows where entries stop fitting together. It cannot
+  distinguish an edit from a missing line or a write by a very old incentru. An unreadable line
+  at the end or between entries that still link by number and hash counts as a cut write.
+  A readable entry without a number after numbering began breaks the chain.
+- Only a broken record can be [set aside](client.md#checking-the-records). Someone with settings
+  access must confirm in the app, or type `yes` at a terminal with `incentru activity new`.
+  No MCP tool or task step does this. A dated copy of each file stays in the state directory.
+  The new record continues the last numbered entry's number and hash. Its first entry records the
+  system account, old file name, entry count and reason. Dated logs stay on this computer when you
+  move your setup. **Delete everything** removes them too.
 - `ai-jobs.jsonl`: which actions AI tools ran in the last 35 days, to notice a job done several times:
   for each, the time, the session, the connection, the action, and the tasks and watches that do the
   same. What an action was given is compared while the call is made and is not kept.
   `ai-job-offers.json` holds which offers the app showed and the answers. Both are kept also when AI
   sessions are not, and neither leaves the machine.
+- `org-tasks/<run-id>/` holds the encrypted answers, tables, changes, results and undo details of an
+  [organisation's task](cloud.md#task-files-on-a-node) for 30 days after it ends. The node uses a random key
+  per run. It protects that key with an envelope derived from the org key using HKDF-SHA256 with
+  info `incentru/org-tasks/store/v1`. The approval binding uses HMAC-SHA256 under a separate key
+  derived with info `incentru/org-tasks/binding/v1`. Neither needs `local.key`. Retiring an org key
+  moves the run keys to the current org key. Leaving the organisation removes these records.
 - `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
   placeholders stand for. Each file is encrypted with `local.key`, and its name is random. Under the
   `no_reveal` lock a job cannot hold a placeholder, and those that do are deleted.
+- `tasks/counts/` and `tasks/seen/`: how many things the last 60 runs of a task changed, by kind, and hashes of the rows a
+  task is done with, which [only what is new or changed](tasks.md#only-what-is-new-or-changed) needs. Both are encrypted, hold
+  no value from your systems and are deleted when the task has not run for 400 days;
+- `tasks/beside/` and `tasks/beside-notes/`: what a [comparison of a task with a script](tasks.md#try-it-beside-the-script) read,
+  the script's file and what you gave the task, for 7 days, and the times and counts of the comparisons, without values. Both
+  are encrypted.
 - `tasks/lists/` and `tasks/list-columns`: for each [list](tasks.md#do-it-for-a-list) that ran in the last 30 days,
   the task, each row's number, name and what happened, and what was sent and changed for each row that ran, so
   that it can be undone; and which column names were matched to which inputs. Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
   a day. Passwords made for new accounts are only in the result the person saves.
+- The file or the rows you give a [task's table](tasks.md#give-a-task-its-rows) are never written there: they are held in memory for
+  30 minutes. `tasks/list-columns` keeps which column of the file is which column of the table.
+- `index/<connection>.values`: how often each field of the listed records has which value, for the
+  suggestions in Privacy. It holds at most 50 values of a field and none of a field with more, and is
+  encrypted with `local.key`. Under `no_reveal` it holds only the numbers. It goes when the connection
+  is removed.
 - `index/`: the list of the people, groups and other things in each connection's system, for
   Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
   system's list, the changes noticed, the "same person" answers and the notes of changes made
@@ -93,6 +125,23 @@ never leaves the computer it was made on.
 The encryption protects copies of single files. Whoever controls the account that runs `incentru`, or
 root, holds `local.key` beside what it encrypts, and so holds every secret and every revealed value. A
 copied `history/` without the org key reveals nothing.
+
+### Rules about who may do what
+
+An organisation's [rules](rules.md) decide what each person may use through incentru. They are checked in three places: when
+incentru says what there is, when it prepares a call, and again in the last step before a system is asked, which every call on
+the machine goes through.
+
+- The rules are signed by an administrator's device and checked against the administrators' keys the machine already
+  trusts. InCentru Cloud only passes them on. It can hold a new document back, and the one in force then stays; it can't
+  change one or bring back an older one.
+- Rules that can't be read allow nothing.
+- Whoever has the account that owns the state directory, or root, has the machine: they can read the sign-ins and change
+  the files. Rules don't narrow them, and don't narrow commands typed there.
+- The machine's clock decides when a rule ends. Whoever can set the clock can make a rule last longer.
+- On a person's own computer, the rules decide what incentru does for them and their AI tool. They can still take the
+  sign-ins out of their own files. Give such a computer only systems that person may have the sign-in of, and keep the
+  others on a server.
 
 ### Commands typed as root
 
@@ -233,6 +282,20 @@ count, the error code and the durations, and in an error message sent in clear t
 replaced by placeholders. Showing encrypted data to a member needs a device approval that verifies
 against the administrators' keys the machine's owner pinned with `incentru trust`.
 
+An enrolled server (a container or the installed system service in its own state folder) tells the
+organisation which systems it holds so administrators can write [rules](rules.md#systems-this-machine-holds).
+On a personal computer this is **off until you turn it on**. The choice is for one organisation.
+Change it in the app under InCentru Cloud or with `incentru settings organisation-systems on` or
+`incentru settings organisation-systems off`.
+
+After connecting and when the list changes, the machine sends each local connection's id and name,
+its integration's key and version, and the actions, titles and field names the integration declares.
+A server includes paired apps' names and key fingerprints. **These names leave the machine** and
+can identify a person or customer. Choose names you are willing to share. The list contains no
+connection settings, addresses, sign-ins, descriptions, fields learned from the system or records.
+When sharing is off, the machine sends only that fact, including when it reconnects. Importing
+connections is a separate choice.
+
 For encrypted assistant chats, InCentru Cloud writes the system text, the tool list and the prompt,
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
 calls come back to it in clear, because it runs them. In a chat, `incentru` fills a call's
@@ -311,6 +374,27 @@ as untrusted:
 - **Not verified.** A module installed with `incentru integrations install --dev` passes the full
   check first, and is shown as not verified wherever incentru lists connectors.
 
+## Local script copies
+
+Previewing a script keeps no copy. The local owner can hand it over, which writes the cleaned
+text, system choices and non-secret stand-in values under the local key in `scripts/`. The
+original is encrypted and kept only on request. With `no_reveal` new copies omit both original
+and values. A saved task keeps its source. Other copies expire after 30 days or when more than
+50 accumulate. Deleting the computer's data removes the copies. Setup exports omit that folder.
+
+Once a task that replaces the script is saved, the AI tool that reads the script again also gets that task and its last
+[comparison](tasks.md#try-it-beside-the-script). Every value of a comparison is a placeholder, whatever your masking level, since
+nothing says what a column of the script's file holds. The tool gets the counts, the names of the fields and a sentence such as
+"The script cuts at 20 letters.", which tells it the length of the values cut there. In the task, a value in a field that is hidden from
+the tool is a placeholder, and so are addresses, paths and long numbers in a text. When a formula holds one, or a value may never be given, the tool doesn't get the
+task. It can't start, read again or delete a comparison. With `no_reveal` it gets neither examples nor the task.
+
+Rules look for credentials, people, servers and paths. Even an uncertain match is hidden.
+**Read the copy before sending it.** Rules can miss secrets, especially in unfamiliar syntax.
+A connected AI tool can read the cleaned text and the script name. The copied request also puts
+them on the clipboard, where other apps may read them. Change any password exposed in a file
+or chat. Deleting the local copy cannot take back text already sent.
+
 ## What the model can still learn
 
 Masking hides values, not the existence or the shape of the data. With Example Org's directory and
@@ -335,8 +419,10 @@ apply to it.
 
 **A hidden value written into a plain field.** The model can write a placeholder into a field that is
 sent as it is (`department: [email 1]` on the connection the email came from) and read the field
-back. A value the chat holds behind a placeholder is replaced by it wherever it turns up in such a
-field, whole or inside a longer text, so the read gives `[email 1]` again. What still comes through:
+back. A value hidden only as a plain field by level or class may appear in a field the user
+shows. This lets a status such as `open` appear on the next call. Once a value is also hidden as
+a personal detail, id, text, computed value or by a field exception, the chat replaces it wherever
+it turns up, whole or inside a longer text, so the read gives `[email 1]` again. What still comes through:
 a value of fewer than three characters, a one-word value (a given name, a number) written against
 other letters or digits (`x[name 1]y`), a value the system stores in another form (encoded, cut
 short), and a value the chat had already sent as it is before a field hid it.
@@ -380,8 +466,9 @@ removed would tell it about the names, and enough such questions would spell one
 - **An AI tool runs only tasks whose conditions are on fields it can see.** For any other, also one you
   saved yourself, it gets one fixed answer with a link for you, whatever the condition says. Nothing is
   read, so neither the answer nor the time it takes depends on your data. You can run the job.
-- **Under Hidden, with hints, a condition may use the hints**: what a login looks like, and whose mail
-  domain an address is at. The AI tool is given those for every value anyway.
+- **Under Hidden, with hints, a condition may use facts the AI tool can see.** These include a
+  login's shape, the kind of mail provider and whether a value contains a promotional word.
+  The list of words is fixed. A job cannot test for a specific word or use the other sign-up signs.
 - **When an AI tool runs a job, its conditions are judged on what it would see.** A field sent as it is can
   hold a name the session hides. Such a value meets no condition, neither `contains` nor `contains_not`.
 - **A hidden value can be used without being seen**, such as an email address as a detail of a later step.
@@ -399,6 +486,63 @@ What still gets through:
 - A search the system does itself still answers a guess, as under
   [Answers to its own questions](#what-the-model-can-still-learn): an action such as `find_users` with
   `search`, and a task or a job that passes a word on to one.
+
+### Jobs that work with a hidden value
+
+A task or a job of [version 2](tasks.md#conditions-formulas-and-several-steps-for-each-thing) can put values into texts,
+work out formulas, judge conditions and work on lists. Asked one formula at a time, that could spell out a hidden value: is
+it longer than 8, does it start with `a`, does it come after `m`. So incentru decides what an AI tool may start from the
+file, what was given for it and your privacy settings, before it reads anything:
+
+| What the job does with a hidden value | When an AI tool starts it |
+|---|---|
+| Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
+| Finds equal ones in one list: `unique`, `group` and the `by` of `total` | It runs. Two hidden values that are equal have the same placeholder already. A hidden value is never the same as one the AI tool can read, so a value that is there both ways stays twice |
+| Matches rows by it with `lookup` or `compare`, or includes it in the `fields` of `compare` | It runs when the field is hidden in both lists, and any formula it is matched by follows the rule below. When the AI tool can read the field in one of them, or made up its rows, only you can run it |
+| Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
+| Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
+
+- **A comparison by a hidden field can use that field just once on each side.** A formula can add the same fixed
+  text before it on both sides and the same fixed text after it. For example, both sides can use `'uid=' + item.username`.
+  Only you can run the comparison if a formula changes capitals, accents or spaces, or joins the field to another
+  value, even a hidden one. Otherwise the number of matches could tell whether a guess was right.
+  A comparison with such a formula also stops when a field the AI tool can read holds a hidden value.
+- **A field the AI tool can read may still hold a hidden value in some rows**, such as a name in a description. `lookup`
+  and `compare` match such a value only with one that is hidden in the other list too, never with one the AI tool can read
+  or made up. So a right guess gives the same answer as a wrong one. Rows that could belong together are set apart, and
+  nothing that seems to be missing from that list is turned off or removed. A `lookup` that could miss a match for this
+  reason stops a task that changes something and gives a warning in one that only reads. Run the task yourself to match
+  everything: nothing is hidden from you.
+  One limit: when one list has the same value twice, hidden in one row and readable in another, the two rows are not
+  recognised as the same. If the other list has the value hidden, the readable row can seem to be in one list only. Look
+  for such rows before you approve a removal.
+- **The same holds inside one list**, when a field the AI tool can read hides a value in some rows only:
+  - `sort` puts the hidden ones last, in the order they came, and says so. The order would show where a hidden name falls.
+  - A detail or a text that takes one value stops when it finds the value both hidden and readable, as it does with two
+    different values.
+  - Steps that run for each thing do two equal things once, but never say that a thing with a hidden value is the same as
+    one with a readable value. When the two could be the same, because everything else about them is, the one with the
+    hidden value can't be done and the others run. That is so whether they are the same or not, and only when the
+    list was put together from several lists, has rows that were given for the run, or a detail is made from several
+    values. A list or a table read from one system shows a value in the same way everywhere. Run the task yourself to do
+    them all.
+- **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
+  a list. What incentru can't trace counts as hidden.
+- **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.
+- **A limit tells nothing either.** Only what is not hidden counts towards how large a formula's result may be, so filling
+  it up does not measure a hidden value. One longer than 2,000 bytes is refused in a formula.
+- **A value moves to another system only by a flow you allowed**, also inside a text or a formula.
+
+What still gets through:
+
+- **A complete guess can still be checked**, as with any search. A search that takes a list can check many at once.
+  A guess joined to a hidden value can be checked too, once a system gives the joined text back: equal texts have the
+  same placeholder.
+- **`lower`, `upper`, `capital`, `plain` and `trim` can show whether a value has capitals, accents or spaces at its ends**,
+  because a value they leave as it is keeps its placeholder.
+- **How many things ended how**, such as how many of the rows were found.
+- **How many rows changed** since the last run, in a task that takes only those. A changed value in a hidden column counts
+  too, but the AI tool doesn't learn which row or column it was.
 
 ### Tasks with a filter of their own
 
@@ -553,6 +697,10 @@ level that hides the field, and fails if a marker reaches an MCP answer, the ser
 `activity.log` or `reveal/` in clear, or if a credential reaches the AI. The masking rules themselves are
 tested in [`internal/masking/`](../internal/masking/).
 
+[`TestNodeSystemsKeepsSettingsPrivate`](../internal/agent/systems_test.go) checks the encoded list for
+marked settings, a secret and its reference, and fields learned from a system.
+[`TestOnlyTheServersOwnFolderSharesSystemsByDefault`](../cmd/incentru/tell_systems_test.go) checks the default.
+
 The approval claims are checked by [`cmd/incentru/approval_e2e_test.go`](../cmd/incentru/approval_e2e_test.go)
 and [`approval_e2e_cases_test.go`](../cmd/incentru/approval_e2e_cases_test.go). They run `incentru mcp` as
 a process of its own, driven over stdio by a plain JSON-RPC client against the sample directory and
@@ -562,6 +710,12 @@ Each claim and the test that checks it:
 - A job an AI tool writes gives the same answer whatever a hidden field holds, moves no value where no flow
   allows it, and always waits when it changes something:
   [`internal/mcp/written_test.go`](../internal/mcp/written_test.go).
+- A comparison or a lookup gives the same answer for a right and a wrong guess at a hidden value in a field the AI tool can
+  read, and removes nothing because of it: [`internal/mcp/compare_guess_test.go`](../internal/mcp/compare_guess_test.go).
+  So do the steps that work on one list and those that run for each thing in it:
+  [`internal/mcp/one_list_guess_test.go`](../internal/mcp/one_list_guess_test.go).
+- A comparison with a script and the saved task reach an AI tool without a hidden value:
+  [`internal/mcp/beside_test.go`](../internal/mcp/beside_test.go).
 - A change is held, answered without values or placeholders, and reaches no system:
   `TestApprovalHoldsAChangeAndNothingReachesTheTarget`.
 - Once approved, the same call in the same session runs once: `TestApprovalRunsOnceAfterTheClientApproves`;

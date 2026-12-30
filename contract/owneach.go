@@ -10,15 +10,25 @@ import (
 	"strings"
 )
 
-// OwnEach makes a step run once for each thing in a list an earlier step found, or for those of
-// them that meet every condition of Where.
+// OwnEach makes a step run once for each thing in a list an earlier step found or in a table of the
+// task, or for those of them that meet every condition of Where.
 type OwnEach struct {
-	Step string `json:"step"`
+	Step string `json:"step,omitempty"`
+	// Table is the key of the table, in place of Step. Version 2.
+	Table string `json:"table,omitempty"`
 	// List is where the list stands in what the step gave, as names with dots between them; empty
 	// when the step gave the list itself.
-	List  string     `json:"list,omitempty"`
+	List string `json:"list,omitempty"`
+	// Only is OnlyChanged to take the rows of the table that are new or not as they were the last
+	// time the task was done with them. Version 2.
+	Only  string     `json:"only,omitempty"`
 	Where []OwnWhere `json:"where,omitempty"`
+	// Steps run in order for each thing, in place of an action of the step's own. Version 2.
+	Steps []OwnStep `json:"steps,omitempty"`
 }
+
+// OnlyChanged is what OwnEach.Only can be.
+const OnlyChanged = "changed"
 
 // OwnWhere is one condition on a field of a thing in the list. It is a word of a closed list with
 // a value to compare with: nothing in it is worked out.
@@ -57,7 +67,7 @@ var OwnConditions = []string{WhereIs, WhereIsNot, WhereContains, WhereContainsNo
 
 // OwnLooks are the values of WhereLooks, and OwnMailDomains those of WhereMailDomain.
 var (
-	OwnLooks       = []string{"number", "random", "word and number", "word"}
+	OwnLooks       = []string{"number", "random", "word and number", "word", "promotional word"}
 	OwnMailDomains = []string{"public", "disposable", "own"}
 )
 
@@ -95,7 +105,7 @@ func checkOwnEach(s OwnStep, before map[string]OwnStep) error {
 	case s.Action == "":
 		return errors.New("only a step that runs a single action goes through a list")
 	case !ok:
-		return fmt.Errorf("each: %q is not an earlier step", s.Each.Step)
+		return fmt.Errorf("each: %w", NotEarlierError(s.Each.Step))
 	case src.Action == "":
 		return errors.New("each: only a step that runs a single action gives a list to later steps")
 	case src.Each != nil:
@@ -178,6 +188,9 @@ func checkWhereValue(is string, v any, several bool) error {
 			return fmt.Errorf("%s has an empty value: use %s or %s", is, WhereEmpty, WhereNotEmpty)
 		}
 		return nil
+	case map[string]any:
+		return errors.New("the value is fixed: a text, a number, true or false, or a list of them. " +
+			"To pick by an answer, give the answer to the search of the step that finds the list")
 	}
 	return errors.New("the value is a text, a number, true or false, or a list of them")
 }

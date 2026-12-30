@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/relay"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // PairCode is what `incentru server pair` shows: the code, until when it works, and how an app
@@ -125,7 +126,7 @@ func (s *Server) serverRoutes(mux *http.ServeMux) {
 			return
 		}
 		answer(w, s, call(func() (ServerRoutines, error) {
-			rs, err := s.ops.Routines(r.Context())
+			rs, err := s.ops.Routines(rules.OnMachine(r.Context()))
 			if err != nil {
 				return ServerRoutines{}, err
 			}
@@ -713,7 +714,7 @@ func (s *Server) WatchServers(ctx context.Context, every time.Duration, notify f
 				continue
 			}
 			for _, c := range changes {
-				if c.State != "pending" {
+				if c.State != "pending" || c.NotYours {
 					continue
 				}
 				waiting++
