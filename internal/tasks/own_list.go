@@ -368,6 +368,9 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 	if err != nil {
 		return err
 	}
+	if n := sc.missingFrom(l.In.Step, l.In.List); n > 0 && sc.p.changing {
+		return whyNot(i18n.F("%s did not give everything: a step was not sure of %s. What it left out would seem to be missing here. Fix it, or leave it out with a filter before that step.", sc.listName(l.In.Step, l.In.Table), i18n.P(n, "%d row", "%d rows")))
+	}
 	if in.Len() == 0 && items.Len() > 0 && sc.p.changing && sc.p.in == nil {
 		// An empty answer is more often a broken one, and here it would make everything look gone.
 		title := i18n.M("")
@@ -375,9 +378,6 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 			title = i18n.M(src.StageTitle)
 		}
 		return whyNot(i18n.F("%s gave nothing to look in, so everything would seem to be missing.", title))
-	}
-	if n := sc.setApartFrom(l.In.Step, l.In.List); n > 0 && sc.p.changing {
-		return whyNot(i18n.F("A comparison set %s apart, and here they would seem to be missing. Fix them, or leave them out with a filter before the comparison.", i18n.P(n, "%d row", "%d rows")))
 	}
 	found := map[string]int{}
 	if err := eachRow(in, func(i int, y rowOf) error {

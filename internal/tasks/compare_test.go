@@ -325,7 +325,7 @@ func TestARowSetApartIsNotMissingFromALookup(t *testing.T) {
 	w.groups["a1"] = &team{name: "bo"}
 	e, _ := w.tables(t, compareTask("", stopRemoved, steps))
 	p := planOwnTask(t, e, "x", Request{Tables: both2("ana,,\nbo,,\nbo,,", "bo,,\ncy,,")})
-	if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "A comparison set 3 rows apart") {
+	if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "a step was not sure of 3 rows") {
 		t.Errorf("blocked: %v", b)
 	}
 }
