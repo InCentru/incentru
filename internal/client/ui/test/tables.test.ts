@@ -118,7 +118,7 @@ test("a task's page has its table read from a system, and saves only that", asyn
   await vi.waitFor(() => expect(button("Save")!.disabled).toBe(false));
   button("Save")!.click();
   await settle();
-  const sent = asked.findLast((a) => a.path === "/api/own-tasks")!.body!.task as OwnTaskFile;
+  const sent = asked.filter((a) => a.path === "/api/own-tasks").at(-1)!.body!.task as OwnTaskFile;
   expect(sent.tables![0].from).toEqual({ system: "s1", action: "people", list: "people" });
   expect(sent.tables![0].columns[0]).toEqual({ key: "login", label: "Login", required: true, name: "user" });
   expect(sent.steps).toEqual(own.steps);
