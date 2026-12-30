@@ -49,6 +49,7 @@ type Ops interface {
 	JobOps
 	UsageOps
 	CopyOps
+	FileOps
 	ScriptOps
 	ClipOps
 	Overview(ctx context.Context) (Overview, error)

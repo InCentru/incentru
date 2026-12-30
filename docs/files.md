@@ -24,6 +24,9 @@ The copy is encrypted on your computer and removed after 24 hours. Your own file
 When the first row holds an address or a phone number, incentru takes it for data and calls the columns by their letters. If the
 first row holds other data, such as names, add `--no-header`. Otherwise your AI tool reads that row as the names of the columns.
 
+You can do all of this in the app too: drop the file anywhere in the window, or choose it under **Settings**, **Your AI tools**,
+**Files your AI can work with**. The app takes files of up to 20 MB.
+
 ## What your AI tool can ask
 
 It has one tool for this, `files`:

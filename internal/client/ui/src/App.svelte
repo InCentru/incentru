@@ -57,9 +57,9 @@
     e.preventDefault();
     search();
   }
-  // A script dropped anywhere in the window is started from. A page with a place of its own for
+  // A script dropped anywhere in the window is started from, and a list is given to AI tools. A page with a place of its own for
   // files takes them first, and the page that starts from a script reads any file itself.
-  const takes = (e: DragEvent) => app.phase === "in" && !setup && !approvalsOnly() && !onServer() && mayOpen("script")
+  const takes = (e: DragEvent) => app.phase === "in" && !setup && !approvalsOnly() && !onServer() && (mayOpen("script") || mayOpen("ai-tools"))
     && !(app.route.name === "script" && !app.route.arg) && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
   async function drop(e: DragEvent) {
     if (!takes(e)) return;
