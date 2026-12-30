@@ -729,7 +729,7 @@ func (d Draft) Apply(reg *connector.Registry) (*connector.Registry, error) {
 	c, _ := reg.Get(d.Integration)
 	all := Others(connector.ModuleOf(c))
 	all[contract.OwnPrefix+d.Key] = a
-	out, errs := reg.WithActions(map[string]map[string]*contract.Action{d.Integration: all})
+	out, errs := reg.WithActions(map[string]map[string]*contract.Action{d.Integration: all}, nil)
 	if len(errs) > 0 {
 		return nil, errs[0]
 	}

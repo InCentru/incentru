@@ -29,6 +29,7 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
+  import Offer from "../parts/Offer.svelte";
   import Plus from "../edit/Plus.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
@@ -46,6 +47,7 @@
   let busy = $state(false);
   let deleting = $state(false);
   let shared = $state.raw<OwnTaskShared>();
+  let offering = $state(false);
   let saved = $state("");
   let shareBox = $state<HTMLElement>();
   /** The task as it was before an AI tool changed it, with the one it wrote. */
@@ -263,9 +265,10 @@
 
       {#if id}
         <div class="buttons">
-          {#if !own?.problem}<Button disabled={busy || changed} onclick={share}>{t("Save to a file")}</Button>{/if}
+          {#if !own?.problem}<Button disabled={busy || changed} onclick={() => { offering = false; share(); }}>{t("Save to a file")}</Button>
+            <Button disabled={busy || changed} onclick={() => { shared = undefined; offering = true; }}>{t("Offer it to everybody")}</Button>{/if}
           {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
-          {#if changed && !own?.problem}<span class="quiet">{t("Save your changes before you save it to a file.")}</span>{/if}
+          {#if changed && !own?.problem}<span class="quiet">{t("Save your changes before you save it to a file or offer it.")}</span>{/if}
         </div>
         {#if deleting}
           <div class="confirm" role="group" aria-label={t("Delete")}>
@@ -273,6 +276,7 @@
             <div class="buttons"><Button onclick={() => (deleting = false)}>{t("Keep it")}</Button><Button kind="primary" disabled={busy} onclick={drop}>{t("Delete it")}</Button></div>
           </div>
         {/if}
+        {#if offering && !changed}<Offer kind="task" {id} onclose={() => (offering = false)} />{/if}
         {#if shared}
           <section class="confirm" tabindex="-1" bind:this={shareBox} aria-labelledby="share">
             <h2 id="share">{t("This is all the file will hold")}</h2>

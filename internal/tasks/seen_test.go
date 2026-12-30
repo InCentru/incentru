@@ -179,3 +179,27 @@ func TestTheResultIsATable(t *testing.T) {
 		t.Errorf("without a result of its own: %+v %v", res, err)
 	}
 }
+
+// The columns of the result read the steps by the keys the shared file gives them.
+func TestATaskWithAResultIsShared(t *testing.T) {
+	share := func(from, to string) (Shared, error) {
+		w := newTeams()
+		e, _ := w.tables(t, strings.Replace(strings.Replace(welcome, `"result":{`, `"result":{"of":["each"],`, 1), from, to, 1))
+		d, err := e.Def(t.Context(), PrefixOwn+"x")
+		if err != nil || d.Problem != nil {
+			t.Fatalf("%v %v", err, d.Problem)
+		}
+		return d.Share(func(s string) string { return strings.ReplaceAll(s, "Ana Pop", "[name]") })
+	}
+	got, err := share(`"name":"Day"`, `"name":"Day of Ana Pop"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := got.Task.Result
+	if r.Of[0] != got.Task.Steps[0].Key || r.Columns[1].Value.From.Step != got.Task.Steps[0].Each.Steps[0].Key || r.Columns[3].Name != "Day of [name]" || !got.Reworded {
+		t.Errorf("shared: %+v", r)
+	}
+	if _, err := share("for {item.name}", "for Ana Pop"); err == nil || !strings.Contains(err.Error(), "names somebody") {
+		t.Errorf("a column that names somebody: %v", err)
+	}
+}

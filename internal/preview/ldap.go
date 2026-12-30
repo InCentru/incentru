@@ -18,13 +18,6 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 )
 
-// credentialAttrs are the attributes whose values a preview never reads or shows.
-var credentialAttrs = []string{"userpassword", "unicodepwd", "authpassword", "pwdhistory",
-	"ntpwdhistory", "lmpwdhistory", "supplementalcredentials", "dbcspwd", "sambantpassword",
-	"sambalmpassword"}
-
-func isCredential(attr string) bool { return slices.Contains(credentialAttrs, strings.ToLower(attr)) }
-
 // nameAttrs are read with every entry, to name it.
 var nameAttrs = []string{"displayName", "cn"}
 
@@ -220,17 +213,33 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 					return accountRow(before, turnedOff, after)
 				}, dn)}, back),
 			verb
-	case "modify":
+	case "modify", "restore":
 		changes, _ := in["changes"].(map[string]any)
+		if action == "restore" {
+			before, _ := in["before"].(map[string]any)
+			changes = make(map[string]any, len(before))
+			for k, vals := range before {
+				changes[k] = map[string]any{"op": "replace", "values": vals}
+			}
+		}
 		attrNames := sortedKeys(changes)
 		var readable []string
 		for _, n := range attrNames {
-			if !isCredential(n) {
+			if !connector.LDAPCredential(n) {
 				readable = append(readable, n)
 			}
 		}
+		undo, how := connector.UndoYes, i18n.F("Put the old values back if the entry has not changed.")
+		switch {
+		case action == "restore":
+			undo, how = connector.UndoNo, i18n.F("This can't be undone.")
+		case len(readable) == 0:
+			undo, how = connector.UndoNo, i18n.F("Passwords cannot be restored.")
+		case len(readable) < len(attrNames):
+			how = i18n.F("Put the old values back if the entry has not changed. Passwords cannot be restored.")
+		}
 		read, input := readEntry(dn, readable)
-		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: undo,
 				Build: named(func(attrs map[string][]string, _ map[string]any) []connector.PreviewRow {
 					var rows []connector.PreviewRow
 					for _, n := range attrNames {
@@ -238,7 +247,7 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 						rows = append(rows, modifyRow(n, spec, attrs))
 					}
 					return rows
-				}, dn)}, i18n.F("Set the old values back.")),
+				}, dn)}, how),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Change %s", t) }
 	case "group_add_member", "group_remove_member":
 		group, member := str(in["group_dn"]), str(in["member_dn"])
@@ -289,13 +298,13 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 					}
 					for _, k := range sortedKeys(attrs) {
 						v := list(strs(attrs[k]))
-						if isCredential(k) {
+						if connector.LDAPCredential(k) {
 							v = i18n.F("a new value")
 						}
 						rows = append(rows, connector.Row(i18n.V(k), v))
 					}
 					return firstValue(dn), rows, nil
-				}}, i18n.F("Delete the new entry.")),
+				}}, i18n.F("Delete the new entry if it has not changed.")),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Create %s", t) }
 	case "create_person":
 		like, parent := str(in["like_dn"]), str(in["parent_dn"])
@@ -336,7 +345,7 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 
 // modifyRow is one attribute a modify changes, with its values now when they were read.
 func modifyRow(name string, spec map[string]any, attrs map[string][]string) connector.PreviewRow {
-	if isCredential(name) {
+	if connector.LDAPCredential(name) {
 		return connector.Row(i18n.V(name), i18n.F("a new value"))
 	}
 	vals := strs(spec["values"])

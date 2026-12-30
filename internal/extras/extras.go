@@ -208,6 +208,10 @@ func (s Store) Remove(integration, key string) error {
 		return err
 	}
 	_ = os.Remove(filepath.Dir(path)) // only when it is empty
+	if form, err := s.formFile(integration, key); err == nil {
+		_ = os.Remove(form)
+		_ = os.Remove(filepath.Dir(form))
+	}
 	return nil
 }
 
@@ -248,7 +252,7 @@ func Apply(reg *connector.Registry, dir string) (*connector.Registry, []Problem)
 		a = s.check(reg, sig)
 		lastApplied.Store(dir, a)
 	}
-	out, errs := reg.WithActions(a.good)
+	out, errs := reg.WithActions(a.good, s.saw)
 	bad := slices.Clone(a.bad)
 	for _, err := range errs {
 		bad = append(bad, Problem{Why: err.Error()})

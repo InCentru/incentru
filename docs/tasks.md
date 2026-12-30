@@ -316,6 +316,13 @@ by the name its integration gives it, whether it changes something, every value 
 everything it asks for. You choose which of your systems it runs on. Opening a file runs nothing and
 installs nothing. If you don't have a system it needs, it says which one.
 
+**Offer it to everybody**, beside it, makes the same kind of file for the
+[public repository of integrations](https://github.com/InCentru/integrations). It shows all that would leave this
+computer, looks harder for details, and lets you word each text again. Then it opens GitHub with the file filled in, or saves it.
+incentru sends nothing itself. A task that uses an [action you added](integrations.md#add-an-action-it-lacks) can't be
+offered before that action. [Share what you built](guides/share-what-you-built.md) goes through it, and
+`incentru tasks offer <own:id>` does it in a terminal.
+
 ### Tasks in files
 
 The app keeps your tasks in the `tasks` folder of the state directory, one `.json` file each. On a server you
@@ -498,6 +505,17 @@ earlier in the same task is refused when the task is opened.
 can stop it, and go on within 24 hours of its start. After a restart it goes on by itself. A change that was under way
 when incentru was cut off is marked **Check it yourself** and never made again. You can undo everything, only what ended
 one way, or one thing.
+
+For the groups above, `incentru tasks undo <run>` deletes the groups the task made and puts the old descriptions
+back on the others. Add `--outcome changed` to put back just the descriptions, or `--thing groups/2` to undo
+only the second row.
+
+**Modify an entry** puts back only the attributes it touched, including a group's list of members. An attribute
+that was absent comes off again. Passwords cannot be restored. For both **Modify an entry** and **Add an entry**,
+incentru checks the entry again before undoing it. If any readable attributes differ, it names them and leaves
+the entry alone. A sign-in does not count as a change; a new password does, where the directory keeps when it was
+set. Undo needs permission to read the entry and, for a new entry, to delete it. If incentru cannot read the values
+it needs, or the old values include binary data it cannot restore as text, it offers no undo.
 
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.

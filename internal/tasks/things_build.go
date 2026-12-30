@@ -27,9 +27,12 @@ const (
 	knownLate
 )
 
+// blockTitle is what a person calls a step that goes through a list, in a form any language can be made from.
+var blockTitle = i18n.F("For each one in a list")
+
 // blockStage builds a step that goes through a list, with the steps it runs for each thing.
 func (b *ownBuild) blockStage(ctx context.Context, st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
-	st.Def = Def{Title: i18n.F("For each one in a list").English()}
+	st.Def = Def{Title: blockTitle.English()}
 	each := *s.Each
 	if each.Steps = s.Block(); len(s.Each.Steps) == 0 && s.Action == "" {
 		each.Steps = nil // of a draft
@@ -72,7 +75,7 @@ func (b *ownBuild) blockStage(ctx context.Context, st Stage, s contract.OwnStep)
 		b.inner = append(b.inner, y)
 	}
 	st.Gives = blockShape(item, gives)
-	st.Gives.Label = i18n.F("For each one in a list")
+	st.Gives.Label = blockTitle
 	return st, nil
 }
 

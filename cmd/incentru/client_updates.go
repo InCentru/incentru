@@ -73,7 +73,7 @@ func (o *nodeOps) IntegrationUpdates(ctx context.Context, refresh bool) (client.
 		return v, nil
 	}
 	installed, _ := installedByKey(o.directory)
-	updates, stay := offers(ix, installed)
+	updates, stay := updatesOn(ix, installed)
 	for _, s := range updates {
 		var systems []string
 		for _, c := range data.Connections {
@@ -208,7 +208,7 @@ func (o *nodeOps) updateAll(ctx context.Context, only string) {
 		delete(u.failed, only)
 	})
 	installed, _ := installedByKey(o.directory)
-	list, _ := offers(ix, installed)
+	list, _ := updatesOn(ix, installed)
 	if only != "" {
 		list = slices.DeleteFunc(list, func(s integrations.Standing) bool { return s.Key != only })
 	}

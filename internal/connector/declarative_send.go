@@ -57,6 +57,9 @@ func (r *declRun) send(ctx context.Context, req DeclReq, i int) error {
 	if name == "" {
 		name = "r" + strconv.Itoa(i)
 	}
+	if r.own != nil {
+		ctx = context.WithValue(ctx, requestName{}, name)
+	}
 	if req.ForEach != "" {
 		res, err := r.loop(ctx, req)
 		if err != nil {
@@ -74,6 +77,18 @@ func (r *declRun) send(ctx context.Context, req DeclReq, i int) error {
 	}
 	r.resps[name] = res
 	return r.check(req.After, true)
+}
+
+// requestName is the key a request of an added action has its name under in its context.
+type requestName struct{}
+
+// noted tells what notes the run's answers of one, when something does.
+func (r *declRun) noted(ctx context.Context, req DeclReq, parsed map[string]any) {
+	if r.own == nil || r.own.forms == nil {
+		return
+	}
+	name, _ := ctx.Value(requestName{}).(string)
+	r.own.forms.saw(name, req.ForEach != "", parsed)
 }
 
 // skipped says the request's when does not hold.
@@ -152,6 +167,7 @@ func (r *declRun) fetchAs(ctx context.Context, req DeclReq, scope map[string]any
 		}
 		return nil, false, err
 	}
+	r.noted(ctx, req, parsed)
 	if err := r.judge(req, b, parsed, resp); err != nil {
 		if req.Optional {
 			return parsed, false, nil
@@ -319,6 +335,9 @@ func (r *declRun) paginate(ctx context.Context, req DeclReq, scope map[string]an
 				return nil, false, nil
 			}
 			return nil, false, err
+		}
+		if pages == 0 {
+			r.noted(ctx, req, parsed)
 		}
 		if err := r.judge(req, b, parsed, resp); err != nil {
 			if req.Optional {

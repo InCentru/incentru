@@ -26,6 +26,7 @@
   import RunChart from "../parts/RunChart.svelte";
   import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
+  import Offer from "../parts/Offer.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import { isOld, planOf, takeBack } from "./doing.svelte";
   import { follow } from "./follow.svelte";
@@ -47,6 +48,9 @@
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
   const id = app.route.arg || "";
+  /** The action, as "<system>:<action>", when it is one the person added. */
+  const added = /^action:.*:own_[^:]*$/.test(id) ? id.slice("action:".length) : "";
+  let offering = $state(false);
   // The page the person came from, to go back to.
   const back = (() => {
     const [screen, name] = app.from.slice(1).split("/");
@@ -505,7 +509,9 @@
 {:else if form}
   <PageHeader {back} title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")}>
     {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
+    {#if added && keeps() && !offering && (step === 0 || (step === 2 && plan?.report) || (step === 3 && run && over(run)))}<Button onclick={() => (offering = true)}>{t("Offer it to everybody")}</Button>{/if}
   </PageHeader>
+  {#if added && offering}<Offer kind="action" id={added} onclose={() => (offering = false)} />{/if}
   <div class="top" bind:this={top}>
     {#if !form.written && form.look && step === 0}<section class="panel">
       <TaskLook look={form.look} />
