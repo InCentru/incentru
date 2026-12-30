@@ -408,7 +408,7 @@ this word in each of your systems:
     {"key": "tell", "every": "announcement", "input": {"message": {"ask": "message"}}}
   ],
   "when": [
-    {"key": "each_friday", "name": "Remind everyone on Fridays", "on": {"schedule": {"days": ["fri"], "at": "15:00"}},
+    {"key": "each_friday", "name": "Remind everyone on Fridays", "on": {"schedule": {"every": "week", "days": ["fri"], "at": "15:00"}},
      "asks": [{"key": "text", "label": "What to say", "type": "text", "required": true}],
      "input": {"message": "input.text"}}
   ]

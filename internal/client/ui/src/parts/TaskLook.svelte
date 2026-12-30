@@ -57,7 +57,7 @@
   {#if look.whens?.length}
     <section class="part">
       <h3>{t("Routines it suggests")}</h3>
-      <p class="note">{t("None of them is on until you turn it on.")}</p>
+      <p class="note">{t("None of them is on.")}</p>
       {#each look.whens as w, i (i)}
         <div class="table">
           <div class="head"><strong>{w.name}</strong><span class="note">{w.when}</span></div>

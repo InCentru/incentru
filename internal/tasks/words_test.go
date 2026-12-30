@@ -193,10 +193,10 @@ func TestAReadyMadeFileWithTwoSteps(t *testing.T) {
 func TestASharedTaskKeepsOnlyStartsThatNameNobody(t *testing.T) {
 	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Tell everyone","inputs":[{"key":"message","label":"Message","type":"text"}],
 "steps":[{"key":"a","every":"announcement","input":{"message":{"ask":"message"}}}],"when":[
-{"key":"plain","name":"Each Friday","on":{"schedule":{"days":["fri"],"at":"15:00"}},"then":[{"tell":{"here":true}}]},
-{"key":"address","name":"With an address","on":{"schedule":{"days":["fri"],"at":"15:00"}},"then":[{"tell":{"email":true,"to":["mei@example.org"]}}]},
-{"key":"value","name":"With a value","on":{"schedule":{"days":["fri"],"at":"15:00"}},"input":{"message":"'For Mei Chen'"}},
-{"key":"system","name":"On one system","on":{"schedule":{"days":["fri"],"at":"15:00"}},"systems":["office"]}]}`))
+{"key":"plain","name":"Each Friday","on":{"schedule":{"every":"week","days":["fri"],"at":"15:00"}},"then":[{"tell":{"here":true}}]},
+{"key":"address","name":"With an address","on":{"schedule":{"every":"week","days":["fri"],"at":"15:00"}},"then":[{"tell":{"email":true,"to":["mei@example.org"]}}]},
+{"key":"value","name":"With a value","on":{"schedule":{"every":"week","days":["fri"],"at":"15:00"}},"input":{"message":"'For Mei Chen'"}},
+{"key":"system","name":"On one system","on":{"schedule":{"every":"week","days":["fri"],"at":"15:00"}},"systems":["office"]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}

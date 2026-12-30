@@ -61,6 +61,13 @@ func TestTasksCheckAndRunAFile(t *testing.T) {
 		t.Fatalf("check: %d %s%s", code, out, errOut)
 	}
 	bad := write("bad.json", strings.Replace(echoTask, `"action":"echo"`, `"action":"shout"`, 1))
+	odd := filepath.Join(t.TempDir(), "odd.json")
+	if err := os.WriteFile(odd, []byte(`{"version":2,"name":"Odd","steps":[{"key":"a","every":"announcement"}],"when":[{"key":"w","name":"W","if":"1 +","on":{"schedule":{"every":"day","at":"08:00"}}}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := invoke(t, env, in("tasks", "check", odd)...); code != 1 || !strings.Contains(errOut, "when 1: if") {
+		t.Fatalf("a start that cannot be worked out: %d %s", code, errOut)
+	}
 	if code, _, errOut := invoke(t, env, in("tasks", "check", bad)...); code != 1 || !strings.Contains(errOut, "Step 1: demo has no shout.") {
 		t.Fatalf("a wrong action: %d %s", code, errOut)
 	}

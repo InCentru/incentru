@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -505,6 +506,8 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	look.Task = t
 	if look.Problem = missing; missing == "" && d.Problem != nil {
 		look.Problem = d.Problem.In(lang, nil)
+	} else if err := checkWhens(t); missing == "" && err != nil {
+		look.Problem = err.Error()
 	}
 	return look, nil
 }
@@ -636,6 +639,16 @@ func everyWords(lang string, work []string) string {
 		}
 	}
 	return i18n.T(lang, "Every system that can, for: %s", strings.Join(kinds, ", "))
+}
+
+// checkWhens says what is wrong with a routine the file suggests, if anything.
+func checkWhens(t contract.OwnTask) error {
+	for i, w := range t.When {
+		if err := routines.Check(w.Routine(tasks.PrefixOwn + "this")); err != nil {
+			return fmt.Errorf("when %d: %w", i+1, err)
+		}
+	}
+	return nil
 }
 
 // lookAtWhen says what a routine the file suggests would do.

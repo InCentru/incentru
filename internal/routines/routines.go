@@ -682,7 +682,7 @@ func Check(r contract.Routine) error {
 		return errors.New("when: give exactly one of schedule, change and found")
 	}
 	if w.Schedule != nil {
-		if err := checkSchedule(*w.Schedule); err != nil {
+		if err := w.Schedule.Check(); err != nil {
 			return fmt.Errorf("when: %w", err)
 		}
 	}

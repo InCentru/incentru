@@ -31,6 +31,8 @@ func TestAFileRunsAWordAndSuggestsWhen(t *testing.T) {
 		"work belongs to a step":           {`"every":"book_room"`, `"recipe":"announcement"`},
 		"is not a kind of work":            {`["rooms"]`, `["rooms","rooms"]`},
 		"exactly one of schedule":          {`"on":{"schedule":{"every":"week","days":["mon"],"at":"08:00"}}`, `"on":{}`},
+		"a weekly schedule names its days": {`"days":["mon"],`, ``},
+		"every is one of":                  {`"schedule":{"every":"week",`, `"schedule":{`},
 		`does not ask for "desk"`:          {`"input":{"room":"input.room"}`, `"input":{"desk":"input.room"}`},
 		"nothing uses the answer":          {`"input":{"room":"input.room"}`, `"input":{"room":"'A1'"}`},
 		"then: give exactly one":           {`{"tell":{"here":true}}`, `{"task":{"id":"recipe:report"}}`},

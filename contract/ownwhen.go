@@ -91,6 +91,11 @@ func checkOwnWhen(t OwnTask, w OwnWhen) error {
 	if n != 1 {
 		return errors.New("on: give exactly one of schedule, change and found")
 	}
+	if w.On.Schedule != nil {
+		if err := w.On.Schedule.Check(); err != nil {
+			return fmt.Errorf("on: %w", err)
+		}
+	}
 	if len(w.Asks) > MaxOwnWhenAsks {
 		return fmt.Errorf("it asks for at most %d things", MaxOwnWhenAsks)
 	}

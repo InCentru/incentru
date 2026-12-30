@@ -526,6 +526,9 @@ func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stder
 	if id := strings.TrimSuffix(filepath.Base(path), ".json"); !tasks.ValidOwnID(id) || filepath.Ext(path) != ".json" {
 		return complain(stderr, 1, "%s: name the file <id>.json, the id in lower-case letters, digits, - and _", path)
 	}
+	if err := checkWhens(t); err != nil {
+		return complain(stderr, 1, "%s: %v", path, err)
+	}
 	conns, err := e.Conns(ctx)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)

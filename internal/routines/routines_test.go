@@ -218,7 +218,7 @@ func TestNextKeepsTheClockAcrossMonthsAndDaylightSaving(t *testing.T) {
 			t.Fatalf("quarter: %v, want %s", at, want)
 		}
 	}
-	if err := checkSchedule(contract.Schedule{Every: "quarter", At: "09:00"}); err == nil {
+	if err := (contract.Schedule{Every: "quarter", At: "09:00"}).Check(); err == nil {
 		t.Fatal("a quarter with no day")
 	}
 }

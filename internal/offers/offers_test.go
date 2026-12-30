@@ -288,7 +288,7 @@ func TestATaskIsOffered(t *testing.T) {
 	if o := offer(nil, `"type":"text"`, `"type":"text","help":"Ask Ion Popescu"`); o.Ready() || !strings.Contains(problems(o), "inputs.0.help") {
 		t.Errorf("a name in the help of a question: %s", problems(o))
 	}
-	const start = `"when":[{"key":"start1","name":"NAME","description":"SAYS","on":{"schedule":{"days":["fri"],"at":"15:00"}}}],"steps"`
+	const start = `"when":[{"key":"start1","name":"NAME","description":"SAYS","on":{"schedule":{"every":"week","days":["fri"],"at":"15:00"}}}],"steps"`
 	if o := offer(nil, `"steps"`, start); !o.Ready() {
 		t.Errorf("a start: %s", problems(o))
 	}
