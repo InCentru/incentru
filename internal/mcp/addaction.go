@@ -41,6 +41,8 @@ type AddActions struct {
 	Store extras.Store
 	// Note keeps what an AI tool says was missing on the connection with the id.
 	Note func(conn, tool string, said extras.Said)
+	// Met drops the note of what the added action now does, by what the AI tool said it needed.
+	Met func(conn, need string)
 	// Refused records what the owner's lock refused.
 	Refused func(lock, what string)
 }
@@ -168,6 +170,9 @@ func (s *server) draftAction(ctx context.Context, conn local.Connection, c conne
 			s.cfg.Log.Warn("an approved action could not be kept", "error", err)
 			return s.notAdded("the user said yes, but the action could not be saved on this machine. Tell the user."), nil
 		}
+		if s.cfg.AddActions.Met != nil {
+			s.cfg.AddActions.Met(conn.ID, said.Need)
+		}
 		if s.cfg.Refresh != nil {
 			s.cfg.Refresh()
 		}
@@ -245,7 +250,7 @@ func (s *server) draftPreview(conn local.Connection, c connector.Connector, m *c
 		does = i18n.F("Replace an action you added: %s", i18n.V(a.Title))
 		sum = i18n.F("Replace an action you added to %s: %s", i18n.V(conn.Name), i18n.V(a.Title))
 	}
-	how := i18n.F("Take it out again with incentru integrations remove-action %s %s", i18n.V(d.Integration), i18n.V(d.Key))
+	how := i18n.F("Take it out again on the system's page, or with incentru integrations remove-action %s %s", i18n.V(d.Integration), i18n.V(d.Key))
 	return &approval.Preview{Summary: sum.English(), SummaryMsg: &sum, Does: does.English(), DoesMsg: &does, Target: a.Title,
 		Rows: rows, Undo: connector.UndoYes, UndoHow: how.English(), UndoMsg: &how, Own: true}
 }

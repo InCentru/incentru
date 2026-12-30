@@ -49,7 +49,7 @@ func (o *nodeOps) waitCheck(ctx context.Context, e *tasks.Engine, key string, wa
 	case p == nil:
 		return client.TaskPlan{Systems: []client.TaskSystemView{}, Checking: &client.TaskChecking{Key: key, Checked: at.Checked, Of: at.Of}}, nil
 	}
-	return o.planView(ctx, p), nil
+	return o.planView(ctx, e, p), nil
 }
 
 // The id of a list inside another one has a slash, which an address has no place for.

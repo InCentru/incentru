@@ -47,7 +47,7 @@ func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made, cache)
+	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made, cache, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -351,6 +351,11 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	if err != nil {
 		return client.TaskForm{}, err
 	}
+	return o.formOf(ctx, e, id)
+}
+
+// formOf is the form of a task of the engine e.
+func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (client.TaskForm, error) {
 	d, err := e.Def(ctx, id)
 	if err != nil {
 		return client.TaskForm{}, taskProblem(ctx, err)
@@ -505,6 +510,11 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
+	return o.previewOn(ctx, e, id, req)
+}
+
+// previewOn works out on the engine e what the task would change.
+func (o *nodeOps) previewOn(ctx context.Context, e *tasks.Engine, id string, req client.TaskRequest) (client.TaskPlan, error) {
 	only, err := o.onlySystems(ctx, req.Only, req.Client)
 	if err != nil {
 		return client.TaskPlan{}, err
@@ -533,7 +543,7 @@ func (o *nodeOps) checkTask(ctx context.Context, e *tasks.Engine, id string, in 
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
-	return o.planView(ctx, p), nil
+	return o.planView(ctx, e, p), nil
 }
 
 // clientName is the name of the client with the id, or "".
@@ -583,7 +593,7 @@ func (o *nodeOps) onlySystems(ctx context.Context, names []string, under string)
 	return out, nil
 }
 
-func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
+func (o *nodeOps) planView(ctx context.Context, e *tasks.Engine, p *tasks.Plan) client.TaskPlan {
 	lang := i18n.From(ctx)
 	changes, systems := p.Changes()
 	v := client.TaskPlan{ID: p.ID, Task: p.Task, Title: o.taskTitle(ctx, p), Summary: changesSummary(ctx, changes, systems),
@@ -597,7 +607,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	}
 	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
 	v.Results = o.shownViews(ctx, p)
-	if e, err := o.taskEngine(); err == nil && p.Report {
+	if p.Report {
 		v.Page = reportView(lang, e.Report(ctx, p), o.moduleOf)
 	}
 	return v
@@ -893,6 +903,14 @@ func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time, overBr
 	if err != nil {
 		return client.TaskRun{}, err
 	}
+	return o.startOn(ctx, e, plan, at, overBrake, o.askForTask)
+}
+
+// askFor has a plan wait for somebody else's OK.
+type askFor func(ctx, rctx context.Context, e *tasks.Engine, plan string, by tasks.By, at time.Time, needs []rules.Need) (*tasks.Run, error)
+
+// startOn runs a plan of the engine e. ask deals with one that needs somebody else's OK.
+func (o *nodeOps) startOn(ctx context.Context, e *tasks.Engine, plan string, at time.Time, overBrake bool, ask askFor) (client.TaskRun, error) {
 	by := tasks.By{Tool: activity.ClientTool, Released: overBrake}
 	by.App, by.AppKey = appBy(ctx) // read before runCtx, which may not carry the request's values
 	who := rules.From(ctx)
@@ -903,7 +921,7 @@ func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time, overBr
 	r, err := e.Start(rctx, plan, by, at)
 	var needs *tasks.NeedsOKError
 	if errors.As(err, &needs) {
-		r, err = o.askForTask(ctx, rctx, e, plan, by, at, needs.Needs)
+		r, err = ask(ctx, rctx, e, plan, by, at, needs.Needs)
 	}
 	if err != nil {
 		return client.TaskRun{}, taskProblem(ctx, err)
