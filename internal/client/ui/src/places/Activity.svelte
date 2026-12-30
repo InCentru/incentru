@@ -104,6 +104,7 @@
   const shown = $derived(chip === "waiting" ? [] : pick(all, chip));
   // Beside the menu, what waits has a page of its own; an approver sees it here.
   const cards = $derived(approvalsOnly() ? waiting : []);
+  const aiWaiting = $derived(waiting.some((a) => !a.routine));
 
   function sameDay(iso: string): boolean {
     return new Date(iso).toDateString() === new Date().toDateString();
@@ -324,7 +325,9 @@
       </ul>
     </section>
   {/each}
-  {#if loaded && !shown.length && !(chip === "all" && cards.length)}
+  {#if loaded && !shown.length && chip === "ai" && aiWaiting}
+    {#if !cards.length}<p class="empty"><a href="#approvals">{t("Waiting for you")}</a></p>{/if}
+  {:else if loaded && !shown.length && !(chip === "all" && cards.length)}
     <p class="empty">{t(empty[chip])}</p>
   {/if}
   {#if loaded && !approvalsOnly() && reach < REACH.length - 1}
