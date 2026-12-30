@@ -285,8 +285,8 @@ A step can do more than one thing in order:
   when it is too much, and the editor suggests one.
 
 **Move up**, **Move down** and **Take out** are below an open step. The keys work too: Alt with the up or down arrow moves the
-step you are on, Delete takes it out, Ctrl+Z undoes and
-Ctrl+Shift+Z does it again.
+step you are on, Delete takes it out, Ctrl+Z
+undoes and Ctrl+Shift+Z does it again.
 
 **Or say it in words** hands the task to your AI tool: write what should be different and paste the request there. People,
 email addresses and other values it should not see are replaced first. When it sends the task back, you see each thing it changed,
