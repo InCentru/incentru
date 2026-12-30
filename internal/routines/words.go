@@ -392,6 +392,9 @@ func (e *Engine) runText(ctx context.Context, lang string, run *Run, fs []found)
 	}
 	for _, s := range run.Report {
 		b.WriteString("\n" + s.Label + "\n")
+		for _, line := range s.Says {
+			b.WriteString(line + "\n")
+		}
 		if s.Value != "" {
 			b.WriteString(s.Value + "\n")
 		}

@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
+  First start waits a second before offering a hint about an unfinished address. A used link shows the command
+  to get another one without the backquotes.
+- **"Find broken links" says when a website could not be read.** It no longer says that such a website has no broken
+  links.
+- **Enter in Find or do works before the results are there.** Type a name and press Enter at once: the first result
+  opens as soon as it comes, unless you type on.
 - **Change a task by choosing its parts.** Its steps read as sentences, and each underlined part opens beside them: a system, an
   action, a field, a list, a value. Conditions, steps for each thing in a list, and what to do with each outcome of comparing two
   lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
@@ -17,6 +24,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   "1 removed, 3 turned off, 2 more".
 - **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
   helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
+- **Matching two lists no longer confirms a guess at a hidden name.** A field an AI tool can read may hold a hidden name in some
+  rows, such as in a description. `compare` and `lookup` matched it with rows the tool made up, so the result told whether its
+  guess was right. A hidden value now matches only another hidden one. Rows that could belong together are set apart and nothing
+  is removed because of them. A `lookup` that could miss something stops a task that makes changes, and otherwise gives a warning.
+  When you run the task yourself, everything is matched as before.
+- **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
   A task that changes something now stops there and says how many were left out.

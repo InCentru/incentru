@@ -451,6 +451,9 @@ func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) 
 		if len(r.Broken) == 0 {
 			say = fmt.Sprintf("Checked %s of %s: no broken links", plural(r.PagesChecked, "page", "pages"), s.Name)
 		}
+		if !r.complete && !r.Stopped {
+			say = fmt.Sprintf("%s could not be read, so its links were not checked", s.Name)
+		}
 		if r.Blocked {
 			say = fmt.Sprintf("The robots.txt of %s asks visitors like incentru not to read it, so no pages were checked", s.Name)
 		}

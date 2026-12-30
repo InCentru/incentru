@@ -997,6 +997,9 @@ func printCuts(w io.Writer, p *tasks.Plan) {
 }
 
 func printShown(w io.Writer, s *tasks.Shown) {
+	for _, line := range s.Says {
+		fmt.Fprintf(w, "      %s\n", line)
+	}
 	if s.Value != "" {
 		fmt.Fprintf(w, "      %s: %s\n", s.Label, s.Value)
 		return
