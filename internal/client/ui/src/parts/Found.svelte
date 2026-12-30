@@ -190,7 +190,7 @@
       <h2>{found.says}</h2>
       <p class="dim">{found.moved ? t("It sent incentru on to {address}, so that address is used.", { address: found.address }) : found.address}</p>
     </div>
-    <ul class="lines">
+    <ul class="lines" class:inline>
       {#each found.systems as s (s.key)}
         {@const done = added[s.key]}
         {@const how = way(s)}
@@ -202,10 +202,12 @@
           <div class="about">
             <label for="found-{s.key}">{s.name}</label>
             {#if done}
-              <p><Dot state={done.result && !done.result.works ? "warn" : "ok"} />
-                {done.result && !done.result.works
-                  ? t("Added as {name}, but its check says: {problem}", { name: done.name, problem: done.result.title || t("This doesn't work yet.") })
-                  : t("Added as {name}.", { name: done.name })}</p>
+              {#if !inline || (done.result && !done.result.works)}
+                <p><Dot state={done.result && !done.result.works ? "warn" : "ok"} />
+                  {done.result && !done.result.works
+                    ? t("Added as {name}, but its check says: {problem}", { name: done.name, problem: done.result.title || t("This doesn't work yet.") })
+                    : t("Added as {name}.", { name: done.name })}</p>
+              {/if}
               <FailedChecks result={done.result} />
             {:else}
               <p>{line(s)}</p>
@@ -232,6 +234,8 @@
 </section>
 
 <style>
+  .inline{margin-inline:0}
+  .inline > li{padding-inline:0}
   .found{display:flex;flex-direction:column;gap:12px}
   .says{display:flex;flex-direction:column;gap:2px}
   .dim{color:var(--t2);overflow-wrap:anywhere}

@@ -93,6 +93,24 @@ type Finding struct {
 	Minutes int  `json:"minutes,omitempty"`
 }
 
+// Quiet is one system a check looked at without finding anything, so that the run can say so in
+// any language.
+type Quiet struct {
+	Watch  string `json:"watch"`
+	Title  string `json:"title"`
+	Conn   string `json:"conn,omitempty"`
+	System string `json:"system,omitempty"`
+	// Label is what the counted things are called, such as "People", and Count how many it looked
+	// at, or -1 when the check cannot tell.
+	Label string `json:"label,omitempty"`
+	Count int    `json:"count"`
+	// Unread says the check had nothing to look at, because the system has not been read yet.
+	Unread bool `json:"unread,omitempty"`
+	// One and Many are the check's own words for this, if it has any.
+	One  string `json:"one,omitempty"`
+	Many string `json:"many,omitempty"`
+}
+
 // Run is one run of a routine. It holds sentences, counts and stand-ins: never values read
 // from a system as they are.
 type Run struct {
@@ -106,6 +124,7 @@ type Run struct {
 	Due   time.Time  `json:"due,omitzero"`
 	Late  bool       `json:"late,omitempty"`
 	Note  *i18n.Msg  `json:"note,omitempty"`
+	Quiet []Quiet    `json:"quiet,omitempty"`
 	Found []Finding  `json:"found,omitempty"`
 	Did   []i18n.Msg `json:"did,omitempty"`
 	// TaskRun is the task run it started; ApprovalID the change waiting for the person's OK.

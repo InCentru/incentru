@@ -77,7 +77,7 @@ back to **Like this computer**.
 ## First start
 
 The first time you open the app, it asks three questions (`#start`). **Skip** is on each of them and opens the app;
-**Finish setup** stays in Tasks until it is done or skipped. Beside the questions, the parts of the logo stand for your
+**Finish setup** stays in Tasks until it is done or skipped, and goes on with the systems that are already connected. Beside the questions, the parts of the logo stand for your
 answers.
 
 1. **What should incentru look after first?** One field takes an address, the name of a system or an old script.
@@ -102,15 +102,18 @@ answers.
 
    ![What should it do first?](images/first-start-task.png)
 
+   A routine is offered when at least one of its checks works with a system you connected. Its line names those checks.
+
 3. **Do you use an AI tool?** The AI tools found on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex, Gemini
-   CLI, LM Studio), **Another one**, or **Not now**: everything in the app works without AI. **What you see** and **What your
+   CLI, LM Studio), **Another one** (**An AI tool** when none is found), or **Not now**: everything in the app works without AI. **What you see** and **What your
    AI sees** show the same invented record both ways.
 
    ![Do you use an AI tool?](images/first-start-ai.png)
 
 **Open incentru** adds incentru to the tool you picked, as `incentru setup <id> --write` does, and opens Tasks. The task you
-chose stands beside it, and incentru looks once by itself: a routine is turned on and asks before each change (adding a website already turned on **Tell me when the website is down**), a task is
-only previewed. Nothing is changed. A script opens as the start of a task.
+chose stands beside it, and incentru looks once by itself: a routine is turned on and asks before each change (adding a website already turned on **Tell me when the website is down**), a task that
+only looks shows its answer, and any other task is only previewed. Nothing is changed. When a routine finds nothing, it says
+what it looked at. A script opens as the start of a task.
 
 Settings, **Run the first questions again**, opens the questions once more; it only adds, and
 changes nothing that is already set up. A routine you turned off stays off. While the demo runs or its connections are kept, Settings has

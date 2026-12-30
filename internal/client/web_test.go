@@ -65,8 +65,11 @@ func TestBuiltAppFitsTheContentSecurityPolicy(t *testing.T) {
 	if page == "" {
 		t.Fatal("web/app/index.html is missing: run npm run build in internal/client/ui")
 	}
-	if n := filesItNames(t, "web/app/index.html", page); n != 3 {
-		t.Errorf("the page names %d files, want its script, its stylesheet and the one that sets the theme", n)
+	if !strings.Contains(page, `rel="icon" href="/favicon.ico"`) || !strings.HasPrefix(files["web/favicon.ico"], "\x00\x00\x01\x00") {
+		t.Error("the page needs a local tab icon")
+	}
+	if n := filesItNames(t, "web/app/index.html", page); n != 4 {
+		t.Errorf("the page names %d files, want its icon, its script, its stylesheet and the one that sets the theme", n)
 	}
 	for _, m := range regexp.MustCompile(`(?s)<script[^>]*>(.*?)</script>`).FindAllStringSubmatch(page, -1) {
 		if strings.TrimSpace(m[1]) != "" {
