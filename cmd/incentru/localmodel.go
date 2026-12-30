@@ -237,7 +237,7 @@ func settingsLocalModel(args []string, stdout, stderr io.Writer, getenv func(str
 	url := l.flags.String("url", "", "the OpenAI-compatible API's base URL, such as http://127.0.0.1:11434/v1")
 	model := l.flags.String("model", "", "the model's name on that server")
 	fromStdin := l.flags.Bool("key-stdin", false, "read the server's API key from standard input")
-	timeout := l.flags.Int("timeout", 0, "seconds one summary may take (default 60)")
+	timeout := l.flags.Int("timeout", 0, "seconds one summary or field classification may take (default 60)")
 	off := l.flags.Bool("off", false, "forget the local model: free text set to summary is sent as its placeholder")
 	test := l.flags.Bool("test", false, "summarise an invented sample and print what the AI would get")
 	positional, code, ok := l.parse(args)
