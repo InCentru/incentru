@@ -462,7 +462,7 @@ still come back in the part `incentru` writes.
 About a [file you give](files.md), the model learns the names of the file, its sheets and its columns, how many rows it has, and for each column
 how many cells are empty and how many values differ. It also learns how many rows meet a condition, and which rows a comparison found.
 
-- A name you give a file or a column is not hidden. A first row that holds an address, a phone number or another value incentru
+- A name you give a file or a column is not hidden, except that one with an email address in it is replaced. A first row that holds an address, a phone number or another value incentru
   recognises is taken for data. A first row that holds only people's names is not recognised: `--no-header` says so.
 - A condition on a hidden column is refused with the same words whatever the column holds, unless it asks for empty cells or for a
   placeholder the file gave.

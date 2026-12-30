@@ -115,6 +115,20 @@ func TestAFirstRowWithDataIsNoHeader(t *testing.T) {
 	}
 }
 
+// AI tools read the names of files, sheets and columns, so none keeps an address that stands in it.
+func TestNoNameHasAnAddressInIt(t *testing.T) {
+	s := newStore(t)
+	for name, content := range map[string]string{
+		"for ann@example.org.csv":  "Made for ann@example.org,\nName,Plan\nAnn Lee,full\n",
+		"for ann@example.org.json": `[{"note by ann@example.org": "x", "by ann@example.org": {"plan": "full"}}]`,
+	} {
+		f := add(t, s, name, content)
+		if text := f.Name + f.Sheets[0].Name + columns(f); strings.Contains(text, "ann@") {
+			t.Errorf("%s: %s", name, text)
+		}
+	}
+}
+
 // Sheets whose rows fill whole parts end where they end.
 func TestSheetsStayApart(t *testing.T) {
 	var sheets []connector.Table

@@ -21,7 +21,7 @@ holds one.
 The copy is encrypted on your computer and removed after 24 hours. Your own file stays as it is. To remove the copy sooner, run
 `incentru files remove subscribers.csv`, or `--all` for every file.
 
-When the first row holds an address or a phone number, incentru takes it for data and calls the columns by their letters. If the
+When the first row has an email address or a phone number in it, incentru takes it for data and calls the columns by their letters. If the
 first row holds other data, such as names, add `--no-header`. Otherwise your AI tool reads that row as the names of the columns.
 
 ## What your AI tool can ask

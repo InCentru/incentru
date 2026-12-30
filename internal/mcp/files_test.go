@@ -114,7 +114,8 @@ func TestAHiddenValueInAReadableColumnStaysHidden(t *testing.T) {
 	cfg, _, _, st := fileRig(t)
 	give(t, st, "list.csv", "Email,Room\nann@example.org,ann@example.org\nbob@example.org,Blue\n", "Room")
 	got := askFiles(t, cfg, `{"file":"list.csv","rows":5}`, `{"file":"list.csv","where":[{"field":"Room","is":"contains","value":"ann"}]}`,
-		`{"file":"list.csv","where":[{"field":"Room","is":"is","value":"Blue"}]}`, `{"file":"list.csv","count_by":"Room"}`)
+		`{"file":"list.csv","where":[{"field":"Room","is":"is","value":"Blue"}]}`, `{"file":"list.csv","count_by":"Room"}`,
+		`{"file":"list.csv","fields":["Room"]}`)
 	for i, text := range got {
 		if strings.Contains(text, "ann@") {
 			t.Errorf("answer %d shows it: %s", i, text)

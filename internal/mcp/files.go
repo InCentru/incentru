@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/maphash"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -637,11 +638,26 @@ func (s *server) describeFile(r *readsFile) (any, error) {
 }
 
 // sendRows are rows as the AI tool gets them, each with its number in the file and without its empty
-// cells. at says where each stands in the sheet.
+// cells. at says where each stands in the sheet. The hidden columns are masked along with cols, so that
+// a value they hide is hidden in a readable column too, also when only that one was asked for.
 func (s *server) sendRows(r *readsFile, rows []files.Row, at []int, cols []int) ([]any, masking.Report) {
-	out, rep := s.copyRows(r, rows, cols, s.table, s.fileMasking())
+	var extra []int
+	if slices.ContainsFunc(cols, func(c int) bool { return !r.isMade(c) && s.fileRule(r, c) == masking.Real }) {
+		for c := range r.sheet.Columns {
+			if !slices.Contains(cols, c) && s.fileRule(r, c) != masking.Real {
+				extra = append(extra, c)
+			}
+		}
+	}
+	out, rep := s.copyRows(r, rows, slices.Concat(cols, extra), s.table, s.fileMasking())
+	for _, c := range extra {
+		maps.DeleteFunc(rep.Fields, func(name string, _ *masking.FieldTally) bool { return strings.EqualFold(name, r.name(c)) })
+	}
 	for i, x := range out {
 		m, _ := x.(map[string]any)
+		for _, c := range extra {
+			delete(m, r.name(c))
+		}
 		for k, v := range m {
 			m[k] = shortCell(v)
 		}
@@ -762,7 +778,6 @@ func (s *server) countFile(r *readsFile, where []fileCond, args map[string]any) 
 		most = min(n, maxFileGroups)
 	}
 	sent := all[:min(most, len(all))]
-	// A row of each group is masked whole, so that a value another column hides is hidden here too.
 	rows, at := make([]files.Row, len(sent)), make([]int, len(sent))
 	parts := map[int][]files.Row{}
 	for i, g := range sent {
@@ -774,13 +789,7 @@ func (s *server) countFile(r *readsFile, where []fileCond, args map[string]any) 
 		}
 		rows[i], at[i] = parts[p][g.first%files.PartRows], g.first
 	}
-	by := []int{col}
-	for i := range r.sheet.Columns {
-		if i != col && !r.isMade(col) && s.fileRule(r, col) == masking.Real && s.fileRule(r, i) != masking.Real {
-			by = append(by, i)
-		}
-	}
-	masked, rep := s.sendRows(r, rows, at, by)
+	masked, rep := s.sendRows(r, rows, at, []int{col})
 	list := make([]map[string]any, len(sent))
 	for i, x := range masked {
 		m, _ := x.(map[string]any)

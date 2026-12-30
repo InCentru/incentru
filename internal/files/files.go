@@ -467,8 +467,11 @@ func cleanName(name string) string {
 	return name
 }
 
-// tells says a name of a file or a sheet is itself a detail of somebody, such as an email address.
+// tells says a name of a file or a sheet is itself a detail of somebody, or has an email address in it.
 func tells(name string) bool {
+	if masking.HasEmail(name) {
+		return true
+	}
 	switch masking.Detect(name) {
 	case "", masking.DetectPhone: // a date or a number of an order reads like a phone number
 		return false
