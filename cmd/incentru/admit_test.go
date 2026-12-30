@@ -27,6 +27,13 @@ func enrolledDir(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
+	inOrganisation(t, dir)
+	return dir
+}
+
+// inOrganisation gives the state directory the identity of a computer that belongs to one.
+func inOrganisation(t *testing.T, dir string) {
+	t.Helper()
 	store, err := identity.Open(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +46,6 @@ func enrolledDir(t *testing.T) string {
 	if err := store.Save(state); err != nil {
 		t.Fatal(err)
 	}
-	return dir
 }
 
 // serveStub serves s on dir's control socket until the test ends.

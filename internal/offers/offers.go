@@ -66,6 +66,8 @@ type Text struct {
 // Value is a fixed value in the offer that only the person can tell about.
 type Value struct {
 	Path, Value string
+	// Look says it is also the name of somebody or something here.
+	Look bool
 }
 
 // Offer is what would leave the computer.
@@ -153,6 +155,7 @@ func (o *Offer) finish(f *Finder, tree *node, placeOf func([]string) place, chec
 			continue
 		}
 		x := Value{Path: strings.Join(v.path, "."), Value: v.text}
+		x.Look = slices.ContainsFunc(f.find(v.text, asValue), func(d Detail) bool { return d.Look && d.Kind == KindPerson })
 		if !slices.Contains(o.Values, x) {
 			o.Values = append(o.Values, x)
 		}

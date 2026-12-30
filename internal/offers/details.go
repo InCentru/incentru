@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/net/publicsuffix"
 
@@ -81,6 +82,19 @@ type Finder struct {
 	// hosts are the servers the integration itself names, and words the words it uses: one of
 	// them that is also somebody's login says nothing about that person.
 	hosts, words map[string]bool
+	// watched are names that are ordinary words as often as not, such as a system's.
+	watched []*regexp.Regexp
+}
+
+// Watch has the finder mark names for a person to look at. A name the integrations use is left out.
+func (f *Finder) Watch(names ...string) {
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		if utf8.RuneCountInString(n) < 3 || f.words[strings.ToLower(n)] {
+			continue
+		}
+		f.watched = append(f.watched, regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(`+regexp.QuoteMeta(n)+`)(?:$|[^\p{L}\p{N}])`))
+	}
 }
 
 // NewFinder finds the details that show by themselves, the words, and those of own, such as the
@@ -175,6 +189,11 @@ func (f *Finder) find(s string, how as) []Detail {
 			add(KindPerson, start, end, one && f.words[strings.ToLower(text)])
 		}
 	})
+	for _, re := range f.watched {
+		for _, d := range re.FindAllStringSubmatchIndex(s, -1) {
+			add(KindPerson, d[2], d[3], true)
+		}
+	}
 	for _, d := range schemeRE.FindAllStringIndex(s, -1) {
 		if u, err := url.Parse(strings.TrimRight(s[d[0]:d[1]], ".,;:")); err != nil || u.User != nil || !f.allowed(u.Hostname()) {
 			add(KindAddress, d[0], d[1], false)
@@ -296,16 +315,11 @@ func joined(s string, list []Detail) []Detail {
 }
 
 // Clean is s with a mark in the place of each detail that must go.
-func (f *Finder) Clean(s string) string { return f.clean(s, false) }
-
-// Strict is Clean that also takes what only a person can tell about.
-func (f *Finder) Strict(s string) string { return f.clean(s, true) }
-
-func (f *Finder) clean(s string, all bool) string {
+func (f *Finder) Clean(s string) string {
 	var b strings.Builder
 	last := 0
 	for _, d := range f.find(s, asValue) {
-		if d.Kind == KindStandIn || d.Look && !all || d.Look && d.Kind == KindID {
+		if d.Kind == KindStandIn || d.Look {
 			continue
 		}
 		b.WriteString(s[last:d.start])
