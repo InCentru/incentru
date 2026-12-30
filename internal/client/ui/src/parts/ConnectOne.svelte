@@ -21,12 +21,14 @@
   import SystemForm from "./SystemForm.svelte";
   import TestResult from "./TestResult.svelte";
 
-  let { connector, taken, bare = false, ondone }: {
+  let { connector, taken, bare = false, short = $bindable(false), ondone }: {
     connector: ConnectorInfo;
     /** The names other systems already have. */
     taken: string[];
     /** Drawn without its own panel, inside another. */
     bare?: boolean;
+    /** Whether the form asks only for the user name and the password, because a script said the rest. */
+    short?: boolean;
     ondone: (name: string, result?: Result) => void;
   } = $props();
   const key = $derived(connector.key);
@@ -34,6 +36,9 @@
 
   // What an address the person typed already said of the system.
   const given = untrack(() => takeSettings(onServer() ? "" : connector.key));
+
+  // Only a form can say that it is short, and the one shown before may have been.
+  untrack(() => (short = false));
 
   let form = $state<SystemForm>();
   // byHand is set once the person types the sign-in details instead of using the button.
@@ -153,16 +158,7 @@
   }
 </script>
 
-<section class="panel" class:bare aria-label={title}>
-  {#if website}
-    <label class="field">
-      <span class="label">{t("The website's address")}</span>
-      <input class="in" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
-    </label>
-  {:else}
-    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} lines={given.lines} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
-  {/if}
-
+{#snippet clientField()}
   {#if clients.length}
     <label class="field">
       <span class="label">{t("Client")}</span>
@@ -172,25 +168,56 @@
       </select>
     </label>
   {/if}
+{/snippet}
 
-  <details class="fold more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
-    <summary>{t("More")} · {t("It will be called {name}", { name: shownName || "…" })}</summary>
+{#snippet nameField()}
+  <label class="field">
+    <span class="label">{t("Name")}</span>
+    <input class="in" value={shownName} oninput={(e) => { naming = true; name = (e.currentTarget as HTMLInputElement).value; }} autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <span class="help">{t("AI tools and your tasks pick this system by its name. Lower-case letters, digits, - and _.")}</span>
+  </label>
+{/snippet}
+
+{#snippet more()}
+  {@render nameField()}
+  {@render clientField()}
+{/snippet}
+
+{#snippet connect()}
+  <Button kind={anyway ? "secondary" : "primary"} disabled={!!busy || signing} onclick={add}>
+    {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : t("Connect")}
+  </Button>
+{/snippet}
+
+<section class="panel" class:bare aria-label={title}>
+  {#if website}
     <label class="field">
-      <span class="label">{t("Name")}</span>
-      <input class="in" value={shownName} oninput={(e) => { naming = true; name = (e.currentTarget as HTMLInputElement).value; }} autocomplete="off" autocapitalize="off" spellcheck="false" />
-      <span class="help">{t("AI tools and your tasks pick this system by its name. Lower-case letters, digits, - and _.")}</span>
+      <span class="label">{t("The website's address")}</span>
+      <input class="in" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
     </label>
-  </details>
+  {:else}
+    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing bind:short bind:moreOpen={naming} {connect} {more} {connector} given={given.set} lines={given.lines} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
+  {/if}
+
+  {#if !short}
+    {@render clientField()}
+    <details class="fold more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
+      <summary>{t("More")} · {t("It will be called {name}", { name: shownName || "…" })}</summary>
+      {@render nameField()}
+    </details>
+  {/if}
 
   {#if result}<TestResult {result} />{/if}
   {#if problem}<ErrorBox text={problem} />{/if}
 
-  <div class="buttons">
-    <Button kind={anyway ? "secondary" : "primary"} disabled={!!busy || signing} onclick={add}>
-      {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
-    </Button>
-    <Button disabled={!!busy || signing} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
-  </div>
+  {#if !short}
+    <div class="buttons">
+      <Button kind={anyway ? "secondary" : "primary"} disabled={!!busy || signing} onclick={add}>
+        {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
+      </Button>
+      <Button disabled={!!busy || signing} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
+    </div>
+  {/if}
 </section>
 
 <style>

@@ -116,15 +116,16 @@ func (s *search) unclaimed(a *address, signs []*match, rest *match, extra *[]*ma
 func (s *search) systems(p *Preview, choose map[string]string) {
 	var signs []*match
 	var rest *match
-	literal, joined, names := s.addresses()
-	// A word in a web address is not a command or module name.
+	defs := s.powerShellDefinitions()
+	literal, joined, names := s.addresses(defs.inPassword)
+	// A word in a web address or a password is not a command or module name.
 	inURL := make([]bool, len(s.text))
 	for _, a := range slices.Concat(literal, joined) {
 		for i := a.start; i < a.end; i++ {
 			inURL[i] = true
 		}
 	}
-	words := slices.DeleteFunc(commandRE.FindAllStringIndex(s.text, -1), func(w []int) bool { return inURL[w[0]] })
+	words := slices.DeleteFunc(commandRE.FindAllStringIndex(s.text, -1), func(w []int) bool { return inURL[w[0]] || defs.inPassword(w[0]) })
 	for _, key := range slices.Sorted(maps.Keys(s.Signs)) {
 		for _, sign := range s.Signs[key] {
 			m := &match{key: key, sign: sign, fields: map[string]string{}}
@@ -168,7 +169,7 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 	if rest != nil && len(literal) == 0 && len(rest.lines) > 0 && !matchedPath {
 		signs = append(signs, rest)
 	}
-	s.connectionFields(signs)
+	s.connectionFields(signs, defs)
 	for _, m := range append(signs, extra...) {
 		if len(m.lines) == 0 {
 			continue
@@ -249,10 +250,27 @@ func (m *match) suggest(field, x string) {
 	}
 }
 
-func (s *search) connectionFields(signs []*match) {
+func (s *search) connectionFields(signs []*match, defs psDefinitions) {
+	credentials := map[*match]credential{}
 	for _, o := range s.options() {
+		if defs.inPassword(o[2]) {
+			continue
+		}
 		opt := s.text[o[2]:o[3]]
 		v, _ := s.value(o[1])
+		if s.lang == "PowerShell" && strings.EqualFold(opt, "-Credential") {
+			owner := s.credentialOwner(signs, o[2])
+			if owner == nil {
+				continue
+			}
+			c := defs.credential(v)
+			// A prompt or an unresolved pair also rules out a single suggestion.
+			if prev, seen := credentials[owner]; seen && prev != c {
+				c = credential{}
+			}
+			credentials[owner] = c
+			continue
+		}
 		// Prefer the nearest preceding command. Some scripts build an argument
 		// list first. In that case only a unique sign can supply the setting.
 		var owner *match
@@ -292,6 +310,9 @@ func (s *search) connectionFields(signs []*match) {
 				continue
 			}
 			if !slices.Contains(owner.sign.SecretFields, field) {
+				if defs.passwords[d] {
+					continue
+				}
 				switch field {
 				case "host", "uri", "address", "base_url":
 					s.markHost(d)
@@ -304,5 +325,9 @@ func (s *search) connectionFields(signs []*match) {
 			}
 			owner.suggest(field, x)
 		}
+	}
+
+	for owner, c := range credentials {
+		owner.suggestCredential(c)
 	}
 }

@@ -8,9 +8,10 @@
 
 <script lang="ts">
   import { fullAddress } from "../lib/address";
-  import { tick, untrack } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { ApiError, get } from "../lib/api";
   import { t, tx } from "../lib/i18n";
+  import { addressIn } from "../lib/script";
   import { readBlock } from "../lib/setupblock";
   import { canSignIn, makesPassword, openWindow, signIn, Stopped } from "../lib/signin";
   import type { ConnectionDetail, ConnectorInfo, Field } from "../lib/systemtypes";
@@ -20,7 +21,7 @@
   import Switch from "./Switch.svelte";
 
   /** The settings of one system, built from what its integration declares: simple fields first, advanced ones folded away, secrets only ever written, and sign-in through the system's own page where it offers one. Adding and editing use the same form. */
-  let { connector, mode, detail, given = {}, lines, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), onchange }: {
+  let { connector, mode, detail, given = {}, lines, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), short = $bindable(false), moreOpen = $bindable(false), connect, more, onchange }: {
     connector: ConnectorInfo;
     mode: "new" | "edit";
     detail?: ConnectionDetail;
@@ -33,6 +34,14 @@
     byHand?: boolean;
     /** Whether the form waits for the person to sign in on the system's page. */
     signing?: boolean;
+    /** Whether the form asks only for the user name and the password: a script said where the system is. */
+    short?: boolean;
+    /** Whether the settings behind "More settings" show. */
+    moreOpen?: boolean;
+    /** The button beside the short form's two fields. */
+    connect?: Snippet;
+    /** What else stands behind "More settings". */
+    more?: Snippet;
     onchange?: () => void;
   } = $props();
 
@@ -123,6 +132,32 @@
       start[f.name] = initial(f);
     }
   }
+
+  // A script that says where the system is leaves only its sign-in to ask for, and any other
+  // setting the system can't do without.
+  const LOGINS = ["bind_dn", "username", "user", "login"];
+  const pair = untrack(() => {
+    const secrets = simple.filter((f) => f.secret);
+    const login = simple.find((f) => LOGINS.includes(f.name) && !f.secret);
+    return !edit && connect && lines && addressIn(given) && !connector.sign_in && login && secrets.length === 1 ? [login, secrets[0]] : [];
+  });
+  const missing = pair.length ? rows.filter((f) => !pair.includes(f) && f.required && !hasValue(f)) : [];
+  const rest = pair.length ? rows.filter((f) => !pair.includes(f) && !missing.includes(f)) : [];
+  untrack(() => (short = pair.length > 0));
+
+  /** unfold shows the settings folded away when f is one of them. */
+  function unfold(f: Row) {
+    if (rest.includes(f)) moreOpen = true;
+    else if (f.group === "advanced") advOpen = true;
+  }
+
+  /** origin says where the sign-in came from and where it goes. */
+  const origin = (() => {
+    const from = pair.map((f) => (given[f.name] ? lines?.[f.name] : 0) || 0);
+    if (from[0] && from[0] === from[1]) return t("Both were in the script, on line {line}. incentru locks them away.", { line: from[0] });
+    if (from[0] && from[1]) return t("Both were in the script, on lines {a} and {b}. incentru locks them away.", { a: Math.min(...from), b: Math.max(...from) });
+    return t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.");
+  })();
 
   let advOpen = $state(edit && advanced.some((f) => hasValue(f)));
   let signedIn = $state("");
@@ -269,7 +304,7 @@
       signedIn = "";
       instead();
     }
-    if (filled.some((f) => f.group === "advanced")) advOpen = true;
+    filled.forEach(unfold);
     for (const f of filled) fill(f, block.values.get(f.name)!);
     const lines = [filled.length ? t("Filled in from the block: {fields}.", { fields: names(filled.map(label)) }) : t("This block has nothing for this form.")];
     if (block.unknown.length) lines.push(t("Left out, because this form has no such field: {fields}.", { fields: names(block.unknown) }));
@@ -360,7 +395,7 @@
       errs[f.name] = p;
       if (p && first < 0) {
         first = i;
-        if (f.group === "advanced") advOpen = true;
+        unfold(f);
         if (signInFields.has(f.name)) instead();
       }
     });
@@ -519,11 +554,48 @@
 {#snippet example(v: string)}{#each tx("Example: {value}", { value: v }) as part}{#if part === v}<span class="mono">{part}</span>{:else}{part}{/if}{/each}{/snippet}
 {#snippet fallback(v: string)}{#each tx("Left empty, it is {value}.", { value: v }) as part}{#if part === v}<span class="mono">{part}</span>{:else}{part}{/if}{/each}{/snippet}
 
+{#snippet brief(f: Row, name: string)}
+  {@const id = prefix + rows.indexOf(f)}
+  <div class="field">
+    <label for={id}>{name}</label>
+    <input class="in" {id} {disabled} type={f.secret ? "password" : "text"} autocomplete={f.secret ? "new-password" : "off"} autocapitalize="off" spellcheck="false"
+      aria-describedby={id + "-err"} aria-invalid={errs[f.name] ? "true" : undefined}
+      value={f.secret ? secretVals[f.name] : String(vals[f.name])}
+      oninput={(e) => { if (f.secret) { secretVals[f.name] = e.currentTarget.value; if (errs[f.name]) show(f); changed(); } else typed(f, e.currentTarget.value); }}
+      onblur={() => left(f)} />
+    <span class="bad" id={id + "-err"} hidden={!errs[f.name]}>{errs[f.name]}</span>
+    {#if pasted?.at === f.name}
+      <div class={pasted.bad ? "bad" : "note"} role="status">{#each pasted.lines as line}<div>{line}</div>{/each}</div>
+    {/if}
+  </div>
+{/snippet}
+
 <div class="form" onpaste={pasteBlock}>
-  {#each simple as f (f.name)}
-    {@render field(f)}
-  {/each}
-  {#if advanced.length}
+  {#if short}
+    {#each missing as f (f.name)}
+      {@render field(f)}
+    {/each}
+    <div class="pair">
+      {@render brief(pair[0], t("User name"))}
+      {@render brief(pair[1], t("Password"))}
+      <div class="go">{@render connect?.()}</div>
+    </div>
+    <p class="note">{origin}</p>
+    <details class="fold" bind:open={moreOpen}>
+      <summary>{t("More settings")}</summary>
+      <div class="inner">
+        {#each rest as f (f.name)}
+          {@render field(f)}
+        {/each}
+        {@render more?.()}
+      </div>
+    </details>
+  {:else}
+    {#each simple as f (f.name)}
+      {@render field(f)}
+    {/each}
+  {/if}
+  {#if advanced.length && !short}
     <details class="fold advanced" bind:open={advOpen}>
       <summary>{t("Advanced settings")} · {advanced.length}</summary>
       <div class="inner">
@@ -542,6 +614,10 @@
   .link:hover{text-decoration:underline}
   .form,.inner{display:grid;gap:14px}
   .field{display:grid;gap:4px;justify-items:start}
+  .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:start;gap:10px}
+  .pair .in{width:100%}
+  .go{padding-top:calc(1lh + 4px)}
+  @media (max-width:640px){.pair{grid-template-columns:minmax(0,1fr)}.go{padding-top:0}}
   .head{display:flex;align-items:baseline;gap:8px}
   label{font-weight:500}
   .tag{font-size:var(--f-2);color:var(--t2)}

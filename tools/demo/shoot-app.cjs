@@ -106,12 +106,14 @@ const [link, dir] = process.argv.slice(2);
     await open("start/quick", "h1");
     await shot("first-start-what");
     await page.evaluate(() => {
-      const text = 'Import-Module ActiveDirectory\n$server = "dc01.example.org"\n$user = "svc-sync"\n$password = "Winter2019!"\nGet-ADUser -Server $server -Filter * | Export-Csv "\\\\files01\\lists\\people.csv"\nSend-MailMessage -SmtpServer mail.example.org -To it-team@example.org -Subject "Accounts"\n';
+      const text = 'Import-Module ActiveDirectory\n$server = "dc01.example.org"\n$user = "svc-sync@example.org"\n$password = ConvertTo-SecureString "Winter2019!" -AsPlainText -Force\n$cred = New-Object PSCredential($user, $password)\nGet-ADUser -Server $server -Credential $cred -Filter * | Export-Csv "\\\\files01\\lists\\people.csv"\nSend-MailMessage -SmtpServer mail.example.org -To it-team@example.org -Subject "Accounts"\n';
       const files = new DataTransfer();
       files.items.add(new File([text], "nightly-accounts.ps1"));
       window.dispatchEvent(new DragEvent("drop", { dataTransfer: files, cancelable: true }));
     });
     await page.waitForTimeout(1500);
+    await page.getByRole("button", { name: /^Active Directory/ }).click();
+    await page.waitForTimeout(500);
     await shot("first-start-script");
     await page.getByRole("button", { name: "Remove" }).click();
     await page.getByRole("button", { name: "a website" }).click();

@@ -208,6 +208,34 @@ test("a dropped script brings its systems and sign-in, and its password stays in
   expect(page().textContent).not.toContain("nightly.ps1");
 });
 
+test("a script that says the server leaves only the user name and the password to ask for", async () => {
+  const ldap = { key: "ldap", name: "LDAP", category: "directory", verified: true, version: "1", capabilities: [], fields: [field("uri"), field("bind_dn"), field("bind_password", true), { ...field("base_dn"), required: false }], actions: [] };
+  const website = (base["GET /api/connectors"] as object[])[0];
+  answers["GET /api/connectors"] = [website, ldap];
+  const settings = { uri: "dc01.example.org", bind_dn: "svc-sync", bind_password: PASSWORD };
+  const mark = (Token: string, Kind: string, Value: string, line: number) => ({ Token, Kind, Value, Sure: true, SignIn: Kind !== "server", Lines: [line] });
+  const Marks = [mark("[server 1]", "server", settings.uri, 1), mark("[login 1]", "login", settings.bind_dn, 2), mark("[password 1]", "password", PASSWORD, 3)];
+  answers["POST /api/scripts/read"] = { ...view, Marks, Settings: { 0: settings } };
+  await start();
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(drop, { dataTransfer: { files: [new File([script], "nightly.ps1")] } });
+  window.dispatchEvent(drop);
+  await settle(60);
+  expect(page().textContent).toContain("dc01.example.org, on line 1");
+  await press("Active Directory");
+  expect([...page().querySelectorAll<HTMLInputElement>(".pair input")].map((i) => [i.type, i.value])).toEqual([["text", "svc-sync"], ["password", PASSWORD]]);
+  expect(page().textContent).toContain("Both were in the script, on lines 2 and 3. incentru locks them away.");
+  const more = [...page().querySelectorAll("details")].find((d) => d.textContent?.includes("More settings"))!;
+  expect(more.open).toBe(false);
+  expect(more.textContent).toContain("From line 1 of your script");
+  answers["POST /api/connections/test"] = { works: false, message: "No answer" };
+  await press("Connect");
+  const tried = JSON.parse(sent.find((s) => s.asked === "POST /api/connections/test")!.body);
+  expect(tried.set).toEqual({ uri: "dc01.example.org", bind_dn: "svc-sync" });
+  expect(tried.secrets).toEqual({ bind_password: PASSWORD });
+  expect(button("Add it anyway")).toBeTruthy();
+});
+
 test("a script that is chosen last opens with its text", async () => {
   await start();
   const drop = new Event("drop", { cancelable: true });

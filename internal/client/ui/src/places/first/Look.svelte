@@ -9,7 +9,7 @@
   import { get, post } from "../../lib/api";
   import { setSettings } from "../../lib/draft";
   import { t } from "../../lib/i18n";
-  import { at, type System } from "../../lib/script";
+  import { linesOf, whereIs, type System } from "../../lib/script";
   import { canSignIn } from "../../lib/signin";
   import { app, tryCompany } from "../../lib/store.svelte";
   import type { ConnectorInfo, Integrations, TestResult } from "../../lib/systemtypes";
@@ -82,6 +82,8 @@
   let form = $state.raw<ConnectorInfo | null>(null);
   let bringing = $state(false);
   let failed = $state("");
+  // The form asks only for the user name and the password, and says itself where they are kept.
+  let short = $state(false);
 
   /** open shows a system's sign-in under its row, and brings its integration first when it is not here. */
   async function open(id: string, key: string, given?: () => void) {
@@ -121,13 +123,12 @@
 
   /** fromScript opens a sign-in with what the script holds already filled in. */
   function fromScript(sys: System, i: number) {
-    const set = script?.view.Settings?.[i] || {};
-    const lines: Record<string, number> = {};
-    for (const [k, v] of Object.entries(set)) lines[k] = script?.view.Marks?.find((m) => m.Value === v)?.Lines[0] || sys.Lines[0];
-    void open(`line-${i}`, sys.Key, () => setSettings(sys.Key, set, true, lines));
+    if (!script) return;
+    const { view } = script;
+    void open(`line-${i}`, sys.Key, () => setSettings(sys.Key, view.Settings?.[i] || {}, true, linesOf(view, i)));
   }
   const canConnect = (sys: System) => !!sys.Key && sys.State !== "given" && !sys.Name && systems.some((p) => p.key === sys.Key && !p.blocked);
-  const lineOf = (sys: System) => (sys.State === "given" ? t("You supply this file.") : at(sys.Lines));
+  const lineOf = (sys: System, i: number) => (sys.State === "given" || !script ? t("You supply this file.") : whereIs(script.view, i));
 
   function ask(e: Event) {
     e.preventDefault();
@@ -186,8 +187,8 @@
   {:else if bringing}<p class="quiet" role="status">{t("Working…")}</p>
   {:else if form}
     {@const guide = guideFor(guides, form.key, category)}
-    <ConnectOne connector={form} {taken} bare ondone={connected} />
-    <p class="quiet">{t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.")}</p>
+    <ConnectOne connector={form} {taken} bare bind:short ondone={connected} />
+    {#if !short}<p class="quiet">{t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.")}</p>{/if}
     {#if guide}<p><a href={guide.url} target="_blank" rel="noopener noreferrer">{t("Step-by-step guide: {title}", { title: guide.title })}</a></p>{/if}
   {/if}
 {/snippet}
@@ -198,7 +199,7 @@
   <section aria-label={t("It works with")}>
     <p class="quiet above">{script.view.Systems?.length ? t("{name} works with", { name: script.src.Name }) : t("incentru recognised no system in {name}. Go on, and choose them in the script's steps.", { name: script.src.Name })}</p>
     {#each script.view.Systems || [] as sys, i (i)}
-      <Row title={sys.Is} line={lineOf(sys)} end={sys.Name ? t("Connected as {name}", { name: sys.Name }) : canConnect(sys) && row !== `line-${i}` ? t("Sign in") : ""}
+      <Row title={sys.Is} line={lineOf(sys, i)} end={sys.Name ? t("Connected as {name}", { name: sys.Name }) : canConnect(sys) && row !== `line-${i}` ? t("Sign in") : ""}
         on={row === `line-${i}`} expands={canConnect(sys)} onclick={canConnect(sys) ? () => fromScript(sys, i) : undefined}>
         {#snippet picture()}<Mark url={pictureOf(sys.Key)} label={sys.Is} />{/snippet}
       </Row>

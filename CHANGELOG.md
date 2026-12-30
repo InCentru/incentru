@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Start from a PowerShell script with its sign-in filled in.** incentru takes the user name and the password for Active Directory,
+  outgoing mail and SQL Server from the `PSCredential` the script makes. When two of them disagree, or the script asks for
+  the password or reads it from a file, both stay empty.
+- **A script that names the server asks for less.** Its sign-in shows only the user name and the password, with the lines they were
+  on. Everything else is under **More settings**.
 - **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
   task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what

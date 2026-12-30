@@ -9,7 +9,7 @@
   import { setSettings, holdScript, takeScript } from "../lib/draft";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { at, correct, lineSet, source, type Mark, type ScriptView, type Source, type System } from "../lib/script";
+  import { at, correct, lineSet, linesOf, source, whereIs, type Mark, type ScriptView, type Source, type System } from "../lib/script";
   import type { OwnTaskLook, TaskForm } from "../lib/types";
   import { app, overview, toast } from "../lib/store.svelte";
   import { sure } from "../lib/sure.svelte";
@@ -171,13 +171,8 @@
   function connect(sys: System, i: number) {
     if (!src || !view) return;
     const set = view.Settings?.[i] || {};
-    const lines: Record<string, number> = {};
-    for (const [k, v] of Object.entries(set)) {
-      const m = view.Marks?.find((x) => x.Value === v);
-      lines[k] = m?.Lines[0] || sys.Lines[0];
-    }
     holdScript(src, sys.Key);
-    setSettings(sys.Key, set, true, lines);
+    setSettings(sys.Key, set, true, linesOf(view, i));
     location.hash = to("connect", sys.Key);
   }
 
@@ -298,7 +293,7 @@
                 <Dot state={sys.Name || sys.State === "given" ? "ok" : "none"} />
                 <strong>{sys.Is}</strong>
                 <span class="quiet">{sys.State === "given" ? t("You supply this file.") : sys.Name ? t("Connected as {name}", { name: sys.Name }) : sys.State === "choose" ? t("Choose a connection") : t("Not connected yet")}</span>
-                <span class="sub">{at(sys.Lines)}</span>
+                <span class="sub">{whereIs(view, i)}</span>
                 {#if !id && sys.State !== "given"}
                   {#if sys.Suggest && !sys.Name}<span class="quiet">{t("Could this be {name}?", { name: sys.Suggest })}</span>{/if}
                   {#if sys.Choices?.length}

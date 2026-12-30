@@ -104,11 +104,15 @@ func (s *search) statement(i int) string {
 }
 
 // addresses lists the addresses written out, the paths after a variable, and the addresses by the variable that holds them.
-func (s *search) addresses() (literal, joined []*address, names map[string][]*address) {
+// It leaves out what stands where skip says so, such as inside a password.
+func (s *search) addresses(skip func(int) bool) (literal, joined []*address, names map[string][]*address) {
 	t := s.text
 	names = map[string][]*address{}
 	end := 0
 	for _, v := range addressRE.FindAllStringSubmatchIndex(t, -1) {
+		if skip(v[0]) {
+			continue
+		}
 		a := &address{span: span{v[0], v[1]}, written: span{v[4], v[5]}, named: -1, scheme: strings.ToLower(t[v[2]:v[3]]), host: strings.ToLower(t[v[4]:v[5]])}
 		port := v[1]
 		if v[6] >= 0 {
@@ -131,6 +135,9 @@ func (s *search) addresses() (literal, joined []*address, names map[string][]*ad
 				n++
 			}
 			last := len(v) - 2
+			if skip(v[last]) {
+				continue
+			}
 			if n < len(literal) && literal[n].start < v[last] {
 				continue // part of an address that is written out
 			}
@@ -151,7 +158,7 @@ func (s *search) addresses() (literal, joined []*address, names map[string][]*ad
 				if len(defs) > 0 && !slices.ContainsFunc(defs, func(d span) bool { return !folder.MatchString(t[d.start:d.end]) }) {
 					continue
 				}
-				if len(defs) == 1 {
+				if len(defs) == 1 && !skip(defs[0].start) {
 					if x := t[defs[0].start:defs[0].end]; strings.Contains(x, ".") && hostOnly.MatchString(x) {
 						a.host = strings.ToLower(x)
 					}

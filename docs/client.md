@@ -88,7 +88,9 @@ answers.
    - A name, or a kind under the field, such as **a helpdesk**: choose the system and sign in. One from the marketplace is
      brought to this computer first. A link opens the step-by-step guide, when there is one.
    - A script, chosen or dropped anywhere in the window: incentru lists the systems it works with, each with its lines.
-     What the script says of a sign-in is filled in, and you add the rest. The script stays in memory: a reload forgets it.
+     What the script says of a sign-in is filled in, also from a `PSCredential` in PowerShell, and you add the rest. When the
+     script names the server, only the user name and the password are asked for; the other settings are under **More settings**.
+     The script stays in memory: a reload forgets it.
 
      ![The systems a script works with](images/first-start-script.png)
 
