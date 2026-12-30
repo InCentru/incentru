@@ -280,31 +280,19 @@ func CheckOwnTask(t OwnTask) error {
 	if err != nil {
 		return err
 	}
-	asked, used := map[string]bool{}, map[string]bool{}
+	used := map[string]bool{}
 	t.Walk(func(s OwnStep, _ int) {
-		for _, k := range s.Asks() {
-			asked[k] = true
-		}
 		used[s.System] = true
 		for _, k := range s.Systems {
 			used[k] = true
 		}
 	})
-	if t.Result != nil {
-		for _, c := range t.Result.Columns {
-			for _, k := range (OwnStep{Input: map[string]OwnValue{"": c.Value}}).Asks() {
-				asked[k] = true
-			}
-		}
-	}
 	for _, tb := range t.Tables {
-		for _, k := range tb.Asks() {
-			asked[k] = true
-		}
 		if tb.From != nil {
 			used[tb.From.System] = true
 		}
 	}
+	asked := t.asked()
 	for _, in := range t.Inputs {
 		if !asked[in.Key] {
 			return fmt.Errorf("no step uses the answer to %q", in.Label)
@@ -374,6 +362,26 @@ func checkOwnInputs(list []OwnInput) (map[string]OwnInput, error) {
 		out[in.Key] = in
 	}
 	return out, nil
+}
+
+// asked are the keys of the inputs whose answers the task uses.
+func (t OwnTask) asked() map[string]bool {
+	asked := map[string]bool{}
+	add := func(keys []string) {
+		for _, k := range keys {
+			asked[k] = true
+		}
+	}
+	t.Walk(func(s OwnStep, _ int) { add(s.Asks()) })
+	if t.Result != nil {
+		for _, c := range t.Result.Columns {
+			add(OwnStep{Input: map[string]OwnValue{"": c.Value}}.Asks())
+		}
+	}
+	for _, tb := range t.Tables {
+		add(tb.Asks())
+	}
+	return asked
 }
 
 // checkOwnTarget checks a step's key, what it runs and the systems it runs on.

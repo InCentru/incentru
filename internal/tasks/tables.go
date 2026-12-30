@@ -106,6 +106,9 @@ type TableDef struct {
 
 // table works out where a table is read, and what its columns are.
 func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i18n.Msg) {
+	if b.broken(t.Key) {
+		return TableDef{OwnTable: t, Row: &Shape{Open: true, Label: i18n.V(t.Label)}}, nil
+	}
 	d := TableDef{OwnTable: t, Row: &Shape{Label: i18n.V(t.Label), Fields: map[string]*Shape{}}}
 	var item *Shape
 	if t.From != nil && t.From.Result == nil {

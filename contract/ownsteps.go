@@ -413,28 +413,35 @@ type ownSight struct {
 	// all are the keys of every table and every step so far, and tables the task's tables.
 	all    map[string]bool
 	tables map[string]OwnTable
+	// draft collects what is wrong, when the check goes on after it.
+	draft *draft
 }
 
 func checkOwnSteps2(t OwnTask, inputs map[string]OwnInput) error {
-	n := 0
+	return checkOwnSteps2In(ownSight{t: t, inputs: inputs, before: map[string]OwnStep{}, inside: map[string]OwnStep{}, all: map[string]bool{}, tables: map[string]OwnTable{}})
+}
+
+func checkOwnSteps2In(o ownSight) error {
+	t, n := o.t, 0
 	t.Walk(func(OwnStep, int) { n++ })
 	if n > MaxOwnSteps2 {
-		return fmt.Errorf("a task has at most %d steps, with those in its blocks", MaxOwnSteps2)
+		if err := o.wrong("", "steps", fmt.Errorf("a task has at most %d steps, with those in its blocks", MaxOwnSteps2)); err != nil {
+			return err
+		}
 	}
-	o := ownSight{t: t, inputs: inputs, before: map[string]OwnStep{}, inside: map[string]OwnStep{}, all: map[string]bool{}, tables: map[string]OwnTable{}}
 	if err := o.checkTables(); err != nil {
 		return err
 	}
 	if err := o.steps(t.Steps); err != nil {
 		return err
 	}
-	if err := CheckOwnStops(t.StopIf, t.hasBlock()); err != nil {
+	if err := o.wrong("", "stop_if", CheckOwnStops(t.StopIf, t.hasBlock())); err != nil {
 		return err
 	}
-	if err := o.result(); err != nil {
+	if err := o.wrong("", "result", o.result()); err != nil {
 		return fmt.Errorf("result: %w", err)
 	}
-	return t.checkTablesUsed()
+	return o.checkTablesUsed()
 }
 
 func (o ownSight) steps(steps []OwnStep) error {
@@ -444,7 +451,7 @@ func (o ownSight) steps(steps []OwnStep) error {
 	}
 	o.before = before
 	for i, s := range steps {
-		if err := o.step(s); err != nil {
+		if err := o.wrong(s.Key, "", o.step(s)); err != nil {
 			where := fmt.Sprintf("step %d", i+1)
 			if o.depth > 0 {
 				where = fmt.Sprintf("step %d of the block", i+1)
@@ -468,6 +475,13 @@ func (o ownSight) step(s OwnStep) error {
 			n++
 		}
 	}
+	if n == 0 && s.Each != nil && o.draft != nil {
+		_ = o.lacks(s.Key, "each", DraftNoStep, errors.New("a step that goes through a list has at least one step"))
+		if err := o.conditions(s); err != nil {
+			return err
+		}
+		return o.through(s)
+	}
 	if n != 1 {
 		return errors.New("give exactly one of action, task, recipe, list and each.steps")
 	}
@@ -490,7 +504,7 @@ func (o ownSight) step(s OwnStep) error {
 		if err := checkOwnTarget(o.t, s); err != nil {
 			return err
 		}
-		return o.list(*s.List)
+		return o.wrong(s.Key, "list", o.list(*s.List))
 	case block:
 		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 {
 			return errors.New("a step with each.steps has no system or input of its own: they belong to its steps")
@@ -500,7 +514,7 @@ func (o ownSight) step(s OwnStep) error {
 		}
 		return o.block(s)
 	}
-	if err := checkOwnTarget(o.t, s); err != nil {
+	if err := o.wrong(s.Key, "run", checkOwnTarget(o.t, s)); err != nil {
 		return err
 	}
 	if s.Each != nil {
@@ -517,20 +531,8 @@ func (o ownSight) block(s OwnStep) error {
 	if o.depth == MaxOwnDepth {
 		return fmt.Errorf("blocks stand at most %d deep in each other", MaxOwnDepth)
 	}
-	if err := o.listOf("each", s.Each.Step, s.Each.Table, s.Each.List); err != nil {
+	if err := o.through(s); err != nil {
 		return err
-	}
-	if err := checkOwnWheres(s.Each.Where); err != nil {
-		return err
-	}
-	switch s.Each.Only {
-	case "":
-	case OnlyChanged:
-		if o.tables[s.Each.Table].ID == "" {
-			return errors.New("each: only takes the rows of a table that has an id, the column that names a row")
-		}
-	default:
-		return fmt.Errorf("each: only is %q, or is left out", OnlyChanged)
 	}
 	inside := map[string]OwnStep{s.Key: s}
 	for k, x := range o.inside {
@@ -540,12 +542,43 @@ func (o ownSight) block(s OwnStep) error {
 	in.item, in.depth, in.inside = true, o.depth+1, inside
 	steps := s.Block()
 	if !slices.ContainsFunc(steps, func(x OwnStep) bool { return x.usesItem(s.Key) }) {
-		return errors.New("each: at least one of its steps has to use the item")
+		if err := o.lacks(s.Key, "each", DraftNoItem, errors.New("each: at least one of its steps has to use the item")); err != nil {
+			return err
+		}
 	}
 	if len(s.Each.Steps) == 0 {
 		return in.details(steps[0])
 	}
 	return in.steps(steps)
+}
+
+// through checks the list a step goes through, and which things of it the step takes.
+func (o ownSight) through(s OwnStep) error {
+	if err := o.wrong(s.Key, "each", o.listOf("each", s.Each.Step, s.Each.Table, s.Each.List)); err != nil {
+		return err
+	}
+	if len(s.Each.Where) > MaxOwnWhere {
+		if err := o.wrong(s.Key, "each", checkOwnWheres(s.Each.Where)); err != nil {
+			return err
+		}
+	}
+	for i, w := range s.Each.Where {
+		if err := o.wrong(s.Key, fmt.Sprintf("each.where.%d", i), checkOwnWhere(w)); err != nil {
+			return fmt.Errorf("condition %d: %w", i+1, err)
+		}
+	}
+	switch s.Each.Only {
+	case "":
+	case OnlyChanged:
+		if o.tables[s.Each.Table].ID == "" {
+			if err := o.wrong(s.Key, "each", errors.New("each: only takes the rows of a table that has an id, the column that names a row")); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("each: only is %q, or is left out", OnlyChanged)
+	}
+	return nil
 }
 
 // usesItem says the step uses the thing the block with the key runs for.
@@ -567,10 +600,10 @@ func (s OwnStep) usesItem(block string) bool {
 
 func (o ownSight) details(s OwnStep) error {
 	for _, k := range ownKeys(s.Input) {
-		if err := ownText("a detail's key", k, 128, true, false); err != nil {
+		if err := o.wrong(s.Key, "input."+k, ownText("a detail's key", k, 128, true, false)); err != nil {
 			return err
 		}
-		if err := o.value(s.Input[k]); err != nil {
+		if err := o.wrong(s.Key, "input."+k, o.value(s.Input[k])); err != nil {
 			return fmt.Errorf("%s: %w", k, err)
 		}
 	}
@@ -719,7 +752,9 @@ func (o ownSight) listOf(word, step, table, path string) error {
 
 func (o ownSight) conditions(s OwnStep) error {
 	if len(s.If) > MaxOwnWhere {
-		return fmt.Errorf("if: at most %d conditions", MaxOwnWhere)
+		if err := o.wrong(s.Key, fmt.Sprintf("if.%d", MaxOwnWhere), fmt.Errorf("if: at most %d conditions", MaxOwnWhere)); err != nil {
+			return err
+		}
 	}
 	for i, c := range s.If {
 		n := 0
@@ -736,7 +771,7 @@ func (o ownSight) conditions(s OwnStep) error {
 				}
 			}
 		}
-		if err != nil {
+		if err := o.wrong(s.Key, fmt.Sprintf("if.%d", i), err); err != nil {
 			return fmt.Errorf("if %d: %w", i+1, err)
 		}
 	}
