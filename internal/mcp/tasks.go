@@ -426,6 +426,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	if d.Written != nil && d.Written.For != "" {
+		return refuse(handedBack), nil
+	}
 	var rowsFor map[string]tasks.TableGiven
 	if args["rows"] != nil {
 		if dry, _ := args["dry_run"].(bool); !dry {

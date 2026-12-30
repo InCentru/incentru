@@ -69,6 +69,8 @@ type Request struct {
 	Worked Worked `json:"-"`
 	// sample asks for what the texts and formulas come to, and only reads. See Engine.Sample.
 	sample bool
+	// look, set besides sample, asks only for examples of one value. See Engine.Examples.
+	look *looking
 	// beside, when set, asks for what the task would do beside the script it replaces. Nothing can
 	// start from such a plan. See Engine.StartBefore.
 	beside *besideAsk
@@ -1333,11 +1335,19 @@ func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, 
 	var r *agentv2.Result
 	var detail string
 	streamed := false
-	if each != nil && e.cfg.RunParts != nil {
+	recent, _ := ctx.Value(readsKey{}).(*recentReads)
+	recentKey := ""
+	if recent != nil {
+		recentKey = strings.Join([]string{s.ConnID, s.Connector, action, string(raw)}, "\x00")
+		r = recent.find(recentKey, e.cfg.Now())
+	} else if each != nil && e.cfg.RunParts != nil {
 		r, detail, streamed = e.cfg.RunParts(ctx, t, each)
 	}
 	if r == nil || !streamed && r.GetFailed().GetError().GetCode() == agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED {
 		r, detail = e.run(ctx, t, sentOnce(s.action(action)))
+		if recent != nil && s.readOnly(action) && r.GetSucceeded() != nil {
+			recent.keep(recentKey, r, e.cfg.Now())
+		}
 	}
 	var out any
 	if ok := r.GetSucceeded(); ok != nil {

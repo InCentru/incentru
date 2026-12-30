@@ -338,3 +338,35 @@ func TestATaskThatWorksThingsOutIsShownAndTried(t *testing.T) {
 		t.Fatalf("shared: %v %s", err, file.Text)
 	}
 }
+
+func TestAFormulaOverAHiddenValueIsSaidToBeHidden(t *testing.T) {
+	r := exampleOrg(t)
+	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Sort the staff","systems":{"dir":{"integration":"ldap"}},
+	 "steps":[{"key":"find","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	  {"key":"loop","each":{"step":"find","list":"rows","steps":[
+	   {"key":"set","system":"dir","action":"modify","input":{"dn":{"formula":"lower(item.dn)"},"changes":{"formula":"{'title': {'op':'replace','values':['x']}}"}}}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := r.ops.DraftOwnTask(context.Background(), task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A search filter and a name in the directory take a text, which escapes what is put into it.
+	if len(draft.Problems) != 1 || draft.Problems[0].Step != "set" || draft.Problems[0].Part != "input.dn" {
+		t.Errorf("problems: %+v", draft.Problems)
+	}
+	if got := draft.Steps["set"].Hidden; !slices.Equal(got, []string{"input.dn"}) {
+		t.Errorf("hidden: %v", got)
+	}
+	fields := map[string]client.OwnTaskField{}
+	for _, f := range draft.Steps["loop"].Item.Fields {
+		fields[f.Path] = f
+	}
+	if f := fields["dn"]; !f.Hidden || f.YesNo {
+		t.Errorf("a name in the directory: %+v", f)
+	}
+	if f := fields["turned_off"]; !f.YesNo {
+		t.Errorf("a yes or no: %+v", f)
+	}
+}
