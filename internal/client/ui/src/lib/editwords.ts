@@ -202,9 +202,10 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
     const names = (all: string[] | undefined) => hole("list.fields", (all || []).map((f) => fieldName(item, f)).join(", "));
     switch (l.do) {
       case "compare": {
-        const first = itemOfList(e, l.first);
-        const match = l.by || l.first?.by;
-        return { text: N_("Compare {first} with {second} by {field}"), parts: { first: hole("list.first", listName(e, l.first)), second: hole("list.second", listName(e, l.second)), field: hole("list.by", match ? fieldName(first, match) : l.first?.formula ? t("a formula") : "") } };
+        const match = (side: "first" | "second") => l[side]?.formula ? t("a formula") : fieldName(itemOfList(e, l[side]), l[side]?.by || l.by || "");
+        const first = match("first"), second = match("second");
+        const field = first === second ? first : [first || t("Choose…"), second || t("Choose…")].join(" ↔ ");
+        return { text: N_("Compare {first} with {second} by {field}"), parts: { first: hole("list.first", listName(e, l.first)), second: hole("list.second", listName(e, l.second)), field: hole("list.by", field) } };
       }
       case "filter": return { text: N_("Keep those of {list} where {condition}"), parts: { list, condition: hole("list.where", (l.where || []).filter((w) => w.field).map((w) => whereWords(item, w)).join(t(" and "))) } };
       case "lookup": return { text: N_("Look up each of {list} in {other} by {field}"), parts: { list, other: hole("list.in", listName(e, l.in)), field: by } };

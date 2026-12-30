@@ -148,3 +148,26 @@ func TestTheAppComparesTwoListsForOneAddress(t *testing.T) {
 		t.Errorf("only one on the website: %+v", diff)
 	}
 }
+
+func TestTheEditorComparesPastedRowsWithASystem(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog(), now: time.Now}
+	ctx := context.Background()
+	look, err := ops.OpenOwnTask(ctx, compareTask, nil)
+	if err != nil || look.Problem != "" {
+		t.Fatalf("%v %s", err, look.Problem)
+	}
+	of := client.OwnTaskExampleOf{Compare: "diff", Tables: map[string]string{
+		"staff": "Login\nomar.haddad\nnobody.here",
+		// The second table always comes from the directory.
+		"accounts": "Login\nnobody.here",
+	}}
+	got, err := ops.OwnTaskExamples(ctx, look.Task, of)
+	if err != nil || got.Comparison == nil || len(got.Comparison.Parts) == 0 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if got.Counts["diff"]["same"] != 1 || got.Counts["diff"]["only_second"] != 11 ||
+		got.Comparison.Parts[0].Label != "Only in the first" || got.Comparison.Parts[0].Rows[0][0] != "nobody.here" {
+		t.Errorf("counts %v, comparison %+v", got.Counts, got.Comparison)
+	}
+}
