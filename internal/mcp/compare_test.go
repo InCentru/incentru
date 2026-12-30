@@ -6,6 +6,8 @@ package mcp
 import (
 	"strings"
 	"testing"
+
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 // compareJob compares the users of the site with those of the shop. SIDES are the two sides.
@@ -78,6 +80,19 @@ func TestTheResultOfAComparisonNamesItsLists(t *testing.T) {
 	}
 	if text := run(`"only_second.user_id"`); strings.Contains(text, "rows") || !strings.Contains(text, `"counts":{`) {
 		t.Errorf("an empty list: %s", text)
+	}
+}
+
+// A sum of rows an AI tool makes up is a guess too.
+func TestAComparisonWithASumOfMadeUpRowsIsForTheUser(t *testing.T) {
+	cfg, _, j, _ := jobConfig(t)
+	cfg.Masking.Exceptions = append(cfg.Masking.Exceptions, masking.Exception{Conn: "c1", Field: "user_id", Rule: masking.Standin})
+	got := stepSession(t, cfg, initialize, call(2, "run_task", `{"dry_run":true,"rows":[{"login":"a","number":1}],"job":{"version":2,"name":"Compare",
+	  "tables":[{"key":"staff","label":"Staff","columns":[{"key":"login","label":"Login"},{"key":"number","label":"Number","type":"number"}]}],"steps":[`+listUsers+`,
+	  {"key":"some","list":{"table":"staff","do":"total","by":"login","add":["number"]}},
+	  {"key":"diff","list":{"do":"compare","first":{"step":"some","list":"items","by":"sums.number"},"second":{"step":"list","list":"users","by":"user_id"}}}]}}`))
+	if text := sameAnswer(t, got[2]); !strings.Contains(text, "only the user can run it") || len(j.calls) != 0 {
+		t.Errorf("%q, %s", j.calls, text)
 	}
 }
 
