@@ -47,6 +47,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A `lookup` or a comparison also sees what is missing inside an `each` step.** In a list such as `steps.active.items` they took
   a thing for missing when a fact about it was not known, or when a step failed for one of the things, and a later step could
   remove it. Now nothing is removed, and the task says why.
+- **A comparison inside an `each` step holds back changes like any other.** When a later step went through what it found, as in
+  `steps.diff.only_second`, nothing asked for a `stop_if`, and things could be removed although the comparison was not sure
+  of them. Now nothing is removed then, and the task says why. **A saved task that turns off or removes what such a comparison
+  found, or changes what only one list has, does not run until it has a `stop_if`**: the task says which one to add. One that
+  takes all of it away in a single action has to go through the list with `each`.
 - **A list read inside an `each` step is read to its end** when a later step goes through it, looks something up in it or compares it.
   Only its first page was read.
 - **What an `each` step with one action gave can be used by later steps**, as in `steps.find.found`. That list was always empty.
