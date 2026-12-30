@@ -369,7 +369,7 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 		return err
 	}
 	if n := sc.missingFrom(l.In.Step, l.In.List); n > 0 && sc.p.changing {
-		return whyNot(i18n.F("The list left out %s because an earlier step was unsure about them. Here they would seem to be missing.", i18n.P(n, "%d row", "%d rows")))
+		return whyNot(i18n.F("%s did not give everything: a step was not sure of %s. What it left out would seem to be missing here. Fix it, or leave it out with a filter before that step.", sc.listName(l.In.Step, l.In.Table), i18n.P(n, "%d row", "%d rows")))
 	}
 	if in.Len() == 0 && items.Len() > 0 && sc.p.changing && sc.p.in == nil {
 		// An empty answer is more often a broken one, and here it would make everything look gone.

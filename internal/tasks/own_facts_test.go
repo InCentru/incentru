@@ -66,31 +66,63 @@ func TestNoConditionHoldsOnAFactThatIsNotKnown(t *testing.T) {
 	}
 }
 
-func TestUnknownFactsStopALookupBeforeRemoval(t *testing.T) {
-	w := newTeams()
-	w.groups["a1"], w.groups["a2"] = &team{name: "ana"}, &team{name: "bo"}
-	w.people = []any{
-		map[string]any{"login": "ana", "active": true},
-		map[string]any{"login": "bo", "active": nil},
-	}
-	doc := tableTask(usersTable, `{"key":"people","system":"dir","action":"by_cursor","input":{"facts":{"always":["active"]}}},
-		{"key":"active","list":{"step":"people","list":"people","do":"filter","where":[{"field":"active","is":"is","value":true}]}},
-		{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":{"step":"active","list":"items","by":"login"}}},
-		{"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}},`+
-		strings.Replace(dropOld, `"step":"diff","list":"only_second"`, `"step":"gone","list":"items"`, 1))
-	e, _ := w.tables(t, withStop(strings.TrimSuffix(doc, "}")+"STOP}", stopRemoved))
-	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"users": {Text: "uid,cn,seats\nana,,\nbo,,\n"}}})
-	if got := p.source("active").NotKnown; len(got) != 1 || got[0].Count != 1 {
-		t.Fatalf("unknown facts: %v", got)
-	}
-	if r, err := e.Start(context.Background(), p.ID, By{}, time.Time{}); err == nil {
-		wait(t, e, r.ID)
-		t.Error("the task started")
-	}
-	if got := w.names(); got != "ana=, bo=" {
-		t.Errorf("the task left %s", got)
-	}
-	if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "would seem to be missing") {
-		t.Errorf("lookup blocked: %v", b)
+// What a step left out because a fact is not known is not missing for a lookup in what the step gives.
+func TestALookupInAListWithoutWhatIsNotKnown(t *testing.T) {
+	const (
+		filter = `{"key":"active","list":{"step":"people","list":"people","do":"filter","where":[WHERE{"field":"active","is":"is","value":true}]}},`
+		each   = `{"key":"active","each":{"step":"people","list":"people","where":[{"field":"active","is":"is","value":true}],"steps":[
+		  {"key":"look","system":"dir","action":"search","input":{"name":{"item":"login"}}}]}},`
+		inList, inBlock = `{"step":"active","list":"items","by":"login"}`, `{"step":"active","by":"item.login"}`
+	)
+	sorted := `{"key":"sorted","list":{"step":"active","list":"items","do":"sort","by":"login"}},`
+	drop := strings.Replace(dropOld, `"step":"diff","list":"only_second"`, `"step":"gone","list":"items"`, 1)
+	plain := strings.Replace(filter, "WHERE", "", 1)
+	for _, c := range []struct {
+		name, find, in string
+		ana, bo        any
+		// unsure is how many are left out unsurely, and left what the run leaves.
+		unsure, left string
+	}{
+		{"a filter", plain, inList, true, nil, "1 row", "ana=, bo="},
+		{"a filter that keeps none", plain, inList, nil, nil, "2 rows", "ana=, bo="},
+		{"a filter before a sort", plain + sorted, `{"step":"sorted","list":"items","by":"login"}`, true, nil, "1 row", "ana=, bo="},
+		{"a condition of a block", each, inBlock, true, nil, "1 row", "ana=, bo="},
+		{"a filter that is sure", plain, inList, true, false, "", "ana="},
+		{"one another condition leaves out", strings.Replace(filter, "WHERE", `{"field":"login","is":"is_not","value":"bo"},`, 1), inList, true, nil, "", "ana="},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newTeams()
+			w.groups["a1"], w.groups["a2"] = &team{name: "ana"}, &team{name: "bo"}
+			w.people = []any{map[string]any{"login": "ana", "active": c.ana}, map[string]any{"login": "bo", "active": c.bo}}
+			doc := func(last string) string {
+				return tableTask(usersTable, `{"key":"people","system":"dir","action":"by_cursor","input":{"facts":{"always":["active"]}}},`+c.find+
+					`{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":`+c.in+`}},
+					{"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}}`+last)
+			}
+			given := Request{Tables: map[string]TableGiven{"users": {Text: "uid,cn,seats\nana,,\nbo,,\n"}}}
+
+			e, _ := w.tables(t, doc(","+drop))
+			p := planOwnTask(t, e, "x", given)
+			if c.unsure == "" {
+				startPlan(t, e, p)
+			} else {
+				if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "a step was not sure of "+c.unsure+".") {
+					t.Errorf("blocked: %v", b)
+				}
+				if _, err := e.Start(context.Background(), p.ID, By{}, time.Time{}); err == nil {
+					t.Error("it starts")
+				}
+			}
+			if got := w.names(); got != c.left {
+				t.Errorf("it leaves %s", got)
+			}
+
+			// A task that changes nothing still looks.
+			if e, _ = w.tables(t, doc("")); c.unsure == "1 row" {
+				if b := planOwnTask(t, e, "x", given).source("with").Blocked; b != nil {
+					t.Errorf("a task that only reads: %s", b.English())
+				}
+			}
+		})
 	}
 }
