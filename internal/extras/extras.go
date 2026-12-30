@@ -340,5 +340,16 @@ func failure(problems []connector.Problem) string {
 	return ""
 }
 
+// failures are all the errors of problems.
+func failures(problems []connector.Problem) string {
+	var out []string
+	for _, p := range problems {
+		if p.Severity == "error" {
+			out = append(out, p.String())
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
 // now is replaced by tests.
 var now = func() time.Time { return time.Now().UTC() }

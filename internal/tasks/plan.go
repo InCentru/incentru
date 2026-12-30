@@ -284,6 +284,8 @@ type Step struct {
 	// off.
 	Admin bool     `json:"admin,omitempty"`
 	Left  []string `json:"left,omitempty"`
+	// Own says the step's action is one the user added, which incentru has not checked.
+	Own bool `json:"own,omitempty"`
 	// Skipped says the step's when does not hold, so it does not run.
 	Skipped bool `json:"skipped,omitempty"`
 	// Blocked says why the step cannot run on this machine, when it cannot.
@@ -960,7 +962,8 @@ func (e *Engine) addStep(s *System, cs contract.Step, req Request) *Step {
 	m := s.conn.Module()
 	a := m.Actions[cs.Action]
 	st := &Step{ID: s.name() + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
-		Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays, Admin: cs.Admin}
+		Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays, Admin: cs.Admin,
+		Own: a != nil && a.Own}
 	id := s.Conn + "/" + cs.Key
 	if s.Stage != "" {
 		id = st.ID

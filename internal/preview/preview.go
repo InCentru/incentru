@@ -109,7 +109,7 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 	if hide == nil {
 		hide = func(s string) string { return s }
 	}
-	out := &approval.Preview{Undo: p.Undo, UndoHow: p.UndoHow, UndoMsg: kept(p.UndoMsg, nil, p.UndoHow)}
+	out := &approval.Preview{Own: p.change.action().Own, Undo: p.Undo, UndoHow: p.UndoHow, UndoMsg: kept(p.UndoMsg, nil, p.UndoHow)}
 	if p.Read != "" {
 		out.ReadFailed = failed
 		if !failed && before != nil {

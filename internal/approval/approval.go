@@ -106,6 +106,8 @@ type Change struct {
 	Title string `json:"title,omitempty"`
 	// Input is the call's input as the AI tool sent it, with placeholders.
 	Input string `json:"input,omitempty"`
+	// Own says the change runs an action the user added, which incentru has not checked.
+	Own bool `json:"own,omitempty"`
 	// Why is the reason the AI tool gave for the change, with placeholders as it sent them.
 	Why string `json:"why,omitempty"`
 	// Values holds the real values behind the placeholders in Input. It is empty when the owner
@@ -245,6 +247,8 @@ type Preview struct {
 	// Undo is "yes", "no" or "" (unknown); UndoHow says how, or why not, in a sentence.
 	Undo    string `json:"undo,omitempty"`
 	UndoHow string `json:"undo_how,omitempty"`
+	// Own says the change is an action the user added, or adds one: incentru did not check it.
+	Own bool `json:"own,omitempty"`
 	// SummaryMsg, DoesMsg and UndoMsg are Summary, Does and UndoHow in a form other languages can be made from,
 	// when there is one. They show the same text, with the same placeholders.
 	SummaryMsg *i18n.Msg `json:"summary_msg,omitempty"`

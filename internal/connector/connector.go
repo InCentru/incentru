@@ -426,6 +426,13 @@ func IsReadOnly(c Connector, action Action, input map[string]any) bool {
 	return ok && r.ReadsOnly(action.Key, input)
 }
 
+// EitherWay reports whether a call of c's action may read or change depending on its input. An
+// action the user added always does the same one.
+func EitherWay(c Connector, action Action) bool {
+	_, ok := c.(ReadsOnlyCall)
+	return ok && !action.ReadOnly && !action.Own
+}
+
 // Declared returns the connectors as Hello declares them, sorted by key.
 func (r *Registry) Declared() []*agentv2.Connector {
 	byKey := r.set.Load().byKey

@@ -39,6 +39,38 @@ func Extendable(c Connector) bool {
 	return ok
 }
 
+// OwnBase returns the address the requests of an action added beside c start from on the connection
+// conn, without a sign-in written in it, or nil when it cannot be worked out.
+func OwnBase(c Connector, conn map[string]any) *url.URL {
+	base := ""
+	switch c := c.(type) {
+	case HTTP:
+		base = str(conn["base_url"])
+	case *Declarative:
+		base = c.base(conn)
+	case *Wasm:
+		base = c.engine.base(conn)
+	case wasmPoller:
+		base = c.engine.base(conn)
+	}
+	u, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	return &url.URL{Scheme: u.Scheme, Host: u.Host, Path: strings.TrimRight(u.Path, "/")}
+}
+
+// base is the module's address on conn for an action without vars, "" when it cannot be worked out.
+func (d *Declarative) base(conn map[string]any) string {
+	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults(), conn), input: map[string]any{},
+		vars: map[string]any{}, resps: map[string]any{}, call: map[string]any{}}
+	s, err := r.evalString(d.m.BaseURL)
+	if err != nil {
+		return ""
+	}
+	return s
+}
+
 // WithActions returns a registry where each connector has the actions extra gives for its key, by
 // the key they go by (contract.OwnPrefix and a name). An action that cannot run is left out and
 // reported; the connector and the other actions work without it.

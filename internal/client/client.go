@@ -670,6 +670,8 @@ type ApprovalSummary struct {
 	// set next to it when they can still say no, because the change is theirs.
 	NotYours  bool `json:"not_yours,omitempty"`
 	MayRefuse bool `json:"may_refuse,omitempty"`
+	// Own says the change adds or runs an action the user added, which incentru has not checked.
+	Own bool `json:"own,omitempty"`
 	// Simple is set when First and Summary show everything the change does.
 	Simple bool `json:"simple,omitempty"`
 	// Kind is the same for changes of the same kind from the same asker, which can be answered
@@ -1094,6 +1096,8 @@ type ConnectorAction struct {
 	Title         string `json:"title,omitempty"`
 	ReadOnly      bool   `json:"read_only"`
 	AlwaysApprove bool   `json:"always_approve,omitempty"`
+	// Own says the user added the action: incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 }
 
 // ConnectorInfo is a connector this node may use, from its module.
@@ -1271,6 +1275,8 @@ type ActionView struct {
 	Kind          string `json:"kind"`
 	Locked        bool   `json:"locked,omitempty"`
 	AlwaysApprove bool   `json:"always_approve,omitempty"`
+	// Own says the user added the action: incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 }
 
 // ConnectionDetail is one connection in full.
