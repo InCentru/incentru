@@ -173,3 +173,19 @@ func TestAReadyMadeFileWithTwoSteps(t *testing.T) {
 		t.Fatal("it is in the list without a system it needs")
 	}
 }
+
+func TestASharedTaskKeepsOnlyStartsThatNameNobody(t *testing.T) {
+	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Tell everyone","inputs":[{"key":"message","label":"Message","type":"text"}],
+"steps":[{"key":"a","every":"announcement","input":{"message":{"ask":"message"}}}],"when":[
+{"key":"plain","name":"Each Friday","on":{"schedule":{"days":["fri"],"at":"15:00"}},"then":[{"tell":{"here":true}}]},
+{"key":"address","name":"With an address","on":{"schedule":{"days":["fri"],"at":"15:00"}},"then":[{"tell":{"email":true,"to":["mei@example.org"]}}]},
+{"key":"value","name":"With a value","on":{"schedule":{"days":["fri"],"at":"15:00"}},"input":{"message":"'For Mei Chen'"}},
+{"key":"system","name":"On one system","on":{"schedule":{"days":["fri"],"at":"15:00"}},"systems":["office"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := sharedWhens(task.When, func(s string, _ int) string { return s })
+	if len(got) != 1 || got[0].Name != "Each Friday" || got[0].Key != "start1" {
+		t.Fatalf("shared: %+v", got)
+	}
+}
