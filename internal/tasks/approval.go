@@ -3,10 +3,22 @@
 
 package tasks
 
-import "github.com/InCentru/incentru/internal/approval"
+import (
+	"slices"
+
+	"github.com/InCentru/incentru/internal/approval"
+)
+
+// Own reports whether a step of the plan that is on runs an action the user added.
+func (p *Plan) Own() bool {
+	return slices.ContainsFunc(p.Systems, func(s *System) bool {
+		return !s.Off && s.LeftOut == nil && slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Own && st.On })
+	})
+}
 
 // Describe puts what the plan changes on c, step by step, for the person who decides on it.
 func (p *Plan) Describe(c *approval.Change) {
+	c.Own = p.Own()
 	if m := p.AtMsg(); m != nil {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})
 	}

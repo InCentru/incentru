@@ -9,6 +9,7 @@
    */
   import type { ApprovalDetail } from "../lib/approvals";
   import { t } from "../lib/i18n";
+  import { yours } from "../lib/own";
   import { changesOf, otherwise, type Cell } from "../places/askSteps";
   import AskSteps from "./AskSteps.svelte";
   import Value from "./Value.svelte";
@@ -48,7 +49,7 @@
       <tbody>
         {#each steps as s, i (i)}
           <tr>
-            <td data-label={t("Who or what")}><span class="target">{@render value(s.p.target || "", s.seen?.target ?? (s.seen ? "" : undefined), s.seen?.target_hidden, i)}{@render tick(i)}</span></td>
+            <td data-label={t("Who or what")}><span class="target">{@render value(s.p.target || "", s.seen?.target ?? (s.seen ? "" : undefined), s.seen?.target_hidden, i)}{@render tick(i)}</span>{#if s.p.own}<span class="quiet">{yours()}</span>{/if}</td>
             {#each s.rows as r, k (k)}<td data-label={r.field}>{@render both(r.cell, i)}</td>{/each}
           </tr>
         {/each}

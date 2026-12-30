@@ -536,15 +536,10 @@ func (c *checker) actions(m *Module) {
 		if !fieldKeyRE.MatchString(k) {
 			c.errorf(where, "%q is not an action key: lower-case letters, digits and _, starting with a letter", k)
 		}
-		if strings.TrimSpace(a.Title) == "" {
-			c.errorf(where, "the action has no title")
+		if strings.HasPrefix(k, contract.OwnPrefix) {
+			c.errorf(where, "keys that start with %s are for the actions a user adds", contract.OwnPrefix)
 		}
-		if strings.TrimSpace(a.Description) == "" {
-			c.errorf(where, "the action has no description")
-		}
-		c.schema(where+".input_schema", a.InputSchema)
-		c.schema(where+".output_schema", a.OutputSchema)
-		c.facts(where+".output_schema", "", a.OutputSchema, a)
+		c.action(where, m, a)
 		for f, class := range a.Classes {
 			f = strings.ToLower(f)
 			if classed[f] == nil {
@@ -552,16 +547,29 @@ func (c *checker) actions(m *Module) {
 			}
 			classed[f][class] = k
 		}
-		for _, f := range outputFields(a.OutputSchema) {
-			if _, ok := classOf(m, a, f); !ok {
-				c.errorf(where+".classes", "say what the output field %q holds: give it a class", f)
-			}
-		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(classed)) {
 		if len(classed[f]) > 1 {
 			c.warnf("actions", "actions give %q different classes (%s); the strictest applies on every action",
 				f, strings.Join(slices.Sorted(maps.Keys(classed[f])), ", "))
+		}
+	}
+}
+
+// action checks that action a says what it does, what it takes and what each field it returns holds.
+func (c *checker) action(where string, m *Module, a *contract.Action) {
+	if strings.TrimSpace(a.Title) == "" {
+		c.errorf(where, "the action has no title")
+	}
+	if strings.TrimSpace(a.Description) == "" {
+		c.errorf(where, "the action has no description")
+	}
+	c.schema(where+".input_schema", a.InputSchema)
+	c.schema(where+".output_schema", a.OutputSchema)
+	c.facts(where+".output_schema", "", a.OutputSchema, a)
+	for _, f := range outputFields(a.OutputSchema) {
+		if _, ok := classOf(m, a, f); !ok {
+			c.errorf(where+".classes", "say what the output field %q holds: give it a class", f)
 		}
 	}
 }
@@ -897,25 +905,31 @@ func (c *checker) declarative(m *Module) {
 	for _, k := range m.ActionKeys() {
 		a := m.Actions[k]
 		where := "actions." + k
-		if a.Output == "" && len(a.Requests) == 0 {
-			c.errorf(where, "a declarative action makes requests or builds an output")
-		}
-		props, _ := a.InputSchema["properties"].(map[string]any)
-		var required []string
-		if list, ok := a.InputSchema["required"].([]any); ok {
-			for _, r := range list {
-				if s, ok := r.(string); ok {
-					required = append(required, s)
-				}
+		c.steps(where, a)
+	}
+}
+
+// steps checks that a declarative action does something and that what it requires is what its schema
+// says.
+func (c *checker) steps(where string, a *contract.Action) {
+	if a.Output == "" && len(a.Requests) == 0 {
+		c.errorf(where, "a declarative action makes requests or builds an output")
+	}
+	props, _ := a.InputSchema["properties"].(map[string]any)
+	var required []string
+	if list, ok := a.InputSchema["required"].([]any); ok {
+		for _, r := range list {
+			if s, ok := r.(string); ok {
+				required = append(required, s)
 			}
 		}
-		if a.InputSchema != nil && !sameSet(required, a.Require) {
-			c.errorf(where+".input_schema", "required is %v, and the action requires %v", required, a.Require)
-		}
-		for _, d := range slices.Sorted(maps.Keys(a.Defaults)) {
-			if a.InputSchema != nil && props[d] == nil {
-				c.errorf(where+".input_schema", "the action has a default for %q: describe it in properties", d)
-			}
+	}
+	if a.InputSchema != nil && !sameSet(required, a.Require) {
+		c.errorf(where+".input_schema", "required is %v, and the action requires %v", required, a.Require)
+	}
+	for _, d := range slices.Sorted(maps.Keys(a.Defaults)) {
+		if a.InputSchema != nil && props[d] == nil {
+			c.errorf(where+".input_schema", "the action has a default for %q: describe it in properties", d)
 		}
 	}
 }

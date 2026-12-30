@@ -33,6 +33,9 @@
     created: string;
     systems_added?: string[] | null;
     systems_kept?: string[] | null;
+    actions_added?: string[] | null;
+    actions_kept?: string[] | null;
+    actions_left?: string[] | null;
     tasks_added?: string[] | null;
     tasks_kept?: string[] | null;
     routines_added?: ImportedRoutine[] | null;
@@ -307,7 +310,7 @@
         {@const r = previewed}
         <div class="result" role="status">
           {#if date(r.created)}<p class="quiet">{t("Saved {date}.", { date: date(r.created) })}</p>{/if}
-          {#each [[imported ? t("Added") : t("To add"), r.systems_added], [t("Already here, left as they are"), r.systems_kept], [imported ? t("Tasks added") : t("Tasks to add"), r.tasks_added], [t("Tasks already here, left as they are"), r.tasks_kept], [imported ? t("Routines added") : t("Routines to add"), (r.routines_added || []).map((x) => x.name)], [t("Routines already here, left as they are"), r.routines_kept], [imported ? t("Installed from the marketplace") : t("To install from the marketplace"), r.integrations_added]] as [title, list]}
+          {#each [[imported ? t("Added") : t("To add"), r.systems_added], [t("Already here, left as they are"), r.systems_kept], [imported ? t("Actions added, not checked by incentru") : t("Actions to add, not checked by incentru"), r.actions_added], [t("Actions already here, left as they are"), r.actions_kept], [t("Actions left out"), r.actions_left], [imported ? t("Tasks added") : t("Tasks to add"), r.tasks_added], [t("Tasks already here, left as they are"), r.tasks_kept], [imported ? t("Routines added") : t("Routines to add"), (r.routines_added || []).map((x) => x.name)], [t("Routines already here, left as they are"), r.routines_kept], [imported ? t("Installed from the marketplace") : t("To install from the marketplace"), r.integrations_added]] as [title, list]}
             {#if list && list.length}<strong>{title}</strong><ul>{#each list as n}<li>{n}</li>{/each}</ul>{/if}
           {/each}
           {#if r.settings}<p>{imported ? t("Your privacy choices, safety rules and other settings were brought in too.") : t("Your privacy choices, safety rules and other settings come too, as this computer has no systems yet.")}</p>{/if}

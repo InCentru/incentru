@@ -53,6 +53,8 @@ type setupPayload struct {
 	LocalModelKey string                       `json:"local_model_key,omitempty"`
 	UserLocks     *locks.Locks                 `json:"user_locks,omitempty"`
 	Integrations  []setupIntegration           `json:"integrations,omitempty"`
+	// Actions are those added to the integrations the connections use.
+	Actions []setupAction `json:"actions,omitempty"`
 	// Tasks are the tasks the person made in the app, by id.
 	Tasks map[string]contract.OwnTask `json:"tasks,omitempty"`
 	// Clients are who the connections are looked after for.
@@ -162,6 +164,7 @@ func collectSetup(dir string) (setupPayload, error) {
 				Dev: in.Source == connector.SourceDev, Chosen: in.Chosen})
 		}
 	}
+	p.Actions = setupActions(dir, used)
 	for _, f := range tasks.NewOwnStore(dir, nil).List() {
 		if f.Problem != "" {
 			continue // it could not run here either
@@ -277,6 +280,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview, routin
 			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
 		}
 	}
+	res.ActionsAdded, res.ActionsKept, res.ActionsLeft = importActions(dir, p.Actions, needed, preview)
 	own := tasks.NewOwnStore(dir, nil)
 	var addTasks []contract.OwnTask
 	for _, id := range slices.Sorted(maps.Keys(p.Tasks)) {
@@ -720,6 +724,15 @@ func printImport(w io.Writer, r client.ImportResult, preview bool) {
 	}
 	if len(r.SystemsKept) > 0 {
 		fmt.Fprintf(w, "Already here, left as they are: %s\n", strings.Join(r.SystemsKept, ", "))
+	}
+	if len(r.ActionsAdded) > 0 {
+		fmt.Fprintf(w, "%s actions to integrations, not checked by incentru: %s\n", verb, strings.Join(r.ActionsAdded, ", "))
+	}
+	if len(r.ActionsKept) > 0 {
+		fmt.Fprintf(w, "Actions already here, left as they are: %s\n", strings.Join(r.ActionsKept, ", "))
+	}
+	if len(r.ActionsLeft) > 0 {
+		fmt.Fprintf(w, "Actions left out: %s\n", strings.Join(r.ActionsLeft, ", "))
 	}
 	if len(r.TasksAdded) > 0 {
 		fmt.Fprintf(w, "%s your tasks: %s\n", verb, strings.Join(r.TasksAdded, ", "))

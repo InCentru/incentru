@@ -6,6 +6,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
   task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
+- **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
+  `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
+  until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
+  the connection's password. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
@@ -53,6 +57,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and `total` keep a hidden value apart from one the tool can read, and `sort` puts the hidden ones last and says so. A step that
   runs for each thing never says that a hidden one is the same as one the tool can read. When they could be the same, the one with
   the hidden value is left for you. When you run the task yourself, nothing changes.
+- **A step that runs for each thing no longer skips one whose text is put together later.** When a text or a formula used the
+  thing in hand and also the result of an earlier step that had not run yet, such as the id of a new account, two things could
+  be taken for the same and only the first was done. Now each of them is done, also when the values are used in a block or a
+  list step inside.
 - **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.

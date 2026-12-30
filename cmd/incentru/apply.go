@@ -237,7 +237,7 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 					fail("system %s: %v", name, err)
 					continue
 				}
-				if err := routines.ForgetSystem(dir, gone.ID); err != nil {
+				if err := errors.Join(routines.ForgetSystem(dir, gone.ID), forgetMissing(dir, gone.ID)); err != nil {
 					fail("system %s: %v", name, err)
 				}
 			}

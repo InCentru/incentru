@@ -30,6 +30,8 @@
     const added = result.routines_added || [];
     const all: [string, string[]][] = [
       [t("Systems added"), result.systems_added || []],
+      [t("Actions added, not checked by incentru"), result.actions_added || []],
+      [t("Actions left out"), result.actions_left || []],
       [t("Tasks added"), result.tasks_added || []],
       [t("Routines that now run there"), added.filter((r) => r.on).map((r) => r.name)],
       [t("Routines added, turned off as they were here"), added.filter((r) => !r.on).map((r) => r.name)],

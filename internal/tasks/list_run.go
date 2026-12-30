@@ -358,8 +358,7 @@ func showsAll(c connector.Connector, action string, in map[string]any) bool {
 		return slices.Contains(shownBy, action)
 	}
 	a := m.Actions[action]
-	_, written := c.(*connector.Declarative)
-	if _, ok := c.(connector.Previewer); ok && !written {
+	if _, ok := c.(connector.Previewer); ok && !connector.Extendable(c) {
 		return true // a connector written in Go shows all it sets
 	}
 	if a == nil || a.Preview == nil || a.Preview.Read == "" {
