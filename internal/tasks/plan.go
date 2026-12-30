@@ -167,6 +167,9 @@ type System struct {
 	Connector string `json:"connector"`
 	// LeftOut says why the task does not run here, when it does not.
 	LeftOut *i18n.Msg `json:"left_out,omitempty"`
+	// Unsure says it was left out without knowing that it should be: a fact a condition reads is not
+	// known, or its answers could not be filled in.
+	Unsure bool `json:"unsure,omitempty"`
 	// Aside is the system as it would be if the condition that leaves it out held. Only a
 	// comparison with a script works it out, to see whether the script went by the condition.
 	Aside *System `json:"aside,omitempty"`
@@ -233,6 +236,8 @@ type System struct {
 	// copied that of any other step, once something needed it.
 	listSeen any
 	copyLock sync.Mutex
+	// lost is what is lost in the things of a block, once a step had to know.
+	lost lostCache
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
 	// warn is what a person should know of what a list step gave, and differs how many values of the
