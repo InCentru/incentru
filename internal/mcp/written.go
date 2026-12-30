@@ -75,7 +75,7 @@ With "version":2 a job can decide and work things out:
 - tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (several values, split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
 - "stop_if":[{"more_than":20,"of":"removed"},{"more_than_percent":10}] asks the user before the job changes more; of is made, changed, turned_off or removed.
 - from without take needs exactly one value: a search that finds two changes neither.
-- A hidden field may go whole into a text or detail. An order, sum or formula that looks into it, or comparing it with a plain field, leaves the job to the user.
+- A hidden field may go whole into a text or detail. An order, sum or formula that looks into it, or matching it with a plain field, leaves the job to the user.
 - Answer "checking": make the same call again.
 Reads run at once. A job that changes something waits for the user's one approval. dry_run shows how many things it picks. With rows it tries up to 20 made-up ones: "rows":[{"name":"Sales","members":"ana;ion"}]. The user can keep the job, so write it for next time too: days_ago, not a date; conditions, not ids.`
 
@@ -387,8 +387,9 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 		return nil, answer, err
 	}
 	// Conditions filled from placeholders always stay user-only. A field rule
-	// can instead be checked again at run time, on the saved definition.
-	if tells && !w.OnlyUser {
+	// can instead be checked again at run time, on the saved definition, and so
+	// can one over rows that are given for each run: the AI tool may read its own.
+	if tells && !w.OnlyUser && (w.Filled > 0 || len(d.GivenTables()) == 0) {
 		w.OnlyUser = len(s.fixes(func(p *server) bool { return p.picksHidden(d) })) == 0
 	}
 	if contract.CheckOwnTask(t) != nil {
