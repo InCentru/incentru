@@ -220,13 +220,15 @@ func TestBesidePeopleFromAFile(t *testing.T) {
 	}
 }
 
+const besidePhones = `{"version": 2, "name": "Set phones", "systems": {"dir": {"integration": "ldap"}},
+  "inputs": [{"key": "login", "label": "Login", "type": "text", "required": true}, {"key": "phone", "label": "Phone", "type": "text", "required": true}],
+  "steps": [{"key": "set", "system": "dir", "action": "modify", "input": {"dn": {"text": "uid={ask.login},ou=people,dc=example,dc=org"},
+    "changes": {"formula": "{'telephoneNumber': {'op': 'replace', 'values': [ask.phone]}}"}}}]}`
+
 // A task that has inputs and no tables is compared for a spreadsheet of them.
 func TestBesideRowsOfInputs(t *testing.T) {
 	r := newBesideRig(t)
-	r.task(`{"version": 2, "name": "Set phones", "systems": {"dir": {"integration": "ldap"}},
-  "inputs": [{"key": "login", "label": "Login", "type": "text", "required": true}, {"key": "phone", "label": "Phone", "type": "text", "required": true}],
-  "steps": [{"key": "set", "system": "dir", "action": "modify", "input": {"dn": {"text": "uid={ask.login},ou=people,dc=example,dc=org"},
-    "changes": {"formula": "{'telephoneNumber': {'op': 'replace', 'values': [ask.phone]}}"}}}]}`)
+	r.task(besidePhones)
 	file := r.file("phones.csv", "login,phone\nmei.chen,+1 555 0201\nines.duarte,+1 555 0202\nfelix.novak,+1 555 0121\n")
 	r.beside("before", "own:try", "--rows", file)
 	r.set("mei.chen", "telephoneNumber", "+1 555 0201")

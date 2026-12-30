@@ -128,7 +128,7 @@ func (e *Engine) besideHead(ctx context.Context, id string) (*besideHead, Def, e
 	if err != nil {
 		return nil, Def{}, err
 	}
-	if !e.besideSees(ctx, h) || e.cfg.Now().Sub(h.Started) >= besideKept {
+	if !e.besideSees(ctx, h) || e.cfg.Now().Sub(h.Started) >= BesideKept {
 		return nil, Def{}, fmt.Errorf("comparison %q: %w", id, ErrNotFound)
 	}
 	return h, d, nil

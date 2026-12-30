@@ -31,6 +31,8 @@
   let model = $state<Model>();
   /** A task of version 2: it is shown in words and kept as it is, with the name and description a person gives it. */
   let whole = $state.raw<OwnTask>();
+  /** The task of the person that a written one is a newer version of. */
+  let over = $state.raw<OwnTask["over"]>();
   let name = $state("");
   let description = $state("");
   let error = $state("");
@@ -56,6 +58,7 @@
         picking = !made.steps.length;
         return;
       }
+      over = start.over;
       if (start.look) {
         name = start.task.name;
         description = start.task.description || "";
@@ -110,14 +113,15 @@
       busy = false;
     }
   }
-  async function save() {
+  /** save keeps the task as one of the person's own; place is the id of the one whose place it takes. */
+  async function save(place = "") {
     if (!model && !whole || problem) return;
     busy = true;
     error = "";
     try {
-      const k = await post<OwnTask>("/api/own-tasks", { id, written, task: whole ? { ...whole.task, name, description } : toTask($state.snapshot(model) as Model) });
+      const k = await post<OwnTask>("/api/own-tasks", { id: place || id, written, task: whole ? { ...whole.task, name, description } : toTask($state.snapshot(model) as Model) });
       toast(t("Saved."));
-      location.hash = to("task", "own:" + k.id);
+      location.hash = to(place ? "beside" : "task", "own:" + k.id);
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -158,6 +162,15 @@
     }
   }
 </script>
+
+{#snippet saves(same: boolean)}
+  {#if over}
+    <Button kind="primary" disabled={busy || !!problem} onclick={() => save(over?.id)}>{t("Save over {name}", { name: over.name })}</Button>
+    <Button disabled={busy || !!problem} onclick={() => save()}>{t("Save as another task")}</Button>
+  {:else}
+    <Button kind="primary" disabled={busy || !!problem || same} onclick={() => save()}>{t("Save")}</Button>
+  {/if}
+{/snippet}
 
 
 {#if model || whole}
@@ -206,7 +219,7 @@
       </section>
       {#if !readOnly}
         <div class="buttons">
-          <Button kind="primary" disabled={busy || !!problem || !changed} onclick={save}>{t("Save")}</Button>
+          {@render saves(!changed)}
           {#if problem}<span class="quiet">{problem}</span>{/if}
         </div>
       {/if}
@@ -285,7 +298,7 @@
         <div class="buttons"><Button onclick={() => (picking = true)}>{t("Add a step")}</Button></div>
       {/if}
       <div class="buttons">
-        <Button kind="primary" disabled={busy || !!problem || (!!id && !changed)} onclick={save}>{t("Save")}</Button>
+        {@render saves(!!id && !changed)}
         {#if problem}<span class="quiet">{problem}</span>{/if}
       </div>
     {/if}

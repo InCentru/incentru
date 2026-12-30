@@ -62,6 +62,20 @@ Give up to 20 omissions, with up to 200 characters per text. Sharing a task drop
 Before a task takes over from a script, compare the two on your own data. incentru only reads for this: the task changes
 nothing, and nothing is written to your systems. There are two ways, for a task you made.
 
+In the app, open the task and press **Try it beside the script**. The button is there when the task was made from a script.
+Choose what the script does:
+
+- **It changes something**: give the task what the script gets, press **Before**, run the script, then press **After**.
+- **It writes a file**: choose that file or paste its rows, and say which column says which row is which.
+
+Then say of each group of differences **That's fine** or **Should be like the script**. **Copy for your AI tool** gives you
+the text that asks your AI tool to correct the task, and **Save over** puts the task it writes in the place of the one you
+have. Once the two agree, **Let the task take over** turns on the routine that runs the task, or opens a new one. A task that
+needs rows each time has no routine: you run it yourself. Turn the script off where it runs, so that the two don't both make
+the changes.
+
+In a terminal:
+
 **The script writes a file**, such as a list of accounts. Give incentru that file, CSV or Excel with the names of the columns
 in the first row, and the column that says which row is which:
 

@@ -468,7 +468,10 @@
     {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
   </PageHeader>
   <div class="top" bind:this={top}>
-    {#if !form.written && form.look && step === 0}<section class="panel"><TaskLook look={form.look} /></section>{/if}
+    {#if !form.written && form.look && step === 0}<section class="panel">
+      <TaskLook look={form.look} />
+      {#if own && form.look.task.script}<div class="buttons"><Button href={to("beside", id)}>{t("Try it beside the script")}</Button></div>{/if}
+    </section>{/if}
     {#if form.written && step === 0}
       <p class="quiet">{t("Your AI tool wrote this. Save it to keep it and run it again without an AI tool.")}</p>
       {#if form.look}<section class="panel"><TaskLook look={form.look} /></section>{/if}

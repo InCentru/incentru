@@ -33,6 +33,7 @@ type Ops interface {
 	PeopleAccessOps
 	ReviewOps
 	CheckUpOps
+	BesideOps
 	UpdateOps
 	TaskOps
 	ListOps

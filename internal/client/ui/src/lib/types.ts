@@ -511,6 +511,144 @@ export interface TaskForm extends TaskSummary {
   lists?: { id: string; system: string }[];
   /** All a task an AI tool wrote does, in words. */
   look?: OwnTaskLook;
+  /** The tables the task reads before its first step. */
+  tables?: TaskTable[];
+}
+
+/** TaskTable is a table of a task. The person gives its rows each time when it is given. */
+export interface TaskTable {
+  key: string;
+  label: string;
+  given: boolean;
+  from?: string;
+  columns: { key: string; label: string; type: string; required?: boolean }[];
+}
+
+/** TableDraft is what was read for a table. Its match says which of the table's columns each column is. */
+export interface TableDraft extends Omit<ListDraft, "names"> {
+  /** The key of the only column, when the rows have no names. */
+  alone?: string;
+}
+
+/** Beside is a comparison of a task with the script it replaces. */
+export interface Beside extends BesideCounts {
+  id: string;
+  task: string;
+  /** "file" for a file the script wrote, "change" for what it changed. */
+  kind: "file" | "change";
+  state: "reading" | "waiting" | "checking" | "done" | "failed";
+  problem?: string;
+  checked?: number;
+  count?: number;
+  file?: string;
+  sheet?: string;
+  sheets?: string[];
+  by?: string;
+  /** The task's column for each of the script's. */
+  columns?: Record<string, string>;
+  script_columns?: string[];
+  task_columns?: string[];
+  script_only?: string[];
+  task_only?: string[];
+  started: string;
+  before_done?: string;
+  after_start?: string;
+  finished?: string;
+  /** When what was read is deleted. */
+  kept: string;
+  verdict?: BesideVerdict;
+  why?: string[];
+  notes?: string[];
+  by_script: BesideKinds;
+  by_task: BesideKinds;
+  groups: BesideGroup[];
+  marks?: string;
+  /** The task is still as it was compared. */
+  current: boolean;
+}
+export type BesideVerdict = "same" | "different" | "unsure" | "nothing";
+
+export interface BesideCounts {
+  of: number;
+  same: number;
+  different: number;
+  only_script: number;
+  only_task: number;
+  unseen: number;
+  /** Without a name of their own, or with one that another has too. */
+  apart: number;
+  /** Changed by neither. */
+  idle: number;
+  /** Those among the same that differ only in ways the person said are fine. */
+  fine: number;
+  unseen_values: number;
+}
+
+export interface BesideKinds {
+  made: number;
+  changed: number;
+  turned_off: number;
+  removed: number;
+  any: number;
+  open?: string[];
+}
+
+export interface BesideRow {
+  key: string;
+  system?: string;
+  field?: string;
+  what?: string;
+  start?: string;
+  script?: string;
+  task?: string;
+}
+
+/** BesideGroup are the differences that look alike. */
+export interface BesideGroup {
+  n: number;
+  system?: string;
+  field?: string;
+  what?: string;
+  state: "different" | "only_script" | "only_task" | "unseen";
+  /** What all of them have in common, when something was found. */
+  say?: string;
+  choice?: "fine" | "fix";
+  count: number;
+  first: BesideRow[];
+}
+
+export interface BesidePast extends BesideCounts {
+  id: string;
+  kind: Beside["kind"];
+  at: string;
+  verdict: BesideVerdict;
+  kept?: boolean;
+}
+
+/** Besides is what there is about a task and the script it replaces. */
+export interface Besides {
+  task: string;
+  title: string;
+  script?: string;
+  /** The task changes something, so what the script changes can be compared. */
+  changes: boolean;
+  now?: Beside;
+  past: BesidePast[];
+  /** How many of the latest agreed with the task as it is now. */
+  in_a_row: number;
+  by?: string;
+  columns?: Record<string, string>;
+  routines: { id: string; name: string; on: boolean }[];
+  /** A newer version of the task that an AI tool wrote and nobody saved. */
+  rewritten?: string;
+  rewritten_by?: string;
+}
+
+/** BesideGiven is what the person gives the task for a comparison, as for a run of it. */
+export interface BesideGiven {
+  inputs: Record<string, unknown>;
+  tables?: Record<string, { draft: string; match: Record<string, string> }>;
+  list?: { draft: string; match: Record<string, string> };
 }
 
 /** TaskSuggestion is a login and an address nobody has yet, and where the typed ones are in use. */
@@ -736,6 +874,8 @@ export interface OwnTask {
   look?: OwnTaskLook;
   file?: boolean;
   problem?: string;
+  /** The person's own task that this one, which an AI tool wrote, is a newer version of. */
+  over?: { id: string; name: string };
 }
 
 /** WrittenTask is a task an AI tool wrote, which the person can save as their own. */

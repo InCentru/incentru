@@ -808,12 +808,60 @@ func cutName(s string) string {
 	return s
 }
 
+// ListGiven are the rows of a spreadsheet that ReadList read, with each column named by the input it fills
+// in. match is as in a ListRequest. The columns that fill in nothing are left out.
+func (e *Engine) ListGiven(ctx context.Context, id, draft string, match map[string]string) (columns []string, rows [][]string, err error) {
+	d, err := e.listDef(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	e.lists.mu.Lock()
+	dr := e.lists.drafts[draft]
+	e.lists.mu.Unlock()
+	if dr == nil || dr.task != d.ID || e.cfg.Now().After(dr.expires) {
+		return nil, nil, fmt.Errorf("spreadsheet %q: %w", draft, ErrNotFound)
+	}
+	if match == nil {
+		match = dr.Match
+	}
+	var at []int
+	for i, c := range dr.table.Columns {
+		to := match[c]
+		if to == "" {
+			continue
+		}
+		if slices.Contains(columns, to) {
+			return nil, nil, &ListError{i18n.F("Two columns fill in the same detail. Choose one of them.")}
+		}
+		at, columns = append(at, i), append(columns, to)
+	}
+	if len(columns) == 0 {
+		return nil, nil, &ListError{i18n.F("No column of the file fills in a detail of the task.")}
+	}
+	for _, r := range dr.table.Rows {
+		row := make([]string, len(at))
+		for i, c := range at {
+			if c < len(r) {
+				row[i] = r[c]
+			}
+		}
+		rows = append(rows, row)
+	}
+	return columns, rows, nil
+}
+
 // InputsOf are the task's inputs for each row, for an AI tool that tries some rows. The columns go to the
 // inputs by their names, and unused are those that go to none. Nobody is looked up: a person or a thing
 // stays as it is written. A row that cannot be read has why in place of its inputs.
 func (e *Engine) InputsOf(ctx context.Context, d Def, columns []string, rows [][]string) (inputs []map[string]any, why []*i18n.Msg, unused []string) {
 	t := &connector.Table{Columns: columns, Rows: rows}
-	match := guess(d, nil, columns, nil, sayer(ctx, d))
+	named := map[string]string{}
+	for _, c := range columns {
+		if c == FullName || c == FullNameTurns || slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Key == c }) {
+			named[FoldColumn(c)] = c
+		}
+	}
+	match := guess(d, nil, columns, named, sayer(ctx, d))
 	inputs, why = make([]map[string]any, len(rows)), make([]*i18n.Msg, len(rows))
 	for i := range rows {
 		inputs[i] = map[string]any{}

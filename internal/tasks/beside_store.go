@@ -47,8 +47,8 @@ const (
 
 const (
 	besideDir = "beside"
-	// besideKept is how long the values that were read are kept.
-	besideKept = 7 * 24 * time.Hour
+	// BesideKept is how long the values that were read are kept.
+	BesideKept = 7 * 24 * time.Hour
 	// besidePast is how many comparisons of a task are kept as counts.
 	besidePast = 50
 	// besideOld is how old a Before is once everything that changed since is a lot to put down to
@@ -323,7 +323,7 @@ func (s *Store) dropOldBeside(now time.Time) {
 		} else if i, ierr := d.Info(); ierr == nil {
 			started = i.ModTime()
 		}
-		if now.Sub(started) >= besideKept {
+		if now.Sub(started) >= BesideKept {
 			besideFiles{s}.drop(d.Name())
 		}
 	}
