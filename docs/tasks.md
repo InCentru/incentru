@@ -444,8 +444,8 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   when that list comes from an `each` step that goes through only some of its things in this run, such as with
   `"only": "changed"`. An `each` step that only reads goes through everything for it, also with `--first` or `--only`.
   It also stops when a `filter` or the `where` of an `each` left something out of that list because a
-  [fact](#everyday-facts-of-an-account) is not known, or when a comparison set rows apart. To go on without those, leave them out with a
-  condition on another field.
+  [fact](#everyday-facts-of-an-account) is not known, or when a comparison set rows apart. To go on without those, leave
+  them out with a condition on another field.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
