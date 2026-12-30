@@ -8,6 +8,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
   versions, actions and field names, and paired app names and key fingerprints, so administrators can write
   [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
+- **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
+  over. It only reads.
+  - Give it the file the script wrote, or let it look before and after the script runs.
+  - It lists what is the same, different, only the script's and only the task's, and says what the differences have in
+    common, such as "The script cuts at 20 letters."
+  - Your AI tool can read the differences, with a placeholder for every value, and correct the task.
+    `incentru tasks save <written task> --over <task>` puts the corrected one in its place.
+  - What it read is kept encrypted for 7 days, or until you delete it. See
+    [Try it beside the script](docs/tasks.md#try-it-beside-the-script).
 - **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
   AI tool reads your answer and may ask again with a change that follows it.
 - **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its

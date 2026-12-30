@@ -65,6 +65,18 @@ work, make it stricter for a moment:
    are on again.
 5. Change **5** back to **180** the same way.
 
+## Compare it with the script
+
+Let the script run a few more times and see whether the task would have done the same. In a terminal:
+
+1. Run `incentru tasks beside before own:<task>`, with the task's id from `incentru tasks list`. incentru reads what the task
+   would change, and changes nothing.
+2. Run the script as always.
+3. Run `incentru tasks beside after own:<task>`. It lists what only one of the two did and what they did differently.
+
+When they agree a few times in a row, the task can take over. See
+[Try it beside the script](../tasks.md#try-it-beside-the-script), also for a script that writes a file.
+
 ## Run it every morning
 
 1. Go to **Tasks → Runs by itself**, choose **New routine** and give it a name.
@@ -76,6 +88,8 @@ When the routine finds accounts to turn off, it changes nothing until you say so
 you**, read the list and approve it. See
 [Asking first, and locks](../routines.md#asking-first-and-locks) for what happens when the list has
 changed by then, or when nobody answers.
+
+Then turn off the script where it runs, such as in Task Scheduler or cron, so that the two don't both make the changes.
 
 ## More examples
 

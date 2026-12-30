@@ -75,6 +75,19 @@ Commands:
   written [--json]           the jobs AI tools wrote for incentru, kept for 30 days
   save <written task>        keep one of them as your own task, to run without an AI tool
       --name <name>          what to call it
+      --over <task>          put it in the place of this task of yours, such as one it corrects
+  beside <task> [flags]      try a task beside the script it replaces: what the comparisons found
+      --file <file>          compare the file the script wrote with the table the task gives now
+      --by <column>          the task's column that says which row is which
+      --column "<name>=key"  the task's column for one of the script's, when its name does not say
+      --sheet <name>         the sheet of the script's file
+      --save <file>          write every difference to this .xlsx or .csv file
+  beside before <task>       read what the task would change, before the script runs. --input and
+                             --rows are what you would give to run the task
+  beside after <task>        compare, once the script ran, what it changed with what the task would
+                             have changed. The task changes nothing
+  beside again <task>        compare the script's file once more, with the task as it is now
+  beside delete <task>       delete what the comparisons read; it goes by itself after 7 days
   check <file>               say whether a task you wrote as a file is right, for the systems here
 
 Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
@@ -119,6 +132,24 @@ func namedSystems(directory string, names []string, under string) (ids []string,
 	return ids, client, err
 }
 
+// givenInputs are the inputs of --input, each a key=value.
+func givenInputs(inputs []string) (map[string]any, error) {
+	out := map[string]any{}
+	for _, kv := range inputs {
+		k, v, found := strings.Cut(kv, "=")
+		if !found {
+			return nil, errors.New("--input is key=value, such as --input person=mei.chen@example.org")
+		}
+		var j any
+		if t := strings.TrimSpace(v); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Unmarshal([]byte(t), &j) == nil {
+			out[k] = j
+		} else {
+			out[k] = v
+		}
+	}
+	return out, nil
+}
+
 func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, tasksUsage)
@@ -144,6 +175,10 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&chosen, "only", "run only for the person or thing with this name in the list (repeatable)")
 	onlyFailed := l.flags.Bool("only-failed", false, "run only for the things that did not work the last time")
 	save := l.flags.String("save", "", "write what happened to each row to this file")
+	over := l.flags.String("over", "", "save the task in the place of this one")
+	file := l.flags.String("file", "", "the file the script wrote")
+	by := l.flags.String("by", "", "the task's column that says which row is which")
+	sheet := l.flags.String("sheet", "", "the sheet of the script's file")
 	outcome := l.flags.String("outcome", "", "undo only the things that ended so: made, changed, failed or check")
 	var inputs, steps, columns, things, rows repeated
 	l.flags.Var(&rows, "rows", "run the task for every row of this spreadsheet, or with the rows of a table, as table=file")
@@ -212,7 +247,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if !ok {
 			return 2
 		}
-		return tasksSave(ctx, e, id, *name, stdout, stderr)
+		return tasksSave(ctx, e, id, *name, *over, stdout, stderr)
+	case "beside":
+		return tasksBeside(ctx, e, positional, besideFlags{file: *file, by: *by, sheet: *sheet, save: *save, columns: columns, inputs: inputs, rows: rows, json: *asJSON}, stdout, stderr)
 	case "show":
 		id, ok := need("task")
 		if !ok {
@@ -230,17 +267,8 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 				return complain(stderr, 1, "%v", err)
 			}
 		}
-		for _, kv := range inputs {
-			k, v, found := strings.Cut(kv, "=")
-			if !found {
-				return complain(stderr, 2, "--input is key=value, such as --input person=mei.chen@example.org")
-			}
-			var j any
-			if t := strings.TrimSpace(v); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Unmarshal([]byte(t), &j) == nil {
-				req.Inputs[k] = j
-			} else {
-				req.Inputs[k] = v
-			}
+		if req.Inputs, err = givenInputs(inputs); err != nil {
+			return complain(stderr, 2, "%v", err)
 		}
 		for _, kv := range steps {
 			k, v, found := strings.Cut(kv, "=")
@@ -579,7 +607,8 @@ func tasksWritten(ctx context.Context, e *tasks.Engine, asJSON bool, stdout, std
 }
 
 // tasksSave keeps a task an AI tool wrote as the person's own.
-func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, stderr io.Writer) int {
+// over, when set, is the saved task it takes the place of.
+func tasksSave(ctx context.Context, e *tasks.Engine, id, name, over string, stdout, stderr io.Writer) int {
 	key, written := strings.CutPrefix(id, tasks.PrefixWritten)
 	if !written || e.Written() == nil {
 		return complain(stderr, 2, "%s is not a job an AI tool wrote: see them with incentru tasks written", id)
@@ -592,6 +621,14 @@ func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, st
 		if _, err := e.Own().Get(x.SavedAs); err == nil {
 			return complain(stderr, 1, "it is saved already, as %s", tasks.PrefixOwn+x.SavedAs)
 		}
+	}
+	x.Task.ID = ""
+	if over != "" {
+		f, err := e.Own().Get(strings.TrimPrefix(over, tasks.PrefixOwn))
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		x.Task.ID, x.Task.Name = f.Task.ID, f.Task.Name
 	}
 	if name != "" {
 		x.Task.Name = name

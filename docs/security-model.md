@@ -91,6 +91,9 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 - `tasks/counts/` and `tasks/seen/`: how many things the last 60 runs of a task changed, by kind, and hashes of the rows a
   task is done with, which [only what is new or changed](tasks.md#only-what-is-new-or-changed) needs. Both are encrypted, hold
   no value from your systems and are deleted when the task has not run for 400 days;
+- `tasks/beside/` and `tasks/beside-notes/`: what a [comparison of a task with a script](tasks.md#try-it-beside-the-script) read,
+  the script's file and what you gave the task, for 7 days, and the times and counts of the comparisons, without values. Both
+  are encrypted.
 - `tasks/lists/` and `tasks/list-columns`: for each [list](tasks.md#do-it-for-a-list) that ran in the last 30 days,
   the task, each row's number, name and what happened, and what was sent and changed for each row that ran, so
   that it can be undone; and which column names were matched to which inputs. Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
@@ -376,6 +379,13 @@ text, system choices and non-secret stand-in values under the local key in `scri
 original is encrypted and kept only on request. With `no_reveal` new copies omit both original
 and values. A saved task keeps its source. Other copies expire after 30 days or when more than
 50 accumulate. Deleting the computer's data removes the copies. Setup exports omit that folder.
+
+Once a task that replaces the script is saved, the AI tool that reads the script again also gets that task and its last
+[comparison](tasks.md#try-it-beside-the-script). Every value of a comparison is a placeholder, whatever your masking level, since
+nothing says what a column of the script's file holds. The tool gets the counts, the names of the fields and a sentence such as
+"The script cuts at 20 letters.", which tells it the length of the values cut there. In the task, a value in a field that is hidden from
+the tool is a placeholder, and so are addresses, paths and long numbers in a text. When a formula holds one, or a value may never be given, the tool doesn't get the
+task. It can't start, read again or delete a comparison. With `no_reveal` it gets neither examples nor the task.
 
 Rules look for credentials, people, servers and paths. Even an uncertain match is hidden.
 **Read the copy before sending it.** Rules can miss secrets, especially in unfamiliar syntax.
@@ -672,6 +682,8 @@ Each claim and the test that checks it:
 - A job an AI tool writes gives the same answer whatever a hidden field holds, moves no value where no flow
   allows it, and always waits when it changes something:
   [`internal/mcp/written_test.go`](../internal/mcp/written_test.go).
+- A comparison with a script and the saved task reach an AI tool without a hidden value:
+  [`internal/mcp/beside_test.go`](../internal/mcp/beside_test.go).
 - A change is held, answered without values or placeholders, and reaches no system:
   `TestApprovalHoldsAChangeAndNothingReachesTheTarget`.
 - Once approved, the same call in the same session runs once: `TestApprovalRunsOnceAfterTheClientApproves`;
