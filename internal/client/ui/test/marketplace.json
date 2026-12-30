@@ -39,7 +39,7 @@
     "key": "microsoft_365",
     "name": "Microsoft 365",
     "category": "directory",
-    "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365."
+    "description": "See mail rules, trace messages, find files shared outside, and manage teams, out-of-office replies and more in Microsoft 365."
   },
   {
     "key": "moodle",

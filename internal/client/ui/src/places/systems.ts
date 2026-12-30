@@ -124,7 +124,8 @@ export const FAMILIES: Family[] = [
   { key: "data", label: N_("Databases and spreadsheets"), categories: ["database"] },
 ];
 
-// Each translation lists the search words for a category. English works in every language.
+// The words people use for each category. A word also fits from its first letters. Each translation lists
+// the words of its own language, in any number, and the English ones work in every language.
 const directoryWords = N_("directory directories people accounts users");
 const categoryWords = new Map([
   ["website", N_("website websites site sites")],
@@ -139,7 +140,7 @@ const categoryWords = new Map([
   ["crm", N_("crm customers sales")],
   ["payments", N_("payments")],
   ["accounting", N_("accounting")],
-  ["code", N_("code repositories")],
+  ["code", N_("code repository repositories")],
   ["issues", N_("issues projects")],
   ["database", N_("database databases spreadsheets")],
   ["hr", N_("hr employees")],
@@ -314,7 +315,11 @@ interface SearchSystem {
   line: string;
 }
 
-/** Rank each system by the weakest match needed to account for every word. */
+/**
+ * matchingSystems are the systems that every word typed fits, best first: by name, by category, by
+ * description, then by family alone. A system counts as its weakest word does. Those that fit only by
+ * family are left out when at least five fit better.
+ */
 export function matchingSystems<S extends SearchSystem>(all: S[], query: string): S[] {
   const q = plain(query.trim());
   if (!q) return all;
@@ -331,7 +336,7 @@ export function matchingSystems<S extends SearchSystem>(all: S[], query: string)
     let score = names.some((n) => n.startsWith(q)) ? 0 : 1;
     for (const word of words) {
       if (names.some((n) => n.includes(word)) || plain(key).includes(word)) continue;
-      if (terms.includes(word)) score = Math.max(score, 2);
+      if (terms.some((term) => term.startsWith(word))) score = Math.max(score, 2);
       else if (description.includes(word)) score = Math.max(score, 3);
       else if (label.includes(word)) score = familyOnly;
       else return [];

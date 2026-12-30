@@ -9,7 +9,7 @@ import { pickable, picks, type Offer } from "../src/places/systems";
 import marketplace from "./marketplace.json";
 
 // marketplace.json holds the search fields of additional connector.json files
-// from InCentru/integrations at 8fa09aa. Read bundled integrations directly.
+// from InCentru/integrations at 17ffa1d. Read bundled integrations directly.
 const bundled = globSync("../../connector/modules/*/connector.json")
   .map((path): Offer => JSON.parse(readFileSync(path, "utf8")));
 const offers = marketplace.map((m) => ({ ...m, latest: "1" }));
@@ -46,6 +46,14 @@ test.each(["en", "ro"])("system search puts names and categories first in %s", a
   check("website", "site", websites, ["woocommerce", "shopify"]);
   check("backup", "backup", ["files"], ["nextcloud", "dropbox"]);
   check("ZENDESK", "ZENDESK", ["zendesk"], ["freshdesk", "glpi"]);
+});
+
+test("a category fits from the first letters of its words", () => {
+  const all = picks(bundled, offers, [], () => false);
+  const keys = (q: string) => pickable(all, q, "").map((p) => p.key);
+  for (const q of ["helpd", "ticke", "suppo"]) expect(keys(q).slice(0, helpdesks.length), q).toEqual(helpdesks);
+  expect(keys("director").slice(0, directories.length).sort()).toEqual([...directories].sort());
+  expect(keys("repository").slice(0, 3)).toEqual(["gitea", "github", "gitlab"]);
 });
 
 test("family matches fill a short list and disappear at five stronger matches", () => {
