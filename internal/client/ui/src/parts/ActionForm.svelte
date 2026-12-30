@@ -71,7 +71,7 @@
           {#each METHODS as m (m)}<option value={m}>{m}</option>{/each}
         </select>
       {/if}
-      <input id="own-address" class="in mono" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={form.address} aria-invalid={bad("address")} />
+      <input id="own-address" class="in typed" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={form.address} aria-invalid={bad("address")} />
     </div>
     {@render wrong(["method", "address"])}
     <span class="note">{t("What comes after {base}. Put what differs each time in braces, such as {example}.", { base, example: form.changes ? ADDRESS.change : ADDRESS.look })}</span>
@@ -84,7 +84,7 @@
       {#each form.sends as s, i (s)}
         <div class="line">
           <div class="cell"><label for={`own-send-${i}`}>{t("The system's field")}</label>
-            <input id={`own-send-${i}`} class="in mono" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={s.field} aria-invalid={bad(`sends.${i}.field`)} /></div>
+            <input id={`own-send-${i}`} class="in typed" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={s.field} aria-invalid={bad(`sends.${i}.field`)} /></div>
           <div class="cell"><label for={`own-value-${i}`}>{t("Value")}</label>
             {#if s.type === "yes_no" && !s.value.includes("{")}
               <select id={`own-value-${i}`} class="in" bind:value={s.value} aria-invalid={bad(`sends.${i}.value`)}>
@@ -143,7 +143,7 @@
       {#if form.list}
         <div class="field">
           <label for="own-list-at">{t("Where the list is in the answer")}</label>
-          <input id="own-list-at" class="in mono" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={form.list_at} aria-invalid={bad("list_at")} />
+          <input id="own-list-at" class="in typed" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={form.list_at} aria-invalid={bad("list_at")} />
           {@render wrong(["list_at"])}
           <span class="note">{t("Empty when the answer is the list itself. Only the first page of a long list is read.")}</span>
         </div>
@@ -152,9 +152,9 @@
     {#each form.gives as g, i (g)}
       <div class="line">
         <div class="cell"><label for={`own-give-${i}`}>{t("Name")}</label>
-          <input id={`own-give-${i}`} class="in mono" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={g.name} aria-invalid={bad(`gives.${given[i]}.name`)} /></div>
+          <input id={`own-give-${i}`} class="in typed" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={g.name} aria-invalid={bad(`gives.${given[i]}.name`)} /></div>
         <div class="cell"><label for={`own-at-${i}`}>{t("Where it is in the answer")}</label>
-          <input id={`own-at-${i}`} class="in mono" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={g.name || PLACE} bind:value={g.at} aria-invalid={bad(`gives.${given[i]}.at`)} /></div>
+          <input id={`own-at-${i}`} class="in typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={g.name || PLACE} bind:value={g.at} aria-invalid={bad(`gives.${given[i]}.at`)} /></div>
         <div class="cell small"><label for={`own-give-type-${i}`}>{t("Kind")}</label>
           <select id={`own-give-type-${i}`} class="in" bind:value={g.type}>{@render kinds()}</select></div>
         <div class="cell holds"><label for={`own-holds-${i}`}>{t("Holds")}</label>
@@ -200,7 +200,7 @@
   .pair{display:flex;gap:6px}
   .short{flex:none;width:104px}
   .auto{width:auto}
-  .mono,code{font-family:var(--mono)}
+  .typed,code{font-family:var(--mono)}
   .line{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--ln)}
   .cell{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:4px}
   .cell label{color:var(--t2);font-size:var(--f-2);font-weight:400}
