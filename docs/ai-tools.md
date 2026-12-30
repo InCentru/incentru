@@ -114,7 +114,7 @@ When no action of a connection does what you need, the AI tool can ask to add on
 can do and shows how to write an action. The tool then sends the same call with `key`
 and `action`. incentru checks the action and puts it before you: nothing is added until you say yes in the app,
 whatever `approve_changes` says. Once you do, the action is kept and the tool can use it in the same session, as
-`own_<key>`, without sending it again.
+`own_<key>`, without sending it again. On the page of the system in the app you can also try it before you say yes.
 
 - A session can put at most five new actions before you.
 - An action with a placeholder in it is refused: an action works for any record and asks for
