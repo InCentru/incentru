@@ -69,7 +69,7 @@ const stopped = () => change("stopped", {
 });
 
 /** ran are the last runs of a task, the newest last, one a day. */
-const ran = (...counts) => counts.map((n, i) => ({ at: ago((counts.length - i) * 1440), n: Math.max(n, 0), ...(n < 0 ? { state: "stopped", n: 212 } : {}), run: "r" + i }));
+const ran = (...counts) => counts.map((n, i) => ({ at: ago((counts.length - i) * 1440), n: Math.max(n, 0), ...(n < 0 ? { state: "stopped", n: 212 } : {})}));
 /** listed are tasks with one run, fourteen and five hundred, one that never ran, one that stopped, and one with a long name. */
 const listed = () => [
   { id: "stopped", task: "own:hr", routine: "hr", name: "Accounts like the HR list", script: "sync-hr.ps1", own: true, steps: 4, starts: "schedule", when: "Every night at 02:00", on: true, approval: "stopped",
@@ -80,7 +80,19 @@ const listed = () => [
   { id: "long", task: "own:long", routine: "long", name: "Turn off every account that nobody has used for one hundred and eighty days and write each one down for the people in Finance", script: "Disable-Unused-Accounts-And-Report-To-Finance-v2-final.ps1", own: true, steps: 9, starts: "schedule", when: "On the first working day of every month at 07:30", on: true, runs: ran(1, 0, 3, 9), last: { at: ago(9000), words: "9 turned off" } },
   { id: "bad", task: "own:bad", routine: "bad", name: "Match the groups", own: true, steps: 2, starts: "change", when: "When something changes in staff-directory", on: true, runs: ran(1, 1, 0), last: { at: ago(60), words: "Did not work", state: "failed" } },
 ];
+/** halted answers for the pane of the task that stopped. */
+const halted = {
+  "tasks/own:hr": { id: "own:hr", title: "Accounts like the HR list", inputs: [], report: false, steps_by_system: [
+    { system: "shared-files", steps: [{ id: "a", title: "Read the HR list", on: true }] },
+    { system: "staff-directory", steps: [
+      { id: "b", title: "Compare with staff-directory by employee number", on: true }, { id: "c", title: "Only in the list: make the account", on: true, changes: true },
+      { id: "d", title: "Only in the directory: turn it off", on: true, changes: true }] }] },
+  "tasks/own:hr/brake": { takes_away: ["turned_off"], rules: [{ more_than: 20, of: "turned_off", words: "" }], suggested: [], runs: [] },
+  "routines/hr": { id: "hr", routine: { name: "Accounts like the HR list", when: { schedule: { every: "day", at: "02:00" } }, do: [{ task: { id: "own:hr" }, result: { email: true, to: ["it-team@example.org"] } }] }, runs: [] },
+};
 async function lists(page, rows) {
+  for (const [path, body] of Object.entries(halted))
+    await page.route((url) => decodeURIComponent(url.pathname) === "/api/" + path, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
   await page.route(/\/api\/task-list$/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(rows) }));
   await page.reload();
   await page.waitForSelector("h1");

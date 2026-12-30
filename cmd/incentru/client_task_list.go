@@ -85,7 +85,7 @@ func (o *nodeOps) TaskList(ctx context.Context) ([]client.TaskRow, error) {
 		row := client.TaskRow{ID: "task:" + d.ID, Task: d.ID, Starts: "person", When: i18n.Tc(ctx, "When you run it"), On: true,
 			Name: taskSummary(ctx, d).Title}
 		rowOfDef(ctx, d, &row)
-		row.Runs = o.barsOf(ctx, e, notes, "")
+		row.Runs = barsOf(notes, "")
 		if len(notes) > 0 {
 			row.Last = o.lastOf(ctx, e, notes[0], "")
 		}
@@ -127,7 +127,7 @@ func (o *nodeOps) routineRuns(ctx context.Context, e *tasks.Engine, re *routines
 			return c.RoutineID != it.ID
 		})
 	}
-	row.Runs = o.barsOf(ctx, e, notes, it.ID)
+	row.Runs = barsOf(notes, it.ID)
 	for _, l := range it.Lately {
 		failed := l.State == routines.StateFailed || l.State == routines.StateBlocked
 		i := slices.IndexFunc(row.Runs, func(r client.TaskRowRun) bool { return l.Run != "" && r.RoutineRun == l.Run })
@@ -162,6 +162,7 @@ func (o *nodeOps) routineRuns(ctx context.Context, e *tasks.Engine, re *routines
 	}
 	if run != nil && (row.Last == nil || run.Started.After(row.Last.At) || run.ID == row.Last.RoutineRun && run.State != routines.StateDone && run.State != routines.StateNothing) {
 		row.Last = routineLast(ctx, run, row.Task != "")
+		row.Last.Run = o.openable(ctx, e, row.Last.Run)
 	}
 	if it.When.Found != nil && len(it.Lately) > 0 && row.Task == "" {
 		if l := it.Lately[len(it.Lately)-1]; l.Run == "" && (row.Last == nil || l.At.After(row.Last.At)) {
@@ -213,20 +214,23 @@ func stoppedOf(notes []tasks.Counts, i int) *client.TaskRowStopped {
 	return s
 }
 
-// openable is the run's id, or "" when the person in ctx may not see that run.
+// openable is the run's id, or "" when the run is no longer kept or the person in ctx may not see it.
 func (o *nodeOps) openable(ctx context.Context, e *tasks.Engine, id string) string {
-	if id == "" || o.myRun(ctx, e, id) != nil {
+	if id == "" {
+		return ""
+	}
+	if r, err := e.Get(id); err != nil || !o.sharesRun(ctx, r) {
 		return ""
 	}
 	return id
 }
 
 // barsOf are the runs of the notes, which are the newest first, the oldest first. routine is the
-// routine of the line, whose runs can be opened.
-func (o *nodeOps) barsOf(ctx context.Context, e *tasks.Engine, notes []tasks.Counts, routine string) []client.TaskRowRun {
+// routine of the line.
+func barsOf(notes []tasks.Counts, routine string) []client.TaskRowRun {
 	out := []client.TaskRowRun{}
 	for _, c := range notes[:min(len(notes), rowRuns)] {
-		b := client.TaskRowRun{At: c.At, N: c.Kinds.Total(), Run: o.openable(ctx, e, c.Run)}
+		b := client.TaskRowRun{At: c.At, N: c.Kinds.Total()}
 		if c.Stopped != nil {
 			b.State = rowStopped
 		}

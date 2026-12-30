@@ -353,7 +353,7 @@ any AI tool. With a connected tool, the page waits for a task to review. [Walk t
 example](guides/replace-a-script.md). This page is unavailable when viewing a paired server.
 
 **Tasks** is one table: each task's name, the script it took over from, when it runs, its last 14 runs and how the last one
-ended. A bar is as high as the run changed much, and an amber one stopped or waits for you. What waits for you is above the table.
+ended. The more a run changed, the higher its bar. An amber bar is a run that stopped itself, and an outlined one a run that did not work. What waits for you is above the table.
 **By themselves** shows your routines, with the ready-made ones under them. **When you run them** shows the others, then
 everything your systems offer, grouped by the kind of work, and **Check-up**, which tells what to fix on a website or in a
 system (see [Check-up](check-up.md)).

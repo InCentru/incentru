@@ -130,3 +130,15 @@ test("a check that is over the brake can't be run from the pane", async () => {
   expect(document.querySelector("#task-pane")!.textContent).toContain("212 would be turned off.");
   expect(button("Do these 212 changes")).toBeUndefined();
 });
+
+test("a routine without a task counts what it found, and a kept run is a press away", async () => {
+  await open("tasks", [
+    row("Is it up", { task: undefined, own: false, routine: "up", starts: "found", when: "Every 5 minutes", runs: [{ at: ago(1), n: 2 }] }),
+    row("Once", { runs: runs(1), last: { at: ago(1), words: "4 changed", run: "r9" } }),
+  ]);
+  const bars = [...document.querySelectorAll("#task-rows .bars i")].map((b) => b.getAttribute("title")!);
+  expect(bars[0]).toContain("2 found");
+  expect(bars[1]).toContain("changed");
+  (document.querySelectorAll("#task-rows button")[1] as HTMLElement).click();
+  await vi.waitFor(() => expect(document.querySelector('#task-pane a[href="#run/r9"]')?.textContent).toContain("4 changed"));
+});

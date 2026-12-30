@@ -48,16 +48,15 @@ type TaskRow struct {
 }
 
 // TaskRowRun is one run: N is how much it changed or, without a task, how much it found. State is empty,
-// "stopped" or "failed". Run and RoutineRun are there when the person may open them.
+// "stopped" or "failed".
 type TaskRowRun struct {
 	At         time.Time `json:"at"`
 	N          int       `json:"n"`
 	State      string    `json:"state,omitempty"`
-	Run        string    `json:"run,omitempty"`
-	RoutineRun string    `json:"routine_run,omitempty"`
+	RoutineRun string    `json:"-"`
 }
 
-// TaskRowLast says what the last run did.
+// TaskRowLast says what the last run did. Run is there when the person may open it.
 type TaskRowLast struct {
 	At         time.Time `json:"at"`
 	Words      string    `json:"words"`

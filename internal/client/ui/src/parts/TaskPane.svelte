@@ -10,6 +10,7 @@
   import { to } from "../lib/router";
   import { keeps } from "../lib/target.svelte";
   import type { ListedTask, OwnTaskLookStep, RoutineDetail, TaskBrake, TaskForm, TaskPlan, TaskRun, TaskSystemView, UndoThings } from "../lib/types";
+  import { when } from "../lib/when";
   import { isOld, planOf, takeBack } from "../places/doing.svelte";
   import { follow } from "../places/follow.svelte";
   import { lists, over, ownId, runHref } from "../places/tasks";
@@ -233,6 +234,7 @@
 
   <dl class="kv">
     <dt>{t("Runs")}</dt><dd class="runs"><span>{row.when}</span>{#if row.routine && keeps()}<Switch label={t("{name} runs by itself", { name: row.name })} {on} onchange={flip} />{/if}</dd>
+    {#if row.last?.run}<dt>{t("Last time")}</dt><dd><a href={to("run", row.last.run)}>{row.last.words} · {when(row.last.at)}</a></dd>{/if}
     {#if row.task}<dt>{t("Brake")}</dt><dd>{#each brakes as b, i (i)}<span>{b}</span>{:else}<span>{t("None")}</span>{/each}</dd>{/if}
     {#if works.length}<dt>{t("Works on")}</dt><dd>{works.join(", ")}</dd>{/if}
     <dt>{t("Result")}</dt><dd>{result}</dd>

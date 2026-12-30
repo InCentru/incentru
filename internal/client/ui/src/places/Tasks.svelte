@@ -283,7 +283,7 @@
                   </button>
                 </td>
                 <td data-label={t("Runs")}><span class="cut soft" title={r.when}>{r.on ? r.when : t("Off")}</span></td>
-                <td data-label={t("Last 14 runs")}><Bars runs={r.runs || []} /></td>
+                <td data-label={t("Last 14 runs")}><Bars runs={r.runs || []} found={!r.task} /></td>
                 <td data-label={t("Last time")}>
                   <span class="what">
                     {#if r.problem}<span class="cut problem" title={r.problem}><Dot state="bad" />{r.problem}</span>

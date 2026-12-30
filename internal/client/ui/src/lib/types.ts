@@ -882,8 +882,6 @@ export interface ListedRun {
   at: string;
   n: number;
   state?: "stopped" | "failed";
-  run?: string;
-  routine_run?: string;
 }
 
 /** ListedTask is a line of the list of tasks: a routine, or a task that no routine starts. */
