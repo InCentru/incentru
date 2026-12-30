@@ -4,7 +4,7 @@
   "language": 20,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -884,14 +884,14 @@
           "paginate": {
             "type": "page",
             "start": 0,
-            "items": "objects(resp.body)",
+            "items": "cel.bind(day, int(timestamp(input.quiet_since + 'T00:00:00Z')) * 1000, objects(resp.body).map(c, cel.bind(at, (int(get(c, 'last_post_at', 0)) == 0 ? int(get(c, 'create_at', 0)) : int(get(c, 'last_post_at', 0))), at < day ? {'at': at, 'id': get(c, 'id'), 'team_id': get(c, 'team_id'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'last_activity': string(timestamp(int(at / 1000))), 'never_used': int(get(c, 'last_post_at', 0)) == 0} : {'at': -1})))",
             "size": "200",
             "limit": "10000",
             "max_pages": 100
           }
         }
       ],
-      "output": "cel.bind(cs, r.channels.map(t, t.items.filter(c, (int(get(c, 'last_post_at', 0)) == 0 ? int(get(c, 'create_at', 0)) : int(get(c, 'last_post_at', 0))) < int(timestamp(input.quiet_since + 'T00:00:00Z')) * 1000).map(c, {'id': get(c, 'id'), 'team_id': t.item.id, 'team': t.item.team, 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'last_activity': string(timestamp(int(int((int(get(c, 'last_post_at', 0)) == 0 ? int(get(c, 'create_at', 0)) : int(get(c, 'last_post_at', 0)))) / 1000))), 'never_used': int(get(c, 'last_post_at', 0)) == 0})).flatten().sortBy(c, c.last_activity), {'channels': size(cs) > 500 ? cs.slice(0, 500) : cs, 'checked': size(r.channels.map(t, t.items).flatten()), 'more': size(cs) > 500 || r.channels.exists(t, t.more), 'count': size(cs) > 500 ? 500 : size(cs)})"
+      "output": "cel.bind(all, r.channels.map(t, t.items).flatten(), cel.bind(cs, uniqueBy(all.filter(c, c.at >= 0), 'id').sortBy(c, int(c.at)), {'channels': (size(cs) > 500 ? cs.slice(0, 500) : cs).map(c, {'id': c.id, 'team_id': c.team_id, 'team': first(r.channels.filter(t, t.item.id == c.team_id).map(t, t.item.team)), 'name': c.name, 'display_name': c.display_name, 'last_activity': c.last_activity, 'never_used': c.never_used}), 'checked': size(all), 'more': size(cs) > 500 || r.channels.exists(t, t.more), 'count': size(cs) > 500 ? 500 : size(cs)}))"
     },
     "archive_channel": {
       "title": "Archive a channel",

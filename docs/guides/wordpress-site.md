@@ -8,7 +8,7 @@ What you get, in about fifteen minutes:
 
 You don't need an AI tool, an account with us or a terminal.
 
-**Want to look first?** Choose **Try it on a made-up company first** when incentru opens, or **Start
+**Want to look first?** Choose **Look around first** when incentru opens, or **Start
 Example Org** on **Systems**. Everything below works there too: its website is called `website`, and
 its WordPress is called `website-admin`. The pictures show it.
 
@@ -35,17 +35,20 @@ and how long its domain is registered.
 This lets incentru see and change the accounts on the site. You can skip it and still do the
 check-up and the routine.
 
-1. Open **Systems**, click **Add a system**, find **WordPress** and click **Set up**.
-2. In another tab, sign in to WordPress as an administrator. Open **Users**, then **Profile**, and
-   scroll down to **Application Passwords**. Type `incentru` as the name and click **Add
-   Application Password**. WordPress shows the password once: copy it.
-3. Back in incentru, fill in **Site address**, **WordPress username** and **Application password**.
-4. Click **Check it**. When it passes, click **Add WordPress**.
+1. Open **Systems**, click **Add a system**, find **WordPress** and click **Sign in with WordPress**.
+2. Type your **Site address** and click **Sign in with WordPress** again. Your site opens in the
+   browser.
+3. Sign in there as an administrator and approve incentru. There is nothing to copy.
+4. Close that page and come back to incentru. If the form is still open, click **Add WordPress**.
 
-![The form to add WordPress, with the steps to do in WordPress beside it](../images/guide-site-connect.png)
+![The form to add WordPress, with the steps for making the password yourself beside it](../images/guide-site-connect.png)
 
-The application password is kept encrypted on your computer. It is not the password you sign in
-with, and you can take it back at any time.
+WordPress makes a password for incentru alone. It is kept encrypted on your computer, it is not the
+password you sign in with, and you can take it back at any time: in WordPress, open **Users**, then
+**Profile**, and look under **Application Passwords**.
+
+On a WordPress older than 7.0 you make that password yourself. Click **or make the password
+yourself** in the form, and follow the steps beside it.
 
 ## In the first week
 

@@ -27,6 +27,7 @@ const (
 	knownLate
 )
 
+// blockTitle is what a person calls a step that goes through a list, in a form any language can be made from.
 var blockTitle = i18n.F("For each one in a list")
 
 // blockStage builds a step that goes through a list, with the steps it runs for each thing.

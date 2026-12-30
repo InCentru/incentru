@@ -6,6 +6,7 @@
   import { onMount, untrack } from "svelte";
   import { t } from "./lib/i18n";
   import { loadAhead, pageOf, partOf, partsFor, type Part } from "./lib/parts.svelte";
+  import { oversight, refreshOversight, shown } from "./lib/oversight.svelte";
   import { SCREENS } from "./lib/router";
   import { app, loadPage, refreshOverview, search, waitingNow, whileOpen } from "./lib/store.svelte";
   import { approvalsOnly, mayOpen, onServer, serverApprovesOnly, viewing } from "./lib/target.svelte";
@@ -38,9 +39,19 @@
     void viewing.server?.id;
     if (app.phase === "in" && !approvalsOnly()) untrack(() => refreshOverview().catch(() => {}));
   });
+  $effect(() => {
+    if (app.phase === "in" && !approvalsOnly()) untrack(() => refreshOversight().catch(() => {}));
+  });
+  // The line about the record is on every page but these, so it is on screen once a page is.
+  $effect(() => {
+    const now = oversight.now;
+    if (now && app.phase === "in" && !setup && !approvalsOnly() && document.visibilityState === "visible") untrack(() => shown(now).catch(() => {}));
+  });
   onMount(() =>
     whileOpen(() => {
-      if (!approvalsOnly()) refreshOverview().catch(() => {});
+      if (approvalsOnly()) return;
+      refreshOverview().catch(() => {});
+      refreshOversight().catch(() => {});
     }),
   );
 
@@ -57,6 +68,16 @@
     e.preventDefault();
     search();
   }
+  // A script dropped anywhere in the window is started from. A page with a place of its own for
+  // files takes them first, and the page that starts from a script reads any file itself.
+  const takes = (e: DragEvent) => app.phase === "in" && !setup && !approvalsOnly() && !onServer() && mayOpen("script")
+    && !(app.route.name === "script" && !app.route.arg) && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
+  async function drop(e: DragEvent) {
+    if (!takes(e)) return;
+    e.preventDefault(); // or the browser opens the file in place of the app
+    const file = e.dataTransfer?.files[0];
+    if (file) await (await import("./lib/drop")).startFrom(file);
+  }
   // The skip link moves the focus without changing the address, which picks the screen.
   function skip(e: MouseEvent) {
     e.preventDefault();
@@ -67,7 +88,7 @@
 <svelte:head>
   <title>{(waiting ? `(${waiting}) ` : "") + (app.title && app.phase === "in" ? `${app.title} · ` : "") + "incentru"}</title>
 </svelte:head>
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} ondragover={(e) => { if (takes(e)) e.preventDefault(); }} ondrop={drop} />
 
 {#if app.phase === "out"}
   <Gate />
@@ -79,6 +100,8 @@
     {#if !approvalsOnly()}<Rail />{/if}
     <main id="main" tabindex="-1" bind:this={main}>
       {#if serverApprovesOnly()}<ServerBar />{/if}
+      <!-- Where the menu is too narrow for the words, they stand here. -->
+      {#if oversight.now && !approvalsOnly()}<a class="kept" href="#sessions">{t("{org} keeps a record of your AI sessions", { org: oversight.now.org })}</a>{/if}
       {#if !open}<NotForYou title={t(screen.title)} />
       {:else if ["tasks", "routines", "by-hand"].includes(app.route.name)}<Tasks />
       {:else if app.route.name === "person"}<Person id={app.route.arg || ""} />
@@ -99,6 +122,8 @@
   .app{display:flex;min-height:100vh}
   main{--gap:20px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:var(--gap);padding:0 var(--gut) 40px}
   main.setup{padding-top:var(--gap)}
+  .kept{display:none;padding:10px 0 0;color:var(--t2);font-size:var(--f-2);overflow-wrap:anywhere}
+  @media (max-width:1140px){.kept{display:block}}
   .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:8px 12px;border-radius:var(--r);background:var(--ac);color:var(--acx);font-weight:500;text-decoration:none}
   .skip:focus{top:12px}
   /* --under is how much of the window the menu at the bottom takes. */

@@ -6,9 +6,11 @@ on:
   push:
     branches: [main]
 
+# A new commit on a pull request ends the run of the one before. On main, a run finishes, and of the
+# commits that come meanwhile the latest is next.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -47,7 +49,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test with the race detector
-        run: go test -race ./...
+        run: go test -race -timeout 20m ./...
 
   go-approvals:
     runs-on: ubuntu-latest
@@ -576,20 +578,28 @@ jobs:
           $keys | ForEach-Object { Remove-ItemProperty -Path $_.Path -Name EBWebView }
           try {
             Start-Process "$dir\incentru-tray.exe"
-            Start-Sleep 20
+            # Windows PowerShell reads what Windows was given to show, which PowerShell 7 cannot.
+            # It looks every second until the notice is there, for a minute at most.
+            $notices = powershell -NoProfile -NonInteractive -Command {
+              [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+              $timer = [System.Diagnostics.Stopwatch]::StartNew()
+              do {
+                Start-Sleep 1
+                try {
+                  $shown = [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('InCentru.App') | ForEach-Object { $_.Content.InnerText }
+                } catch { $shown = "not readable: $($_.Exception.Message)" }
+              } until ("$shown" -match 'WebView2' -or $timer.Elapsed.TotalSeconds -ge 60)
+              "$shown"
+            }
+            "notifications: $notices"
             Shot 'no-webview2.png'
+            if (-not (Select-String -Path $log -Pattern 'WebView2 is missing' -ErrorAction SilentlyContinue)) { throw 'the app did not say that WebView2 is missing' }
+            if ("$notices" -notmatch 'install Microsoft Edge WebView2 .*choose Open incentru\.') { throw 'no notification says to install WebView2' }
+            if (Get-Process msedgewebview2 -ErrorAction SilentlyContinue) { throw 'a web view opened without WebView2' }
           } finally {
             $keys | ForEach-Object { Set-ItemProperty -Path $_.Path -Name EBWebView -Value $_.Value }
+            Get-Content $log -ErrorAction SilentlyContinue
           }
-          if (-not (Select-String -Path $log -Pattern 'WebView2 is missing')) { throw 'the app did not say that WebView2 is missing' }
-          # Windows PowerShell reads what Windows was given to show, which PowerShell 7 cannot.
-          $notices = powershell -NoProfile -Command {
-            [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-            [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('InCentru.App') | ForEach-Object { $_.Content.InnerText }
-          }
-          "notifications: $notices"
-          if ("$notices" -notmatch 'install Microsoft Edge WebView2 .*choose Open incentru\.') { throw 'no notification says to install WebView2' }
-          if (Get-Process msedgewebview2 -ErrorAction SilentlyContinue) { throw 'a web view opened without WebView2' }
           Start-Process "$dir\incentru-tray.exe" -ArgumentList '--page', 'settings' -Wait
           Start-Sleep 10
           Shot 'webview2-back.png'

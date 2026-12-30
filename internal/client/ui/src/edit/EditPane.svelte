@@ -101,9 +101,10 @@
   }
   function out() {
     const key = at!.step;
+    const isStep = !!step; // closing the pane lets go of the step
     e.close();
     e.change((task) => {
-      if (step) remove(task, key);
+      if (isStep) remove(task, key);
       else task.tables = task.tables!.filter((x) => x.key !== key);
     });
     announce(t("Taken out. Undo brings it back."));

@@ -105,6 +105,7 @@ func (a *Agent) readOnly(inv *agentv2.Invoke) bool {
 // heartbeat, with StandalonePrefix, so that `health` passes.
 func (a *Agent) RunStandalone(ctx context.Context) error {
 	KeepStandaloneBeat(ctx, a.cfg.StateDir)
+	a.StopFieldClassification()
 	return nil
 }
 

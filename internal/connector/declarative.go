@@ -1183,6 +1183,10 @@ func evaluate(expr string, act map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return evalProgram(p, act)
+}
+
+func evalProgram(p cel.Program, act map[string]any) (any, error) {
 	out, _, err := p.Eval(act)
 	if err != nil {
 		return nil, err

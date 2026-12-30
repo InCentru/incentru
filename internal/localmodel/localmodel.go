@@ -35,7 +35,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 )
 
-// DefaultTimeout bounds one summary when the settings give none.
+// DefaultTimeout bounds one request including retries when the settings give none.
 const DefaultTimeout = 60 * time.Second
 
 // maxAnswer is the most bytes of an answer that are read.
@@ -68,7 +68,7 @@ type Config struct {
 	Model string
 	// Key is sent as a bearer token when it is not empty.
 	Key string
-	// Timeout bounds one summary; 0 is DefaultTimeout.
+	// Timeout bounds one request including retries; 0 is DefaultTimeout.
 	Timeout time.Duration
 }
 
@@ -164,9 +164,7 @@ func (c *Client) Summarize(text string) (masking.Draft, error) {
 	if d, ok := c.cache.get(key); ok {
 		return d, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), c.cfg.Timeout)
-	defer cancel()
-	content, err := c.askJSON(ctx, prompt, text, 400)
+	content, err := c.askJSON(context.Background(), prompt, text, 400)
 	if err != nil {
 		return masking.Draft{}, err
 	}
@@ -211,8 +209,10 @@ type chatChoice struct {
 }
 
 // askJSON asks for a direct answer. Some servers count thinking against the token
-// limit even with thinking turned off. All attempts share the caller's deadline.
+// limit even with thinking turned off. All attempts share one timeout.
 func (c *Client) askJSON(ctx context.Context, system, text string, maxTokens int) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
+	defer cancel()
 	body := map[string]any{
 		"model":       c.cfg.Model,
 		"temperature": 0,

@@ -21,11 +21,15 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 )
 
 // ToolAddAction asks the user to add an action to an integration. The approval of a change with
 // this Tool holds an extras.Draft as its Input, and whoever records the yes keeps the action.
 const ToolAddAction = "add_action"
+
+// addActionTitle is the title of such a change.
+var addActionTitle = i18n.F("Add an action").English()
 
 const (
 	// maxDrafts is how many different actions a session may ask the user to add.
@@ -41,6 +45,8 @@ type AddActions struct {
 	Store extras.Store
 	// Note keeps what an AI tool says was missing on the connection with the id.
 	Note func(conn, tool string, said extras.Said)
+	// Met drops the note of what the added action now does, by what the AI tool said it needed.
+	Met func(conn, need string)
 	// Refused records what the owner's lock refused.
 	Refused func(lock, what string)
 }
@@ -105,7 +111,7 @@ func (s *server) note(conn string, said extras.Said) {
 
 func (s *server) notAdded(why string) map[string]any {
 	r := textResult("Not added: "+why, true)
-	r[refusedKey] = true
+	r[refusedKey], r[whyKey] = true, sessions.WhyInput
 	return r
 }
 
@@ -130,7 +136,9 @@ func (s *server) draftAction(ctx context.Context, conn local.Connection, c conne
 		if s.cfg.AddActions.Refused != nil {
 			s.cfg.AddActions.Refused(locks.ReadOnly, "adding the action "+name+" to "+conn.Connector)
 		}
-		return s.notAdded("the owner of this machine allows only reads, and this action changes something."), nil
+		no := s.notAdded("the owner of this machine allows only reads, and this action changes something.")
+		no[whyKey] = sessions.WhyLock
+		return no, nil
 	}
 	if same := connector.Same(m, key, a); same != "" {
 		return s.notAdded(fmt.Sprintf("%s has the action %s already. Use it, or choose another key if yours does something else.", conn.Name, same)), nil
@@ -151,7 +159,7 @@ func (s *server) draftAction(ctx context.Context, conn local.Connection, c conne
 		return s.notAdded(fmt.Sprintf("this session has asked the user for %d actions already.", maxDrafts)), nil
 	}
 	fill := func(ch *approval.Change) {
-		ch.Title = "Add an action"
+		ch.Title = addActionTitle
 		ch.Why = said.Need
 		if said.Why != "" {
 			ch.Why = strings.TrimRight(ch.Why, ". ") + ". " + said.Why
@@ -167,6 +175,9 @@ func (s *server) draftAction(ctx context.Context, conn local.Connection, c conne
 		if err := s.cfg.AddActions.Store.Save(conn.Connector, key, d.Action); err != nil {
 			s.cfg.Log.Warn("an approved action could not be kept", "error", err)
 			return s.notAdded("the user said yes, but the action could not be saved on this machine. Tell the user."), nil
+		}
+		if s.cfg.AddActions.Met != nil {
+			s.cfg.AddActions.Met(conn.ID, said.Need)
 		}
 		if s.cfg.Refresh != nil {
 			s.cfg.Refresh()
@@ -245,7 +256,7 @@ func (s *server) draftPreview(conn local.Connection, c connector.Connector, m *c
 		does = i18n.F("Replace an action you added: %s", i18n.V(a.Title))
 		sum = i18n.F("Replace an action you added to %s: %s", i18n.V(conn.Name), i18n.V(a.Title))
 	}
-	how := i18n.F("Take it out again with incentru integrations remove-action %s %s", i18n.V(d.Integration), i18n.V(d.Key))
+	how := i18n.F("Take it out again on the system's page, or with incentru integrations remove-action %s %s", i18n.V(d.Integration), i18n.V(d.Key))
 	return &approval.Preview{Summary: sum.English(), SummaryMsg: &sum, Does: does.English(), DoesMsg: &does, Target: a.Title,
 		Rows: rows, Undo: connector.UndoYes, UndoHow: how.English(), UndoMsg: &how, Own: true}
 }

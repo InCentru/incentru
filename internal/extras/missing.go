@@ -165,6 +165,30 @@ func (s MissingStore) List(conn string) ([]Missing, error) {
 	return out, err
 }
 
+// Met drops the notes of the connection conn that words begin with: what an AI tool needed, as it
+// says it once more when it asks for the action.
+func (s MissingStore) Met(conn, words string) error {
+	if s.Key == nil {
+		return nil
+	}
+	plain := func(s string) string {
+		return strings.ToLower(strings.TrimRight(strings.Join(strings.Fields(s), " "), ". "))
+	}
+	words = plain(words)
+	return s.update(func(all *[]sealedMissing) error {
+		*all = slices.DeleteFunc(*all, func(x sealedMissing) bool {
+			if x.Connection != conn {
+				return false
+			}
+			need := s.open(x).Need
+			rest, ok := strings.CutPrefix(words, plain(need))
+			// A need that was cut can end in the middle of a sentence.
+			return ok && need != "" && (rest == "" || rest[0] == '.' || len([]rune(need)) == MaxSentence)
+		})
+		return nil
+	})
+}
+
 // Remove drops the notes drop picks.
 func (s MissingStore) Remove(drop func(conn, id string) bool) error {
 	return s.update(func(all *[]sealedMissing) error {

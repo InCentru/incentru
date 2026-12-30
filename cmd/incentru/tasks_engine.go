@@ -25,6 +25,17 @@ import (
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
+// withActions gives a registry with an action that is not kept beside the others, for a trial of it.
+// Nil leaves the registry as it is.
+type withActions func(*connector.Registry) (*connector.Registry, error)
+
+func (w withActions) apply(reg *connector.Registry) (*connector.Registry, error) {
+	if w == nil {
+		return reg, nil
+	}
+	return w(reg)
+}
+
 // taskRunner runs a task's calls on this machine through an agent built as `incentru mcp`
 // builds one, under the owner's locks as they are now: it builds the agent again when it is
 // more than half a minute old, or when an action was added to an integration or removed since.
@@ -32,6 +43,7 @@ type taskRunner struct {
 	directory, locksFile string
 	getenv               func(string) string
 	log                  *slog.Logger
+	with                 withActions
 
 	mu      sync.Mutex
 	a       *agent.Agent
@@ -57,6 +69,9 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 	}
 	inForce, registry, err := nodeLocks(r.directory, r.locksFile, r.getenv)
 	if err != nil {
+		return nil, locks.Locks{}, err
+	}
+	if registry, err = r.with.apply(registry); err != nil {
 		return nil, locks.Locks{}, err
 	}
 	cfg := agent.Config{
@@ -111,16 +126,17 @@ func changesSince(directory string, since time.Time) (made []activity.Entry, all
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
 // `incentru tasks`. Without a local key nothing is indexed and runs are not kept, so a run
 // cannot be scheduled. made, when set, keeps the passwords runs make, for the person to see once.
-// cache, when set, is the index the caller has open already.
-func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords, cache *index.Cache) (*tasks.Engine, error) {
+// cache, when set, is the index the caller has open already. with, when set, adds the action the
+// engine is there to try.
+func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords, cache *index.Cache, with withActions) (*tasks.Engine, error) {
 	store, err := local.Open(directory)
 	if err != nil {
 		return nil, err
 	}
-	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log}
+	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log, with: with}
 	inRules := rules.NewSource(directory)
 	cfg := tasks.Config{
-		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
+		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv, with) },
 		Run:      runner.run,
 		RunParts: runner.runParts,
 		Activity: func(e activity.Entry) {
@@ -134,6 +150,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return err == nil && inForce.ReadOnly
 		},
 		Finished: finished,
+		Ended:    recordRunEnds(directory, store, log),
 		Own:      ownTasks(directory, locksFile),
 		Made:     made,
 		Rules:    inRules,
@@ -163,13 +180,16 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 
 // taskConns are the local connections whose connector the owner's locks leave, without the
 // secret store.
-func taskConns(store *local.Store, directory, locksFile string, getenv func(string) string) ([]tasks.Conn, error) {
+func taskConns(store *local.Store, directory, locksFile string, getenv func(string) string, with withActions) ([]tasks.Conn, error) {
 	data, err := store.Load()
 	if err != nil {
 		return nil, err
 	}
 	_, registry, err := nodeLocks(directory, locksFile, getenv)
 	if err != nil {
+		return nil, err
+	}
+	if registry, err = with.apply(registry); err != nil {
 		return nil, err
 	}
 	var out []tasks.Conn

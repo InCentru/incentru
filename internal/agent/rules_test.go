@@ -31,6 +31,7 @@ type administrator struct {
 	id, user string
 	entry    map[string]any
 	key      *ecdsa.PrivateKey
+	enc      *ecdh.PrivateKey // opens what is sealed for the device
 }
 
 func newAdministrator(t *testing.T, user string) administrator {
@@ -52,7 +53,7 @@ func newAdministrator(t *testing.T, user string) administrator {
 	}
 	e, s := spki(enc.PublicKey()), spki(&sig.PublicKey)
 	sum := sha256.Sum256(slices.Concat(e, s))
-	a := administrator{id: "device-" + hex.EncodeToString(sum[:])[:32], user: user, key: sig}
+	a := administrator{id: "device-" + hex.EncodeToString(sum[:])[:32], user: user, key: sig, enc: enc}
 	a.entry = map[string]any{"id": a.id, "user": user,
 		"encryption_public_key": base64.StdEncoding.EncodeToString(e), "signing_public_key": base64.StdEncoding.EncodeToString(s)}
 	return a

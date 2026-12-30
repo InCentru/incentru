@@ -305,14 +305,14 @@ func factsOf(e *ldap.Entry, now time.Time) map[string]any {
 	switch {
 	case a.has("userAccountControl", "lastLogonTimestamp", "lastLogon", "pwdLastSet", "accountExpires", "msDS-User-Account-Control-Computed"):
 		return a.activeDirectory()
-	case fromIPA(e):
+	case LDAPKerberosAccount(e):
 		return a.ipa()
 	}
 	return a.other()
 }
 
-// fromIPA says whether an entry is from FreeIPA, or another directory that Kerberos signs in with.
-func fromIPA(e *ldap.Entry) bool {
+// LDAPKerberosAccount says whether an entry is from FreeIPA, or another directory that Kerberos signs in with.
+func LDAPKerberosAccount(e *ldap.Entry) bool {
 	return slices.ContainsFunc(e.Attributes, func(at *ldap.EntryAttribute) bool {
 		return isIPAName(at.Name) || strings.EqualFold(at.Name, "objectClass") && slices.ContainsFunc(at.Values, isIPAName)
 	})
@@ -377,6 +377,17 @@ func (a account) ipa() map[string]any {
 	return out
 }
 
+// LDAP389Locked interprets accountUnlockTime. An unreadable date leaves the state unknown.
+func LDAP389Locked(until string, now time.Time) (locked, known bool) {
+	if until == "19700101000000Z" { // until an administrator unlocks it
+		return true, true
+	}
+	if t := generalizedTime(until); !t.IsZero() {
+		return t.After(now), true
+	}
+	return false, false
+}
+
 // other is OpenLDAP, 389 Directory Server and any directory that keeps to the standards.
 func (a account) other() map[string]any {
 	ds, policy := a.has(dsMark), a.has("pwdChangedTime")
@@ -403,12 +414,10 @@ func (a account) other() map[string]any {
 	if a.has("nsAccountLock") {
 		out[factTurnedOff] = a.yes("nsAccountLock")
 	}
-	if until := a.get("accountUnlockTime"); until == "19700101000000Z" { // until an administrator unlocks it
-		out[factLockedOut] = true
-	} else if until != "" {
+	if until := a.get("accountUnlockTime"); until != "" {
 		out[factLockedOut] = nil
-		if t := generalizedTime(until); !t.IsZero() {
-			out[factLockedOut] = t.After(a.now)
+		if locked, known := LDAP389Locked(until, a.now); known {
+			out[factLockedOut] = locked
 		}
 	}
 	if out[factPwMustChange] != true {
