@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
   becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
   differs in a table. A script file dropped anywhere in the window starts from it.
