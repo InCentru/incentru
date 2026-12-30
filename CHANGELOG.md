@@ -4,139 +4,43 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
-- **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
-  but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.
-- **A connector's task can show the signs of a spam sign-up in its table.** The new function
-  [`signs`](docs/connector-language.md#signs-of-a-spam-sign-up) (language 27) says when a login has a promotional word, and can
-  compare it with the display name. It never says which word it found, and your AI tool does not get the column.
-- **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
-  task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
-- **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
-  becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
-  differs in a table. A script file dropped anywhere in the window starts from it.
-- **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
-  `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
-  until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
-  the connection's password. The page of a system has **Something missing? Add it**: fill in a form or copy a request for your AI
-  tool, and try the action before you keep it. The actions you added to an HTTP API connection can be saved as an integration of their
-  own, there or with `incentru integrations save`. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
-- **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
-  others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
-- **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
-  directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
-- **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
-  stays. The tables of a session have no gaps between values, start each row on one line, and name their fields on a phone.
-- **"By AI tools" no longer says that nothing was asked while a change waits for you.** It links to what waits.
-- **A task that waits for your yes reads as one list.** Each step has one line with what it does, its system, what changes and
-  whether it can be taken back; choose that to read how. Approve and Refuse stay at the bottom edge while the list is longer
-  than the window, on a phone too.
-- **"What your AI tool sees" also changes the title, the steps and the reason.** The choice is left out when your AI tool sees
-  the same as you. A request you answered keeps the name of its person or record in the list on the left.
-- **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
-  First start waits a second before offering a hint about an unfinished address. A used link shows the command
-  to get another one without the backquotes.
-- **"Find broken links" says when a website could not be read.** It no longer says that such a website has no broken
-  links.
-- **Enter in Find or do works before the results are there.** Type a name and press Enter at once: the first result
-  opens as soon as it comes, unless you type on.
-- **Change a task by choosing its parts.** Its steps read as sentences, and each underlined part opens beside them: a system, an
-  action, a field, a list, a value. Conditions, steps for each thing in a list, and what to do with each outcome of comparing two
-  lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
-  the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
-  [Making your own](docs/tasks.md#making-your-own).
-- **A new task starts quietly.** What you have not filled in yet is told once you leave that part, or press **Check now** or
-  **Save**; a value that can't be used is told at once. The task is named after its first step until you give it a name. The
-  search for a step puts what has your words in its name first. Lists have shorter names, and one that can't be read
-  says why.
-- **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
-  You see everything it changed before you keep it, and nothing runs until you do.
-- **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put
-  into a sentence are hidden, and a system's own messages hide such a value only as a whole word. Names, logins, addresses and
-  ids are still hidden inside longer words. You see the real values in every text of a request, also in how to undo it, and
-  the line under its title names the people and things it changes.
-- **AI tools see what kind of entry a directory entry is.** Its object classes, such as `inetOrgPerson`, are shown at every level, like
-  field names. To hide them, set a rule for `objectClass` on the Privacy page.
-- **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
-  five rows. With more rows, a link opens them.
-- **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as
-  "1 removed, 3 turned off, 2 more".
-- **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
-  helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
-- **Matching two lists no longer confirms a guess at a hidden name.** A field an AI tool can read may hold a hidden name in some
-  rows, such as in a description. `compare` and `lookup` matched it with rows the tool made up, so the result told whether its
-  guess was right. A hidden value now matches only another hidden one. Rows that could belong together are set apart and nothing
-  is removed because of them. A `lookup` that could miss something stops a task that makes changes, and otherwise gives a warning.
-  When you run the task yourself, everything is matched as before.
-- **Lists and repeated steps no longer confirm a guess at a hidden name either.** In a task an AI tool runs, `unique`, `group`
-  and `total` keep a hidden value apart from one the tool can read, and `sort` puts the hidden ones last and says so. A step that
-  runs for each thing never says that a hidden one is the same as one the tool can read. When they could be the same, the one with
-  the hidden value is left for you. When you run the task yourself, nothing changes.
-- **A step that runs for each thing no longer skips one whose text is put together later.** When a text or a formula used the
-  thing in hand and also the result of an earlier step that had not run yet, such as the id of a new account, two things could
-  be taken for the same and only the first was done. Now each of them is done, also when the values are used in a block or a
-  list step inside.
-- **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
-- **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
-  example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
-  A task that changes something now stops there and says how many were left out.
-- **A `lookup` or a comparison also sees what is missing inside an `each` step.** In a list such as `steps.active.items` they took
-  a thing for missing when a fact about it was not known, or when a step failed for one of the things, and a later step could
-  remove it. Now nothing is removed, and the task says why.
-- **A comparison inside an `each` step holds back changes like any other.** When a later step went through what it found, as in
-  `steps.diff.only_second`, nothing asked for a `stop_if`, and things could be removed although the comparison was not sure
-  of them. Now nothing is removed then, and the task says why. **A saved task that turns off or removes what such a comparison
-  found, or changes what only one list has, does not run until it has a `stop_if`**: the task says which one to add. One that
-  takes all of it away in a single action has to go through the list with `each`.
-- **A list read inside an `each` step is read to its end** when a later step goes through it, looks something up in it or compares it.
-  Only its first page was read.
-- **What an `each` step with one action gave can be used by later steps**, as in `steps.find.found`. That list was always empty.
-- **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
-  needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
-  tasks offered are those that work with them.
-- **An integration's check can say in its own words that all is well.** `quiet` on a watch gives the words and how many things
-  it looked at. It needs language 26.
-- **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
-  chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
-  The list it looks in is now read whole, or the task stops before it changes anything.
-- **Tasks are one table.** Each task shows the script it took over from, when it runs, its last 14 runs as small bars and how the
-  last one ended. What waits for you is on top. Choose a task to see its steps, its brake and where it runs beside the table. The arrow keys,
-  Enter and Escape work too.
-- **Check a task and do it from the list.** **Check now** shows what would change, also for a routine. The next button makes exactly
-  those changes, step by step, and **Take back** undoes them where that is possible.
-- **A run that stopped itself says how much it was.** It compares the run with the last 30 and lists each thing it would change. Read the
-  list again without changing anything, leave it, change the brake there, or make all the changes.
-- **The page of a run** says what changed by kind, with problems first. Each thing opens to its values before and after.
-- **Give a task its rows in the app.** A task that works through a table asks for it: choose a file or paste rows, and say which column
-  is which when the names differ. Try it with one row, then do the rest, or take only what didn't work last time. See
-  [Give a task its rows](docs/tasks.md#give-a-task-its-rows).
-- **Choose what a task takes.** The check in the app has a tick for each thing, to leave some out. When a task would change more than
-  it may, leave some out until it fits, or choose **Do it anyway**.
-- **Say in a routine when it is too much, and keep the result.** For a task that can turn off or remove things, the routine
-  editor suggests when it should stop and ask you. A routine can also save or email a table of what a task did.
-- **Choose where a task's table is read** on the page where you change the task: the system, what to read and which column is which.
-- **A job finds a thing by its name.** A job your AI tool wrote can ask for a channel, a device or another thing, and you give its
-  name, number or id, as in the ready-made tasks. It stops when nothing has that name, or when several things do.
-  A number that is not in the list yet, such as a new order's, goes to the system as you gave it.
-- **A list says who was not found.** When you do a job for a list, a row whose person or thing is not in the system says so,
-  instead of "already so". A row that no condition fits says that.
-- **A job that does several steps for each thing** can run for a list too.
-- **A job can pass on an id that is a number** and hidden from your AI tool. It was refused with "may not be used", also in the
-  system the id came from.
-- **A required question of a job is always asked.** When the action had a default of its own, a run without an answer used
-  that default. For a search it could mean everything, and the next step then changed everything it found.
-- **Some jobs your AI tool could run are now for you only.** A `lookup` that finds a value hidden from the AI tool in a list it
-  can read, or the other way around, told it whether a guess was right. The AI tool now gets one fixed answer and nothing is
-  read, also when it tries a task with rows it made up. A `lookup` where both sides are hidden, or neither, runs as before.
-- **Your AI tool can try a job over a file you give** with made-up rows when the job picks, compares or looks up by a column of
-  that file. It was told that only you can run it, even where nothing hidden was involved.
-- **A job your AI tool sends with a bracket missing** is refused with the place where it breaks.
-- **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
-  what comes next.
-- **Enrolled servers start sending local system names to their organisation on update.** To stop, run
-  `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
-  versions, actions and field names, and paired app names and key fingerprints, so administrators can write
-  [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
+## 0.5.0 — 2026-12-30
+
+incentru can now take the place of many old scripts. Show it a script, and your AI tool writes a task from it, which you
+check first, run when you like and can undo. The app has a new look too. It opens on your tasks, and all that needs you stands in
+one list.
+
+- **Replace a script.** The app finds the systems a script works with and takes the sign-ins out of it before an AI tool gets
+  it. Then try the task beside the script until the two agree.
+- **Tasks do more.** A task can go through a whole list, compare two lists, work things out, and stop before it changes too
+  much. Change one by choosing its parts, or say in words what it should do differently.
+- **Waiting for you** has every change that needs your yes in one list, with each value now and after.
+- **Find or do** (Ctrl K) is on every page: the people and things of all your systems, your tasks and your settings in one box.
+- **The first start ends with an answer.** Give it an address, the name of a system or a script, and it looks at once and says
+  what it found.
+- **Your AI tool sees less from the start.** New installations begin with **Hide everything**: it gets field names, counts
+  and placeholders. incentru suggests the plain fields that help it do its work, and you choose.
+- **Something missing?** Add an action an integration lacks, by yourself or with your AI tool.
+- **Update everything** brings all your integrations up to date with one button.
+- **Entra ID and Google Workspace do much more**, from bringing back deleted people to setting exactly who is in a group.
+
+Updating from 0.4.4 keeps everything you set up. Four things work differently:
+
+- The app opens on **Tasks**. **Home** is gone: what it showed is in Tasks, Waiting for you and Systems.
+- **A server enrolled in an organisation starts sending the names of its local systems to that organisation.** To stop it, run
+  `sudo incentru settings organisation-systems off` on the server. A personal computer shares them only when you turn it on.
+- A routine that can turn off or remove things asks you each time, until you say in it when it would be too much.
+- When incentru brings a newer version of an integration than the one you installed, it uses the newer one. If you asked for a
+  version by its number, ask for it once more.
+
+### Everything that changed
+
+#### Replacing scripts
+
+- **Start from a script** in Tasks, or drop the file anywhere in the window. The script stands with its line numbers beside
+  what becomes of it: the systems it works with, also when it keeps an address in a variable, and what was hidden in it. Hand
+  the copy to any AI tool. Review the steps, the questions and anything left out before you save the task.
+  [Try it on Example Org](docs/guides/replace-a-script.md).
 - **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
   over. It only reads. In the app it is **Try it beside the script**, on the page of a task that was made from a script.
   - Give it the file the script wrote, or let it look before and after the script runs.
@@ -148,164 +52,33 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     a routine for the task.
   - What it read is kept encrypted for 7 days, or until you delete it. See
     [Try it beside the script](docs/tasks.md#try-it-beside-the-script).
-- **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
-  AI tool reads your answer and may ask again with a change that follows it.
-- **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its
-  session did before, and what came of the change after your yes. Under rules about who may do what, it says whose change it is and whose OK is
-  missing, and a change that only somebody else can approve no longer counts as waiting for you.
-- **Waiting for you** and **Systems** say when a system uses a version of an integration that was withdrawn.
-- **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
-  in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
-  lists. See [Compare two lists](docs/tasks.md#compare-two-lists).
-  - When your AI tool compares rows by a hidden field, a formula can add only the same fixed text in the same place
-    on both sides. This keeps the number of matches from confirming a guess.
-  - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
-  - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
-- **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
-- **Suggestions by what a field holds.** Privacy suggests a field to show your AI when the integration names its values
-  or searches by it, when a few values repeat over many records, or when a task uses it in a condition. The field's name
-  no longer decides, so this works for a system in any language and for your own integrations.
-  - A suggestion says what your AI would get, with your system's own values: "open, pending, closed (5 in all)". The
-    values stay on this computer, and your AI does not see them before you choose **Show**.
-  - It uses the field's label, with its technical name after it. `incentru settings suggestions` says the same.
-  - Suggestions open together with the page, so nothing moves while you read.
-- **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
-  in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
-  - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.
-  - Then every connected system whose integration changed is tested once, so you see at once if one stopped working.
-  - `incentru integrations update --all` now updates everything `incentru integrations update` lists, also the
-    integrations that ship with incentru.
-- **The newer integration wins.** When incentru brings a newer version of an integration than the one you installed, it uses
-  the newer one. Before, the installed one was always used. A version you asked for by its number
-  (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
-  of incentru, do it once more. A withdrawn version no longer takes the place of the one that ships with incentru. See
-  [Which version is used](docs/integrations.md#which-version-is-used).
-- **Waiting for you is one list.** All that needs you stands in one list, newest first, and what you choose opens next to it.
-  - A change shows each value now and after, as you see it and as your AI tool sees it, and how the AI tool came to it. When
-    a hidden field held it up, you can show it that field right there.
-  - After your yes, the page says whether the change was made. A task that can be undone has **Take it back**.
-  - **Tell it something** answers an AI tool with words instead of a yes. It reads them and may ask again.
-  - Requests of the same kind are answered together, after you looked at each one that does more than its line says. This
-    takes the place of **Approve all**.
-  - A task that stopped because too much would change shows what its last runs were to change. You can read the list again,
-    leave it, or do it anyway.
-  - What you answered stays until you leave the page, and a change that ended or was answered elsewhere says so.
-- A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
-  the same node. You can undo all or part of it for 30 days after it ends.
-- **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
-  window that was open while incentru was updated loads again by itself when it needs to, on the page you opened. It asks
-  first when you started something that is not saved.
-- **A new first start.** Three questions, one at a time: what to look after, a first task, and an AI tool or none.
-  - One field takes an address, the name of a system or an old script. A script lists the systems it works with and fills
-    in what it says of their sign-ins.
-  - The first tasks offered are those that fit what you connected. The app then opens beside the one you chose, and looks once.
-    It changes nothing.
-  - Only the routine you choose is turned on, and the one that tells you when a website you added is down. The others wait in Tasks, **Runs by itself**.
-  - With nothing set up, the app opens on these questions. **Skip** opens Tasks.
-- **Four places and one box.** The app opens on **Tasks**. Next to it stand **Waiting for you**, with the number of things
-  that need you, **Activity** and **Systems**. Home is gone: what it showed is in these places, and links to it open Tasks.
-  - **Find or do** (Ctrl K) is on every page. One list has the people and things of all your systems, tasks, actions, pages
-    and settings. What you choose opens beside the page you are on. Paste several names to look for all of them at once.
-  - **Waiting for you** has the changes that wait for your OK, those on your servers, what routines found and the problems
-    you can fix. The menu and the tray show the same number.
-  - The menu says which AI tool is in use, what it sees now and whether it is paused.
-  - A button changes between dark and light, and the app keeps your choice on this computer.
-- **A directory's everyday facts, by name.** Search entries can give an account's last sign-in, whether it is turned off
-  or locked, when its password was changed and whether it must be, its end date and when it was made. They are the same
-  on Active Directory, OpenLDAP, 389 Directory Server and FreeIPA, as dates and yes or no.
-  - A [task's conditions](docs/tasks.md#everyday-facts-of-an-account) can use them. Somebody whose last sign-in is not
-    known is never picked as unused, and the check says how many were left out and why.
-  - `discover` says which facts a directory keeps, where they are read from and how exact they are. It also names the
-    attributes in use, never their values.
-  - The task that turns off unused accounts now works on Active Directory too.
-
-- **A task stops before it changes too much.** `stop_if` in a task's file says how many things, or how large a part of the
-  list, it may make, change, turn off or remove. When more would change, nothing happens until you say yes. See
-  [Stop when too much would change](docs/tasks.md#stop-when-too-much-would-change).
-  - A task that can turn off or remove things needs such a rule to run on a schedule. Saving the routine suggests one. A
-    routine you already have without a rule asks each time.
-  - `incentru tasks run --yes` doesn't go over a rule. Add `--over-brake` for that.
-  - A routine whose list came out empty fails and says so, and changes nothing.
-  - When a routine stopped and a newer run of the same task went through, the stopped one no longer waits for your OK.
-- **A task can take only the rows that are new or changed** since it last ran, with `"only": "changed"`. What failed comes
-  again.
-- **A routine can save or email what its task did**, as a CSV or Excel file with a row for each thing. Values AI tools don't
-  get are replaced by stand-ins, unless you choose to send them as they are.
-  - A task can name the [columns of its result](docs/tasks.md#the-result-as-a-table).
-  - `incentru tasks run --save` also saves the result of a task that only looks things up.
-  - An email address from a column of the rows you give, such as `Email`, can be looked up in every system.
-- **A table's column can hold several values**, such as the members of a group in one cell (`"type": "list"`).
-- **Two more [example scripts](examples/scripts/README.md) have their task**: look up addresses in three systems, and keep
-  the directory as a staff table in a database has it, every night, with a limit on what it turns off.
-- **An AI tool can try a task with a few made-up rows** and `dry_run`, to see how the columns are read. Only you run it with
-  the real file.
-- A step that only reads, goes through a list and has a condition on an earlier change now runs. It used to say that the task
-  had changed since it was planned.
-- An integration says which of its actions take something away (`removes`, `turns_off`), with `"language": 25`.
-
-- **Start from a script** in Tasks. Drop a file or paste text, check what was hidden and choose the
-  connections it uses. It names a system also when the script keeps the address in a variable. Hand the
-  copy to any AI tool. Review the steps, questions and anything left out before saving the task.
-  [Try it on Example Org](docs/guides/replace-a-script.md).
-
-- **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
-  dark and a light theme.
-  - The box at the top of the menu opens Find from everywhere, and the way back stands before each page's title.
-  - **What your AI gets** stays beside your choices in Privacy, so you see at once what a choice changes.
-  - In an AI session, **Show what the AI saw** changes each real value into its stand-in and back. A session opens with
-    the real values.
-  - Before something is deleted, the app asks in its own window. Escape says no.
-  - On a phone or a tablet, everything you press is large enough for a finger.
-- **Rules about who may do what.** An organisation's administrators can sign [rules](docs/rules.md) that say which person
-  or group may look, ask or change in which system, with whose OK and until when. incentru keeps to them in the app, for AI
-  tools, in tasks and in routines, also without a connection. What somebody may not use isn't shown to them, and the
-  activity log records who asked for it anyway. Without rules nothing changes.
-- **New installations start with Hide everything.** Updates keep your choices. A new system
-  follows your setting for every system, even when its connector recommends showing more.
-  Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose
-  No thanks to keep it hidden. You can also use `incentru settings suggestions`.
-- **A task can take its rows from a table.** A task with `"version": 2` in its file can name the
-  [tables](docs/tasks.md#tables) it works on, each up to 50,000 rows: a spreadsheet in your file storage, an SQL query,
-  any action that gives a list, or what another task did the last time. You say once which column is what.
-  - The whole table is read before anything changes. When a column is missing, the table is empty or it can't be read to
-    its end, the task stops and says why.
-  - A row with a value that can't be read shows under "Can't be done" with its number in the file. So do two rows for the
-    same person or thing.
-  - `incentru tasks run` takes a file for a table (`--rows staff=staff.csv`), tries the task with the first row
-    (`--first 1`), runs only what did not work the last time (`--only-failed`) and saves what happened to each row
-    (`--save`).
-- **A task goes through all of a long list.** When a list comes in parts, a version 2 task that goes through it reads
-  every part. When the rest can't be read, a task that changes something stops before it does.
-- **Read a spreadsheet from your file storage.** The new action `read_table` gives the rows of an Excel or CSV file on a
-  file server, in WebDAV storage such as Nextcloud, in S3 storage or in a folder.
-- **A task with steps for each thing in a list can be saved to a file** to give to somebody else.
-- An integration can say how a long list is read part by part (`parts`), with `"language": 22`.
 - **A guide to replacing an old script.** [Replace a script](docs/guides/replace-a-script.md) goes from a script to a
-  task you check first, can undo and can run every morning. Nine [example scripts](examples/scripts/) show other everyday
-  jobs, with the task for each one incentru can do.
-- A condition on a date in a task of your own also reads the dates an LDAP directory writes, such as the last sign-in.
-- **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
-  the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
-  the directory for. **Who has access** does not take the people who were not given for people who left.
-- **Looking for broken links says when it ran out of time.** A page that starts to answer and never finishes no longer
-  counts as checked. The result says that the check stopped early.
-- **A new limit counts at once.** When you change how many things to keep from a system, incentru looks through it again
-  within seconds, also when it was just reading it.
-- **Testing a directory fills in its type.** When you did not choose the type of directory and it says that it is Active
-  Directory, incentru sets that for you, so changing a password, turning an account on or off and unlocking work. A type
-  you chose stays as it is.
-- **A finished access review of thousands of accounts opens quickly.** It shows the first 10 rounds, and what to do by
-  hand 100 accounts at a time.
-- **Large directories are read faster.** Reading a directory with thousands of people and groups takes about half the
-  time, and incentru uses less memory for it and afterwards.
+  task you check first, can undo and can run every morning. The [example scripts](examples/scripts/) show other everyday
+  jobs, with the task for each one incentru can do, such as keeping the directory
+  in step with a staff table in a database.
 - **An AI tool can turn a script that reads a file into a task.** It is told how a job asks for something each time it
   runs, and that you can give a job a file, with a run for each row. A job sent without what it asks for is kept, with a
   link for you, instead of being refused. There, **Do it for a list** takes the file, also before you save the job.
-- **Mistakes in a task's file are named where they are.** Instead of naming a type of the program, incentru says which
-  step or input has the mistake, and what can stand there.
-- **An AI tool hears what to call instead when a call can't work.** On a system without `search` or `discover`, the
-  answer names Find and the system's own actions that look things up. An LDAP filter that isn't valid is told how to
-  combine conditions, `(&...)`, and a change whose fields are beside `input` is told to put them inside it.
+
+#### Tasks
+
+- **Tasks are one table.** Each task shows the script it took over from, when it runs, its last 14 runs as small bars and how the
+  last one ended. What waits for you is on top. Choose a task to see its steps, when it stops by itself and where it runs beside the table. The arrow keys,
+  Enter and Escape work too.
+  The tasks that your systems bring are listed under the table while it is short.
+- **Check a task and do it from the list.** **Check now** shows what would change, also for a routine. The next button makes exactly
+  those changes, step by step, and **Take back** undoes them where that is possible.
+- **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
+  what comes next.
+- **The page of a run** says what changed by kind, with problems first. Each thing opens to its values before and after.
+- **Change a task by choosing its parts.** Its steps read as sentences, and each underlined part opens beside them: a system, an
+  action, a field, a list, a value. Conditions, steps for each thing in a list, and what to do with each outcome of comparing two
+  lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
+  the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
+  [Making your own](docs/tasks.md#making-your-own).
+  A new task is named after its first step until you give it a name, and says what is still missing once you leave that part.
+- **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
+  You see everything it changed before you keep it, and nothing runs until you do.
 - **A task's file can work things out.** With `"version": 2` in the file, a task can do what short scripts do:
   - a step can run only when a condition holds, such as when a search found nobody, so one task makes what is missing
     and changes what is there;
@@ -325,10 +98,224 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
   Files without `version` work as before. When you open a version 2 file, the app shows each condition, text and formula,
   and **Try it on the first one** shows what they make, before you add the task. It only reads.
-- **An AI tool can't work out what is hidden from it.** A task may pass a hidden value on whole, alone or inside a text,
-  and the result is hidden too. One that compares a hidden value, measures it, cuts it or sorts by it is for you to run.
+- **A task can take its rows from a table.** A task with `"version": 2` in its file can name the
+  [tables](docs/tasks.md#tables) it works on, each up to 50,000 rows: a spreadsheet in your file storage, an SQL query,
+  any action that gives a list, or what another task did the last time. You say once which column is what.
+  - The whole table is read before anything changes. When a column is missing, the table is empty or it can't be read to
+    its end, the task stops and says why.
+  - A row with a value that can't be read shows under "Can't be done" with its number in the file. So do two rows for the
+    same person or thing.
+  - `incentru tasks run` takes a file for a table (`--rows staff=staff.csv`), tries the task with the first row
+    (`--first 1`), runs only what did not work the last time (`--only-failed`) and saves what happened to each row
+    (`--save`).
+  - A column can hold several values, such as the members of a group in one cell (`"type": "list"`).
+  - Where the table is read can be chosen in the app: the system, what to read and which column is which.
+  - Rows without a name, a login or an email address are named by the table's id column.
+- **Give a task its rows in the app.** A task that works through a table asks for it: choose a file or paste rows, and say which column
+  is which when the names differ. Try it with one row, then do the rest, or take only what didn't work last time. See
+  [Give a task its rows](docs/tasks.md#give-a-task-its-rows).
+- **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
+  in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
+  lists. See [Compare two lists](docs/tasks.md#compare-two-lists).
+  - When your AI tool compares rows by a hidden field, a formula can add only the same fixed text in the same place
+    on both sides. This keeps the number of matches from confirming a guess.
+  - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
+  - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
+  - When an AI tool runs the task, a hidden value matches only another hidden one. Rows that could belong together are set
+    apart, so the result never tells whether a guess at a hidden name was right.
+- **A task stops before it changes too much.** `stop_if` in a task's file says how many things, or how large a part of the
+  list, it may make, change, turn off or remove. When more would change, nothing happens until you say yes. See
+  [Stop when too much would change](docs/tasks.md#stop-when-too-much-would-change).
+  - A task that can turn off or remove things needs such a rule to run on a schedule. Saving the routine suggests one. A
+    routine you already have without a rule asks each time.
+  - `incentru tasks run --yes` doesn't go over a rule. Add `--over-brake` for that.
+  - A routine whose list came out empty fails and says so, and changes nothing.
+  - When a routine stopped and a newer run of the same task went through, the stopped one no longer waits for your OK.
+  - The page of a run that stopped compares it with the last 30 and lists each thing it would change. Read the list again,
+    leave it, change the limit, or make all the changes.
+- **Choose what a task takes.** The check in the app has a tick for each thing, to leave some out. When a task would change more than
+  it may, leave some out until it fits, or choose **Do it anyway**.
+- **A task can take only the rows that are new or changed** since it last ran, with `"only": "changed"`. What failed comes
+  again.
+- **A task goes through all of a long list.** When a list comes in parts, a version 2 task that goes through it reads
+  every part. When the rest can't be read, a task that changes something stops before it does.
+- **A routine can save or email what its task did**, as a CSV or Excel file with a row for each thing. Values AI tools don't
+  get are replaced by stand-ins, unless you choose to send them as they are.
+  - A task can name the [columns of its result](docs/tasks.md#the-result-as-a-table).
+  - `incentru tasks run --save` also saves the result of a task that only looks things up.
+  - An email address from a column of the rows you give, such as `Email`, can be looked up in every system.
+- **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
+- **A list says who was not found.** When you do a job for a list, a row whose person or thing is not in the system says so,
+  instead of "already so". A row that no condition fits says that.
+- **A job finds a thing by its name.** A job your AI tool wrote can ask for a channel, a device or another thing, and you give its
+  name, number or id, as in the ready-made tasks. It stops when nothing has that name, or when several things do.
+  A number that is not in the list yet, such as a new order's, goes to the system as you gave it.
+- **A required question of a job is always asked.** When the action had a default of its own, a run without an answer used
+  that default. For a search it could mean everything, and the next step then changed everything it found.
+- **A task with steps for each thing in a list can be saved to a file** to give to somebody else.
+- **A directory's everyday facts, by name.** Search entries can give an account's last sign-in, whether it is turned off
+  or locked, when its password was changed and whether it must be, its end date and when it was made. They are the same
+  on Active Directory, OpenLDAP, 389 Directory Server and FreeIPA, as dates and yes or no.
+  - A [task's conditions](docs/tasks.md#everyday-facts-of-an-account) can use them. Somebody whose last sign-in is not
+    known is never picked as unused, and the check says how many were left out and why.
+  - `discover` says which facts a directory keeps, where they are read from and how exact they are. It also names the
+    attributes in use, never their values.
+  - The task that turns off unused accounts now works on Active Directory too.
+  - A condition on a date also reads the dates an LDAP directory writes.
+- **Mistakes in a task's file are named where they are.** Instead of naming a type of the program, incentru says which
+  step or input has the mistake, and what can stand there.
 - **A change is made only when its record can be kept.** When incentru can't save the run just before a change, such as on
   a full disk, that change isn't made, and the run says why.
+
+#### The app
+
+- **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
+  dark and a light theme.
+  - **What your AI gets** stays beside your choices in Privacy, so you see at once what a choice changes.
+  - In an AI session, **Show what the AI saw** changes each real value into its stand-in and back. A session opens with
+    the real values.
+  - Before something is deleted, the app asks in its own window. Escape says no.
+  - On a phone or a tablet, everything you press is large enough for a finger.
+- **Four places and one box.** The app opens on **Tasks**. Next to it stand **Waiting for you**, with the number of things
+  that need you, **Activity** and **Systems**. Home is gone: what it showed is in these places, and links to it open Tasks.
+  - **Find or do** (Ctrl K) is on every page. One list has the people and things of all your systems, tasks, actions, pages
+    and settings. What you choose opens beside the page you are on. Paste several names to look for all of them at once.
+  - **Waiting for you** has the changes that wait for your OK, those on your servers, what routines found and the problems
+    you can fix. The menu and the tray show the same number.
+  - The menu says which AI tool is in use, what it sees now and whether it is paused.
+  - A button changes between dark and light, and the app keeps your choice on this computer.
+  - Press Enter in **Find or do** before the results are there, and the first one opens as soon as it comes.
+- **Waiting for you is one list.** All that needs you stands in one list, newest first, and what you choose opens next to it.
+  - A change shows each value now and after, as you see it and as your AI tool sees it, and how the AI tool came to it. When
+    a hidden field held it up, you can show it that field right there.
+  - After your yes, the page says whether the change was made. A task that can be undone has **Take it back**.
+  - **Tell it something** answers an AI tool with words instead of a yes. It reads them and may ask again.
+  - Requests of the same kind are answered together, after you looked at each one that does more than its line says. This
+    takes the place of **Approve all**.
+  - A task that stopped because too much would change shows what its last runs were to change. You can read the list again,
+    leave it, or do it anyway.
+  - What you answered stays until you leave the page, and a change that ended or was answered elsewhere says so.
+  - A request with many steps reads as one list. Approve and Refuse stay at the bottom edge of the window, on a phone too.
+  - An AI tool's change says what the tool knows of it next to what you see, also in its title, its steps and its reason.
+- **A new first start.** Three questions, one at a time: what to look after, a first task, and an AI tool or none.
+  - One field takes an address, the name of a system or an old script. A script lists the systems it works with and fills
+    in what it says of their sign-ins.
+  - The first tasks offered are those that fit what you connected. The app then opens beside the one you chose, and looks once.
+    It changes nothing.
+  - Only the routine you choose is turned on, and the one that tells you when a website you added is down. The others wait in Tasks, **By themselves**.
+  - With nothing set up, the app opens on these questions. **Skip** opens Tasks.
+  - What you choose looks right away and shows what it found beside Tasks. When nothing needs you, it says what it looked at
+    and how much. **Finish setup** goes on with the systems you connected.
+- **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
+  helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
+- **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
+  in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
+  - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.
+  - Then every connected system whose integration changed is tested once, so you see at once if one stopped working.
+  - `incentru integrations update --all` now updates everything `incentru integrations update` lists, also the
+    integrations that ship with incentru.
+- **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
+  window that was open while incentru was updated loads again by itself when it needs to, on the page you opened. It asks
+  first when you started something that is not saved.
+- **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
+  the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
+  the directory for. **Who has access** does not take the people who were not given for people who left.
+- **"Find broken links" says when it could not look everywhere.** A page that starts to answer and never finishes no longer
+  counts as checked, and the result says that the check stopped early. A website that could not be read is named as that, and
+  no longer as one without broken links.
+- **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
+  stays. The tables of a session have no gaps between values, start each row on one line, and name their fields on a phone.
+- **"By AI tools" no longer says that nothing was asked while a change waits for you.** It links to what waits.
+- **A finished access review of thousands of accounts opens quickly.** It shows the first 10 rounds, and what to do by
+  hand 100 accounts at a time.
+- **A new limit counts at once.** When you change how many things to keep from a system, incentru looks through it again
+  within seconds, also when it was just reading it.
+- **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
+
+#### AI tools, and what they see
+
+- **New installations start with Hide everything.** Updates keep your choices. A new system
+  follows your setting for every system, even when its connector recommends showing more.
+  Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose
+  No thanks to keep it hidden. You can also use `incentru settings suggestions`.
+- **Suggestions by what a field holds.** Privacy suggests a field to show your AI when the integration names its values
+  or searches by it, when a few values repeat over many records, or when a task uses it in a condition. The field's name
+  no longer decides, so this works for a system in any language and for your own integrations.
+  - A suggestion says what your AI would get, with your system's own values: "open, pending, closed (5 in all)". The
+    values stay on this computer, and your AI does not see them before you choose **Show**.
+  - It uses the field's label, with its technical name after it. `incentru settings suggestions` says the same.
+  - Suggestions open together with the page, so nothing moves while you read.
+- **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
+  `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
+  until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
+  the connection's password. The page of a system has **Something missing? Add it**: fill in a form or copy a request for your AI
+  tool, and try the action before you keep it. The actions you added to an HTTP API connection can be saved as an integration of their
+  own, there or with `incentru integrations save`. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
+- **An AI tool can't work out what is hidden from it.** A task may pass a hidden value on whole, alone or inside a text,
+  and the result is hidden too. One that compares a hidden value, measures it, cuts it or sorts by it is for you to run.
+  Lists a task sorts, groups or looks things up in keep a hidden value apart from one the tool can read.
+- **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put
+  into a sentence are hidden, and a system's own messages hide such a value only as a whole word. Names, logins, addresses and
+  ids are still hidden inside longer words. You see the real values in every text of a request, also in how to undo it, and
+  the line under its title names the people and things it changes.
+- **AI tools see what kind of entry a directory entry is.** Its object classes, such as `inetOrgPerson`, are shown at every level, like
+  field names. To hide them, set a rule for `objectClass` on the Privacy page.
+- **An AI tool can try a task with a few made-up rows** and `dry_run`, to see how the columns are read. Only you run it with
+  the real file.
+- **An AI tool hears what to call instead when a call can't work.** On a system without `search` or `discover`, the
+  answer names Find and the system's own actions that look things up. An LDAP filter that isn't valid is told how to
+  combine conditions, `(&...)`, and a change whose fields are beside `input` is told to put them inside it.
+- **A job your AI tool sends with a bracket missing** is refused with the place where it breaks.
+- **A job can pass on an id that is a number** and hidden from your AI tool. It was refused with "may not be used", also in the
+  system the id came from.
+- **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
+  task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
+
+#### Systems and integrations
+
+- **The integrations that come with incentru are their newest releases.**
+  - **Entra ID** lists sign-ins and each person's last one, signs a person out everywhere, brings back deleted people within
+    30 days, invites guests, and manages groups, administrator roles and office details.
+  - **Google Workspace** makes, changes and deletes groups, sets exactly who is in one, brings back people deleted in the last
+    20 days, and manages organisational units and other addresses.
+  - Freshdesk, PagerDuty and WordPress name people and services in an approval, instead of showing their numbers.
+  - BambooHR, Discord, GitLab, Mattermost, ServiceNow and Snipe-IT no longer fail on long lists.
+- **The newer integration wins.** When incentru brings a newer version of an integration than the one you installed, it uses
+  the newer one. Before, the installed one was always used. A version you asked for by its number
+  (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
+  of incentru, do it once more. A withdrawn version no longer takes the place of the one that ships with incentru. See
+  [Which version is used](docs/integrations.md#which-version-is-used).
+- **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
+  but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.
+- **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
+  directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
+- **Testing a directory fills in its type.** When you did not choose the type of directory and it says that it is Active
+  Directory, incentru sets that for you, so changing a password, turning an account on or off and unlocking work. A type
+  you chose stays as it is.
+- **Large directories are read faster.** Reading a directory with thousands of people and groups takes about half the
+  time, and incentru uses less memory for it and afterwards.
+- **Read a spreadsheet from your file storage.** The new action `read_table` gives the rows of an Excel or CSV file on a
+  file server, in WebDAV storage such as Nextcloud, in S3 storage or in a folder.
+- **Waiting for you** and **Systems** say when a system uses a version of an integration that was withdrawn.
+- **For those who write integrations**, the language is at 27. An integration can say:
+  - how a long list is read part by part (`parts`, language 22);
+  - which of its actions take something away (`removes`, `turns_off`, language 25);
+  - in its own words that all is well, and how many things it looked at (`quiet` on a watch, language 26);
+  - whether a login has the signs of a spam sign-up, such as a promotional word
+    ([`signs`](docs/connector-language.md#signs-of-a-spam-sign-up), language 27). Your AI tool does not get that column.
+
+#### Servers and organisations
+
+- **Rules about who may do what.** An organisation's administrators can sign [rules](docs/rules.md) that say which person
+  or group may look, ask or change in which system, with whose OK and until when. incentru keeps to them in the app, for AI
+  tools, in tasks and in routines, also without a connection. What somebody may not use isn't shown to them, and the
+  activity log records who asked for it anyway. Without rules nothing changes.
+- **Enrolled servers start sending local system names to their organisation on update.** To stop, run
+  `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
+  versions, actions and field names, and paired app names and key fingerprints, so administrators can write
+  [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
+- A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
+  the same node. You can undo all or part of it for 30 days after it ends.
 
 ## 0.4.4 — 2026-12-28
 
@@ -592,7 +579,7 @@ time. [Install](docs/install.md) shows what to press.
 - **Update an integration from the app.** When the marketplace has a newer version of an integration, **Add a system**
   says **Update available** with an **Update** button, and the page of each system that uses it has an **Update to**
   button, which then checks the system again. The app uses the new version at once. It also looks for new versions once
-  the marketplace's list on your computer is a day old. See [Versions stay until you change them](docs/integrations.md#versions-stay-until-you-change-them).
+  the marketplace's list on your computer is a day old. See [Updates](docs/integrations.md#updates).
 - **A task's check step no longer promises an undo it can't give.** It said you could undo each change from Activity
   for 30 days even when a step, such as handing tickets to a colleague, has no undo. It now says that all, some or none
   of the changes can be undone.
