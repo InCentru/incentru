@@ -54,7 +54,6 @@ export async function begin(job: Job): Promise<void> {
       side = { kind: "routine", id: job.has || "", title: job.title, line: job.line };
       if (!job.has) {
         side.id = (await post<RoutineSummary>("/api/routines", { ready: job.id, inputs: {}, ask_first: true })).id;
-        app.routinesOn = (app.routinesOn || 0) + 1;
       }
     }
     openSide(side);

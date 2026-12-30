@@ -8,7 +8,7 @@ import { EVERY, NONE, type Systems } from "../lib/clients";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
 import { local } from "../lib/when";
-import type { Customer, PreviewRow, Routine, TaskForm, TaskFormStep, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
+import type { Customer, PreviewRow, Routine, TaskForm, TaskFormStep, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskItemView, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
 export const FAMILIES: [string, string][] = [
@@ -220,6 +220,14 @@ export const failedFirst = (systems: TaskSystemView[]): TaskSystemView[] => {
   const failed = (s: TaskSystemView) => ["failed", "stopped"].includes(systemState(s));
   return [...systems.filter(failed), ...systems.filter((s) => !failed(s))];
 };
+
+/** wentWrong are the changes of a run that did not work, with why. Things of a list are not in it: the list has them first. */
+export const wentWrong = (systems: TaskSystemView[] | null): { system: string; does: string; why: string }[] =>
+  (systems || []).filter((s) => !s.off && !s.left_out && !s.things).flatMap((s) =>
+    (s.steps || []).filter((st) => st.on && !st.skipped).flatMap((st) =>
+      (st.items?.length ? st.items : [{ state: st.state } as TaskItemView])
+        .filter((i) => (i.state || st.state) === "failed")
+        .map((i) => ({ system: s.system, does: i.preview?.does || i.preview?.summary || st.title, why: [st.blocked, i.message, ...(i.problems || [])].filter(Boolean).join(" ") }))));
 
 /** PICK is how many systems a task has before they are picked from a list with a search. */
 export const PICK = 6;

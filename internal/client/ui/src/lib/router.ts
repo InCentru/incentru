@@ -37,7 +37,8 @@ export const SCREENS: Record<string, Screen> = {
   "open-task": { place: "tasks", title: N_("Open a task from a file"), needs: "keeps" },
   checkups: { place: "tasks", title: N_("Check-ups"), needs: "keeps" },
   checkup: { place: "tasks", title: N_("Check-up"), needs: "keeps" },
-  routines: { place: "tasks", title: N_("Routines") },
+  routines: { place: "tasks", title: N_("Tasks") },
+  "by-hand": { place: "tasks", title: N_("Tasks") },
   routine: { place: "tasks", title: N_("Routine") },
   activity: { place: "activity", title: N_("Activity") },
   approvals: { place: "waiting", title: N_("Waiting for you") },
@@ -71,8 +72,9 @@ export const NEEDS_ARG = new Set(["review", "person", "thing", "task", "beside",
 /** PARTS are the chips above the screens of a place that has several. */
 export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = {
   tasks: [
-    { name: "tasks", label: N_("Do it now") },
-    { name: "routines", label: N_("Runs by itself") },
+    { name: "tasks", label: N_("All") },
+    { name: "routines", label: N_("By themselves") },
+    { name: "by-hand", label: N_("When you run them") },
   ],
   systems: [
     { name: "systems", label: N_("Connected") },

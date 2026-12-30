@@ -124,9 +124,10 @@ script off where it runs, such as in Task Scheduler or cron, so that the two don
 
 ## Running a task
 
-In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of
-work (website, shop, people and access, files, helpdesk, messages, devices, reports), and the
-tasks run lately. A system's own page lists the tasks that run there, and the page of a person or
+In the app, open **Tasks**. The table has your own tasks, your routines and the tasks that ran before, each with its last
+14 runs. **When you run them** also lists what your systems offer, grouped by the kind of work (website, shop, people and
+access, files, helpdesk, messages, devices, reports). Choose a task in the table to see its steps beside it: **Check now** shows
+what it would do, and the button that takes its place makes those changes. A system's own page lists the tasks that run there, and the page of a person or
 a thing offers the tasks that fit them, with them already filled in ([Find people and
 things](find.md)). Everything else a system can do is on its own page, under **Everything you can
 do here**, and in Find.
@@ -242,9 +243,9 @@ later or as a routine, and your AI tool can run it under the same approvals.
 
 There are two ways to start:
 
-- **Make a task** on the Tasks page. Search what your systems can do and add up to 12 steps. A step is
+- **New task**, then **Choose its steps**, on the Tasks page. Search what your systems can do and add up to 12 steps. A step is
   a ready-made task or any single action.
-- **Save as a task**, after something you ran. Under **Done lately** on the Tasks page you can tick
+- **Save as a task**, after something you ran. With **New task**, then **From what you did lately**, you can tick
   several things you did, and they become the steps in the order you did them. incentru fills in where each
   detail comes from as well as it can, and you check it before you save.
 
@@ -536,7 +537,7 @@ A list that comes out empty or half as long can turn a good task into a bad one.
   of 412 in Accounts would be removed. At most 20 are allowed. Last time it was 3."
 - **You can still say yes.** `incentru tasks run` asks "Do it anyway?", and `--yes` alone is not enough: add `--over-brake`.
   A task a routine or an AI tool started waits in the app under **Waiting for you**. An AI tool can't let it go on.
-- **In the app**, the check says which rule holds. Leave some out until it no longer does, or choose **Do it anyway**. The yes is for
+- **In the app**, the check on the task's page says which rule holds. Leave some out until it no longer does, or choose **Do it anyway**. The yes is for
   what you see: a check made again asks again.
 - Things you left out yourself, or didn't choose, don't count.
 - When incentru can't know before the run how much a step would take away, a rule about that kind stops the task too.

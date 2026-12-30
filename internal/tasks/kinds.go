@@ -39,6 +39,12 @@ func (k Kinds) of(kind string) int {
 	return k.Any
 }
 
+// Of is the count of the kind, or of all things that change when it is empty.
+func (k Kinds) Of(kind string) int { return k.of(kind) }
+
+// Total is how many changes there are of every kind together.
+func (k Kinds) Total() int { return k.Made + k.Changed + k.TurnedOff + k.Removed }
+
 func (k *Kinds) count(kind string, sure bool, n int) {
 	switch kind {
 	case contract.KindMade:

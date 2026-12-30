@@ -35,6 +35,15 @@ async function open(hash: string, more: Partial<Overview> = {}) {
   await new Promise((ok) => setTimeout(ok, 40));
   flushSync();
 }
+/** offered are the things in the menus of the page, with the name of their button. */
+const offered = () => [...document.querySelectorAll<HTMLButtonElement>('main button[aria-haspopup]')].flatMap((b) => {
+  b.click();
+  flushSync();
+  const items = [...document.querySelectorAll("main [role=menu] [role=menuitem]")].map((e) => `${b.textContent!.trim()}: ${e.textContent!.trim()}`);
+  b.click();
+  flushSync();
+  return items;
+});
 const links = (inside: string) => [...document.querySelectorAll(`${inside} a[href]`)].map((e) => e.getAttribute("href")!);
 afterEach(() => {
   if (shown) unmount(shown);
@@ -47,13 +56,13 @@ afterEach(() => {
 /**
  * What a person could do in version 0.4.4, and how they get there now, in two presses or fewer. An
  * address alone is in the menu. "box" is one press to open "Find or do" and one to choose. A second
- * address is a link on the page of the first.
+ * address is a link on the page of the first, or what a short menu on it offers.
  */
 const WAYS: [string, ...string[]][] = [
   ["See the tasks", "#tasks"],
   ["Start a task", "#tasks", "#task/recipe%3Asomeone_leaving"],
-  ["Make a task", "#tasks", "#own-task/new"],
-  ["Open a task from a file", "#tasks", "#open-task"],
+  ["Make a task", "#tasks", "New task: Choose its steps"],
+  ["Open a task from a file", "#tasks", "New task: Open a task from a file"],
   ["See the routines", "#tasks", "#routines"],
   ["Make a routine", "box", "#routine/new"],
   ["See the check-ups", "#tasks", "#checkups"],
@@ -100,7 +109,7 @@ test("everything the last version could do is two presses away", async () => {
     if (!second) continue;
     if (!there.has(first)) {
       await open(first);
-      there.set(first, links("main"));
+      there.set(first, [...links("main"), ...offered()]);
     }
     expect(there.get(first), what).toContain(second);
   }

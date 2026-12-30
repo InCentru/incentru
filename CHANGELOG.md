@@ -7,6 +7,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
   chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
   The list it looks in is now read whole, or the task stops before it changes anything.
+- **Tasks are one table.** Each task shows the script it took over from, when it runs, its last 14 runs as small bars and how the
+  last one ended. What waits for you is on top. Choose a task to see its steps, its brake and where it runs beside the table. The arrow keys,
+  Enter and Escape work too.
+- **Check a task and do it from the list.** **Check now** shows what would change, also for a routine. The next button makes exactly
+  those changes, step by step, and **Take back** undoes them where that is possible.
+- **A run that stopped itself says how much it was.** It compares the run with the last 30 and lists each thing it would change. Read the
+  list again without changing anything, leave it, change the brake there, or make all the changes.
+- **The page of a run** says what changed by kind, with problems first. Each thing opens to its values before and after.
 - **Give a task its rows in the app.** A task that works through a table asks for it: choose a file or paste rows, and say which column
   is which when the names differ. Try it with one row, then do the rest, or take only what didn't work last time. See
   [Give a task its rows](docs/tasks.md#give-a-task-its-rows).

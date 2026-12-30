@@ -78,7 +78,7 @@ account numbers in it are replaced, as in [a saved report](reports.md#saving-a-r
 the client's name in its title.
 
 - For one client: **Send every month**, on the client's page.
-- For every client: turn on the routine **A report for each client** in **Routines**.
+- For every client: turn on the routine **A report for each client** in **Tasks → By themselves**.
 
 The email goes through the email connection chosen under
 [How to reach you](routines.md#how-to-reach-you), with the report as a PDF when that connection

@@ -87,14 +87,14 @@ test("somebody the rules don't name gets one plain page, and the app's own setti
 });
 
 test("the bar of a page offers only what they may do", async () => {
-  const seen = () => ["#own-task/new", "#open-task", "#routines"].map((href) => !!document.querySelector(`header.bar a[href="${href}"]`));
+  const seen = () => [[...document.querySelectorAll("header.bar button")].some((b) => b.textContent!.trim() === "New task"), !!document.querySelector('header.bar a[href="#routines"]')];
   const resume = () => [...document.querySelectorAll("button")].some((b) => b.textContent === "Resume");
   await open("#tasks", {}, true);
-  expect([...seen(), resume()]).toEqual([true, true, true, true]);
+  expect([...seen(), resume()]).toEqual([true, true, true]);
   unmount(shown!);
   await open("#tasks", hers, true);
-  expect([...seen(), resume()]).toEqual([false, false, true, false]);
+  expect([...seen(), resume()]).toEqual([false, true, false]);
   unmount(shown!);
   await open("#tasks", { rules: true }, true);
-  expect([...seen(), resume()]).toEqual([false, false, false, false]);
+  expect([...seen(), resume()]).toEqual([false, false, false]);
 });

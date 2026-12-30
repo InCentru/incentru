@@ -8,10 +8,11 @@
   import Icon from "./Icon.svelte";
 
   /** A button that opens a short list of things to do. Up, Down, Home and End move in it; Escape, Tab and a press elsewhere close it. */
-  let { label, name = label, items }: {
+  let { label, name = label, kind = "quiet", items }: {
     label: string;
     /** What a screen reader calls it, when the label alone could be any of several. */
     name?: string;
+    kind?: "quiet" | "secondary";
     items: { label: string; run: () => void; disabled?: boolean; note?: string }[];
   } = $props();
 
@@ -51,7 +52,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span class="menu" bind:this={box} onkeydown={keys}>
-  <Button kind="quiet" label={name} haspopup expanded={open} onclick={show}>{label}<Icon name="chevron" /></Button>
+  <Button {kind} label={name} haspopup expanded={open} onclick={show}>{label}<Icon name="chevron" /></Button>
   {#if open}
     <div class="list" role="menu" aria-label={name}>
       {#each items as it (it.label)}

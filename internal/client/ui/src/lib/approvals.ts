@@ -8,7 +8,7 @@ import { post } from "./api";
 import { t, tn } from "./i18n";
 import { toast } from "./store.svelte";
 import type { Suggestion } from "./suggest";
-import type { OwnTaskLook, Preview, ThingsSum } from "./types";
+import type { OwnTaskLook, Preview, StopRule, ThingsSum } from "./types";
 
 /** Approval is one change an AI tool or a routine asked for, as /api/approvals lists it. */
 export interface Approval {
@@ -92,6 +92,9 @@ export interface Story {
   steps: StoryStep[];
 }
 
+/** BrakeOver is the rule a run was over: n things of the rule's kind. */
+export type BrakeOver = StopRule & { n: number };
+
 /** BrakeRun is one earlier run of a task that stops when it would change too much. */
 export interface BrakeRun {
   at: string;
@@ -101,6 +104,10 @@ export interface BrakeRun {
   removed: number;
   read: number;
   released?: boolean;
+  /** A person chose some of its things. */
+  picked?: boolean;
+  /** Why it stopped before it changed anything. */
+  stopped?: BrakeOver;
 }
 
 /** ApprovalDetail is one change in full, with the real values filled in. */
@@ -130,6 +137,9 @@ export interface ApprovalDetail extends Approval {
   /** A hidden field the AI session needed. */
   field?: Suggestion;
   routine_id?: string;
+  /** The task of that routine that stopped. */
+  stopped_task?: string;
+  /** This run and the ones before it, the newest first. */
   runs?: BrakeRun[];
 }
 

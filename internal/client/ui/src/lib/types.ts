@@ -4,7 +4,7 @@
 // The Client's answers, as internal/client and internal/health write them: only the fields the
 // app reads.
 
-import type { BrakeRun } from "./approvals";
+import type { BrakeOver, BrakeRun } from "./approvals";
 
 export interface Me {
   scope: string;
@@ -877,6 +877,36 @@ export interface StopRule {
   of?: "made" | "changed" | "turned_off" | "removed";
 }
 
+/** ListedRun is one of a task's last runs, and n is how much it changed or found. */
+export interface ListedRun {
+  at: string;
+  n: number;
+  state?: "stopped" | "failed";
+}
+
+/** ListedTask is a line of the list of tasks: a routine, or a task that no routine starts. */
+export interface ListedTask {
+  id: string;
+  task?: string;
+  routine?: string;
+  name: string;
+  /** The file name of the script the task was made from. */
+  script?: string;
+  own?: boolean;
+  steps: number;
+  starts: "schedule" | "change" | "found" | "person";
+  when: string;
+  next?: string;
+  on: boolean;
+  problem?: string;
+  /** The oldest first. */
+  runs: ListedRun[] | null;
+  last?: { at: string; words: string; state?: "stopped" | "failed" | "waiting" | "running"; run?: string; routine_run?: string };
+  /** The change that waits for a person's OK. */
+  approval?: string;
+  stopped?: StopRule & { n: number; most: number; runs: number };
+}
+
 /** TaskBrake is when a task stops before it changes anything, and how much its last runs were to change. */
 export interface TaskBrake {
   /** The kinds of changes it makes that take something away. */
@@ -1016,6 +1046,7 @@ export interface TaskPlan {
   not_known?: string[];
   /** Why the plan changes more than the task's rules allow: it runs only with over_brake. */
   brake?: string;
+  over?: BrakeOver;
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
