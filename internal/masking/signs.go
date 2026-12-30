@@ -139,10 +139,21 @@ func displaySigns(record map[string]any, login string, s Settings, conn string) 
 		return nil
 	}
 	name, ok := value.(string)
-	if value == nil || ok && strings.TrimSpace(name) == "" && (rule == Hints || rule == Real) {
+	if value != nil && !ok {
+		return nil
+	}
+	if ok && strings.TrimSpace(name) == "" && rule != Hints && rule != Real {
+		return nil
+	}
+	return DisplaySigns(login, name)
+}
+
+// DisplaySigns compares a login and display name without returning either value.
+func DisplaySigns(login, name string) []string {
+	if strings.TrimSpace(name) == "" {
 		return []string{"no display name"}
 	}
-	if ok && strings.TrimSpace(name) == strings.TrimSpace(login) && !SecretValue(name) {
+	if strings.TrimSpace(name) == strings.TrimSpace(login) && !SecretValue(name) {
 		return []string{"display name is the login"}
 	}
 	return nil
