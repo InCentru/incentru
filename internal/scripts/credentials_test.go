@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/marketplace"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -131,5 +133,20 @@ func TestPowerShellPasswordStaysLocal(t *testing.T) {
 	b, _ := json.Marshal(saved)
 	if err != nil || strings.Contains(string(data)+string(b)+p.Text, "private.example.org") {
 		t.Fatal("password in saved or cleaned script")
+	}
+}
+
+func TestPowerShellPasswordIsNoAddress(t *testing.T) {
+	r := reader(t)
+	r.Signs["gitlab"] = []marketplace.IndexScriptSign{{ScriptSign: contract.ScriptSign{Paths: []string{"/api/v4/"}}}}
+	src := strings.Replace(psLogin, "Example-1", "%site%/api/v4/users", 1) + "Get-ADUser -Server $server -Credential $cred"
+	p, err := r.Clean(Source{Name: "lookup.ps1", Raw: []byte(src)})
+	if err != nil || len(p.Systems) != 1 || p.Settings["0"]["bind_password"] != "%site%/api/v4/users" {
+		t.Error("a path in a password named a system")
+	}
+	src = "$plain = \"website.local\"\n$pass = ConvertTo-SecureString $plain -AsPlainText -Force\n\"$plain/api/v4/users\""
+	p, err = r.Clean(Source{Name: "lookup.ps1", Raw: []byte(src)})
+	if err != nil || len(p.Systems) != 1 || p.Systems[0].Suggest != "" {
+		t.Error("a password was used as the server of a system")
 	}
 }

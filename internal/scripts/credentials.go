@@ -163,9 +163,9 @@ func (d psDefinitions) credential(v span) credential {
 	return credential{d.s.text[user.start:user.end], d.s.text[password.start:password.end]}
 }
 
-// statement is the text before pos that belongs to the same command: back to the end of the line
+// statementBefore is the text before pos that belongs to the same command: back to the end of the line
 // before, a pipe, or the bracket the command stands in. Strings and blocks are stepped over.
-func (s *search) statement(pos int) string {
+func (s *search) statementBefore(pos int) string {
 	depth := 0
 	for i := pos - 1; i >= max(0, pos-longest); i-- {
 		if r, inside := s.region(i); inside {
@@ -200,7 +200,7 @@ func (s *search) credentialOwner(signs []*match, pos int) *match {
 	if _, inside := s.region(pos); inside {
 		return nil
 	}
-	parts := psCommand.FindStringSubmatch(s.statement(pos))
+	parts := psCommand.FindStringSubmatch(s.statementBefore(pos))
 	if parts == nil {
 		return nil
 	}
