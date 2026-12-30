@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
+  what comes next.
 - **Enrolled servers start sending local system names to their organisation on update.** To stop, run
   `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
   versions, actions and field names, and paired app names and key fingerprints, so administrators can write
