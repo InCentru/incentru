@@ -199,6 +199,19 @@ func tasksUndoThings(ctx context.Context, e *tasks.Engine, r *tasks.Run, outcome
 	for _, s := range r.Plan.Blocks() {
 		fmt.Fprintf(stdout, "%s\n", s.StageTitle)
 		printThings(stdout, e, s)
+		// A refused undo keeps the original outcome so it can be tried again.
+		n := 0
+		_ = e.VisitThings(s.Things, func(t tasks.Thing) {
+			if (t.State == tasks.ThingMade || t.State == tasks.ThingChanged) && what.PicksThing(s, t) && (t.Why != nil || t.Text != "") {
+				if n < thingsShown {
+					fmt.Fprintf(stdout, "  ! %d %s: Not undone: %s\n", t.N, t.Name, thingWhy(t))
+				}
+				n++
+			}
+		})
+		if n > thingsShown {
+			fmt.Fprintf(stdout, "    and %d more\n", n-thingsShown)
+		}
 	}
 	fmt.Fprintf(stdout, "The run is %s.\n", r.State)
 	for _, u := range r.Stays(nil) {

@@ -87,7 +87,7 @@ func addedBack(dn string, classes []string, attrs map[string]any) *connector.Pre
 	var ask []string
 	filter := ""
 	for _, k := range slices.Sorted(maps.Keys(attrs)) {
-		if isCredential(k) {
+		if connector.LDAPCredential(k) {
 			continue
 		}
 		ask = append(ask, k)
@@ -148,7 +148,7 @@ func addedBack(dn string, classes []string, attrs map[string]any) *connector.Pre
 			rows = append(rows, row(connector.Row(i18n.V("objectClass"), list(classes)), strings.Join(has, ", ")))
 		}
 		for _, k := range sortedKeys(attrs) {
-			if isCredential(k) {
+			if connector.LDAPCredential(k) {
 				rows = append(rows, connector.Row(i18n.V(k), i18n.F("a new value")))
 				continue
 			}
