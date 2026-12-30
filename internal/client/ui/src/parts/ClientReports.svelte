@@ -36,7 +36,7 @@
 <ul>
   {#each run.reports || [] as r (r.client)}
     <li>
-      <details>
+      <details class="fold">
         <summary>
           <span class="name">{r.name}</span>
           <span class="quiet"><Dot state={r.problem ? "bad" : "ok"} />{r.problem ? sentence(r.problem) : (r.sent ? t("Sent to {to} {when}", { to: r.to.join(", "), when: when(r.sent) }) : "")}</span>
@@ -53,10 +53,9 @@
 </ul>
 
 <style>
-  li + li{border-top:1px solid var(--border)}
-  summary{display:flex;flex-direction:column;gap:2px;padding:10px 0;cursor:pointer}
+  li + li{border-top:1px solid var(--ln)}
   .name{font-weight:500;overflow-wrap:anywhere}
-  summary .quiet{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
-  details[open]{padding-bottom:14px}
-  .buttons{padding-top:14px}
+  summary .quiet{display:flex;align-items:baseline;gap:7px;font-weight:400;overflow-wrap:anywhere}
+  details[open]{padding-bottom:10px}
+  .buttons{padding-top:10px}
 </style>

@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "name": "Make or change groups",
+  "systems": {
+    "dir": {
+      "integration": "ldap"
+    }
+  },
+  "inputs": [
+    {
+      "key": "name",
+      "label": "Name",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "members",
+      "label": "Members",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "find",
+      "system": "dir",
+      "action": "search",
+      "input": {
+        "filter": {
+          "text": "(&(objectClass=groupOfNames)(cn={ask.name}))"
+        },
+        "attributes": {
+          "always": [
+            "cn"
+          ]
+        }
+      }
+    },
+    {
+      "key": "make",
+      "system": "dir",
+      "action": "add",
+      "if": [
+        {
+          "from": {
+            "step": "find",
+            "value": "rows.dn"
+          },
+          "is": "empty"
+        }
+      ],
+      "input": {
+        "dn": {
+          "text": "cn={ask.name},ou=groups,dc=example,dc=org"
+        },
+        "object_class": {
+          "always": [
+            "groupOfNames"
+          ]
+        },
+        "attributes": {
+          "formula": "{'cn': ask.name, 'description': ask.description, 'member': ask.members.split(';').map(m, 'uid=' + m + ',ou=people,dc=example,dc=org')}"
+        }
+      }
+    },
+    {
+      "key": "change",
+      "system": "dir",
+      "action": "modify",
+      "if": [
+        {
+          "from": {
+            "step": "find",
+            "value": "rows.dn"
+          },
+          "is": "not_empty"
+        }
+      ],
+      "input": {
+        "dn": {
+          "from": {
+            "step": "find",
+            "value": "rows.dn"
+          }
+        },
+        "changes": {
+          "formula": "{'description': {'op': 'replace', 'values': [ask.description]}, 'member': {'op': 'replace', 'values': ask.members.split(';').map(m, 'uid=' + m + ',ou=people,dc=example,dc=org')}}"
+        }
+      }
+    }
+  ]
+}

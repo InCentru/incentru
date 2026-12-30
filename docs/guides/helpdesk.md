@@ -27,14 +27,15 @@ incentru works in the helpdesk as that person. To tell its changes from yours, m
 ## 1. Install incentru and connect the helpdesk
 
 1. [Download the app](../install.md#download) for your computer and open it.
-2. Choose **Quick start**, click **A helpdesk**, then **Next**.
+2. Under the field, click **a helpdesk**.
 3. Click **Zendesk** or **Freshdesk**, and fill in the form:
    - Zendesk: **Account address**, **OAuth client identifier** and **OAuth client secret**.
    - Freshdesk: **Helpdesk address** and **API key**.
-4. Click **Check it**. When it passes, click **Add Zendesk** or **Add Freshdesk**, then **Next**.
-5. At **Do you use an AI tool?** leave **No, not now** and click **Finish**.
+4. Click **Check it**. When it passes, click **Add Zendesk** or **Add Freshdesk**, then **Go on**.
+5. Choose **Nothing yet** as the first task. At **Do you use an AI tool?** choose **Not now** and click **Open
+   incentru**.
 
-![The form to connect Zendesk in Quick start](../images/guide-helpdesk-connect.png)
+![The form to connect Zendesk in the first start](../images/guide-helpdesk-connect.png)
 
 The secret or key is kept encrypted on your computer and is never shown again.
 
@@ -69,7 +70,7 @@ The report is sent by email, so incentru needs a way to send one:
 
 1. Open **Settings**, then **How to reach you**, and click **Use my email address**. Type it and click
    **Continue**. For most providers your address and a password are enough: see [Set up email](../mailboxes.md#set-up-email-from-your-address).
-2. Open **Tasks**, then **Runs by itself**. Under **Ready-made routines**, find **Weekly helpdesk report**
+2. Open **Tasks**, then **By themselves**. Under **Ready-made routines**, find **Weekly helpdesk report**
    and click **Turn on**.
 3. Type the addresses under **Send to** and click **Turn it on**.
 
@@ -87,7 +88,7 @@ start turned on, also tells you every day about tickets that wait.
   `https://example.zendesk.com`. Check that the identifier and the secret belong to the same OAuth client.
 - **Freshdesk doesn't accept the key.** Copy it again while signed in as that agent. The key stops working
   when the agent is deactivated.
-- **The report didn't arrive.** Open **Tasks**, **Runs by itself** and click the routine: **Lately** says what
+- **The report didn't arrive.** Open **Tasks**, **By themselves**, click the routine, then **Change**: **Lately** says what
   happened.
 - **Something else.** Open **Settings**, then **Help**: it says what is wrong and has a button for what
   incentru can fix.

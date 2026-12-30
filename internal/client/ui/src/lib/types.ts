@@ -4,9 +4,20 @@
 // The Client's answers, as internal/client and internal/health write them: only the fields the
 // app reads.
 
+import type { BrakeOver, BrakeRun } from "./approvals";
+
 export interface Me {
   scope: string;
   language: string;
+  /** There are rules about who may do what here; without them the rest is not set. */
+  rules?: boolean;
+  /** The rules name the person this session belongs to, and person is their name. */
+  named?: boolean;
+  person?: string;
+  /** They may change what this machine has: its systems, locks and settings. */
+  manages?: boolean;
+  /** It is their own computer. */
+  here?: boolean;
 }
 
 /** An incentru server found on the local network: GET /api/servers/nearby. */
@@ -20,8 +31,14 @@ export interface NearbyServer {
 export interface Overview {
   connections: number;
   masking_chosen: boolean;
+  /** The AI gets no values but where a system's own settings say so. */
+  hides_all?: boolean;
   approve_changes: boolean;
   approvals_pending: number;
+  /** Everything that waits for the person. An older incentru does not say. */
+  waiting?: number;
+  /** What the AI gets to see: nothing, only these fields, or more when neither says so. */
+  ai_sees?: { none: boolean; fields?: string[] };
   ai_used: boolean;
   /** An AI tool uses incentru, or is set up to. */
   ai_connected?: boolean;
@@ -31,6 +48,7 @@ export interface Overview {
 }
 
 export interface Connection {
+  demo?: boolean;
   name: string;
   connector: string;
   logo?: string;
@@ -131,7 +149,7 @@ export interface HealthItem {
   text: string;
   fix?: Fix;
   more?: Fix;
-  /** A routine tells of this problem, so Home leaves it out. */
+  /** A routine tells of this problem, so Waiting for you leaves it out. */
   watched?: boolean;
 }
 
@@ -436,6 +454,8 @@ export interface ActionSummary {
   /** Asks for something only a specialist knows, such as a query. */
   expert?: boolean;
   always_approve?: boolean;
+  /** The user added it. */
+  own?: boolean;
   /** It changes something, and this computer may only look. */
   blocked?: boolean;
   /** The inputs that take a person or a thing. */
@@ -445,6 +465,8 @@ export interface ActionSummary {
 export interface TaskFormStep {
   id: string;
   title: string;
+  /** The user added its action. */
+  own?: boolean;
   optional: boolean;
   on: boolean;
   changes: boolean;
@@ -475,6 +497,9 @@ export interface TaskOutput {
   list?: string;
   list_label?: string;
   field?: string;
+  yes_no?: boolean;
+  /** The input of the action that has to ask for the value, by the last name in its path. */
+  fact?: string;
 }
 
 export interface TaskForm extends TaskSummary {
@@ -493,6 +518,161 @@ export interface TaskForm extends TaskSummary {
   lists?: { id: string; system: string }[];
   /** All a task an AI tool wrote does, in words. */
   look?: OwnTaskLook;
+  /** The tables the task reads before its first step. */
+  tables?: TaskTable[];
+  /** It goes through a list, so it can take only some of it. */
+  through?: boolean;
+  /** How many things of its lists did not work the last time. */
+  failed_last?: number;
+}
+
+/** TaskTable is a table of a task. The person gives its rows each time when it is given. */
+export interface TaskTable {
+  key: string;
+  label: string;
+  given: boolean;
+  from?: string;
+  columns: { key: string; label: string; type: string; required?: boolean }[];
+}
+
+/** TableDraft is what was read for a table. Its match says which of the table's columns each column is. */
+export interface TableDraft extends Omit<ListDraft, "names"> {
+  /** The key of the only column, when the rows have no names. */
+  alone?: string;
+  /** The lists in what a system gave, when the rows were read from one. */
+  lists?: TableSource[];
+}
+
+/** TableSource is a list in what an action of a system gives, with its first rows. */
+export interface TableSource {
+  /** Where the list is: names with dots between them. */
+  list: string;
+  columns: string[];
+  first: string[][];
+  count: number;
+  /** The system has more than were read. */
+  more?: boolean;
+}
+
+/** Beside is a comparison of a task with the script it replaces. */
+export interface Beside extends BesideCounts {
+  id: string;
+  task: string;
+  /** "file" for a file the script wrote, "change" for what it changed. */
+  kind: "file" | "change";
+  state: "reading" | "waiting" | "checking" | "done" | "failed";
+  problem?: string;
+  checked?: number;
+  count?: number;
+  file?: string;
+  sheet?: string;
+  sheets?: string[];
+  by?: string;
+  /** The task's column for each of the script's. */
+  columns?: Record<string, string>;
+  script_columns?: string[];
+  task_columns?: string[];
+  script_only?: string[];
+  task_only?: string[];
+  started: string;
+  before_done?: string;
+  after_start?: string;
+  finished?: string;
+  /** When what was read is deleted. */
+  kept: string;
+  verdict?: BesideVerdict;
+  why?: string[];
+  notes?: string[];
+  by_script: BesideKinds;
+  by_task: BesideKinds;
+  groups: BesideGroup[];
+  marks?: string;
+  /** The task is still as it was compared. */
+  current: boolean;
+}
+export type BesideVerdict = "same" | "different" | "unsure" | "nothing";
+
+export interface BesideCounts {
+  of: number;
+  same: number;
+  different: number;
+  only_script: number;
+  only_task: number;
+  unseen: number;
+  /** Without a name of their own, or with one that another has too. */
+  apart: number;
+  /** Changed by neither. */
+  idle: number;
+  /** Those among the same that differ only in ways the person said are fine. */
+  fine: number;
+  unseen_values: number;
+}
+
+export interface BesideKinds {
+  made: number;
+  changed: number;
+  turned_off: number;
+  removed: number;
+  any: number;
+  open?: string[];
+}
+
+export interface BesideRow {
+  key: string;
+  system?: string;
+  field?: string;
+  what?: string;
+  start?: string;
+  script?: string;
+  task?: string;
+}
+
+/** BesideGroup are the differences that look alike. */
+export interface BesideGroup {
+  n: number;
+  system?: string;
+  field?: string;
+  what?: string;
+  state: "different" | "only_script" | "only_task" | "unseen";
+  /** What all of them have in common, when something was found. */
+  say?: string;
+  choice?: "fine" | "fix";
+  count: number;
+  first: BesideRow[];
+}
+
+export interface BesidePast extends BesideCounts {
+  id: string;
+  kind: Beside["kind"];
+  at: string;
+  verdict: BesideVerdict;
+  kept?: boolean;
+}
+
+/** Besides is what there is about a task and the script it replaces. */
+export interface Besides {
+  task: string;
+  title: string;
+  script?: string;
+  /** The task changes something, so what the script changes can be compared. */
+  changes: boolean;
+  now?: Beside;
+  past: BesidePast[];
+  /** How many of the latest agreed with the task as it is now. */
+  in_a_row: number;
+  by?: string;
+  columns?: Record<string, string>;
+  routines: { id: string; name: string; on: boolean }[];
+  /** A newer version of the task that an AI tool wrote and nobody saved. */
+  rewritten?: string;
+  rewritten_by?: string;
+}
+
+/** BesideGiven is what the person gives the task for a comparison, as for a run of it. */
+export interface BesideGiven {
+  inputs: Record<string, unknown>;
+  tables?: Record<string, { draft: string; match: Record<string, string> }>;
+  list?: { draft: string; match: Record<string, string> };
 }
 
 /** TaskSuggestion is a login and an address nobody has yet, and where the typed ones are in use. */
@@ -534,14 +714,19 @@ export interface Preview {
   /** The summary without the system. */
   does?: string;
   target?: string;
+  /** The connection a step of a task works in. */
+  system?: string;
   rows?: PreviewRow[];
   read_failed?: boolean;
   undo?: string;
   undo_how?: string;
+  /** The user added the action. */
+  own?: boolean;
 }
 
 /** TaskShown is what a step found: one value, or a table with how many rows were left out. */
 export interface TaskShown {
+  says?: string[];
   label: string;
   value?: string;
   columns?: string[];
@@ -573,6 +758,8 @@ export interface TaskItemView {
 export interface TaskStepView {
   id: string;
   title: string;
+  /** The user added its action. */
+  own?: boolean;
   state?: string;
   changes: boolean;
   optional: boolean;
@@ -604,18 +791,147 @@ export interface TaskSystemView {
   stage_optional?: boolean;
   /** What a step that is worked out when it runs is given, and where that comes from. */
   details?: string[];
+  /** The list the step goes through, with several steps for each thing. Its things are read from /api/run-things. */
+  things?: ThingsSum;
+}
+
+/** ThingsSum is a list a task goes through: how many things it has, and how many are in each state. */
+export interface ThingsSum {
+  id: string;
+  of: number;
+  counts: { state: string; words: string; n: number }[];
+  /** The systems with a change. */
+  systems?: string[];
+  /** Whether its changes can be undone; missing when there are none. */
+  undo?: "yes" | "part" | "no";
+  /** How many of the things with a change the person left out. */
+  left_out?: number;
+}
+
+/** Thing is one thing of a list a task goes through. */
+export interface Thing {
+  n: number;
+  name: string;
+  state: string;
+  words: string;
+  problem?: string;
+  can_undo?: boolean;
+  /** The person left it out. */
+  out?: boolean;
+}
+
+/** ThingsView is a page of the things of a list, of all that were found. */
+export interface ThingsView {
+  things: Thing[];
+  found: number;
+  page: number;
+  size: number;
+}
+
+/** ThingDetail is a thing with the steps that run for it. */
+export interface ThingDetail {
+  systems: TaskSystemView[] | null;
+  cut?: string[];
+}
+
+/** UndoThings is what to undo of a run with a list: "all", or the step with the list, and there one outcome or some things. */
+export interface UndoThings {
+  of: string;
+  outcome?: string;
+  things?: number[];
 }
 
 /** OwnTaskFile is a task a person made, as its file has it. */
 export interface OwnTaskFile {
+  script?: { name: string; id?: string };
+  left_out?: { lines?: string; what: string; why?: string }[];
+  /** 2 for a task with conditions, texts, formulas or steps on lists. */
+  version?: number;
   name: string;
   description?: string;
   systems?: Record<string, { integration: string; id?: string; name?: string }>;
-  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown }[];
+  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown; lines?: string }[];
+  /** What the task reads before its first step: version 2. */
+  tables?: OwnTable[];
   steps: OwnTaskFileStep[];
+  /** When the task would change too much: version 2. */
+  stop_if?: StopRule[];
+  /** The columns of the table of what the task did: version 2. */
+  result?: { of?: string[]; columns: { name: string; value: OwnTaskValue }[] };
+}
+
+/** OwnTable is a table a task reads before its first step. The person gives its rows when it has no from. */
+export interface OwnTable {
+  key: string;
+  label: string;
+  /** The column that names a row. */
+  id?: string;
+  /** name is the column's name in what is read, when it is not the key or the label. */
+  columns: { key: string; label: string; name?: string; type?: string; required?: boolean }[];
+  from?: OwnSource;
+  may_be_empty?: boolean;
+}
+
+/** OwnSource is where a table's rows come from: a list that an action of a system gives, or what a task did. */
+export interface OwnSource {
+  system?: string;
+  action?: string;
+  input?: Record<string, OwnTaskValue>;
+  list?: string;
+  result?: { task: string; step?: string; ended?: string[] };
+}
+
+/** StopRule stops a task that would change more than a number of things, or than a part of its list. */
+export interface StopRule {
+  more_than?: number;
+  more_than_percent?: number;
+  /** Every change without it. */
+  of?: "made" | "changed" | "turned_off" | "removed";
+}
+
+/** ListedRun is one of a task's last runs, and n is how much it changed or found. */
+export interface ListedRun {
+  at: string;
+  n: number;
+  state?: "stopped" | "failed";
+}
+
+/** ListedTask is a line of the list of tasks: a routine, or a task that no routine starts. */
+export interface ListedTask {
+  id: string;
+  task?: string;
+  routine?: string;
+  name: string;
+  /** The file name of the script the task was made from. */
+  script?: string;
+  own?: boolean;
+  steps: number;
+  starts: "schedule" | "change" | "found" | "person";
+  when: string;
+  next?: string;
+  on: boolean;
+  problem?: string;
+  /** The oldest first. */
+  runs: ListedRun[] | null;
+  last?: { at: string; words: string; state?: "stopped" | "failed" | "waiting" | "running"; run?: string; routine_run?: string };
+  /** The change that waits for a person's OK. */
+  approval?: string;
+  stopped?: StopRule & { n: number; most: number; runs: number };
+}
+
+/** TaskBrake is when a task stops before it changes anything, and how much its last runs were to change. */
+export interface TaskBrake {
+  /** The kinds of changes it makes that take something away. */
+  takes_away: ("made" | "changed" | "turned_off" | "removed")[];
+  /** The task's own rules. */
+  rules: (StopRule & { words: string })[];
+  /** What its last runs suggest. */
+  suggested: StopRule[];
+  runs: BrakeRun[];
 }
 
 export interface OwnTaskFileStep {
+  lines?: string;
   key: string;
   system?: string;
   systems?: string[];
@@ -625,9 +941,46 @@ export interface OwnTaskFileStep {
   optional?: boolean;
   off?: boolean;
   choices?: Record<string, boolean>;
-  /** The step runs once for each thing in a list, or for those that meet every condition. */
-  each?: { step: string; list?: string; where?: OwnTaskWhere[] };
+  /** The conditions it runs under. */
+  if?: OwnTaskIf[];
+  /** What it does with a list, without a system. */
+  list?: OwnTaskListStep;
+  /** The step runs once for each thing in a list, or for those that meet every condition. With steps, those run in order for each. */
+  each?: { step?: string; table?: string; list?: string; only?: string; where?: OwnTaskWhere[]; steps?: OwnTaskFileStep[] };
   input?: Record<string, OwnTaskValue>;
+}
+
+/** OwnTaskListAt is a list an earlier step gave, or a table of the task. */
+export interface OwnTaskListAt {
+  step?: string;
+  table?: string;
+  list?: string;
+}
+
+/** OwnTaskSide is one of two lists that are compared, and what names a row of it. */
+export interface OwnTaskSide extends OwnTaskListAt {
+  by?: string;
+  formula?: string;
+}
+
+/** OwnTaskListStep is what a step does with a list. */
+export interface OwnTaskListStep extends OwnTaskListAt {
+  do: string;
+  where?: OwnTaskWhere[];
+  by?: string;
+  down?: boolean;
+  fields?: (string | { first: string; second: string })[];
+  add?: string[];
+  in?: OwnTaskListAt & { by: string };
+  as?: string;
+  first?: OwnTaskSide;
+  second?: OwnTaskSide;
+}
+
+/** OwnTaskIf is a condition of a step on a value. */
+export interface OwnTaskIf extends Pick<OwnTaskValue, "ask" | "from" | "item"> {
+  is: string;
+  value?: unknown;
 }
 
 /** OwnTaskWhere is a condition on a field of a thing in the list. */
@@ -637,13 +990,15 @@ export interface OwnTaskWhere {
   value?: unknown;
 }
 
-/** OwnTaskValue is where a detail comes from: one of the five. */
+/** OwnTaskValue is where a detail comes from: one of them. text and formula are for version 2. */
 export interface OwnTaskValue {
   always?: unknown;
   ask?: string;
   from?: { step: string; value: string; take?: string };
   item?: string;
   days_ago?: number;
+  text?: string;
+  formula?: string;
 }
 
 /** OwnTask is a task a person made, with the id of the form of what each step runs. */
@@ -651,8 +1006,78 @@ export interface OwnTask {
   id: string;
   task: OwnTaskFile;
   forms: string[];
+  /** What a task of version 2 does, in words. */
+  look?: OwnTaskLook;
   file?: boolean;
   problem?: string;
+  /** The person's own task that this one, which an AI tool wrote, is a newer version of. */
+  over?: { id: string; name: string };
+}
+
+/** OwnTaskDraft is what is wrong with a task on its way, and what each of its steps and tables gives. */
+export interface OwnTaskDraft {
+  problems: OwnTaskProblem[] | null;
+  steps: Record<string, OwnTaskPlace>;
+  tables: Record<string, OwnTaskPlace>;
+  /** The parts AI tools do not get as they are, such as "result.0". */
+  hidden?: string[];
+}
+
+/** OwnTaskProblem is one thing to put right: of the step or table, or of the task itself without step. */
+export interface OwnTaskProblem {
+  step?: string;
+  part?: string;
+  says: string;
+  /** Rules that would put it right. */
+  stops?: StopRule[];
+}
+
+export interface OwnTaskPlace {
+  form?: string;
+  title?: string;
+  system?: string;
+  changes?: boolean;
+  gives?: OwnTaskShape;
+  /** What each thing it goes through has. */
+  item?: OwnTaskShape;
+  /** The parts that hold something AI tools do not get as it is. */
+  hidden?: string[];
+}
+
+export interface OwnTaskShape {
+  fields: OwnTaskField[];
+  lists: { path: string; label: string; item: OwnTaskShape }[];
+  /** There can be more than what is known. */
+  open?: boolean;
+}
+
+export interface OwnTaskField {
+  path: string;
+  label: string;
+  in?: string;
+  number?: boolean;
+  yes_no?: boolean;
+  /** A whole thing looked up in another list: a condition can say it was found. */
+  whole?: boolean;
+  hidden?: boolean;
+}
+
+/** OwnTaskExamples is what a value comes to for the first things of the person's own list. */
+export interface OwnTaskExamples {
+  reads: string[] | null;
+  rows: { name?: string; read: string[] | null; value: string; why?: string }[] | null;
+  of: number;
+  note?: string;
+  /** How many things each list has, by step or table and list. */
+  counts?: Record<string, Record<string, number>>;
+}
+
+/** OwnTaskWords is a task handed to an AI tool with what to change, and the task once it is back. */
+export interface OwnTaskWords {
+  id: string;
+  request: string;
+  written?: string;
+  task?: OwnTaskFile;
 }
 
 /** WrittenTask is a task an AI tool wrote, which the person can save as their own. */
@@ -673,24 +1098,50 @@ export interface OwnTaskShared {
 
 /** OwnTaskLook is all a task's file says, in words. */
 export interface OwnTaskLook {
+  reads?: string;
   task: OwnTaskFile;
   systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];
-  questions: { label: string; type: string; required?: boolean; preset?: string }[];
+  questions: { lines?: string; label: string; type: string; required?: boolean; preset?: string }[];
+  /** What it reads before its first step. Without from, the person gives the rows. */
+  tables?: { label: string; from?: string; details?: OwnTaskLookStep["details"]; columns: string[] }[];
   steps: OwnTaskLookStep[];
+  /** When it stops, and what the table of its result has. */
+  stops?: string[];
+  result?: string[];
   problem?: string;
 }
 
 export interface OwnTaskLookStep {
+  lines?: string;
   title: string;
   known: boolean;
   systems: string[];
   changes: boolean;
   optional?: boolean;
   off?: boolean;
+  /** The conditions it runs under. */
+  if?: string[];
+  /** What a step that works on a list does. */
+  list?: string[];
   /** What it goes through, one after another, then each condition. */
   each?: string[];
-  details: { label: string; kind: "always" | "ask" | "from"; says: string }[];
+  details: { label: string; kind: "always" | "ask" | "from" | "text" | "formula"; says: string }[];
   parts?: TaskFormSystem[];
+  /** The steps that run in order for each thing it goes through. */
+  steps?: OwnTaskLookStep[];
+}
+
+/** OwnTaskSample is what the texts, formulas and lists of a task come to now, step by step. */
+export interface OwnTaskSample {
+  steps: OwnTaskSampleStep[];
+}
+
+export interface OwnTaskSampleStep {
+  values: { label: string; value: string }[];
+  shown?: TaskShown;
+  note?: string;
+  /** For a step that goes through a list: its steps, for the first thing. */
+  steps?: OwnTaskSampleStep[];
 }
 
 /** TaskPlan is a checked task, ready to run until expires. */
@@ -706,11 +1157,18 @@ export interface TaskPlan {
   blocked?: string[];
   /** Which steps go through only the first items of a longer list. */
   cut?: string[];
+  /** How many things were left out because a fact about them is not known. */
+  not_known?: string[];
+  /** Why the plan changes more than the task's rules allow: it runs only with over_brake. */
+  brake?: string;
+  over?: BrakeOver;
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
   /** When it runs, when an input names a day still to come. */
   at?: string;
+  /** Set while a long check goes on, and the rest is then empty: /api/checks/<key> gives the plan. */
+  checking?: { key: string; checked: number; of: number };
 }
 
 /** ReportPage is the page a report makes, per system: figures and short lists. */
@@ -730,6 +1188,7 @@ export interface ReportPage {
 
 /** ReportSection is what one system adds to a report. */
 export interface ReportSection {
+  says?: string[];
   title: string;
   connector?: string;
   family?: string;
@@ -767,6 +1226,8 @@ export interface TaskRun {
   /** A step failed, also while the state is still "waiting" for other steps. */
   failed?: boolean;
   summary: string;
+  /** Who has to give their OK before it starts, while the state is "asked". */
+  waits_for?: string;
   by: string;
   /** Who started it in one word: you, an AI tool or a routine. */
   by_kind: "you" | "ai" | "routine";
@@ -777,6 +1238,8 @@ export interface TaskRun {
   systems: TaskSystemView[] | null;
   /** Which steps went through only the first items of a longer list. */
   cut?: string[];
+  /** How many things were left out because a fact about them is not known. */
+  not_known?: string[];
   results?: TaskShown[];
   can_undo: boolean;
   /** The people and things the run was given. */
@@ -786,6 +1249,10 @@ export interface TaskRun {
   welcome?: TaskWelcome;
   /** It ran for every row of a spreadsheet: how that went. Its page is #list/<id>. */
   list?: ListCounts;
+  /** Why it is paused, when nobody stopped it. */
+  why?: string;
+  /** It can stop between two things of a list. */
+  can_stop?: boolean;
 }
 
 /** ListDraft is a spreadsheet as it was read for a task, before its rows are checked. */
@@ -903,7 +1370,9 @@ export interface WhenFound {
 export interface Do {
   check?: { watches: string[] };
   tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[]; level?: "" | "urgent" | "rest"; via?: string[] };
-  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean> };
+  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean>; stop_if?: StopRule[] };
+  /** Saves or emails the table of what the task before it did. */
+  result?: { save?: string; email?: boolean; to?: string[]; format?: "csv" | "xlsx"; as_they_are?: boolean };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
   check_up?: { systems?: string[] };
@@ -968,6 +1437,8 @@ export interface MySetup {
 export interface CopiedSetup {
   systems_added: string[] | null;
   systems_kept: string[] | null;
+  actions_added?: string[] | null;
+  actions_left?: string[] | null;
   tasks_added: string[] | null;
   routines_added: ImportedRoutine[] | null;
   routines_kept: string[] | null;
@@ -1004,6 +1475,8 @@ export interface RoutineRun {
   state: string;
   state_words: string;
   found?: RoutineFinding[];
+  /** What each check looked at without finding anything, when the headline doesn't say it. */
+  quiet?: string[];
   did?: string[];
   task_run?: string;
   approval_id?: string;
@@ -1098,9 +1571,12 @@ export interface ReachView extends ReachSettings {
 }
 
 export interface ReadyRoutine {
+  checks?: string[];
   key: string;
   name: string;
   description: string;
+  /** When it starts, such as "every day at 08:00". */
+  when: string;
   inputs?: RoutineInput[];
   available: boolean;
   needs?: string;

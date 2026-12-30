@@ -111,6 +111,7 @@ func TestMonthlyReportShowsTheShopAndWordPress(t *testing.T) {
 
 func TestDemoReportSendsCountsAsNumbers(t *testing.T) {
 	env := standaloneEnv(t)
+	useHidePeople(t, env)
 	getenv := func(name string) string { return env[name] }
 	directory := stateDir("", getenv)
 	store, err := local.Open(directory)

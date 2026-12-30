@@ -10,7 +10,6 @@
   import { toast } from "../lib/store.svelte";
   import type { CopyOpened, CopySummary, NamesBack, OwnWords, SafeText } from "../lib/types";
   import { when } from "../lib/when";
-  import Back from "../parts/Back.svelte";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
@@ -117,7 +116,6 @@
   <div class="shown">{#each splitStandIns(value) as part, i (i)}{#if part.standIn}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</div>
 {/snippet}
 
-<Back to="#home" label={t("Home")} />
 <PageHeader title={t("Copy safely")} line={t("Paste text with people's details. Get a copy to paste into any chat, email or forum, then paste the answer back to see the names again.")} />
 
 {#if anywhere}
@@ -125,7 +123,7 @@
 {/if}
 
 <Section id="safe" title={t("Your text")}>
-  <textarea class="area" rows="6" bind:value={text} aria-label={t("Your text")}></textarea>
+  <textarea class="in area" rows="6" bind:value={text} aria-label={t("Your text")}></textarea>
   <div class="buttons"><Button kind="primary" disabled={busy || !text.trim()} onclick={makeSafe}>{t("Make a safe copy")}</Button></div>
   {#if error.safe}<ErrorBox text={error.safe} />{/if}
   {#if safe}
@@ -137,11 +135,11 @@
 </Section>
 
 <Section id="answer" title={t("Paste the answer")}>
-  <textarea class="area" rows="6" bind:value={answer} aria-label={t("Paste the answer")}></textarea>
+  <textarea class="in area" rows="6" bind:value={answer} aria-label={t("Paste the answer")}></textarea>
   {#if list.length}
     <label class="from">
       <span>{t("From")}</span>
-      <select class="select" bind:value={from}>
+      <select class="in select" bind:value={from}>
         <option value="">{t("The copy that has these stand-ins")}</option>
         {#each list as c (c.id)}<option value={c.id}>{c.title} · {when(c.made)}</option>{/each}
       </select>
@@ -158,7 +156,7 @@
 
 <Section id="words" title={t("Your own words")}>
   <p class="note">{t("Names of clients, projects or places that are always replaced, in every copy, list and report you make without names. One on each line. Add other forms of a name on their own line.")}</p>
-  <textarea class="area" rows="5" bind:value={own} aria-label={t("Your own words")} disabled={!saved}></textarea>
+  <textarea class="in area" rows="5" bind:value={own} aria-label={t("Your own words")} disabled={!saved}></textarea>
   {#if saved?.clients}<p class="note">{t("The names of your clients are replaced too.")}</p>{/if}
   <p class="note">{t("What your AI tools read from your systems follows Privacy, not this list.")}</p>
   {#if error.words}<ErrorBox text={error.words} />{/if}
@@ -168,7 +166,7 @@
 <Section id="open" title={t("Open a copy you saved")}>
   <p class="note">{t("A spreadsheet, CSV or PDF file saved without names, also one someone changed and sent back.")}</p>
   <div class="buttons">
-    <label class="pick">
+    <label class="pickfile">
       <input type="file" accept=".csv,.xlsx,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange={choose} disabled={busy} />
       <span>{t("Choose a file")}</span>
     </label>
@@ -180,7 +178,7 @@
     {#each opened.sections as sec, s (s)}
       {#if sec.title}<h4>{sec.title}</h4>{/if}
       <div class="table">
-        <table>
+        <table class="t small">
           <thead><tr>{#each sec.columns as c, i (i)}<th>{c}</th>{/each}</tr></thead>
           <tbody>{#each sec.rows as row, r (r)}<tr>{#each row as cell, i (i)}<td>{cell}</td>{/each}</tr>{/each}</tbody>
         </table>
@@ -195,7 +193,7 @@
   <p class="note">{t("What each stand-in stands for stays on this computer, locked, until you forget the copy.")}</p>
   {#if error.list}<ErrorBox text={error.list} />{/if}
   {#if list.length}
-    <ul class="copies">
+    <ul class="lines">
       {#each list as c (c.id)}
         <li>
           <div class="about">
@@ -212,26 +210,13 @@
 </Section>
 
 <style>
-  .area{width:100%;padding:12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;resize:vertical}
-  .select{height:48px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;max-width:100%}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-  .note{margin-top:12px;color:var(--text-2);font-size:15px}
-  .shown{margin-top:12px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface);white-space:pre-wrap;overflow-wrap:anywhere}
-  mark{padding:0 3px;border-radius:4px;background:var(--surface-2);color:inherit;font-weight:600}
-  .from{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
-  .pick{display:inline-flex;align-items:center;min-height:52px;padding:8px 24px;border:1px solid var(--border-strong);border-radius:12px;font-size:16px;font-weight:500;cursor:pointer}
-  .pick:focus-within{outline:2px solid var(--focus, currentColor);outline-offset:2px}
-  .pick input{position:absolute;width:1px;height:1px;opacity:0}
-  h3{margin-top:16px;font-size:17px;font-weight:600}
-  h4{margin-top:14px;font-size:15px;font-weight:600}
-  .table{margin-top:8px;overflow-x:auto;border:1px solid var(--border);border-radius:10px}
-  table{border-collapse:collapse;font-size:13px;min-width:100%}
-  th,td{padding:6px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
-  th{font-weight:600}
-  tr:last-child td{border-bottom:0}
-  .copies{display:flex;flex-direction:column;gap:8px;margin-top:12px;list-style:none;padding:0}
-  .copies li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
-  .about{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 240px}
-  .about strong{overflow-wrap:anywhere}
-  .about span{color:var(--text-2);font-size:14px}
+  .area{resize:vertical}
+  .select{width:auto;max-width:100%}
+  .note{color:var(--t2)}
+  .shown{padding:9px 12px;border-radius:var(--r);background:var(--btn);white-space:pre-wrap;overflow-wrap:anywhere}
+  mark{background:none;color:var(--acl);font-family:var(--mono);font-size:.92em}
+  .from{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .table{overflow-x:auto}
+  .about{display:flex;flex-direction:column;min-width:0;flex:1 1 240px}
+  .about span{color:var(--t3);font-size:var(--f-2)}
 </style>

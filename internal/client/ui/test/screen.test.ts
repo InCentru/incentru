@@ -1,22 +1,24 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-import { flushSync, mount, unmount } from "svelte";
+import { type Component, flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../src/App.svelte";
 import { takeDraft } from "../src/lib/draft";
-import { app, clearCache, finding, go } from "../src/lib/store.svelte";
+import { app, clearCache, finding, go, refreshOverview } from "../src/lib/store.svelte";
+import Activity from "../src/places/Activity.svelte";
 import ApprovalCard from "../src/parts/ApprovalCard.svelte";
 import Find from "../src/places/Find.svelte";
-import FirstRun from "../src/places/FirstRun.svelte";
-import Home from "../src/places/Home.svelte";
 import Person from "../src/places/Person.svelte";
 import Routine from "../src/places/Routine.svelte";
 import System from "../src/places/System.svelte";
 import TaskFlow from "../src/places/TaskFlow.svelte";
 import Settings from "../src/places/Settings.svelte";
+import Tasks from "../src/places/Tasks.svelte";
 import Thing from "../src/places/Thing.svelte";
+import Waiting from "../src/places/Waiting.svelte";
 import { example } from "./example";
+import "./pages";
 
 Element.prototype.scrollIntoView = () => {}; // jsdom has none
 const asked: string[] = [];
@@ -29,8 +31,8 @@ function client(answers: Record<string, unknown>) {
   });
 }
 let home: object | undefined;
-async function show(screen = Home): Promise<HTMLElement> {
-  home = mount(screen, { target: document.body });
+async function show(screen: Component<any> = Tasks, props: object = {}): Promise<HTMLElement> {
+  home = mount(screen, { target: document.body, props });
   await new Promise((ok) => setTimeout(ok, 20));
   flushSync();
   return document.body;
@@ -56,7 +58,7 @@ test.each([
   });
 });
 
-test("Got it takes what a routine found off Home", async () => {
+test("Got it takes what a routine found off the page", async () => {
   const a = example();
   const run = {
     id: "0123456789abcdef", routine: "morning-check", name: "Morning check", trigger: "schedule", started: "2026-01-05T08:00:00Z",
@@ -66,7 +68,7 @@ test("Got it takes what a routine found off Home", async () => {
     "/api/overview": a.overview, "/api/connections": a.connections, "/api/health": a.health, "/api/index": a.index,
     "/api/approvals": a.approvals, "/api/routine-findings": [run], "/api/routine-runs/0123456789abcdef/seen": {},
   });
-  const page = await show();
+  const page = await show(Waiting);
   expect(page.textContent).toContain("Morning check found something");
   const button = [...page.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Got it")!;
   button.click();
@@ -92,7 +94,7 @@ const press = async (page: HTMLElement, label: string) => {
   flushSync();
 };
 
-test("No thanks takes the offer of a repeated job off Home", async () => {
+test("No thanks takes the offer of a repeated job off Tasks", async () => {
   offered();
   const page = await show();
   expect(page.textContent).toContain("Your AI did this 4 times in the last 30 days");
@@ -108,49 +110,50 @@ test("a routine offered for a repeated job opens in the editor and is not saved"
   await press(page, "Set up a routine");
   expect(location.hash).toBe("#routine/new");
   expect(takeDraft()).toEqual(routine);
-  expect(asked.some((x) => x.includes("/api/routines"))).toBe(false);
+  expect(asked.some((x) => /^(POST|PUT) .*\/api\/routines/.test(x))).toBe(false);
   location.hash = "";
 });
 
-test("Home shows each part, and one that fails keeps the others", async () => {
+test("Waiting for you shows each part, and one that fails keeps the others", async () => {
   const a = example();
-  client({
-    "/api/overview": a.overview, "/api/connections": a.connections, "/api/health": a.health,
-    "/api/index": a.index, "/api/approvals": a.approvals, "/api/connectors": a.connectors, "/api/routine-findings": [],
-  });
-  const page = await show();
-  expect(page.querySelector("h1")!.textContent).toContain("2 things need you.");
+  client({ "/api/overview": a.overview, "/api/connections": a.connections, "/api/health": a.health, "/api/approvals": a.approvals, "/api/approvals/abcd2345": a.approvals.changes![0] });
+  const page = await show(Waiting);
+  expect(page.querySelector("h1")!.textContent).toBe("Waiting for you");
   expect(page.textContent).toContain("Turn off Priya Nair in Staff");
-  expect(page.textContent).toContain("Working · 214 people");
+  expect(page.textContent).toContain("Helpdesk no longer accepts the sign-in.");
   expect([...page.querySelectorAll("[role=alert]")].map((e) => e.textContent)).toEqual(["That part is broken."]);
 });
 
-test("a change asked for while Home is open shows by itself", async () => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+test("a change asked for while the page is open shows by itself, and tests no system again", async () => {
   const a = example();
-  const answers = {
-    "/api/connections": a.connections, "/api/health": { areas: [] }, "/api/index": a.index, "/api/connectors": a.connectors,
-    "/api/routine-findings": [], "/api/activity": { today: { tools: [] } }, "/api/tasks": [], "/api/ai-job-offer": null, "/api/clients": [],
-  };
-  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0 } });
-  app.phase = "in";
-  try {
-    const page = await show();
-    expect(page.querySelector("h1")!.textContent).toContain("Nothing needs you right now.");
-    client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 1 }, "/api/approvals": a.approvals });
-    vi.advanceTimersByTime(10000);
-    await new Promise((ok) => setTimeout(ok, 20));
-    flushSync();
-    expect(page.querySelector("h1")!.textContent).toContain("1 thing needs you.");
-    expect(page.textContent).toContain("Turn off Priya Nair in Staff");
-    expect(asked).not.toContain("GET /api/health");
-  } finally {
-    app.phase = "";
-    vi.useRealTimers();
-  }
+  const answers = { "/api/connections": a.connections, "/api/health": { areas: [] }, "/api/routine-findings": [], "/api/approvals/abcd2345": a.approvals.changes![0] };
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0 }, "/api/approvals": { changes: [] } });
+  const page = await show(Waiting);
+  expect(page.textContent).toContain("Nothing waits for you.");
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 1 }, "/api/approvals": a.approvals });
+  await refreshOverview();
+  flushSync();
+  await new Promise((ok) => setTimeout(ok, 20));
+  flushSync();
+  expect(page.textContent).toContain("Turn off Priya Nair in Staff");
+  expect(page.textContent).not.toContain("Nothing waits for you.");
+  expect(asked).not.toContain("GET /api/health");
 });
 
-test("with no system, Home shows how to start", async () => {
+test("a problem found while the page is open shows by itself", async () => {
+  const a = example();
+  const answers = { "/api/connections": a.connections, "/api/routine-findings": [], "/api/approvals": { changes: [] } };
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0, waiting: 0 }, "/api/health": { areas: [] } });
+  const page = await show(Waiting);
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0, waiting: 1 }, "/api/health": a.health });
+  await refreshOverview();
+  flushSync();
+  await new Promise((ok) => setTimeout(ok, 20));
+  flushSync();
+  expect(page.textContent).toContain("Helpdesk no longer accepts the sign-in.");
+});
+
+test("with no system, Tasks shows how to start", async () => {
   client({ "/api/overview": { ...example().overview, connections: 0, approvals_pending: 0 }, "/api/connections": [], "/api/health": { areas: [] }, "/api/index": { systems: [] }, "/api/activity": { today: { tools: [] } }, "/api/connectors": [], "/api/demo/start": {} });
   const page = await show();
   const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
@@ -180,6 +183,7 @@ const click = async (page: HTMLElement, text: string) => {
 
 test("Find filters by kind, and keeps its results for the way back", async () => {
   client({ "/api/connections": example().connections, "/api/index": index, "/api/find": { groups: [people, tickets] } });
+  app.route = { name: "find", arg: null, hash: "#find" };
   finding.text = "priya";
   const page = await show(Find);
   expect(page.querySelector("[role=status]")!.textContent).toBe("5 found");
@@ -218,7 +222,7 @@ test("Find says when a system gave only a part of its list", async () => {
 test("a person's page shows their accounts and what points at them", async () => {
   app.route = { name: "person", arg: priya.id, hash: `#person/${priya.id}` };
   client({ "/api/connections": example().connections, [`/api/people/${priya.id}`]: priya, [`/api/people/${priya.id}/split`]: { ...priya, joined: false, accounts: [priya.accounts[0]] } });
-  const page = await show(Person);
+  const page = await show(Person, { id: priya.id });
   expect(page.querySelector("h1")!.textContent).toBe("Priya Nair");
   expect(page.textContent).toContain("Accounts in 2 systems");
   const [staff, desk] = [...page.querySelectorAll("article")].map((a) => a.textContent);
@@ -233,8 +237,8 @@ test("a person's page shows their accounts and what points at them", async () =>
 test("a thing's page links to the person it points at", async () => {
   app.route = { name: "thing", arg: ticket.ref, hash: `#thing/${ticket.ref}` };
   client({ [`/api/things/${ticket.ref}`]: { ...ticket, label: "Tickets", facts: [{ label: "Priority", value: "High" }], links: [{ label: "Requester", items: people.items, values: [] }], things: [], noticed: [] } });
-  const page = await show(Thing);
-  expect(page.querySelector("header")!.textContent).toContain("Tickets · Helpdesk");
+  const page = await show(Thing, { id: ticket.ref });
+  expect(page.querySelector(".lead")!.textContent).toContain("Tickets · Helpdesk");
   expect(page.textContent).toContain("High");
   expect(page.querySelector(".list a")!.getAttribute("href")).toBe(`#person/${priya.id}`);
 });
@@ -255,20 +259,6 @@ test("no name ends up in the address, the window's title or the browser's storag
   const left = [location.href, document.title, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join(" ");
   expect(left).not.toMatch(/priya|nair/i);
   expect(document.title).toContain("Person");
-});
-
-test("the first run starts with three choices, and a quick start asks what you look after", async () => {
-  sessionStorage.clear();
-  client({ "/api/connectors": [], "/api/connections": [], "/api/mcp": { tools: [] } });
-  const page = await show(FirstRun);
-  expect(page.querySelector("h1")!.textContent).toBe("Look after all your systems from one place.");
-  const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
-  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["Quick start", "Try it on a made-up company first", "Bring my setup from another computer"]);
-  choices[0].click();
-  flushSync();
-  expect(page.querySelector("h1")!.textContent).toBe("What do you look after?");
-  expect(page.textContent).toContain("Question 1 of 3");
-  expect(page.querySelectorAll(".tiles [aria-pressed]").length).toBe(8);
 });
 
 test("Settings shows six groups with their values in words", async () => {
@@ -363,7 +353,7 @@ const open = async (f: ReturnType<typeof form>, from = "", plan: object = {}) =>
 
 test("something that only looks has its form and its results on one page", async () => {
   const page = await open(form({}), "#connections/Shop");
-  expect(page.querySelector("a.back")!.textContent).toBe("Back to Shop");
+  expect(page.querySelector("header a")!.textContent).toBe("Shop");
   expect(page.querySelector(".steps")).toBeNull();
   expect(page.textContent).not.toContain("When?");
   page.querySelector<HTMLInputElement>("#in-id")!.focus();
@@ -483,4 +473,79 @@ test("a routine's page starts with what its last run found, each with a link to 
   ]);
   expect(last.compareDocumentPosition(page.querySelector("fieldset.editor")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(older.querySelectorAll("details").length).toBe(1);
+});
+
+test("the two field suggestions let the user show one and decline the other", async () => {
+  const { default: Suggestions } = await import("../src/parts/Suggestions.svelte");
+  const posts: unknown[] = [];
+  vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
+    posts.push(JSON.parse(String(init!.body)));
+    return new Response('""');
+  });
+  const page = await show(Suggestions, { entries: [
+    { connection: "helpdesk", field: "status", moment: "added", label: "Status", values: ["open", "pending", "closed"], total: 5 },
+    { connection: "helpdesk", field: "c3", moment: "added", check: true },
+  ] });
+  const [status, c3] = [...page.querySelectorAll("section")].map((s) => s.textContent.replace(/\s+/g, " "));
+  expect(status).toContain("helpdesk · Status status");
+  expect(status).toContain("It says nothing about a person. It would get: open, pending, closed (5 in all)");
+  expect(c3).toContain("sees c3. Check that its values say nothing about a person.");
+  expect(c3).not.toContain("It would get");
+  for (const word of ["Show", "No thanks"]) {
+    [...page.querySelectorAll("button")].find((b) => b.textContent.trim() === word)!.click();
+    await vi.waitFor(() => expect(page.querySelectorAll("section")).toHaveLength(word === "Show" ? 1 : 0));
+  }
+  expect(posts).toEqual([
+    { connection: "helpdesk", field: "status", answer: "show" },
+    { connection: "helpdesk", field: "c3", answer: "no" },
+  ]);
+});
+
+test("offers open with the page, only for the asked field, and are left out when they come late", async () => {
+  const { offers } = await import("../src/parts/suggestions");
+  const three = ["status", "priority", "state"].map((field) => ({ connection: "helpdesk", field, moment: "added" }));
+  client({ "/api/suggestions": three });
+  expect((await offers("helpdesk")).map((o) => o.field)).toEqual(["status", "priority"]);
+  expect((await offers("helpdesk", "state")).map((o) => o.field)).toEqual(["state"]);
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const late = offers("helpdesk");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await late).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a privacy link selects the field and the system line follows unsaved edits", async () => {
+  const { default: Privacy } = await import("../src/places/Privacy.svelte");
+  const { p, visibility } = await import("../src/places/privacy.svelte");
+  client({
+    "/api/masking": { level: "layout", connections: [{ name: "site" }, { name: "helpdesk" }],
+      fields: [{ connection: "helpdesk", field: "status", class: "organisational", rule: "standin", rules: ["real", "standin"] }] },
+    "/api/local-model": null, "/api/masking/preview": {}, "/api/suggestions": [],
+  });
+  app.route = { name: "privacy", arg: "helpdesk:status", hash: "#privacy/helpdesk:status" };
+  await show(Privacy);
+  expect(p.sel).toBe("helpdesk");
+  expect(document.activeElement?.id).toBe("privacy-field-status");
+  expect(visibility(p.sel)).toBe("Nothing");
+  p.exceptions.push({ field: "status", connection: p.sel, rule: "real" });
+  flushSync();
+  expect(document.body.textContent).toContain("Nothing but status");
+  expect(visibility("site")).toBe("Nothing");
+});
+
+test.each(["ai", "routine", "none"])("Activity checks for pending AI changes before saying nothing was requested (%s)", async (kind) => {
+  const changes = kind === "none" ? [] : [{ ...example().approvals.changes![0], routine: kind === "routine" ? "daily" : undefined }];
+  client({
+    "/api/approvals": { changes }, "/api/runs": [], "/api/routine-runs": [],
+    "/api/activity": { today: { tools: [] } }, "/api/sessions": { keep_hours: 0 }, "/api/noticed": [],
+  });
+  app.route = { name: "activity", arg: "ai", hash: "#activity/ai" };
+  const page = await show(Activity);
+  expect(page.textContent).toContain("Show older");
+  expect(page.textContent!.includes("Your AI tools asked for nothing in this time.")).toBe(kind !== "ai");
+  expect(!!page.querySelector('.empty a[href="#approvals"]')).toBe(kind === "ai");
 });

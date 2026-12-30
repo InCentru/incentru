@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 const (
@@ -101,17 +102,22 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 	if !dryRun {
 		fill := func(c *approval.Change) {
 			title, _ := actionText(t)
-			c.Title = title
+			c.Title, c.Own = title, t.action.Own
 			sum := i18n.F("%s: %s", i18n.M(title), i18n.P(len(list), "%d change", "%d changes"))
 			c.Preview = &approval.Preview{Summary: sum.English(), SummaryMsg: &sum}
 			c.Steps = s.previews(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown)
 			c.Why = whyText(args)
 		}
+		var needs []rules.Need
+		if t.asks {
+			needs = append(needs, t.need)
+		}
 		var answer map[string]any
-		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, severalWait, list, all, fill); answer != nil {
+		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, severalWait, needs, list, all, fill); answer != nil {
 			return answer, nil
 		}
-		if !s.useApproval(s.callHash(t.name, t.conn.Name, t.action.Key, all), approvalID) {
+		var ok bool
+		if ctx, ok = s.useApproval(ctx, s.callHash(t.name, t.conn.Name, t.action.Key, all), approvalID); !ok {
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
@@ -256,7 +262,7 @@ func (s *server) previews(ctx context.Context, t tool, inputs []map[string]any, 
 				befores[i].failed = true
 				return
 			}
-			befores[i].out, befores[i].failed = preview.ReadBefore(ctx, s.cfg.Run, t.c, t.conn, plan.Read, plan.ReadInput, id)
+			befores[i].out, befores[i].failed = preview.ReadBefore(rules.PreviewOf(ctx, t.action.Key), s.cfg.Run, t.c, t.conn, plan.Read, plan.ReadInput, id)
 		})
 	}
 	wg.Wait()

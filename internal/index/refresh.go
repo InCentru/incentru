@@ -76,8 +76,11 @@ type Refresher struct {
 	// Changed is when the connections last changed, so that one just added is read within
 	// seconds. Without it, that is seen at the next minute.
 	Changed func() time.Time
-	Log     *slog.Logger
-	Now     func() time.Time
+	// KeepValues says the most frequent values of fields may be kept, sealed, to show them to the
+	// person. Without it only how many there are is kept.
+	KeepValues func() bool
+	Log        *slog.Logger
+	Now        func() time.Time
 }
 
 func (r *Refresher) now() time.Time {
@@ -265,7 +268,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		refused, failed          error
 		unread                   []UnreadKind
 		lists                    []ListStatus
+		values                   = valuesFile{} // of the lists read whole now
 	)
+	keepValues := r.KeepValues != nil && r.KeepValues()
 	// keep puts what the previous snapshot had of the i-th entry into next.
 	keep := func(i int, l ListStatus) {
 		k, entry := &c.Spec.Kinds[i], entryOf(c.Spec.Kinds, i)
@@ -335,6 +340,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			since = l.Read.Add(-overlap)
 		}
 		var rows []connector.IndexRow
+		counted := newValueCounter()
 		room, cut, n, membersRefused := limit-fetched, false, 0, ""
 		got, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
 			if r.Changed != nil {
@@ -347,6 +353,12 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			}
 			if left := room - len(rows); len(page) > left {
 				page, cut = page[:max(left, 0)], true
+			}
+			for i := range page {
+				if !incremental {
+					counted.record(page[i].Raw)
+				}
+				page[i].Raw = nil
 			}
 			rows = append(rows, page...)
 			st.Fetched = fetched + len(rows)
@@ -404,6 +416,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			changesOnly = true
 		} else {
 			l.Whole = start
+			values[KindKey(k.Kind, entry)] = counted.done(keepValues)
 		}
 		whole[listed{k.Kind, entry}] = got.Whole && !incremental
 		next.Partial = cut
@@ -468,6 +481,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 	if err := r.Store.Save(next); err != nil {
 		r.setStatus(c, st, StateFailed, err.Error())
 		return err
+	}
+	if err := r.Store.saveValues(c, values, keepValues); err != nil {
+		r.log().Warn("the counts of field values could not be saved", "connection", c.Name, "error", err)
 	}
 	st.People, st.Groups, st.Records = len(next.Accounts), len(next.Groups), len(next.Records)
 	st.LastFull, st.Partial = next.LastFull, next.Partial
@@ -824,13 +840,14 @@ func truth(v any) bool {
 // Time reads a time as systems write it: see when. It is zero when v is not one.
 func Time(v any) time.Time { return when(v) }
 
-// when reads a time written as RFC 3339 (with or without a colon in the offset), a date, or seconds or milliseconds since 1970.
+// when reads a time written as RFC 3339 (with or without a colon in the offset), a date, a directory's time
+// (20260105090000Z, RFC 4517 §3.3.13), or seconds or milliseconds since 1970.
 func when(v any) time.Time {
 	switch x := v.(type) {
 	case string:
 		x = strings.TrimSpace(x)
 		for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999-0700",
-			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
+			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02", "20060102150405Z0700"} {
 			if t, err := time.Parse(layout, x); err == nil {
 				return t.UTC()
 			}

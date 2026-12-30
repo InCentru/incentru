@@ -62,9 +62,9 @@ func TestListIndexMapsRowsPageByPage(t *testing.T) {
 
 func TestLDAPIndexReadsActiveDirectoryFlags(t *testing.T) {
 	l := &builtinModule("ldap").Index.Kinds[0]
-	row := map[string]any{"dn": "CN=Ada,DC=example,DC=org", "attributes": map[string]any{
+	row := foundEntry("CN=Ada,DC=example,DC=org", map[string]any{
 		"displayName": []any{"Ada Example"}, "mail": []any{"ada@example.org"}, "sAMAccountName": []any{"ada"},
-		"userAccountControl": []any{"514"}, "department": []any{"Finance"}, "adminCount": []any{"1"}, "lastLogonTimestamp": []any{"133800000000000000"}}}
+		"userAccountControl": []any{"514"}, "department": []any{"Finance"}, "adminCount": []any{"1"}, "lastLogonTimestamp": []any{"133800000000000000"}})
 	r, err := MapIndexRow(l, map[string]any{"directory_type": "active_directory"}, row)
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestLDAPIndexReadsActiveDirectoryFlags(t *testing.T) {
 		t.Fatalf("facts: %+v", r.Facts)
 	}
 	got := r.Fields
-	if got["off"] != true || got["admin"] != true || got["login"] != "ada" || got["last_sign_in"] != float64(1735526400) {
+	if got["off"] != true || got["admin"] != true || got["login"] != "ada" || got["last_sign_in"] != "2024-12-30T02:40:00Z" {
 		t.Fatalf("got %v", got)
 	}
 }

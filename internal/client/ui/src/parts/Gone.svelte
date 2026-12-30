@@ -9,8 +9,9 @@
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import PageHeader from "./PageHeader.svelte";
+  import SideHead from "./SideHead.svelte";
   /** A page whose person or thing can't be shown, and the way to look for it again. */
-  let { title, error }: { title: string; error: string } = $props();
+  let { title, error, pane = false }: { title: string; error: string; pane?: boolean } = $props();
   async function refresh() {
     try {
       await post("/api/index/refresh");
@@ -21,6 +22,6 @@
   }
 </script>
 
-<PageHeader {title} />
+{#if pane}<SideHead {title} />{:else}<PageHeader {title} />{/if}
 <ErrorBox text={error} />
 <div><Button onclick={refresh}>{t("Refresh now")}</Button></div>

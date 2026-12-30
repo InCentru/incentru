@@ -36,8 +36,8 @@ const RecipeJoining = "someone_joining"
 // recipe changing_team.
 const ChangingLanguage = 15
 
-// SignsLanguage is the first language with signs in expressions.
-const SignsLanguage = 21
+// SignsLanguage is the first language with signs in a column of a step's table.
+const SignsLanguage = 27
 
 // RecipeChanging is the recipe that moves someone to another team: out of the groups a colleague
 // there is not in, and into the ones they lack. incentru compares the two people itself, and gives
@@ -488,6 +488,11 @@ func ReadsNow(expr string) bool {
 	return nowWord.MatchString(quotedText.ReplaceAllString(expr, "''"))
 }
 
+// ReadsSigns says a step's expression calls signs, for the signs of a spam sign-up.
+func ReadsSigns(expr string) bool {
+	return signsCall.MatchString(quotedText.ReplaceAllString(expr, "''"))
+}
+
 func checkSteps(m Module, t Task) error {
 	if len(t.Steps) > MaxTaskSteps {
 		return fmt.Errorf("task %q has %d steps, and at most %d are allowed", t.Key, len(t.Steps), MaxTaskSteps)
@@ -548,7 +553,7 @@ func checkSteps(m Module, t Task) error {
 		for at, e := range s.Exprs() {
 			for _, ref := range stepRef.FindAllStringSubmatch(e, -1) {
 				if !earlier[ref[1]] {
-					return fmt.Errorf("%s: %s names steps.%s, which is not an earlier step", where, at, ref[1])
+					return fmt.Errorf("%s: %s names steps.%s: %w", where, at, ref[1], NotEarlierError(ref[1]))
 				}
 			}
 		}

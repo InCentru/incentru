@@ -73,6 +73,7 @@ when empty, so a daily backup that runs a little late is not reported). incentru
 | Action | What it does |
 | --- | --- |
 | List files (`list`) | The files and folders in a folder, with sizes and dates, or everything under it. |
+| Read a spreadsheet (`read_table`) | The rows of an Excel or CSV file, up to 50 MB. A [task](tasks.md#tables) can go through all of them. |
 | Count files and space (`usage`) | How many files and folders there are and the space they take. |
 | Find old files (`old_files`) | Files not changed for a number of days, 365 unless you say. |
 | Find large files (`large_files`) | Files of a size or more, 100 MB unless you say, largest first. |

@@ -30,12 +30,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/rules"
 
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -43,6 +45,9 @@ import (
 
 // Dir is the directory under the state directory that holds the changes.
 const Dir = "approvals"
+
+// OthersExpiry is how long a change waits that somebody else than its asker has to give an OK for.
+const OthersExpiry = 24 * time.Hour
 
 // Expiry is how long a change waits for a decision, and how long an approval waits to be used.
 const Expiry = 10 * time.Minute
@@ -64,6 +69,7 @@ const (
 // Errors a decision or a use can fail with.
 var (
 	ErrNotFound    = errors.New("approval: no such change")
+	ErrNotYours    = errors.New("approval: the rules don't let this person decide on the change")
 	ErrDecided     = errors.New("approval: the change was already decided")
 	ErrExpired     = errors.New("approval: the change has expired")
 	ErrNotApproved = errors.New("approval: the change is not approved")
@@ -100,6 +106,8 @@ type Change struct {
 	Title string `json:"title,omitempty"`
 	// Input is the call's input as the AI tool sent it, with placeholders.
 	Input string `json:"input,omitempty"`
+	// Own says the change runs an action the user added, which incentru has not checked.
+	Own bool `json:"own,omitempty"`
 	// Why is the reason the AI tool gave for the change, with placeholders as it sent them.
 	Why string `json:"why,omitempty"`
 	// Values holds the real values behind the placeholders in Input. It is empty when the owner
@@ -120,8 +128,15 @@ type Change struct {
 	// each change the task makes, like Preview.
 	Task  string    `json:"task,omitempty"`
 	Steps []Preview `json:"steps,omitempty"`
+	// Stopped says a task would change more than its rules allow, and by how much. It names nobody.
+	Stopped *i18n.Msg `json:"stopped,omitempty"`
+	// Things are the lists the task goes through, one change or more for each thing in them.
+	Things []Things `json:"things,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
+	// Tell says Reason is an answer to the AI tool rather than why the person said no: the change
+	// does not run, and the AI tool may ask again for one that follows it.
+	Tell bool `json:"tell,omitempty"`
 	// DecidedBy and DecidedByKey are set when an app paired with the server decided the change:
 	// the app's name and its key's fingerprint. Both are empty when it was decided on the server.
 	DecidedBy    string `json:"decided_by,omitempty"`
@@ -129,6 +144,90 @@ type Change struct {
 	// Routine is set when a routine asks: the routine's name. RoutineRun is the routine run's id.
 	Routine    string `json:"routine,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
+	// Asker is the person whose change it is, by the id the rules about who may do what give them.
+	Asker string `json:"asker,omitempty"`
+	// Needs are the OKs those rules ask for. The change is approved once each is given. With none
+	// under rules, it waits for its asker's.
+	Needs []Need `json:"needs,omitempty"`
+	// Run is the id of the task's run that waits for the decision, when one does.
+	Run string `json:"run,omitempty"`
+}
+
+// Need is an OK a change waits for.
+type Need struct {
+	rules.Need
+	// OK is the id of the person who gave it, and At is when.
+	OK string    `json:"ok,omitempty"`
+	At time.Time `json:"at,omitzero"`
+}
+
+// NeedsOf are the needs of a change that nobody has given an OK for.
+func NeedsOf(needs []rules.Need) []Need {
+	var out []Need
+	for _, n := range needs {
+		out = append(out, Need{Need: n})
+	}
+	return out
+}
+
+// Others reports whether somebody else than the asker has to give an OK for c.
+func (c Change) Others() bool {
+	return slices.ContainsFunc(c.Needs, func(n Need) bool { return !n.Self })
+}
+
+// OKs are the people who gave c their OK.
+func (c Change) OKs() []string {
+	var out []string
+	for _, n := range c.Needs {
+		if n.OK != "" && !slices.Contains(out, n.OK) {
+			out = append(out, n.OK)
+		}
+	}
+	return out
+}
+
+// MayDecide reports whether person may approve or reject c under set.
+func (c Change) MayDecide(set *rules.Set, person string) bool {
+	if set == nil {
+		return true
+	}
+	return person != "" && person == c.Asker || len(c.may(set, person)) > 0
+}
+
+// MayApprove reports whether an OK of person counts for c under set. Who asked may always reject
+// their change, also when only others can approve it.
+func (c Change) MayApprove(set *rules.Set, person string) bool {
+	if set == nil {
+		return true
+	}
+	if len(c.Needs) == 0 {
+		c.Needs = []Need{{Need: rules.Need{Self: true}}}
+	}
+	return c.MayDecide(set, person) && len(c.may(set, person)) > 0
+}
+
+// may are the places in Needs of the OKs person may give.
+func (c Change) may(set *rules.Set, person string) []int {
+	var out []int
+	for i, n := range c.Needs {
+		if n.OK == "" && set.MayOK(person, c.Asker, n.Need) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// Things is a list a task goes through: how many things it has and what will become of them. The
+// things themselves are kept with the task's plan, under ID.
+type Things struct {
+	ID     string         `json:"id"`
+	Title  string         `json:"title"`
+	Of     int            `json:"of"`
+	Counts map[string]int `json:"counts"`
+	// Undo says whether the changes can be undone: "yes", "part" or "no".
+	Undo string `json:"undo,omitempty"`
+	// Digest stands for everything the things change, in their order.
+	Digest string `json:"digest"`
 }
 
 // Preview is what a change does, in words for the person who decides: what it touches, each
@@ -140,7 +239,9 @@ type Preview struct {
 	// Does is the summary without the system: "Unlock Priya Nair's account".
 	Does string `json:"does,omitempty"`
 	// Target names what the change touches, such as a person's name; empty when unknown.
-	Target string       `json:"target,omitempty"`
+	Target string `json:"target,omitempty"`
+	// System is the connection a step of a task works in.
+	System string       `json:"system,omitempty"`
 	Rows   []PreviewRow `json:"rows,omitempty"`
 	// ReadAt is when the values now were read, and ReadFailed says they could not be read.
 	ReadAt     time.Time `json:"read_at,omitzero"`
@@ -148,6 +249,8 @@ type Preview struct {
 	// Undo is "yes", "no" or "" (unknown); UndoHow says how, or why not, in a sentence.
 	Undo    string `json:"undo,omitempty"`
 	UndoHow string `json:"undo_how,omitempty"`
+	// Own says the change is an action the user added, or adds one: incentru did not check it.
+	Own bool `json:"own,omitempty"`
 	// SummaryMsg, DoesMsg and UndoMsg are Summary, Does and UndoHow in a form other languages can be made from,
 	// when there is one. They show the same text, with the same placeholders.
 	SummaryMsg *i18n.Msg `json:"summary_msg,omitempty"`
@@ -235,7 +338,12 @@ func (s *Store) path(session, id string) string {
 }
 
 // Add keeps c as a new pending change of c.Session and returns it with its id and times set.
-func (s *Store) Add(c Change) (Change, error) { return s.AddFor(c, Expiry) }
+func (s *Store) Add(c Change) (Change, error) {
+	if c.Others() {
+		return s.AddFor(c, OthersExpiry)
+	}
+	return s.AddFor(c, Expiry)
+}
 
 // AddFor keeps c as a pending change that waits wait for a decision, such as a change a routine
 // asks for while nobody is at the computer.
@@ -379,6 +487,12 @@ func (s *Store) Decide(id string, approve bool, reason string) (Change, error) {
 // fingerprint, or nobody named (the zero Decider) for the server itself.
 type Decider struct {
 	App, AppKey string
+	// Person is who decides, and Rules are the rules in force. Without rules anyone who opens the
+	// change decides on it.
+	Person string
+	Rules  *rules.Set
+	// Tell says the reason of a rejection is an answer for the AI tool to follow.
+	Tell bool
 }
 
 // DecideAs is Decide, recording who decided on the change.
@@ -399,15 +513,61 @@ func (s *Store) DecideAs(id string, approve bool, reason string, by Decider) (Ch
 	if c.Expired(now) {
 		return c, ErrExpired
 	}
+	if !c.MayDecide(by.Rules, by.Person) {
+		return c, ErrNotYours
+	}
+	if approve && by.Rules != nil {
+		if len(c.Needs) == 0 {
+			c.Needs = []Need{{Need: rules.Need{Self: true}}}
+		}
+		mine := c.may(by.Rules, by.Person)
+		if len(mine) == 0 {
+			return c, ErrNotYours
+		}
+		for _, i := range mine {
+			c.Needs[i].OK, c.Needs[i].At = by.Person, now
+		}
+		if slices.ContainsFunc(c.Needs, func(n Need) bool { return n.OK == "" }) {
+			return c, s.write(c) // it waits for the others
+		}
+	}
 	c.Decided, c.State = now, Rejected
 	c.DecidedBy, c.DecidedByKey = by.App, by.AppKey
 	if !approve {
 		c.Reason = cutReason(reason)
+		c.Tell = by.Tell && c.Reason != ""
 	}
 	if approve {
-		c.State, c.Expires = Approved, now.Add(Expiry)
+		c.State = Approved
+		// Who asked may not be there when somebody else gives the OK, so that one stays good for as long
+		// as the change would have waited.
+		if until := now.Add(Expiry); !c.Others() || until.After(c.Expires) {
+			c.Expires = until
+		}
 	}
 	return c, s.write(c)
+}
+
+// Withdraw ends the change id of session that still waits for its decision, as if nobody had
+// answered in time.
+func (s *Store) Withdraw(session, id string) error {
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	c, err := s.read(session, id)
+	if err != nil {
+		return err
+	}
+	if c.State != Pending {
+		return ErrDecided
+	}
+	if now := s.now(); now.Before(c.Expires) {
+		c.Expires = now
+		return s.write(c)
+	}
+	return nil
 }
 
 // Use marks the approved change id of session as used, once: the caller then runs it.

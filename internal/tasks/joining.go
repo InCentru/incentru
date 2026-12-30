@@ -78,11 +78,11 @@ func (e *Engine) Suggest(ctx context.Context, id string, inputs map[string]any) 
 	if !d.joining() {
 		return nil, fmt.Errorf("task %q: %w", id, ErrNotFound)
 	}
-	conns, err := e.conns()
+	conns, err := e.conns(ctx)
 	if err != nil {
 		return nil, err
 	}
-	s := e.searcher()
+	s := e.searcher(ctx)
 	sg := suggest(s, conns, inputs)
 	login, email := inputText(inputs, "login"), inputText(inputs, "email")
 	for _, p := range d.Parts {
@@ -103,11 +103,11 @@ func (e *Engine) Suggest(ctx context.Context, id string, inputs map[string]any) 
 	return &sg, nil
 }
 
-func (e *Engine) searcher() *index.Searcher {
+func (e *Engine) searcher(ctx context.Context) *index.Searcher {
 	if e.cfg.Index == nil {
 		return nil
 	}
-	s, _ := e.cfg.Index()
+	s, _ := e.cfg.Index(ctx)
 	return s
 }
 

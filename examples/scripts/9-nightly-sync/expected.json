@@ -1,0 +1,63 @@
+{
+  "needs": "sql",
+  "after": [
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(departmentNumber=Sales)",
+        "attributes": [
+          "uid",
+          "title"
+        ]
+      },
+      "columns": [
+        "Uid",
+        "Title"
+      ],
+      "rows": [
+        [
+          "amara.okafor",
+          "Sales Lead"
+        ],
+        [
+          "daniel.mensah",
+          "Support Specialist"
+        ],
+        [
+          "felix.novak",
+          "Account Executive"
+        ],
+        [
+          "ida.larsen",
+          "Sales Assistant"
+        ],
+        [
+          "priya.nair",
+          "Head of Sales"
+        ]
+      ]
+    },
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(&(departmentNumber=Sales)(pwdAccountLockedTime=*))",
+        "attributes": [
+          "uid"
+        ]
+      },
+      "columns": [
+        "Uid"
+      ],
+      "rows": [
+        [
+          "daniel.mensah"
+        ],
+        [
+          "priya.nair"
+        ]
+      ]
+    }
+  ]
+}

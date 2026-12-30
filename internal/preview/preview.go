@@ -109,7 +109,7 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 	if hide == nil {
 		hide = func(s string) string { return s }
 	}
-	out := &approval.Preview{Undo: p.Undo, UndoHow: p.UndoHow, UndoMsg: kept(p.UndoMsg, nil, p.UndoHow)}
+	out := &approval.Preview{Own: p.change.action().Own, Undo: p.Undo, UndoHow: p.UndoHow, UndoMsg: kept(p.UndoMsg, nil, p.UndoHow)}
 	if p.Read != "" {
 		out.ReadFailed = failed
 		if !failed && before != nil {
@@ -161,7 +161,7 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 			r = original
 		}
 		row := approval.PreviewRow{Field: cut(r.Field), Before: shown(r.Before), After: shown(r.After), HasBefore: r.HasBefore}
-		row.FieldMsg = kept(r.FieldMsg, cut, row.Field)
+		row.Field, row.FieldMsg = field(row.Field, r.FieldMsg, shown)
 		row.BeforeMsg = kept(r.BeforeMsg, shown, row.Before)
 		row.AfterMsg = kept(r.AfterMsg, shown, row.After)
 		out.Rows = append(out.Rows, row)
@@ -170,12 +170,12 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 		}
 	}
 	// Each value is hidden by itself: the words around them are not data.
-	does := mapValues(p.says(i18n.V(target)), func(s string) string { return hide(cut(s)) })
+	does := MapValues(p.says(i18n.V(target)), func(s string) string { return hide(cut(s)) })
 	out.Does = does.English()
 	out.DoesMsg = kept(&does, nil, out.Does)
 	sum := does
 	if p.change.Connection != "" {
-		sum = i18n.F("%s (%s)", does, i18n.V(p.change.Connection))
+		sum = i18n.F(onConnection, does, i18n.V(p.change.Connection))
 	}
 	out.Summary = sum.English()
 	out.SummaryMsg = kept(&sum, nil, out.Summary)
@@ -188,11 +188,69 @@ func (p *Plan) Does() i18n.Msg {
 	if p.Build != nil {
 		target, _, _ = p.Build(nil)
 	}
-	return mapValues(p.says(i18n.V(named(target, p.change.byID()))), cut)
+	return MapValues(p.says(i18n.V(named(target, p.change.byID()))), cut)
 }
 
-// mapValues is m with f applied to the values in it, and not to the words around them.
-func mapValues(m i18n.Msg, f func(string) string) i18n.Msg {
+// onConnection is a preview's summary: what the change does, and the name of its connection.
+const onConnection = "%s (%s)"
+
+// Hidden is p with hide applied to every value in it: those its sentences name, its target, each
+// row's value now and after, and a value a row's field names, such as the group of "Member of
+// Sales". The words around the values are not data and stay as written: the sentences', how to
+// undo the change and the connection's name. A module's text in a row is searched as a whole,
+// since it can be worked out from data, and so is any text kept without the form that tells its
+// values from its words. p is not changed.
+func Hidden(p approval.Preview, hide func(string) string) approval.Preview {
+	sentence := func(text string, m *i18n.Msg) (string, *i18n.Msg) {
+		if m == nil || m.Plain() || m.English() != text {
+			return hide(text), nil
+		}
+		x := *m
+		if x.Key == onConnection && !x.Module && len(x.Args) == 2 {
+			x = i18n.F(onConnection, MapValues(x.Args[0], hide), x.Args[1])
+		} else {
+			x = MapValues(x, hide)
+		}
+		return x.English(), &x
+	}
+	cell := func(text string, m *i18n.Msg) (string, *i18n.Msg) {
+		if m == nil || m.Plain() || m.English() != text {
+			return hide(text), nil
+		}
+		x := m.Map(hide)
+		return x.English(), &x
+	}
+	out := p
+	out.Summary, out.SummaryMsg = sentence(p.Summary, p.SummaryMsg)
+	out.Does, out.DoesMsg = sentence(p.Does, p.DoesMsg)
+	out.Target = hide(p.Target)
+	out.Rows = nil
+	for _, r := range p.Rows {
+		r.Field, r.FieldMsg = cell(r.Field, r.FieldMsg)
+		r.Before, r.BeforeMsg = cell(r.Before, r.BeforeMsg)
+		r.After, r.AfterMsg = cell(r.After, r.AfterMsg)
+		out.Rows = append(out.Rows, r)
+	}
+	return out
+}
+
+// field is a row's field with f applied to the texts of m, its other form, that may hold data. A
+// module can work a field out from data, such as a person's name, so its texts are searched too.
+// Without another form it is the name of a field.
+func field(text string, m *i18n.Msg, f func(string) string) (string, *i18n.Msg) {
+	if m == nil || m.Plain() || cut(m.English()) != text {
+		return text, nil
+	}
+	x := m.Map(f)
+	if whole := x.English(); cut(whole) != whole {
+		return cut(whole), nil
+	}
+	return x.English(), &x
+}
+
+// MapValues is m with f applied to the values in it, and not to the words around them. m is not
+// changed.
+func MapValues(m i18n.Msg, f func(string) string) i18n.Msg {
 	if m.Module && len(m.Holes) == 0 {
 		return m
 	}
@@ -202,8 +260,9 @@ func mapValues(m i18n.Msg, f func(string) string) i18n.Msg {
 	if m.Module {
 		return m.Map(f)
 	}
+	m.Args = slices.Clone(m.Args)
 	for i := range m.Args {
-		m.Args[i] = mapValues(m.Args[i], f)
+		m.Args[i] = MapValues(m.Args[i], f)
 	}
 	return m
 }

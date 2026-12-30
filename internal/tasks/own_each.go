@@ -21,9 +21,22 @@ import (
 // EachOf is the list a step of an own task goes through.
 type EachOf struct {
 	contract.OwnEach
+	// Read counts the source rows before conditions remove any.
+	Read int `json:"read,omitempty"`
 	// Title and Conn are the action the list comes from and its system.
 	Title string `json:"title"`
 	Conn  string `json:"conn"`
+	// On are the connections the steps of a block run on.
+	On []string `json:"on,omitempty"`
+	// People says each thing is a person: a step takes one of its fields where a person goes.
+	People bool `json:"people,omitempty"`
+}
+
+// takesPeople says a detail of the stage, or of a step of its block, takes a person from the thing.
+func (st Stage) takesPeople() bool {
+	return slices.ContainsFunc(st.Def.Inputs, func(in contract.TaskInput) bool {
+		return in.Type == index.KindPerson && st.Input[in.Key].Item != ""
+	}) || slices.ContainsFunc(st.Block, Stage.takesPeople)
 }
 
 // Seen gives the copy of what an action of connection conn gave that whoever asked for the plan
@@ -86,18 +99,23 @@ func (s *System) rows(p *Plan, now time.Time, source func(step string) *System) 
 	}
 	seen, ok := out, true
 	if len(s.Each.Where) > 0 || p.ByCarry {
-		seen, ok = p.copyOf(src, out)
+		seen, ok = p.seenOf(src, out)
 	}
 	if !ok {
 		s.Blocked = note(i18n.F("The task changed since it was planned."))
 		return nil, false
 	}
 	all := listAt(out, seen, splitPath(s.Each.List))
+	if strings.HasPrefix(p.Task, PrefixGiven) {
+		s.Each.Read = len(all)
+	}
+	k := s.picker(s.Each.Where, now)
 	for _, x := range all {
-		if !slices.ContainsFunc(s.Each.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) }) {
+		if k.meets(x) {
 			rows = append(rows, x)
 		}
 	}
+	s.NotKnown = k.out
 	switch {
 	case len(all) == 0:
 		s.LeftOut = note(i18n.F("Nothing came from %s.", i18n.M(s.Each.Title)))
@@ -208,9 +226,16 @@ func meets(w contract.OwnWhere, x both, now time.Time) bool {
 			if !scalar(real) {
 				return false
 			}
+			_, yesNo := real.(bool)
 			text := strings.ToLower(strings.TrimSpace(plainText(real)))
 			return slices.ContainsFunc(w.Values(), func(with any) bool {
-				return is(text, strings.ToLower(strings.TrimSpace(plainText(with))))
+				word := strings.ToLower(strings.TrimSpace(plainText(with)))
+				if yesNo && word == "yes" {
+					word = "true"
+				} else if yesNo && word == "no" {
+					word = "false"
+				}
+				return is(text, word)
 			})
 		}
 	}
@@ -298,10 +323,10 @@ func numberOf(v any) (float64, bool) {
 }
 
 // itemForm is the form of the details the stage takes from each thing of its list, or of the
-// others.
+// others. In a block a stage runs for one thing, and that is worked out as any other source is.
 func (s *System) itemForm(form []contract.TaskInput, items bool) []contract.TaskInput {
 	return slices.DeleteFunc(slices.Clone(form), func(in contract.TaskInput) bool {
-		return items != slices.ContainsFunc(s.Given, func(g Given) bool { return g.Key == in.Key && g.Item != "" })
+		return items != (s.Each != nil && slices.ContainsFunc(s.Given, func(g Given) bool { return g.Key == in.Key && g.Item != "" }))
 	})
 }
 
@@ -431,6 +456,45 @@ func (b *ownBuild) eachDetails(s contract.OwnStep, d Def) *i18n.Msg {
 	return nil
 }
 
+// facts1 notes on a stage of version 1 the facts its conditions read. Using one its step does not
+// ask for is a problem.
+func (b *ownBuild) facts1(st Stage) (Stage, *i18n.Msg) {
+	of := func(step string) *Shape {
+		x := b.built(step)
+		if x == nil || x.Def.ActionOf() == nil {
+			return nil
+		}
+		return actionShape(x.Def, x.Input)
+	}
+	for _, k := range sortedOwn(st.Input) {
+		if from := st.Input[k].From; from != nil {
+			if problem := of(from.Step).At(from.Value).unasked(); problem != nil {
+				return st, problem
+			}
+		}
+	}
+	if st.Each == nil {
+		return st, nil
+	}
+	item := of(st.Each.Step).At(st.Each.List)
+	st.facts = factsIn(item, st.Each.Where)
+	paths := []string{}
+	for _, w := range st.Each.Where {
+		paths = append(paths, w.Field)
+	}
+	for _, k := range sortedOwn(st.Input) {
+		if at := st.Input[k].Item; at != "" {
+			paths = append(paths, at)
+		}
+	}
+	for _, path := range paths {
+		if problem := item.At(path).unasked(); problem != nil {
+			return st, problem
+		}
+	}
+	return st, nil
+}
+
 // schemaAt walks the action's output schema to the path, through lists. known is false where the
 // schema does not say what is there.
 func schemaAt(a *contract.Action, path string) (p map[string]any, there, known bool) {
@@ -503,6 +567,9 @@ func daysAgo(in contract.TaskInput, n int, now time.Time) (any, *i18n.Msg) {
 // of them; nil makes a name from the field's key.
 func EachWords(each contract.OwnEach, title i18n.Msg, conn string, label func(field string) i18n.Msg) []i18n.Msg {
 	out := []i18n.Msg{i18n.F("For each one from %s in %s", title, i18n.V(conn))}
+	if conn == "" {
+		out[0] = i18n.F("For each one from %s", title)
+	}
 	for _, w := range each.Where {
 		out = append(out, WhereWords(w, label))
 	}

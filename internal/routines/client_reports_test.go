@@ -55,7 +55,7 @@ func twoClients(t *testing.T) (*world, *[]mail, []local.Customer) {
 	conns := []tasks.Conn{conn("m", "Our mail", "", shop), conn("a", "north-site", "k1", accounts), conn("b", "south-site", "k2", accounts)}
 	var sent []mail
 	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return conns, nil }, Now: w.clock, Store: tasks.NewStore(w.dir, w.e.cfg.Env),
-		Index: func() (*index.Searcher, error) {
+		Index: func(context.Context) (*index.Searcher, error) {
 			var snaps []*index.Snapshot
 			for _, id := range []string{"a", "b"} {
 				if s, err := w.idx.Load(id); err == nil {
@@ -112,7 +112,7 @@ func twoClients(t *testing.T) (*world, *[]mail, []local.Customer) {
 
 func runReports(t *testing.T, w *world) *Run {
 	t.Helper()
-	r, err := w.e.FromReady("client_reports", nil)
+	r, err := w.e.FromReady(t.Context(), "client_reports", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,12 +240,12 @@ func TestAClientWithoutAnAddressReportsToThePerson(t *testing.T) {
 func TestARoutineTaskOnAClientsSystems(t *testing.T) {
 	w, _, _ := twoClients(t)
 	for _, which := range []string{"client:k2", "client:South Garage"} {
-		req, err := w.e.request(contract.Routine{}, contract.DoTask{ID: "recipe:report", Systems: []string{which}}, map[string]any{})
+		req, err := w.e.request(t.Context(), contract.Routine{}, contract.DoTask{ID: "recipe:report", Systems: []string{which}}, map[string]any{})
 		if err != nil || !slices.Equal(req.Only, []string{"b"}) {
 			t.Errorf("%s: %v %v", which, req.Only, err)
 		}
 	}
-	if _, err := w.e.request(contract.Routine{}, contract.DoTask{ID: "recipe:report", Systems: []string{"client:gone"}}, map[string]any{}); err == nil {
+	if _, err := w.e.request(t.Context(), contract.Routine{}, contract.DoTask{ID: "recipe:report", Systems: []string{"client:gone"}}, map[string]any{}); err == nil {
 		t.Error("a client that is gone stands for every system")
 	}
 }

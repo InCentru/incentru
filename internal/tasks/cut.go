@@ -4,7 +4,9 @@
 package tasks
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/InCentru/incentru/contract"
@@ -16,6 +18,70 @@ var (
 	// pageInputs are the inputs that ask for a later part of a list.
 	pageInputs = []string{"page", "offset", "after", "cursor"}
 )
+
+// totalInputs are the inputs that say how much of a list is wanted at most, and not only how much of
+// it is given at a time.
+var totalInputs = []string{"max", "limit", "max_results", "top", "first", "size_limit", "max_rows"}
+
+// wantsPart says the step asks for only a part of the action's list.
+func (st Stage) wantsPart() bool {
+	return slices.ContainsFunc(append(totalInputs[:len(totalInputs):len(totalInputs)], pageInputs...), func(k string) bool {
+		v, ok := st.Input[k]
+		return ok && !(v.Always != nil && empty(v.Always))
+	})
+}
+
+// wholeLists finds the lists that have to be read to their end: those a block goes through or a list
+// step works on, unless the step that reads them asks for a part. A list something is looked up in
+// or that is compared is always one, since what is not in a part of it can still be there.
+func (b *ownBuild) wholeLists() {
+	if b.t.Version != contract.OwnTaskVersion {
+		return
+	}
+	var find func(stages []Stage, key string) *Stage
+	find = func(stages []Stage, key string) *Stage {
+		for i := range stages {
+			if stages[i].Key == key {
+				return &stages[i]
+			}
+			if x := find(stages[i].Block, key); x != nil {
+				return x
+			}
+		}
+		return nil
+	}
+	var need func(st *Stage, path []string, all bool)
+	need = func(st *Stage, path []string, all bool) {
+		switch {
+		case st == nil:
+		case st.Block != nil:
+			if key, rest, ok := inStep(path); ok {
+				need(find(st.Block, key), rest, all)
+			}
+			if in := inItem(path); all || len(in) > 0 {
+				need(find(b.stages, st.Each.Step), slices.Concat(splitPath(st.Each.List), in), all)
+			}
+		case st.List != nil:
+			for _, v := range through(st.List, path) {
+				need(find(b.stages, v.side.Step), v.path, all)
+			}
+		case len(path) > 0 && (all || !st.wantsPart()):
+			if a := st.Def.ActionOf(); a != nil && a.ReadOnly {
+				st.Whole = cmp.Or(st.Whole, path[0])
+			}
+		}
+	}
+	for _, st := range allStages(b.stages) {
+		if st.Each != nil {
+			need(find(b.stages, st.Each.Step), splitPath(st.Each.List), false)
+		}
+		if st.List != nil {
+			for i, x := range st.List.Lists() {
+				need(find(b.stages, x.Step), splitPath(x.List), i > 0 || st.List.Do == contract.ListCompare)
+			}
+		}
+	}
+}
 
 // cutList says a read action's list of n items is only the first part of what the system has:
 // the action's output says there is more, or the list is as long as its limit. A list read from

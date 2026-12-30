@@ -42,10 +42,11 @@ type Period struct {
 // Section is what one system adds to a report. The People section, made from the changes the
 // index noticed, has no connection.
 type Section struct {
-	Conn      string `json:"conn,omitempty"`
-	ConnID    string `json:"conn_id,omitempty"`
-	Connector string `json:"connector,omitempty"`
-	Family    string `json:"family,omitempty"`
+	Says      []string `json:"says,omitempty"`
+	Conn      string   `json:"conn,omitempty"`
+	ConnID    string   `json:"conn_id,omitempty"`
+	Connector string   `json:"connector,omitempty"`
+	Family    string   `json:"family,omitempty"`
 	// Title is the connection's name, or "People".
 	Title   string    `json:"title"`
 	Figures []*Figure `json:"figures,omitempty"`
@@ -64,7 +65,9 @@ type Figure struct {
 	Value  string `json:"value"`
 	Was    string `json:"was,omitempty"`
 	Change string `json:"change,omitempty"`
-	key    string
+	// Signs says the value is the signs of a spam sign-up, which are for the person only.
+	Signs bool `json:"-"`
+	key   string
 }
 
 // List is a short list of a report.
@@ -82,6 +85,8 @@ type List struct {
 	// Fields is the field of the system each column shows, "" when it is worked out in another
 	// way. Nil means none is known.
 	Fields []string `json:"-"`
+	// Signs says which columns show the signs of a spam sign-up. They are for the person only.
+	Signs []bool `json:"-"`
 }
 
 // moreWords says what the list leaves out, or "" when it is whole.
@@ -152,19 +157,19 @@ func (e *Engine) periodInput(ctx context.Context, p *Plan) (string, Period) {
 
 // peopleReportOf says whether the task is a report with a People section the index can fill, from
 // the connections with the ids in only.
-func (e *Engine) peopleReportOf(d Def, only []string) bool {
+func (e *Engine) peopleReportOf(ctx context.Context, d Def, only []string) bool {
 	rc := contract.Recipe(strings.TrimPrefix(d.ID, PrefixRecipe))
-	return d.Recipe && rc != nil && e.peopleReport(*rc, only)
+	return d.Recipe && rc != nil && e.peopleReport(ctx, *rc, only)
 }
 
 // peopleReport says whether the recipe is a report with a People section the index can fill, from
 // the connections with the ids in only, or from any when it is nil.
-func (e *Engine) peopleReport(r contract.Task, only []string) bool {
+func (e *Engine) peopleReport(ctx context.Context, r contract.Task, only []string) bool {
 	if !contract.IsReport(r.Key) || (len(r.Sections) > 0 && !slices.Contains(r.Sections, "people")) ||
 		e.cfg.Events == nil || e.cfg.Index == nil {
 		return false
 	}
-	s, err := e.cfg.Index()
+	s, err := e.cfg.Index(ctx)
 	if err != nil || s == nil {
 		return false
 	}
@@ -208,8 +213,8 @@ func (e *Engine) Report(ctx context.Context, p *Plan) *Report {
 		}
 	}
 	if d, err := e.Def(ctx, p.Task); err == nil {
-		if e.peopleReportOf(d, p.req.Only) {
-			r.Sections = append(r.Sections, e.peopleSection(r.Period, r.Before, p.req.Only))
+		if e.peopleReportOf(ctx, d, p.req.Only) {
+			r.Sections = append(r.Sections, e.peopleSection(ctx, r.Period, r.Before, p.req.Only))
 		}
 	}
 	order := func(s *Section) int {
@@ -266,24 +271,28 @@ func sections(p *Plan) []*Section {
 				if sh == nil {
 					continue
 				}
+				sec.Says = append(sec.Says, sh.Says...)
 				base := st.Key + "\x00" + sh.Label
 				seen[base]++
 				if n := seen[base]; n > 1 {
 					base += "\x00" + strconv.Itoa(n)
 				}
 				switch {
+				case sh.Columns == nil && sh.Value == "" && len(sh.Says) > 0:
+					// The sentences are all there is.
 				case sh.Columns == nil:
 					sec.Figures = append(sec.Figures, &Figure{Label: sh.Label, Value: sh.Value, key: base})
 				case len(sh.Rows) == 1 && sh.More == 0 && oneObject(s.Spec, st.Key):
+					signs := signColumns(s.Spec, st.Key)
 					for j, c := range sh.Columns {
 						v := ""
 						if j < len(sh.Rows[0]) {
 							v = sh.Rows[0][j]
 						}
-						sec.Figures = append(sec.Figures, &Figure{Group: sh.Label, Label: c, Value: v, key: base + "\x00" + c})
+						sec.Figures = append(sec.Figures, &Figure{Group: sh.Label, Label: c, Value: v, Signs: j < len(signs) && signs[j], key: base + "\x00" + c})
 					}
 				default:
-					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Cut: sh.Cut, Fields: sourceFields(s.Spec, st.Key)}
+					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Cut: sh.Cut, Fields: sourceFields(s.Spec, st.Key), Signs: signColumns(s.Spec, st.Key)}
 					l.Rows = sh.Rows
 					if len(l.Rows) > ReportRows {
 						l.More += len(l.Rows) - ReportRows
@@ -308,6 +317,20 @@ func sourceFields(t contract.Task, step string) []string {
 			out := make([]string, len(cs.Show.Columns))
 			for i, c := range cs.Show.Columns {
 				out[i] = sourceField(c.Value)
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// signColumns says which columns of the step's show call signs, one per column.
+func signColumns(t contract.Task, step string) []bool {
+	for _, cs := range t.Steps {
+		if cs.Key == step && cs.Show != nil {
+			out := make([]bool, len(cs.Show.Columns))
+			for i, c := range cs.Show.Columns {
+				out[i] = contract.ReadsSigns(c.Value)
 			}
 			return out
 		}
@@ -406,10 +429,16 @@ func signed(f float64) string {
 
 // peopleSection counts the people who joined and left in the period and the period before,
 // from the changes the index noticed in the connections with the ids in only, or in every one
-// when it is nil.
-func (e *Engine) peopleSection(p, before Period, only []string) *Section {
+// when it is nil. Under rules those are the changes the person in ctx may see.
+func (e *Engine) peopleSection(ctx context.Context, p, before Period, only []string) *Section {
 	sec := &Section{Family: "people", Title: i18n.F("People").Key,
 		Note: i18n.F("From the changes incentru noticed in your systems.").Key}
+	ruled, snaps := e.cfg.Rules.Current() != nil, map[string]*index.Snapshot{}
+	if s := e.searcher(ctx); ruled && s != nil {
+		for _, sn := range s.Snaps {
+			snaps[sn.Conn] = sn
+		}
+	}
 	type count struct {
 		joined, left, off int
 		who               [2][][]string
@@ -424,6 +453,9 @@ func (e *Engine) peopleSection(p, before Period, only []string) *Section {
 		seen := [2]map[string]bool{{}, {}}
 		for _, ev := range e.cfg.Events(from, to.AddDate(0, 0, 1)) {
 			if ev.Item.Kind != index.KindPerson || !allowed(only, ev.Conn) {
+				continue
+			}
+			if sn := snaps[ev.Conn]; ruled && (sn == nil || !sn.Shows(ev.Item.Kind, ev.Item.Entry, false)) {
 				continue
 			}
 			id := strings.ToLower(ev.Item.Email)
@@ -533,6 +565,9 @@ func (r *Report) Text(lang string, module func(conn, text string) string) string
 		if s.Problem != nil {
 			b.WriteString("  " + s.Problem.In(lang, func(t string) string { return module(s.Conn, t) }) + "\n")
 		}
+		for _, line := range s.Says {
+			b.WriteString("  " + line + "\n")
+		}
 		for _, f := range s.Figures {
 			label := tr(f.Label)
 			if f.Group != "" {
@@ -585,6 +620,9 @@ func changeWords(lang, c string) string {
 // cells and problems, so a copy or a message can replace them.
 func (r *Report) Cells(f func(string) string) {
 	for _, s := range r.Sections {
+		for i, line := range s.Says {
+			s.Says[i] = f(line)
+		}
 		for _, fg := range s.Figures {
 			fg.Value, fg.Was = f(fg.Value), f(fg.Was)
 		}
@@ -626,6 +664,7 @@ func (r *Report) Clone() *Report {
 	c.Sections = make([]*Section, len(r.Sections))
 	for i, s := range r.Sections {
 		sc := *s
+		sc.Says = append([]string(nil), s.Says...)
 		sc.Figures = make([]*Figure, len(s.Figures))
 		for j, f := range s.Figures {
 			fc := *f
@@ -635,6 +674,7 @@ func (r *Report) Clone() *Report {
 		for j, l := range s.Lists {
 			lc := *l
 			lc.Fields = slices.Clone(l.Fields)
+			lc.Signs = slices.Clone(l.Signs)
 			lc.Rows, lc.Was = cloneRows(l.Rows), cloneRows(l.Was)
 			sc.Lists[j] = &lc
 		}

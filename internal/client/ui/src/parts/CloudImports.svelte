@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { get, post } from "../lib/api";
+  import Seg from "./Seg.svelte";
   import { t } from "../lib/i18n";
   import { refreshOverview } from "../lib/store.svelte";
   import Button from "./Button.svelte";
@@ -56,7 +57,7 @@
   {:else if !picks.length}
     <p class="quiet">{t("Your systems appear here once you have joined.")}</p>
   {:else}
-    <ul>
+    <ul class="lines">
       {#each picks as p (p.c.name)}
         <li>
           <div class="about">
@@ -70,10 +71,7 @@
               <label class="check"><input type="checkbox" bind:checked={p.personal} />{t("Signs in with my own credentials")}</label>
             {/if}
           </div>
-          <div class="seg" role="group" aria-label={p.c.name}>
-            <button type="button" aria-pressed={p.bring} onclick={() => (p.bring = true)}>{t("Bring it")}</button>
-            <button type="button" aria-pressed={!p.bring} onclick={() => (p.bring = false)}>{t("Keep here")}</button>
-          </div>
+          <Seg label={p.c.name} value={p.bring ? "bring" : "keep"} options={[{ value: "bring", label: t("Bring it") }, { value: "keep", label: t("Keep here") }]} onpick={(v) => (p.bring = v === "bring")} />
         </li>
       {/each}
     </ul>
@@ -84,18 +82,10 @@
 </div>
 
 <style>
-  .imports{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
-  h3{font-size:18px;font-weight:600}
-  p{margin:0;max-width:65ch}
-  .quiet{color:var(--text-2);font-size:15px}
-  .bad{color:var(--bad);font-size:15px}
-  ul{width:100%;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}
-  li{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 18px}
-  li + li{border-top:1px solid var(--border)}
-  .about{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-  .check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
-  .check input{width:20px;height:20px}
-  .seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden}
-  .seg button{min-height:44px;padding:0 18px;border:0;background:transparent;font:inherit;font-size:15px;cursor:pointer}
-  .seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+  .imports{display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+  p{max-width:75ch}
+  .bad{color:var(--ba)}
+  ul{width:100%}
+  .about{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+  .check{display:inline-flex;align-items:center;gap:7px;min-height:var(--ctl-s)}
 </style>

@@ -104,7 +104,7 @@ func stockEngine(t *testing.T, n int, store *Store) (*Engine, *stockroom) {
 	s := index.NewSearcher([]*index.Snapshot{snap}, nil)
 	conn := Conn{Connection: local.Connection{ID: "c1", Name: "shop", Connector: "shop"}, C: stockConn{fakeConn{m}}}
 	return New(Config{Conns: func() ([]Conn, error) { return []Conn{conn}, nil }, Run: room.run, Store: store,
-		Index: func() (*index.Searcher, error) { return s, nil }}), room
+		Index: func(context.Context) (*index.Searcher, error) { return s, nil }}), room
 }
 
 func stockRows(n int) string {
@@ -440,6 +440,32 @@ func TestAListKeepsNoPasswordAndNothingElseOfTheFile(t *testing.T) {
 	}
 }
 
+// A job an AI tool wrote takes a list before anyone saves it. The list is not called what the AI tool
+// called the job, which can say something other than what it does.
+func TestAWrittenJobRunsForAList(t *testing.T) {
+	store, dir, env := joiningStore(t)
+	e, room := stockEngine(t, 3, store)
+	e.cfg.Written = NewWrittenStore(dir, env)
+	job, err := contract.ParseOwnTask([]byte(`{"name":"Only look","systems":{"a":{"integration":"shop","id":"c1","name":"shop"}},
+	 "inputs":[{"key":"product","label":"Product","type":"product","required":true},{"key":"quantity","label":"Quantity","type":"number","required":true}],
+	 "steps":[{"key":"set","system":"a","action":"set_stock","input":{"product_id":{"ask":"product"},"quantity":{"ask":"quantity"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.cfg.Written.Save(Written{Task: job, AITool: "Example AI", Time: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := checked(t, e, PrefixWritten+w.ID, stockRows(3)+"Vase,5,\n", nil)
+	if l.State != ListChecked || l.Count(RowReady) != 3 || l.Count(RowWrong) != 1 || l.Title != WrittenTitle || len(room.changes()) != 0 {
+		t.Fatalf("checked %q: %s, %+v, sent %v", l.Title, l.State, l.Rows, room.changes())
+	}
+	l = started(t, e, l.ID)
+	if can, _ := l.CanUndo(); l.Count(StateDone) != 3 || can != 3 || room.stock["2"] != 102 {
+		t.Errorf("ran: %+v, stock %v", l.Rows, room.stock)
+	}
+}
+
 func TestAListThatCannotRunIsRefused(t *testing.T) {
 	ctx := context.Background()
 	e, _ := stockEngine(t, 3, nil)
@@ -560,6 +586,43 @@ func TestWritesAlreadySoAtPlanning(t *testing.T) {
 				}
 			} else if it.State != StateFailed || it.Note == nil || !strings.Contains(strings.ToLower(it.Note.English()), "run the job again") {
 				t.Errorf("expected another run: %+v", it)
+			}
+		})
+	}
+}
+
+// A row whose search finds nobody says so: "already so" would tell the person that all is well.
+func TestARowSaysWhoWasNotFound(t *testing.T) {
+	find := `{"key":"find","system":"shop","action":"list","input":{"status":{"ask":"who"}}}`
+	who := `{"key":"who","label":"Who","type":"text","required":true}`
+	some := []any{map[string]any{"id": 9, "login": "mei"}}
+	for _, c := range []struct {
+		name, who, steps string
+		orders           []any
+		state, want      string
+	}{
+		{"each person", "mei@example.org", `{"key":"a","system":"shop","action":"off","each":{"step":"find","list":"orders"},"input":{"who":{"item":"login"}}}`, []any{}, RowWrong, "mei@example.org has no account in shop."},
+		{"a person from the search", "mei@example.org", `{"key":"a","system":"shop","action":"off","input":{"who":{"from":{"step":"find","value":"orders.login"}}}}`, []any{}, RowWrong, "mei@example.org has no account in shop."},
+		{"each thing", "mei", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders"},"input":{"id":{"item":"id"}}}`, []any{}, RowWrong, "Nothing was found for mei in shop."},
+		{"people of a department", "Sales", `{"key":"a","system":"shop","action":"off","each":{"step":"find","list":"orders"},"input":{"who":{"item":"login"}}}`, []any{}, RowWrong, "Nothing was found for Sales in shop."},
+		{"a block", "mei@example.org", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"off","input":{"who":{"item":"login"}}}]}}`, []any{}, RowWrong, "mei@example.org has no account in shop."},
+		{"a block that changes something", "mei", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"note","input":{"id":{"item":"id"}}}]}}`, some, RowReady, ""},
+		{"a condition that does not hold", "mei", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders","where":[{"field":"login","is":"is","value":"omar"}]},"input":{"id":{"item":"id"}}}`, some, RowNothing, "meets the conditions"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store, _, _ := joiningStore(t)
+			e, f := ownEngine(t, store, map[string]string{"x": strings.Replace(own(who, find+","+c.steps), "{", `{"version":2,`, 1)})
+			f.outs["list"] = map[string]any{"orders": c.orders}
+			l := checked(t, e, PrefixOwn+"x", "Who\n"+c.who+"\n", nil)
+			if len(l.Rows) != 1 {
+				t.Fatalf("rows: %+v", l.Rows)
+			}
+			r, why := l.Rows[0], ""
+			if r.Why != nil {
+				why = english(*r.Why)
+			}
+			if r.State != c.state || !strings.Contains(why, c.want) || (len(r.Changes) > 0) != (c.state == RowReady) {
+				t.Errorf("%s: %q, changes %+v; want %s: %q", r.State, why, r.Changes, c.state, c.want)
 			}
 		})
 	}

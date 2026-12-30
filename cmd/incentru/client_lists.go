@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -69,28 +70,39 @@ func (o *nodeOps) CheckList(ctx context.Context, req client.ListRequest) (client
 }
 
 func (o *nodeOps) List(ctx context.Context, id string) (client.ListView, error) {
-	return o.listDo(ctx, func(e *tasks.Engine) (*tasks.RowList, error) { return e.GetList(id) })
+	return o.listDo(ctx, func(e *tasks.Engine) (*tasks.RowList, error) { return o.myList(ctx, e, id) })
 }
 
 func (o *nodeOps) RunList(ctx context.Context, id string, without []int) (client.ListView, error) {
 	return o.listDo(ctx, func(e *tasks.Engine) (*tasks.RowList, error) {
+		if _, err := o.myList(ctx, e, id); err != nil {
+			return nil, err
+		}
 		return e.StartList(o.runCtx(ctx), id, without, listBy(ctx))
 	})
 }
 
 func (o *nodeOps) StopList(ctx context.Context, id string) (client.ListView, error) {
-	return o.listDo(ctx, func(e *tasks.Engine) (*tasks.RowList, error) { return e.StopList(id) })
+	return o.listDo(ctx, func(e *tasks.Engine) (*tasks.RowList, error) {
+		if _, err := o.myList(ctx, e, id); err != nil {
+			return nil, err
+		}
+		return e.StopList(id)
+	})
 }
 
 func (o *nodeOps) UndoList(ctx context.Context, id string, rows []int) (client.ListView, error) {
 	return o.listDo(ctx, func(e *tasks.Engine) (*tasks.RowList, error) {
+		if _, err := o.myList(ctx, e, id); err != nil {
+			return nil, err
+		}
 		app, key := appBy(ctx)
 		return e.UndoList(tasks.UndoneBy(o.runCtx(ctx), app, key), id, rows)
 	})
 }
 
 func listBy(ctx context.Context) tasks.By {
-	by := tasks.By{Tool: activity.ClientTool}
+	by := tasks.By{Tool: activity.ClientTool, Who: rules.From(ctx)}
 	by.App, by.AppKey = appBy(ctx)
 	return by
 }
@@ -100,7 +112,7 @@ func (o *nodeOps) ListResult(ctx context.Context, id, format string) (client.Cop
 	if err != nil {
 		return client.CopyFile{}, err
 	}
-	l, err := e.GetList(id)
+	l, err := o.myList(ctx, e, id)
 	if err != nil {
 		return client.CopyFile{}, listProblem(ctx, err)
 	}
@@ -218,6 +230,9 @@ func (o *nodeOps) withLists(ctx context.Context, e *tasks.Engine, runs []client.
 		when[r.ID] = created(r.ID)
 	}
 	for _, l := range all {
+		if !o.mine(ctx, l.By.Who) {
+			continue
+		}
 		when[l.ID] = l.Started.UnixNano()
 		runs = append(runs, o.listRun(ctx, l))
 	}

@@ -175,6 +175,17 @@ func TestConditionsAreJudgedOnWhatMayBeSeen(t *testing.T) {
 	}
 }
 
+func TestOlderThanDaysReadsDirectoryTimes(t *testing.T) {
+	now := time.Date(2026, 2, 23, 12, 0, 0, 0, time.UTC)
+	condition := contract.OwnWhere{Field: "authTimestamp", Is: contract.WhereOlder, Value: 180.0}
+	for raw, want := range map[string]bool{"20250101080000Z": true, "20260222080000Z": false, "": false} {
+		entry := map[string]any{"authTimestamp": raw}
+		if got := meets(condition, both{entry, entry}, now); got != want {
+			t.Errorf("older_than_days for %q = %t, want %t", raw, got, want)
+		}
+	}
+}
+
 func TestDatesCountedFromTheDayItRuns(t *testing.T) {
 	step := `{"key":"tell","system":"shop","action":"send","input":{"text":{"days_ago":7}}}`
 	e, f := ownEngine(t, nil, map[string]string{"clean": own("", step)})
@@ -184,7 +195,7 @@ func TestDatesCountedFromTheDayItRuns(t *testing.T) {
 	}
 	bad, _ := contract.ParseOwnTask([]byte(own("", strings.Replace(listStep, "find", "a", 1)+`,{"key":"b","system":"desk","action":"send","input":{"text":{"always":"x"},"to":{"days_ago":7}}},
 	 {"key":"c","system":"shop","action":"note","each":{"step":"a","list":"orders","where":[{"field":"login2","is":"empty"}]},"input":{"id":{"item":"id"}}}`)))
-	d, err := e.OwnDef(bad)
+	d, err := e.OwnDef(t.Context(), bad)
 	if err != nil || len(d.Problems) != 2 || d.Problems[0].English() != "Step 2: To does not take a date." ||
 		d.Problems[1].English() != "Step 3: List orders gives no orders.login2." {
 		t.Fatalf("problems: %v %+v", err, d.Problems)

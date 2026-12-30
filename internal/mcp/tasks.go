@@ -23,6 +23,8 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -57,10 +59,15 @@ func (s *server) taskTools() []tool {
 		schema: map[string]any{"type": "object", "properties": map[string]any{
 			"search": map[string]any{"type": "string"},
 			"write":  writeArg}}}}
+	if s.cfg.Locks.ReadOnly {
+		delete(tools[0].schema["properties"].(map[string]any), "write")
+		tools[0].description = strings.TrimSuffix(tools[0].description, aboutWriting)
+	}
 	if !s.cfg.Locks.ReadOnly {
+		tools[0].schema["properties"].(map[string]any)["script"] = map[string]any{"type": "string", "description": "Replace a script. Give its id, name or an empty string."}
 		tools = append(tools, tool{name: toolRunTask, title: "Run a task",
 			description: "Runs a task: search for it in `tasks` first, for its inputs. A task that changes " +
-				"something: " + askFirst(s.holds(), false) + " A person or a record is given as a placeholder, an " +
+				"something: " + askFirst(s.holds(), false, "") + " A person or a record is given as a placeholder, an " +
 				"email, a login or an id. A report task returns a page of figures.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"task":    map[string]any{"type": "string", "description": "the task's id, from `tasks`"},
@@ -69,6 +76,7 @@ func (s *server) taskTools() []tool {
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"systems": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "run only on these of its systems"},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
+				"rows":    map[string]any{"description": "with dry_run: up to 20 rows to try, as objects by column. For several tables, {table: rows}"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}}})
 	}
@@ -83,8 +91,11 @@ func (s *server) taskTools() []tool {
 func (s *server) callTask(ctx context.Context, name string, args map[string]any) (any, error) {
 	switch name {
 	case toolTasks:
+		if id, ok := args["script"].(string); ok && !s.cfg.Locks.ReadOnly {
+			return textResult(compactJSON(s.readScript(ctx, id)), false), nil
+		}
 		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
-			return s.describeWriting(list)
+			return s.describeWriting(ctx, list)
 		}
 		search, _ := args["search"].(string)
 		return s.listTasks(ctx, search)
@@ -93,8 +104,11 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	}
 	id, _ := args["run"].(string)
 	r, err := s.cfg.Tasks.Get(id)
+	if set, who := s.rulesNow(); err == nil && set != nil && (who == (rules.Caller{}) || set.Asker(r.By.Who) != who) {
+		err = tasks.ErrNotFound // another person's run
+	}
 	if errors.Is(err, tasks.ErrNotFound) {
-		return nil, invalid("there is no run %q on this machine", id)
+		return nil, s.unknown("there is no run %q on this machine", id)
 	}
 	if err != nil {
 		return nil, err
@@ -202,6 +216,12 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		if d.Own != nil && s.picksHidden(d) {
 			runBy = "the user only: it picks by a value hidden from you"
 		}
+		if len(d.Tables) > 0 {
+			t["tables"] = tablesOf(d)
+			if given := d.GivenTables(); len(given) > 0 && runBy == "" {
+				runBy = "the user only: they give the rows of " + strings.Join(given, " and ")
+			}
+		}
 		if runBy != "" {
 			t["run_by"] = runBy
 		}
@@ -211,6 +231,26 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		out = append(out, t)
 	}
 	return textResult(compactJSON(map[string]any{"tasks": out}), false), nil
+}
+
+// tablesOf says which tables a task goes through, and where their rows come from.
+func tablesOf(d tasks.Def) []map[string]any {
+	var out []map[string]any
+	for _, t := range d.Tables {
+		columns := make([]string, len(t.Columns))
+		for i, c := range t.Columns {
+			columns[i] = c.Label
+		}
+		from := "the user gives the rows"
+		switch {
+		case t.Source != nil && len(t.Source.Def.Parts) > 0:
+			from = t.Source.Def.Parts[0].Conn.Name + "/" + t.From.Action
+		case t.From != nil && t.From.Result != nil:
+			from = "the last run of the task " + t.From.Result.Task
+		}
+		out = append(out, map[string]any{"table": t.Label, "columns": columns, "from": from})
+	}
+	return out
 }
 
 // manySystems is how many systems have the same task when it is listed once for all of them.
@@ -297,6 +337,13 @@ func hiddenDef(d tasks.Def, hide func(string) string) tasks.Def {
 	return d
 }
 
+// lacksInput says that something the task must have was not given.
+func lacksInput(d tasks.Def, given map[string]any) bool {
+	return slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool {
+		return in.Required && in.Default == nil && (given[in.Key] == nil || given[in.Key] == "")
+	})
+}
+
 // inputSchema is a task input as JSON Schema for an AI tool.
 func inputSchema(in contract.TaskInput) map[string]any {
 	p := map[string]any{"title": in.Label}
@@ -356,7 +403,7 @@ func optionValues(in contract.TaskInput) []string {
 func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
 	writing := args["job"] != nil
 	if writing {
-		run, answer, err := s.writeJob(args)
+		run, answer, err := s.writeJob(ctx, args)
 		if err != nil {
 			return nil, err
 		}
@@ -366,18 +413,47 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		args = run
 	}
 	id, _ := args["task"].(string)
+	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	d, err := s.cfg.Tasks.Def(ctx, id)
 	if err == nil && d.Written != nil && d.Written.Session != s.session {
 		err = tasks.ErrNotFound // a job is for the chat that wrote it
 	}
 	if errors.Is(err, tasks.ErrNotFound) {
+		if s.cfg.Rules.Current() != nil {
+			return nil, s.cfg.Tasks.Hidden(ctx, id, by)
+		}
 		return nil, invalid("there is no task %q: call `tasks` for the ids", id)
 	}
 	if err != nil {
 		return nil, err
 	}
+	if d.Written != nil && d.Written.For != "" {
+		return refuse(handedBack), nil
+	}
+	var rowsFor map[string]tasks.TableGiven
+	if args["rows"] != nil {
+		if dry, _ := args["dry_run"].(bool); !dry {
+			return nil, invalid("rows only tries a task: give dry_run too. The user runs it for all rows, in the incentru app")
+		}
+		if len(d.Tables) == 0 {
+			return s.tryRows(ctx, d, args)
+		}
+		given, refusal, err := s.rowsOf(d, args["rows"])
+		if refusal != nil || err != nil {
+			return refusal, err
+		}
+		rowsFor = given
+		d.RowsFrom(rowsFor)
+	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
-		return s.onlyUser(d), nil
+		answer := s.onlyUser(d)
+		given, _ := args["inputs"].(map[string]any)
+		s.taskNotes(answer, d, nil, given, "job")
+		return answer, nil
+	}
+	if given := d.GivenTables(); len(given) > 0 && rowsFor == nil {
+		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
+			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."), nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
@@ -412,9 +488,14 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	if answer := s.filterRefused(d, only, given); answer != nil {
+		s.taskNotes(answer, d, only, given, "pick")
 		return answer, nil
 	}
 	if answer := s.checkPlaceholders(given); answer != nil {
+		return answer, nil
+	}
+	if answer := s.worksWithHidden(d, given); answer != nil {
+		s.taskNotes(answer, d, only, given, "job")
 		return answer, nil
 	}
 	gate := s.orgGate()
@@ -443,9 +524,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 	}
-	req := tasks.Request{Only: only}
+	req := tasks.Request{Only: only, Tables: rowsFor}
 	// running says the run may ask from outside a call what the AI tool may see.
-	var running atomic.Bool
+	running := &atomic.Bool{}
 	if d.Own != nil {
 		req.Seen = func(conn string, out any) any {
 			if running.Load() {
@@ -462,6 +543,15 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				defer s.mu.Unlock()
 			}
 			return s.carry(to, real, seen)
+		}
+	}
+	if d.Version2() {
+		req.Worked = func(seen []any, field string, real any) {
+			if running.Load() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+			}
+			s.worked(seen, field, real)
 		}
 	}
 	if in, ok := args["inputs"].(map[string]any); ok {
@@ -482,6 +572,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	prepare := func(conn string, inputs map[string]any) (map[string]any, error) {
+		if running.Load() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+		}
 		c := byName[conn]
 		if c == nil {
 			return nil, fmt.Errorf("%s is not set up on this machine", conn)
@@ -496,12 +590,23 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		m, _ := filled.(map[string]any)
 		return m, nil
 	}
-	plan, err := s.cfg.Tasks.Plan(ctx, id, req, prepare)
+	var plan *tasks.Plan
+	asks := running // the plan can be that of an earlier call
+	if d.HasBlock() {
+		var answer map[string]any
+		if plan, asks, answer, err = s.planBlocks(ctx, d, args, req, prepare, running); answer != nil {
+			return answer, nil
+		}
+	} else {
+		plan, err = s.cfg.Tasks.Plan(ctx, id, req, prepare)
+	}
 	var inErr *tasks.InputError
 	var problem *tasks.ProblemError
 	switch {
+	case d.Written != nil && errors.As(err, &inErr) && lacksInput(d, req.Inputs):
+		return s.jobAsks(d), nil
 	case d.Own != nil && errors.As(err, &inErr):
-		return nil, invalid("%s", s.ownWords()(inErr.Error()))
+		return nil, invalid("%s", inErr.Msg.Map(s.ownWords()).English())
 	case errors.As(err, &problem):
 		return refuse("Not run: this task cannot run on this machine as it is. The user can see why in the incentru app. " +
 			"Nothing was changed."), nil
@@ -552,6 +657,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		return notRun(out, "Not run: "+m.English()+" Nothing was changed. This is what the check found:"), nil
 	}
+	if changes == 0 {
+		s.cfg.Tasks.Settled(plan, by, "")
+	}
 	if d.Written == nil && plan.Nothing() {
 		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
 	}
@@ -563,30 +671,46 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if d.Written != nil {
 		otherwise = writtenWaits
 	}
-	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil) {
+	otherwise = waitsWhy(len(plan.Needs) > 0, otherwise)
+	if plan.Brake != nil {
+		otherwise = "the task stopped before it changed anything, because it would change more than its rules allow, and only the user can let it go on"
+	}
+	if changes > 0 && (plan.Brake != nil || s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
 		if d.Written != nil {
 			d.Title = plan.Title
 		} else if d.Own != nil {
 			d = hiddenDef(d, s.ownWords())
 		}
 		fill := func(c *approval.Change) {
-			c.Task = d.Title
+			c.Task, c.Own = d.Title, plan.Own()
 			if d.Own == nil || d.Written != nil {
 				c.Title = d.Title // the title of a person's own task can hold a name
 			}
-			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
+			own := d.Own != nil
+			sum := s.step(i18n.F("%s: %s", i18n.M(d.Title), plan.SummaryMsg()), own)
+			c.Preview = &sum
 			if d.Written != nil {
 				m := i18n.F("%s: %s", tasks.WrittenMsg(), plan.SummaryMsg())
 				c.Preview.SummaryMsg = &m // it holds no values
 			}
-			if m := plan.AtMsg(); m != nil {
-				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+			if plan.Brake != nil {
+				m := plan.Brake.Plain()
+				c.Stopped = &m
+				c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m}) // it holds no values
 			}
-			for _, m := range plan.Cuts() {
-				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+			if m := plan.AtMsg(); m != nil {
+				c.Steps = append(c.Steps, s.step(*m, own))
+			}
+			for _, m := range slices.Concat(plan.Cuts(), plan.NotKnown(), plan.HiddenLast()) {
+				c.Steps = append(c.Steps, s.step(m, own))
+			}
+			things, lines := blockThings(plan)
+			c.Things = things
+			for _, m := range lines {
+				c.Steps = append(c.Steps, approval.Preview{Summary: m.English()}) // it holds no values
 			}
 			for _, sys := range plan.Systems {
-				if sys.Off || sys.LeftOut != nil {
+				if sys.Off || sys.LeftOut != nil || sys.Things != nil {
 					continue
 				}
 				for _, st := range sys.Steps {
@@ -595,45 +719,58 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 					}
 					if len(st.Items) == 0 {
 						for _, m := range tasks.LaterMsgs(sys, st) {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+							step := s.step(m, own)
+							step.System = sys.Conn
+							c.Steps = append(c.Steps, step)
 						}
 						for _, m := range plan.Details(sys) {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+							c.Steps = append(c.Steps, s.step(m, own))
 						}
 					}
 					for _, it := range st.Items {
 						if it.Idle() {
 							continue
 						}
+						step := s.step(i18n.M(st.Title), own)
 						if it.Preview != nil {
-							c.Steps = append(c.Steps, s.hidden(*it.Preview))
-						} else {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title)})
+							step = preview.Hidden(*it.Preview, s.table.HideKnown)
 						}
+						step.System = sys.Conn
+						c.Steps = append(c.Steps, step)
 					}
 				}
 			}
 		}
 		var answer map[string]any
-		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, args, raw, fill); answer != nil {
+		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, plan.Needs, args, raw, fill); answer != nil {
+			if plan.Brake != nil {
+				addNote(answer, "The task stopped before it changed anything: "+plan.Brake.Plain().English())
+			}
 			if d.Written != nil && answer[approvalKey] == activity.ApprovalRequested {
 				addNote(answer, fmt.Sprintf("The job is kept: once it is approved, call run_task with `task`: %q, and do not write it again.", id))
 			}
 			return answer, nil
 		}
-		if !s.useApproval(s.callHash(toolRunTask, "", id, raw), approvalID) {
+		var ok bool
+		if ctx, ok = s.useApproval(ctx, s.callHash(toolRunTask, "", id, raw), approvalID); !ok {
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
+		by.Approval = approvalID
+		by.Released = plan.Brake != nil // the approval is for this plan, which says it was stopped
 	}
-	running.Store(true)
-	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
+	s.dropCheck(plan)
+	asks.Store(true)
 	r, err := s.cfg.Tasks.Start(ctx, plan.ID, by, at)
+	var no *tasks.RulesError
+	if errors.As(err, &no) {
+		return nil, err
+	}
 	if err != nil {
 		return refuse("Not run: " + err.Error() + ". Nothing was changed."), nil
 	}
 	if r.State == tasks.RunRunning {
-		wctx, cancel := context.WithTimeout(ctx, taskWait)
+		wctx, cancel := context.WithTimeout(ctx, s.wait())
 		defer cancel()
 		s.mu.Unlock() // the run asks what the AI tool may see
 		r, err = s.cfg.Tasks.Wait(wctx, r.ID)
@@ -641,6 +778,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		if err != nil {
 			return nil, err
 		}
+	}
+	if d.Version2() && r.Over() {
+		r.Plan.KeepSeen(plan)
 	}
 	if d.Written != nil {
 		s.noteRun(d)
@@ -656,16 +796,17 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	return approved(res, approvalID), nil
 }
 
-// hidden is a step's preview as the approval keeps it: values the AI tool knows by a placeholder
-// become that placeholder, and the forms for other languages, which hold values, are left out.
-func (s *server) hidden(p approval.Preview) approval.Preview {
-	h := s.table.HideKnown
-	out := approval.Preview{Summary: h(p.Summary), Does: h(p.Does), Target: h(p.Target), ReadAt: p.ReadAt, ReadFailed: p.ReadFailed,
-		Undo: p.Undo, UndoHow: h(p.UndoHow)}
-	for _, r := range p.Rows {
-		out.Rows = append(out.Rows, approval.PreviewRow{Field: r.Field, Before: h(r.Before), After: h(r.After), HasBefore: r.HasBefore})
+// step is a sentence about a plan as the approval keeps it: a value in it that the AI tool knows by
+// a placeholder becomes that placeholder, and the words around the values stay. own says the task
+// is one a person made: its titles and labels are that person's words, which can name anyone, so
+// they are searched too.
+func (s *server) step(m i18n.Msg, own bool) approval.Preview {
+	if own {
+		m = m.Map(s.table.HideKnown)
+	} else {
+		m = preview.MapValues(m, s.table.HideKnown)
 	}
-	return out
+	return approval.Preview{Summary: m.English(), SummaryMsg: &m}
 }
 
 // planResult is a plan as a tool result for the AI tool: each step's state and the input it sends, with
@@ -680,12 +821,18 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	for _, sys := range p.Systems {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		m := map[string]any{"connection": sys.Conn}
+		if sys.List != nil {
+			delete(m, "connection")
+		}
 		if sys.Stage != "" {
 			m["step"], m["optional"], m["on"] = "@"+sys.Stage, sys.StageOptional, !sys.Off
 		}
 		if sys.LeftOut != nil {
 			// The reason names the person or record: the AI tool gets it without the name.
 			m["left_out"] = "not run here: a person or record the task needs is not in this system, or not in the place given for it"
+			if p.Version2 {
+				m["left_out"] = "not run here: a condition of the step does not hold, or nothing came from an earlier step"
+			}
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}
@@ -694,8 +841,17 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 			}
 		}
 		var steps []map[string]any
+		if sys.Things != nil {
+			delete(m, "connection")
+			m["things"], m["ended"] = sys.Things.Of, sys.Things.Counts
+			systems = append(systems, m)
+			continue
+		}
 		for _, st := range sys.Steps {
 			step := map[string]any{"id": st.ID, "title": st.Title, "action": st.Action, "changes": st.Changes, "on": st.On}
+			if st.Own {
+				step["note"] = ownAction
+			}
 			switch {
 			case st.Skipped:
 				step["skipped"] = true
@@ -733,7 +889,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					}
 					item["warnings"] = ws
 				}
-				if !st.Changes && it.Out != nil && carried[sys.Stage] {
+				if sys.List != nil && it.Out != nil {
+					item["output"] = s.listShown(sys, p, conns, &taint)
+				} else if !st.Changes && it.Out != nil && carried[sys.Stage] {
 					item["output"] = notShown
 				} else if !st.Changes && it.Out != nil && ci >= 0 {
 					raw, _ := json.Marshal(it.Out)
@@ -769,6 +927,8 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	}
 	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
 	addCuts(out, p)
+	addStopped(out, p)
+	s.addRows(out, p)
 	if systems != nil {
 		out["systems"] = systems
 	}
@@ -786,7 +946,15 @@ func notRun(found map[string]any, why string) map[string]any {
 	return found
 }
 
-// addCuts tells the AI tool which steps leave out a part of their list.
+// addStopped tells the AI tool that the checked plan would change more than the task's rules allow.
+func addStopped(out map[string]any, p *tasks.Plan) {
+	if p.Brake != nil {
+		out["stopped"] = p.Brake.Plain().English() + " Run without dry_run, it waits for the user's approval in the app."
+	}
+}
+
+// addCuts tells the AI tool which steps leave out a part of their list, and how many things were left
+// out because a fact about them is not known.
 func addCuts(out map[string]any, p *tasks.Plan) {
 	var cut []string
 	for _, m := range p.Cuts() {
@@ -794,6 +962,13 @@ func addCuts(out map[string]any, p *tasks.Plan) {
 	}
 	if cut != nil {
 		out["cut"] = cut
+	}
+	var notKnown []string
+	for _, m := range p.NotKnown() {
+		notKnown = append(notKnown, m.English())
+	}
+	if notKnown != nil {
+		out["not_known"] = notKnown
 	}
 }
 
@@ -806,6 +981,13 @@ const notShown = "not shown: the step uses a value from another system"
 func carries(p *tasks.Plan) map[string]bool {
 	out := map[string]bool{}
 	for _, sys := range p.Systems {
+		if p.Version2 {
+			// A value can come through a list, a text or a formula, so any earlier step counts.
+			out[sys.Stage] = slices.ContainsFunc(p.Systems, func(x *tasks.System) bool {
+				return x.Stage != sys.Stage && (x.Conn != sys.Conn || out[x.Stage]) && sys.TakesFrom(x.Stage)
+			}) || slices.ContainsFunc(p.Tables, func(t *tasks.PlanTable) bool { return t.Conn != sys.Conn && sys.TakesFrom(t.Key) })
+			continue
+		}
 		for _, g := range sys.Given {
 			if g.From != nil && (g.Conn != sys.Conn || out[g.From.Step]) {
 				out[sys.Stage] = true
@@ -828,6 +1010,8 @@ func setInTask(sys *tasks.System) map[string]string {
 			out[g.Key] = "from an earlier step"
 		case g.Item != "":
 			out[g.Key] = "from the list it goes through"
+		case g.Text != "", g.Formula != "":
+			out[g.Key] = "worked out by the task"
 		case g.Always != nil, g.DaysAgo != nil:
 			out[g.Key] = "set in the task"
 		}
@@ -903,6 +1087,8 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				fv["group"] = f.Group
 			}
 			switch {
+			case f.Signs:
+				fv["value"] = signsNotShown
 			case tasks.IsNumber(f.Value) && (f.Was == "" || tasks.IsNumber(f.Was)):
 				// A count, a share or an amount: a figure of a whole period names nobody.
 				if f.Was != "" {
@@ -942,6 +1128,11 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				record := map[string]any{}
 				at := map[int]int{}
 				for i := range min(len(cols), len(row)) {
+					if i < len(l.Signs) && l.Signs[i] {
+						// Not masked, because even an empty value would say there are no signs.
+						out[cols[i]] = signsNotShown
+						continue
+					}
 					v := typed(row[i])
 					if _, number := v.(float64); number && counts[i] {
 						out[cols[i]] = v
@@ -981,6 +1172,10 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 	return map[string]any{"title": r.Title, "period": r.Period, "before": r.Before, "sections": sections}
 }
 
+// signsNotShown stands for the signs of a spam sign-up in a report. The AI tool gets signs only
+// with the field itself, when the person chose hints for it.
+const signsNotShown = "not shown: the user can see it in the incentru app"
+
 var notField = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 
 // fieldKey is the field name a label's values are masked under, such as "times_down".
@@ -1006,11 +1201,18 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	var steps []map[string]any
 	carried := carries(r.Plan)
 	for _, sys := range r.Plan.Systems {
+		if sys.Things != nil {
+			steps = append(steps, map[string]any{"id": sys.Steps[0].ID, "title": sys.StageTitle, "state": sys.Steps[0].State,
+				"things": sys.Things.Of, "ended": sys.Things.Counts})
+			continue
+		}
 		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID, "title": st.Title, "state": it.State}
-				if carried[sys.Stage] {
+				if sys.List != nil && it.Out != nil {
+					item["output"] = s.listShown(sys, r.Plan, conns, &taint)
+				} else if carried[sys.Stage] {
 					if it.Message != "" || it.Note != nil {
 						item["message"] = "the user can see what happened in the incentru app"
 					}
@@ -1045,6 +1247,8 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	switch {
 	case r.State == tasks.RunRunning:
 		out["note"] = "still running: read it later with task_result"
+	case r.State == tasks.RunPaused:
+		out["note"] = pausedNote
 	case r.State == tasks.RunScheduled && r.Plan.MakesPasswords():
 		out["at"] = r.At
 		out["note"] = "the incentru app runs it at that time, and shows the user the first passwords there, once. " +
@@ -1065,6 +1269,42 @@ func (s *server) taintedBy(conn *local.Connection, rep masking.Report, taint **r
 	c, _ := s.cfg.Registry.Get(conn.Connector)
 	if info := (readInfo{conn: conn.Name, outside: c != nil && outsideContent(conn, c), rep: rep}); info.taints() {
 		*taint = &info
+	}
+}
+
+// listShown is what a list step gave, as the AI tool sees it, or why it does not.
+func (s *server) listShown(sys *tasks.System, p *tasks.Plan, conns []local.Connection, taint **readInfo) any {
+	out := s.listResult(sys, p, nil)
+	if out == nil {
+		return "not shown: the user can see it in the incentru app"
+	}
+	s.taintedByReads(p, conns, taint)
+	return out
+}
+
+// taintedByReads is taintedBy for what a step made from the outputs of earlier ones.
+func (s *server) taintedByReads(p *tasks.Plan, conns []local.Connection, taint **readInfo) {
+	for _, t := range p.Tables {
+		// Its rows are not in the plan: any of them can have a text somebody else wrote.
+		if i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == t.Conn }); i >= 0 {
+			s.taintedBy(&conns[i], masking.Report{Written: 1}, taint)
+		}
+	}
+	for _, sys := range p.Systems {
+		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
+		if i < 0 {
+			continue
+		}
+		for _, st := range sys.Steps {
+			for _, it := range st.Items {
+				if it.Out == nil || *taint != nil {
+					continue
+				}
+				if _, rep, err := s.maskView(&conns[i], []byte(compactJSON(it.Out)), view{}); err == nil {
+					s.taintedBy(&conns[i], rep, taint)
+				}
+			}
+		}
 	}
 }
 

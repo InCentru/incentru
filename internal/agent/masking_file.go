@@ -46,3 +46,10 @@ func saveMaskingInForce(dir string, m *agentv2.Masking) error {
 
 // Masking returns the masking the agent runs with.
 func (a *Agent) Masking() masking.Settings { return a.maskingSettings() }
+
+// SetMasking applies the settings with this machine's minimum and field classes.
+func (a *Agent) SetMasking(m *agentv2.Masking) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.masking = a.maskingFrom(m)
+}

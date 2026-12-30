@@ -50,7 +50,7 @@ func TestLinksOnAServerOpenThePairedApp(t *testing.T) {
 	}
 
 	writePairedApps(t, dir, `[{"name":"Phone","fingerprint":"A","rights":"approve"}]`)
-	if got := links.place("approvals"); got != " (in the InCentru app: switch to the server office-server, then Activity, Waiting for you)" {
+	if got := links.place("approvals"); got != " (in the InCentru app: switch to the server office-server, then Waiting for you)" {
 		t.Errorf("approvals: %q", got)
 	}
 	for _, page := range []string{"sessions", "task"} {

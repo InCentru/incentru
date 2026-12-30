@@ -899,7 +899,7 @@ func TestZendeskManifestUsesTheTokenFormOfBasicAuth(t *testing.T) {
 
 func TestManifestTextFieldsAreLowerCaseAndUnique(t *testing.T) {
 	r := Builtin()
-	for _, c := range r.byKey {
+	for _, c := range r.set.Load().byKey {
 		m := c.Manifest()
 		seen := map[string]bool{}
 		for _, f := range m.Text {

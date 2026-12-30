@@ -12,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -99,6 +100,8 @@ type Action struct {
 	// AlwaysApprove says an AI tool's call of the action waits for a person's approval before it
 	// runs, whatever the owner's locks say.
 	AlwaysApprove bool `json:"always_approve,omitempty"`
+	// Own says the user added the action: nobody checked it, and every place that shows it says so.
+	Own bool `json:"own,omitempty"`
 }
 
 // Manifest is what a connector declares about itself.
@@ -122,6 +125,10 @@ type Manifest struct {
 	// Kinds name the placeholder a hidden field's value gets, by lower-case name, where the
 	// connector knows better than the field's name.
 	Kinds map[string]string `json:"kinds,omitempty"`
+	// Structure are the lower-case names of output fields that say what kind of thing an entry is,
+	// such as a directory entry's object classes. They are part of the target's layout, like the
+	// fields' names, and are shown wherever those are.
+	Structure []string `json:"structure,omitempty"`
 }
 
 // FieldClassNames are the classes a manifest or a schema may give a field.
@@ -206,8 +213,14 @@ type Partial interface {
 	Supports(op string) bool
 }
 
-// Registry holds the connectors an agent can run, by key.
+// Registry holds the connectors an agent can run, by key. Replace swaps its content while others
+// use it.
 type Registry struct {
+	set atomic.Pointer[connectorSet]
+}
+
+// connectorSet is what a registry holds at one time. It does not change once a registry has it.
+type connectorSet struct {
 	byKey map[string]Connector
 	// source says where each connector installed on this machine came from; a key it does not
 	// hold ships with incentru.
@@ -228,12 +241,21 @@ const (
 
 // NewRegistry returns a registry of connectors.
 func NewRegistry(connectors ...Connector) *Registry {
-	r := &Registry{byKey: map[string]Connector{}}
+	set := &connectorSet{byKey: map[string]Connector{}, source: map[string]string{}}
 	for _, c := range connectors {
-		r.byKey[c.Manifest().Key] = c
+		set.byKey[c.Manifest().Key] = c
 	}
+	return newRegistry(set)
+}
+
+func newRegistry(set *connectorSet) *Registry {
+	r := &Registry{}
+	r.set.Store(set)
 	return r
 }
+
+// Replace makes r hold what from holds. A call that already has a connector of r finishes with it.
+func (r *Registry) Replace(from *Registry) { r.set.Store(from.set.Load()) }
 
 // Builtin returns the connectors of the modules bundled with incentru. An expression of theirs is
 // compiled when it is first used: a process uses few of them, and compiling all of them would take
@@ -277,12 +299,12 @@ func (r *Registry) With(cs ...Connector) (*Registry, []error) {
 		out.byKey[key] = c
 		out.source[key] = SourceDev
 	}
-	return out, errs
+	return newRegistry(out), errs
 }
 
 // WithVerified returns a registry with r's connectors and cs, integrations installed from signed
 // marketplace releases that the caller has verified. One with the key of a connector r has
-// replaces it: installing a release is the owner's choice of version.
+// replaces it, so the caller leaves out the ones whose copy in r is to be used.
 func (r *Registry) WithVerified(cs ...Connector) *Registry {
 	out := r.clone()
 	for _, c := range cs {
@@ -290,31 +312,31 @@ func (r *Registry) WithVerified(cs ...Connector) *Registry {
 		out.byKey[key] = c
 		out.source[key] = SourceMarketplace
 	}
-	return out
+	return newRegistry(out)
 }
 
-func (r *Registry) clone() *Registry {
-	out := &Registry{byKey: maps.Clone(r.byKey), source: maps.Clone(r.source)}
-	if out.source == nil {
-		out.source = map[string]string{}
-	}
-	return out
+// clone is a copy of what r holds, to change and give to newRegistry.
+func (r *Registry) clone() *connectorSet {
+	set := r.set.Load()
+	return &connectorSet{byKey: maps.Clone(set.byKey), source: maps.Clone(set.source)}
 }
 
 // Verified reports whether the connector with key ships with incentru or was installed from a
 // signed marketplace release, rather than from a folder incentru has not verified.
 func (r *Registry) Verified(key string) bool {
-	_, ok := r.byKey[key]
-	return ok && r.source[key] != SourceDev
+	set := r.set.Load()
+	_, ok := set.byKey[key]
+	return ok && set.source[key] != SourceDev
 }
 
 // Source says where the connector with key comes from: SourceBundled, SourceMarketplace or
 // SourceDev, or "" when the registry has no such connector.
 func (r *Registry) Source(key string) string {
-	if _, ok := r.byKey[key]; !ok {
+	set := r.set.Load()
+	if _, ok := set.byKey[key]; !ok {
 		return ""
 	}
-	if s := r.source[key]; s != "" {
+	if s := set.source[key]; s != "" {
 		return s
 	}
 	return SourceBundled
@@ -322,7 +344,7 @@ func (r *Registry) Source(key string) string {
 
 // Module returns the module of connector key, or nil when it has none.
 func (r *Registry) Module(key string) *Module {
-	if c, ok := r.byKey[key]; ok {
+	if c, ok := r.set.Load().byKey[key]; ok {
 		return ModuleOf(c)
 	}
 	return nil
@@ -330,8 +352,9 @@ func (r *Registry) Module(key string) *Module {
 
 // Keys are the registry's connector keys, sorted.
 func (r *Registry) Keys() []string {
-	keys := make([]string, 0, len(r.byKey))
-	for k := range r.byKey {
+	byKey := r.set.Load().byKey
+	keys := make([]string, 0, len(byKey))
+	for k := range byKey {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
@@ -340,13 +363,13 @@ func (r *Registry) Keys() []string {
 
 // Get returns the connector for key.
 func (r *Registry) Get(key string) (Connector, bool) {
-	c, ok := r.byKey[key]
+	c, ok := r.set.Load().byKey[key]
 	return c, ok
 }
 
 // Action returns the action of connector key named action.
 func (r *Registry) Action(key, action string) (Connector, Action, bool) {
-	c, ok := r.byKey[key]
+	c, ok := r.set.Load().byKey[key]
 	if !ok {
 		return nil, Action{}, false
 	}
@@ -360,23 +383,17 @@ func (r *Registry) Action(key, action string) (Connector, Action, bool) {
 
 // Only returns a copy holding just the connectors keys names, for the owner's connectors lock.
 func (r *Registry) Only(keys []string) *Registry {
-	out := &Registry{byKey: map[string]Connector{}, source: map[string]string{}}
-	for _, k := range keys {
-		if c, ok := r.byKey[k]; ok {
-			out.byKey[k] = c
-			if s, ok := r.source[k]; ok {
-				out.source[k] = s
-			}
-		}
-	}
-	return out
+	out := r.clone()
+	maps.DeleteFunc(out.byKey, func(k string, _ Connector) bool { return !slices.Contains(keys, k) })
+	maps.DeleteFunc(out.source, func(k, _ string) bool { return !slices.Contains(keys, k) })
+	return newRegistry(out)
 }
 
 // TextFields returns the names of the output fields any connector declares as free text. Each
 // applies on its own connector's connections only; this list is for showing them.
 func (r *Registry) TextFields() map[string]bool {
 	out := map[string]bool{}
-	for _, c := range r.byKey {
+	for _, c := range r.set.Load().byKey {
 		for _, f := range c.Manifest().Text {
 			out[f] = true
 		}
@@ -413,16 +430,24 @@ func IsReadOnly(c Connector, action Action, input map[string]any) bool {
 	return ok && r.ReadsOnly(action.Key, input)
 }
 
+// EitherWay reports whether a call of c's action may read or change depending on its input. An
+// action the user added always does the same one.
+func EitherWay(c Connector, action Action) bool {
+	_, ok := c.(ReadsOnlyCall)
+	return ok && !action.ReadOnly && !action.Own
+}
+
 // Declared returns the connectors as Hello declares them, sorted by key.
 func (r *Registry) Declared() []*agentv2.Connector {
-	keys := make([]string, 0, len(r.byKey))
-	for k := range r.byKey {
+	byKey := r.set.Load().byKey
+	keys := make([]string, 0, len(byKey))
+	for k := range byKey {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
 	out := make([]*agentv2.Connector, 0, len(keys))
 	for _, k := range keys {
-		c := r.byKey[k]
+		c := byKey[k]
 		m := c.Manifest()
 		var raw []byte
 		if mod := ModuleOf(c); mod != nil && mod.Raw() != nil {

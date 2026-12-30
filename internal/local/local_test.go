@@ -22,6 +22,15 @@ func TestSaveLoad(t *testing.T) {
 	if err != nil || len(empty.Connections) != 0 {
 		t.Fatalf("empty load: %+v %v", empty, err)
 	}
+	if empty.Settings.Masking == nil || empty.Settings.Masking.Level != "layout" {
+		t.Fatal(empty.Settings)
+	}
+	if err := s.Save(Data{}); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := s.Load(); err != nil || old.Settings.Masking != nil {
+		t.Fatal(old, err)
+	}
 	d := Data{
 		Connections: []Connection{{ID: NewID(), Name: "crm", Connector: "http", Config: map[string]any{"base_url": "https://example.test"}}},
 		Settings:    Settings{Masking: &Masking{Level: "layout", PlainFields: []string{"status"}}},

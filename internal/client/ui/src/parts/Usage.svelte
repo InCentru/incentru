@@ -17,7 +17,7 @@
   }
 </script>
 
-<details class="usage">
+<details class="fold usage">
   <summary>{words.line}</summary>
   <div class="more">
     {#each words.more as p (p)}<p>{p}</p>{/each}
@@ -26,9 +26,7 @@
 </details>
 
 <style>
-  .usage{font-size:14px;color:var(--text-2)}
-  summary{min-height:44px;padding:11px 0;line-height:22px;cursor:pointer}
-  .more{display:flex;flex-direction:column;gap:8px;max-width:68ch;padding:0 0 8px}
+  .usage{font-size:var(--f-2);color:var(--t2)}
+  .more{display:flex;flex-direction:column;gap:6px;max-width:68ch;padding:0 0 6px}
   p{margin:0;line-height:1.5}
-  .more :global(.button){min-height:44px;padding:4px 16px;font-size:15px}
 </style>

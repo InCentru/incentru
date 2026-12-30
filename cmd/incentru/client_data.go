@@ -18,19 +18,21 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/chain"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/extras"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/setupfile"
+	"github.com/InCentru/incentru/internal/suggest"
 	"github.com/InCentru/incentru/internal/update"
 )
 
 // The parts of the state directory the "Your data" page names, by top-level entry.
 var (
-	systemFiles   = []string{local.DataFile, local.KeyFile, locks.UserFile, "integrations", local.ImportsFile}
-	activityFiles = []string{activity.File, activity.File + ".1", repeats.RecordFile, repeats.OffersFile, repeats.LockFile}
+	systemFiles   = []string{local.DataFile, local.KeyFile, locks.UserFile, "integrations", local.ImportsFile, extras.Dir, extras.LockFile, extras.MissingFile}
+	activityFiles = []string{activity.File, activity.File + ".1", repeats.RecordFile, repeats.OffersFile, repeats.LockFile, suggest.File, suggest.LockFile}
 	downloadFiles = []string{update.Dir, "marketplace"}
 )
 
@@ -135,8 +137,10 @@ func (o *nodeOps) ExportSetup(ctx context.Context, passphrase string) (client.Se
 func (o *nodeOps) ImportSetup(ctx context.Context, file, passphrase string, preview, routinesOn bool) (client.ImportResult, error) {
 	pass := []byte(passphrase)
 	defer clear(pass)
-	install := func(ctx context.Context, key, version string) error {
-		_, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
+	install := func(ctx context.Context, key, version string, chosen bool) error {
+		o.installMu.Lock()
+		defer o.installMu.Unlock()
+		_, err := integrations.Restore(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version, chosen)
 		return err
 	}
 	res, err := importSetup(ctx, o.directory, []byte(file), pass, preview, routinesOn, install)

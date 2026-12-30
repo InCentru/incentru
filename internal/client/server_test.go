@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/suggest"
 )
 
 type fakeOps struct{ Ops }
@@ -44,6 +45,8 @@ func (fakeOps) CancelLocalModelSetup(context.Context) (LocalModelSetupView, erro
 func (fakeOps) SessionFields(context.Context, string) (SessionFields, error) {
 	return SessionFields{}, nil
 }
+func (fakeOps) Suggestions(context.Context, string) ([]suggest.Entry, error) { return nil, nil }
+func (fakeOps) AnswerSuggestion(context.Context, SuggestionAnswer) error     { return nil }
 func (fakeOps) CorrectField(context.Context, FieldCorrection) (MaskingView, error) {
 	return MaskingView{Level: "masked"}, nil
 }
@@ -454,6 +457,19 @@ func TestPageFilesAreAskedForOnce(t *testing.T) {
 		}
 		if w := h.do("GET", p, "", map[string]string{"If-None-Match": tag}); w.Code != http.StatusNotModified || w.Body.Len() != 0 {
 			t.Fatalf("%s again: %d with %d bytes", p, w.Code, w.Body.Len())
+		}
+	}
+}
+
+func TestPartsOfAnotherBuildAreNotServed(t *testing.T) {
+	h := newHarness(t)
+	mark := strings.TrimSpace(h.do("GET", "/app/build.txt", "", nil).Body.String())
+	if mark == "" {
+		t.Fatal("app/build.txt holds no mark")
+	}
+	for query, want := range map[string]int{"": 200, "?build=" + mark: 200, "?build=0123456789abcdef": 404} {
+		if w := h.do("GET", "/app/settings.js"+query, "", nil); w.Code != want {
+			t.Errorf("settings.js%s: %d, want %d", query, w.Code, want)
 		}
 	}
 }

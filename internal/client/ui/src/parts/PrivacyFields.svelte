@@ -3,13 +3,16 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import Button from "./Button.svelte";
+  import Seg from "./Seg.svelte";
+  import { tick } from "svelte";
   import { t, tn } from "../lib/i18n";
   import {
     RULES, RULE_BY, allClasses, choiceFor, choose, classRuleOn, className, loose, p, setRule, sourceName, waits,
     type FieldRow,
   } from "../places/privacy.svelte";
 
-  let { open = $bindable(false) }: { open?: boolean } = $props();
+  let { open = $bindable(false), focus = "" }: { open?: boolean; focus?: string } = $props();
 
   const classNames = $derived(p.m?.class_names?.length ? p.m.class_names : allClasses());
   const textFields = $derived(new Set(p.m?.text || []));
@@ -38,7 +41,13 @@
 
   $effect(() => {
     p.sel;
-    filter = null;
+    filter = focus ? "all" : null;
+    search = focus;
+    kind = "";
+    if (focus) {
+      open = true;
+      tick().then(() => document.getElementById("privacy-field-" + focus)?.focus());
+    }
   });
 
   const isText = (r: FieldRow) => r.class === "text" || textFields.has(r.field);
@@ -70,17 +79,14 @@
   <div class="inner">
     <p class="quiet">{t("What the AI gets of each field of this system. A field’s own choice comes before the choice for its kind of field. Of every source of what a field holds, the strictest wins.")}</p>
     <div class="tools">
-      <span class="seg" role="group" aria-label={t("Which fields")}>
-        <button type="button" aria-pressed={shownFilter === "review"} onclick={() => (filter = "review")}>{t("Needs review ({n})", { n: reviewN })}</button>
-        <button type="button" aria-pressed={shownFilter === "all"} onclick={() => (filter = "all")}>{t("All fields")}</button>
-      </span>
+      <Seg label={t("Which fields")} value={shownFilter} options={[{ value: "review", label: t("Needs review ({n})", { n: reviewN }) }, { value: "all", label: t("All fields") }]} onpick={(v) => (filter = v as typeof filter)} />
       <select class="in" aria-label={t("What it holds")} bind:value={kind}>
         <option value="">{t("Any kind")}</option>
         {#each classNames as c}<option value={c}>{className(c)}</option>{/each}
       </select>
       <input class="in" type="search" placeholder={t("find a field")} aria-label={t("Find a field")} autocomplete="off" spellcheck="false" bind:value={search} />
     </div>
-    <ul class="fields">
+    <ul class="fields lines">
       {#each shown as r (r.field)}
         {@const choice = choiceFor(r.field, p.sel)}
         {@const rule = r.rule || "standin"}
@@ -107,7 +113,7 @@
             {#if r.rule_by === "credential"}
               <span>{t("Never")}</span>
             {:else}
-              <select class="in" aria-label={t("What the AI gets of {field} on {system}", { field: r.field, system: p.sel })} value={rule} onchange={(e) => setRule(r.field, p.sel, e.currentTarget.value, classRuleOn(r.class, p.sel))}>
+              <select class="in" id={"privacy-field-" + r.field} aria-label={t("What the AI gets of {field} on {system}", { field: r.field, system: p.sel })} value={rule} onchange={(e) => setRule(r.field, p.sel, e.currentTarget.value, classRuleOn(r.class, p.sel))}>
                 {#each ruleOptions(r) as [x, label]}<option value={x} disabled={!allowed.includes(x)}>{t(label)}</option>{/each}
               </select>
               {#if locked}<span class="quiet">{locked}</span>{/if}
@@ -124,10 +130,10 @@
               <span class="quiet">{r.suggest_why ? t("Looks like “{kind}”: {why}.", { kind: className(r.suggest), why: r.suggest_why }) : t("Looks like “{kind}”.", { kind: className(r.suggest) })}</span>
             {/if}
             {#if (r.evidence || []).length > 1}
-              <details><summary>{tn(r.evidence!.length, "{n} source", "{n} sources")}</summary><ul>{#each r.evidence! as e}<li>{signal(e)}</li>{/each}</ul></details>
+              <details class="fold"><summary>{tn(r.evidence!.length, "{n} source", "{n} sources")}</summary><ul>{#each r.evidence! as e}<li>{signal(e)}</li>{/each}</ul></details>
             {/if}
             {#if waits(r)}
-              <button type="button" class="quick" onclick={() => choose(r.field, p.sel, r.suggest || "personal")}>{quickLabel(r)}</button>
+              <div><Button size="small" onclick={() => choose(r.field, p.sel, r.suggest || "personal")}>{quickLabel(r)}</Button></div>
             {/if}
           </div>
         </li>
@@ -136,33 +142,22 @@
       {/each}
     </ul>
     {#if folded}
-      <button type="button" class="quick" onclick={() => (showOther = !showOther)}>
+      <div><Button size="small" onclick={() => (showOther = !showOther)}>
         {showOther ? t("Hide the other fields") : tn(folded, "Show the {n} other field", "Show the {n} other fields")}
-      </button>
+      </Button></div>
     {/if}
     <p class="quiet">{t("A system’s own description of its fields is read when its connection is tested or first used. The values of each result are read on this computer, and only counts are kept: they can make a field stricter, never looser. A field that first appears a day after a system was first used stays hidden until you choose what it holds.")}</p>
   </div>
 </details>
 
 <style>
-  .fold > summary{cursor:pointer;min-height:44px;font-size:18px;font-weight:600}
-  .inner{display:flex;flex-direction:column;gap:16px;padding-top:12px}
-  .quiet{color:var(--text-2);font-size:15px}
-  .tools{display:flex;flex-wrap:wrap;gap:12px}
-  .seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden}
-  .seg button{min-height:44px;padding:6px 16px;border:0;background:transparent;font-size:15px;cursor:pointer}
-  .seg button + button{border-left:1px solid var(--border-strong)}
-  .seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);font-weight:600}
-  .fields{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}
-  .fields > li{display:grid;grid-template-columns:minmax(120px,1fr) repeat(3,minmax(150px,1.2fr)) minmax(180px,1.6fr);gap:10px 16px;padding:14px 16px}
-  .fields > li + li{border-top:1px solid var(--border)}
+  .tools .in{width:auto}
+  .inner{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+  .tools{display:flex;flex-wrap:wrap;gap:6px}
+  .fields > li{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:start;gap:6px 12px;padding-block:9px}
   .none{display:block}
-  .name{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;overflow-wrap:anywhere}
-  .mono{font-family:var(--mono)}
-  .tag{padding:2px 8px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text-2)}
-  .cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;overflow-wrap:anywhere}
-  .head{font-size:13px;color:var(--text-2)}
-  .quick{align-self:flex-start;min-height:44px;padding:4px 14px;border:1px solid var(--border-strong);border-radius:10px;background:transparent;font-size:15px;cursor:pointer}
-  .quick:hover{background:var(--surface-2)}
-  @media (max-width:900px){.fields > li{grid-template-columns:1fr 1fr}}
+  .name{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;overflow-wrap:anywhere}
+  .tag{color:var(--wa);font-size:var(--f-2)}
+  .cell{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;overflow-wrap:anywhere}
+  .head{color:var(--t3);font-size:var(--f-2)}
 </style>

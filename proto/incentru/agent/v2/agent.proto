@@ -141,6 +141,8 @@ message AgentMessage {
     AdmitNode admit_node = 11;
     RecordHead record_head = 12;
     OrgKeyRetired org_key_retired = 13;
+    RulesStatus rules_status = 14;
+    NodeSystems node_systems = 15;
   }
 }
 
@@ -186,6 +188,9 @@ message Hello {
   //
   // Agents declaring the capability "ai-changes" apply AgentConfig.ai_changes.
   AdminKeysStatus admin_keys = 10;
+  // Which rules this node applies; see Rules. Agents declaring the capability "rules" take Rules
+  // and apply them, and send NodeSystems.
+  RulesStatus rules = 11;
 }
 
 // Settings a node's owner fixes on the machine, in a local file or with install flags. Setup
@@ -322,6 +327,9 @@ message HeldTask {
   string task_id = 1;
   uint32 attempt = 2;
   TaskState state = 3;
+  // A TaskFile's counts so far, the counts object described on TaskFile. In clear: it holds only
+  // numbers and fixed words.
+  bytes progress_json = 4;
 }
 
 enum TaskState {
@@ -399,6 +407,10 @@ message Released {
 message Cancelled {
   // True only when the agent is certain the task changed nothing outside the agent.
   bool no_side_effects = 1;
+  // A TaskFile's START only: what was done before it stopped, in the form of START's output.
+  bytes output_json = 2;
+  // The blobs the markers in `output_json` stand for, as on Succeeded.
+  map<string, SealedData> sealed = 3;
 }
 
 // A connection secret a target replaced while a task ran, such as a refresh token the provider
@@ -589,6 +601,7 @@ message ControlMessage {
     AdmitResult admit_result = 18;
     RotateOrgKey rotate_org_key = 19;
     RetireOrgKey retire_org_key = 20;
+    Rules rules = 21;
   }
 }
 
@@ -781,7 +794,8 @@ message Task {
   // maximum; 0 means its own maximum.
   uint64 max_output_bytes = 8;
   // What the unresolved forms resolve against: Invoke.config_json, Surface.config_json,
-  // ForEach.items_json, Branch and Compute. Absent for tasks in resolved form.
+  // ForEach.items_json, Branch, Compute, TaskFile.answers_json and TaskFile.tables_json.
+  // Absent for tasks in resolved form.
   Scope scope = 9;
   // Report the task's run data sealed under the org key (see SealedData). The agent seals when
   // this is true or Scope.sealed is not empty, so ciphertext that came in never leaves in clear.
@@ -789,7 +803,8 @@ message Task {
   // RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no current key, or a blob in Scope.sealed
   // names a key it holds neither as current nor as earlier. The control plane sets it only for
   // agents that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
-  // Surface, Branch, Compute) and, for agents that also declare "sealed-poll-events", on Poll;
+  // Surface, Branch, Compute), TaskFile operations other than DESCRIBE and, for agents that also
+  // declare "sealed-poll-events", on Poll;
   // never on Seal, Discover, TestConnection, Search, Chat, Preview, Fingerprint, View, Intake or
   // Reseal.
   //
@@ -798,6 +813,7 @@ message Task {
   //   - Compute run_outputs_json: `{"outputs": {name: M, ...}}`, one blob per output; the names
   //     are the definition's and stay clear.
   //   - Poll: one blob per event, see Poll.
+  //   - TaskFile, in Cancelled too: one blob for each M of the output, see TaskFile.
   //   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
   //     output.
   // With Compute.search_fields, value_json and run_outputs_json also carry `"key_id"` and
@@ -827,8 +843,109 @@ message Task {
     View view = 29;
     Intake intake = 30;
     Reseal reseal = 31;
+    TaskFile task_file = 32;
   }
   reserved 11, 12, 18;
+}
+
+// Work on a whole task file (contract.OwnTask) with the agent's own task engine. Sent only to
+// agents that declare "task-file". May carry seal_run_data and a Scope, as a run step does.
+//
+// START and UNDO are safe to send again. With the same run_key, the agent continues the run it
+// holds or returns the same result. It never makes a change twice. A change whose outcome is
+// unknown is counted under "check".
+// START fails with ERROR_CODE_CONFLICT and no_side_effects when the check stopped at a brake
+// and release_brake is false. Error texts that can hold a value go in TaskError.message_sealed
+// when the task seals, as for run steps.
+//
+// In the outputs below, M is run data: a marker with its blob in `sealed` when the task seals
+// (see Task.seal_run_data), else the value itself. Everything that is not M stays clear, so it
+// holds only numbers, fixed words, and names that stand in the file.
+//
+// DESCRIBE says what the file does. It never seals and calls no system. Its output:
+//   {"name","version","inputs":[{"key","label","type","required","options","secret"}],
+//    "tables":[{"key","label","given","columns":[{"key","label","names","type","required"}]}],
+//    "systems":[{"system","integration","actions":[],"changes"}],
+//    "steps":[{"key","system","title","says","depth"}],
+//    "kinds":["made","changed","turned_off","removed"],"may_take_away","stop_if":[],
+//    "undo":"yes|partly|no","problems":[{"step","text"}]}
+//
+// The counts object has keys "things", "made", "changed", "turned_off", "removed", "already",
+// "left_out", "wrong", "failed", "check", "not_run" and "undone". A missing count is 0.
+//
+// CHECK works out what would change and changes nothing. Its output:
+//   {"binding","changes","report","counts","lists":[{"step","read"}],
+//    "brake":null|{"rule","step","of","n","read","allowed"},"undo","preview":M,"things":M,"truncated"}
+// The binding is a 64-character hex HMAC over all that would change, under a key derived from
+// the org key, so individual equal values cannot be recognised from it.
+// The preview is {"steps":[{"key","system","title","counts",
+//                          "samples":[{"n","name","state","why","fields":[{"field","before","after"}]}]}]}.
+// It has at most 200 samples, with problems first.
+// "report" is true when no step of the task changes anything. "brake" is the stop_if rule that
+// stopped the check, or null.
+// The things value is {"rows":[{"n","step","name","state","why","changes"}]}, with problems
+// first. It is cut to 3 MiB, with truncated set to true if cut.
+//
+// START makes the changes of the approved check. Its output, also in Cancelled.output_json:
+//   {"state":"done|failed|stopped|again","counts","undo","undo_for_ms","things":M,"rows":M,
+//    "truncated","check"}
+// "rows" is the run's result as a list of row objects, in the form tables_json takes.
+// "undo_for_ms" is how long the agent can still take the run back. "check" is there only with
+// the state "again", which means that the check no longer gives the approved binding: the agent
+// changed nothing, and "check" holds a fresh CHECK output, with its own M values.
+//
+// UNDO takes back what the run changed. Its output:
+//   {"state":"undone|partly","counts","things":M,"truncated"}
+// It fails with ERROR_CODE_NOT_FOUND when the agent no longer holds the run.
+message TaskFile {
+  enum Op {
+    OP_UNSPECIFIED = 0;
+    OP_DESCRIBE = 1;
+    OP_CHECK = 2;
+    OP_START = 3;
+    OP_UNDO = 4;
+  }
+  Op op = 1;
+  // The file, byte for byte. At most 64 KiB.
+  bytes file = 2;
+  // Names the run on this agent: the same for its CHECK, START and UNDO.
+  string run_key = 3;
+  // One for each entry of the file's `systems`.
+  repeated TaskSystem systems = 4;
+  // Input key to value, with value references resolved against Task.scope.
+  bytes answers_json = 5;
+  // Table key to the list of row objects a person gave, resolved as for answers_json.
+  bytes tables_json = 6;
+  // Replaces the file's stop_if. Empty means the file's own.
+  bytes stop_if_json = 7;
+  // START only. The binding of the check that was approved.
+  string binding = 8;
+  // START only. A person let the run go on although a brake stopped its check.
+  bool release_brake = 9;
+  // UNDO only. What to take back. Absent means everything.
+  TaskUndo undo = 10;
+}
+
+// The connection that one of the file's systems stands for.
+message TaskSystem {
+  // The short name the steps use.
+  string system = 1;
+  string connector = 2;
+  // What people call the connection.
+  string name = 3;
+  // Absent for DESCRIBE.
+  Connection connection = 4;
+  Limits limits = 5;
+}
+
+// Picks the things of a run to take back. A thing has to match every field that is set.
+message TaskUndo {
+  // The key of the step that went through the things. Empty means every step.
+  string block = 1;
+  // Only the things that ended in this state, as in the "things" of the output. Empty means any.
+  string state = 2;
+  // Only the things with these numbers, the "n" of the output. Empty means all.
+  repeated uint32 numbers = 3;
 }
 
 // The run data a task's values resolve against. Each entry is its own JSON value.
@@ -1719,6 +1836,82 @@ message UpdateReport {
 // org. A node with no pin keeps no head.
 message AdminKeys {
   repeated SignedStatement versions = 1;
+}
+
+// ─── Who may do what ────────────────────────────────────────────────────────────────────────
+//
+// The rules document is the JSON statement that `contract/rules.schema.json` in the agent's
+// repository describes, signed by one administrator's device under the context
+// `incentru-rules:v1`.
+
+// The organisation's newest rules document. The control plane sends it after Welcome to agents
+// declaring the capability "rules", and again whenever there is a new one.
+//
+// The agent takes the document when its one signer is an administrator device of the head it
+// verified (see AdminKeys), it is for the agent's org and its number is higher than the number of
+// the document in force. The document it has already is no error and changes nothing. It refuses
+// any other: an older number, the same number with other bytes, or a statement it can't read
+// completely. A refused document leaves the one in force as it is. The agent tries a document
+// whose signer it doesn't know again when the administrators' keys change, so the two may arrive
+// in any order. A node with no pin takes no rules.
+//
+// The agent keeps the document on disk and applies it also while it has no connection, until a
+// newer one replaces it or the node leaves the org. A document that is no longer its signer's to
+// sign, because that administrator left, stays in force. An absent document changes nothing: only
+// a newer document that says so ends the rules.
+message Rules {
+  SignedStatement document = 1;
+}
+
+// Where this node stands with the rules. The agent sends it in Hello and again after it processes
+// each Rules.
+message RulesStatus {
+  // The number of the document in force, or 0 when the node has none.
+  uint64 number = 1;
+  // The lowercase hex SHA-256 of that document's statement, or "" for none.
+  string digest = 2;
+  // Why the node refused the last document, or can't read the one it has, or "".
+  string problem = 3;
+}
+
+// The systems this node holds itself, so that rules can name them. An agent declaring the
+// capability "rules" sends this after Welcome and again when something in it changes, at most
+// once a minute except when told turns false. Each message replaces the one before.
+//
+// Only names and what the integrations declare belong here. Never include a connection's
+// settings, addresses, secrets or description, or anything read from a system.
+message NodeSystems {
+  // False when this machine doesn't tell the organisation what it holds. The rest is then empty.
+  bool told = 1;
+  repeated NodeSystem systems = 2;
+  // The integrations those systems use, each once, as installed on the machine now.
+  repeated SystemIntegration integrations = 3;
+  // The apps paired with this server. Empty on a person's own computer.
+  repeated PairedApp apps = 4;
+}
+
+message NodeSystem {
+  string id = 1;           // the id a rules document names it by
+  string name = 2;
+  string integration = 3;  // SystemIntegration.key, without an entry when it can't be loaded
+}
+
+message SystemIntegration {
+  string key = 1;
+  string version = 2;
+  repeated SystemAction actions = 3;
+  repeated string fields = 4;  // names of the fields its actions return
+}
+
+message SystemAction {
+  string key = 1;
+  string title = 2;
+  string does = 3;  // "look", "change" or "both"
+}
+
+message PairedApp {
+  string fingerprint = 1;  // 52 letters and digits, without spaces
+  string name = 2;
 }
 
 // Answers ImportConnections. The agent records each outcome by local_id.

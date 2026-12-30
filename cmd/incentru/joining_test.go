@@ -103,7 +103,7 @@ func TestSomeoneJoinsOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("administrator rights: %+v", a)
 	}
 
-	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

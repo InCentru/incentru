@@ -38,7 +38,7 @@ func (o *nodeOps) Reach(ctx context.Context) (client.ReachView, error) {
 		return client.ReachView{}, err
 	}
 	r := data.Settings.Reaching()
-	out := client.ReachView{Available: desktop.Available() || o.desktop(), Candidates: o.reachCandidates(i18n.From(ctx)),
+	out := client.ReachView{Available: desktop.Available() || o.desktop(), Candidates: o.reachCandidates(ctx, i18n.From(ctx)),
 		ReachSettings: client.ReachSettings{Here: client.ReachWhen(r.Here), Ways: []client.ReachWay{},
 			QuietFrom: r.QuietFrom, QuietTo: r.QuietTo, SummaryAt: r.SummaryAt}}
 	for _, w := range r.Ways {
@@ -56,13 +56,13 @@ func (o *nodeOps) Reach(ctx context.Context) (client.ReachView, error) {
 
 // reachCandidates are the connections a message can go through: those that send email, and those
 // whose module posts announcements.
-func (o *nodeOps) reachCandidates(lang string) []client.ReachCandidate {
+func (o *nodeOps) reachCandidates(ctx context.Context, lang string) []client.ReachCandidate {
 	out := []client.ReachCandidate{}
 	te, err := o.taskEngine()
 	if err != nil {
 		return out
 	}
-	cs, _ := te.Conns()
+	cs, _ := te.Conns(ctx)
 	for _, c := range cs {
 		m := c.Module()
 		if m == nil {
@@ -100,7 +100,7 @@ func (o *nodeOps) SetReach(ctx context.Context, in client.ReachSettings) (client
 	for _, w := range in.Ways {
 		r.Ways = append(r.Ways, localWay(w))
 	}
-	if err := o.saveReach(r); err != nil {
+	if err := o.saveReach(ctx, r); err != nil {
 		return client.ReachView{}, err
 	}
 	return o.Reach(ctx)
@@ -111,7 +111,7 @@ func localWay(w client.ReachWay) local.ReachWay {
 }
 
 // saveReach checks and keeps how the person wants to be reached.
-func (o *nodeOps) saveReach(r local.Reach) error {
+func (o *nodeOps) saveReach(ctx context.Context, r local.Reach) error {
 	clock := func(s *string) bool {
 		t, err := time.Parse("15:04", *s)
 		*s = t.Format("15:04")
@@ -136,7 +136,7 @@ func (o *nodeOps) saveReach(r local.Reach) error {
 	}
 	ids := map[string]bool{}
 	for i := range r.Ways {
-		w, err := o.checkWay(r.Ways[i])
+		w, err := o.checkWay(ctx, r.Ways[i])
 		if err != nil {
 			return err
 		}
@@ -166,12 +166,12 @@ func (o *nodeOps) saveReach(r local.Reach) error {
 }
 
 // checkWay checks a way the person set up, and tidies what they typed.
-func (o *nodeOps) checkWay(w local.ReachWay) (local.ReachWay, error) {
+func (o *nodeOps) checkWay(ctx context.Context, w local.ReachWay) (local.ReachWay, error) {
 	want := w.Kind
 	if want == local.ReachPhone {
 		want = local.ReachChat // a phone is a topic of a system that posts messages
 	}
-	cs := o.reachCandidates(i18n.English)
+	cs := o.reachCandidates(ctx, i18n.English)
 	i := slices.IndexFunc(cs, func(c client.ReachCandidate) bool {
 		return c.Kind == want && (c.Connection == w.Connection || c.Name == w.Connection)
 	})
@@ -211,7 +211,7 @@ func (o *nodeOps) checkWay(w local.ReachWay) (local.ReachWay, error) {
 }
 
 func (o *nodeOps) TestReach(ctx context.Context, in client.ReachWay) error {
-	w, err := o.checkWay(localWay(in))
+	w, err := o.checkWay(ctx, localWay(in))
 	if err != nil {
 		return err
 	}
@@ -254,7 +254,7 @@ func (o *nodeOps) ReachPhone(ctx context.Context) (client.ReachPhone, error) {
 		}
 		r.Ways = append(r.Ways, local.ReachWay{Kind: local.ReachPhone, Connection: id, Channel: newTopic(),
 			ReachWhen: local.ReachWhen{Urgent: true}})
-		if err := o.saveReach(r); err != nil {
+		if err := o.saveReach(ctx, r); err != nil {
 			return none, err
 		}
 		if _, data, err = o.open(); err != nil {

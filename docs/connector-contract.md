@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 21, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 27, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -221,6 +221,46 @@ browser back to this computer, so that button needs the app opened on it. Nextcl
 button works anywhere. See [Signing in with one
 button](security-model.md#signing-in-with-one-button) for who sees the password.
 
+## Recognising a script
+
+In language 23 a module can declare `script_signs`. Each sign describes one way to recognise
+a system locally. Translate `is` in the module's catalog.
+
+```json
+"script_signs": [{
+  "is": "an example directory",
+  "words": ["directory-client", "*-DirectoryUser"],
+  "addresses": ["directory.example.org", "*.directory.example.org"],
+  "paths": ["/directory/v1/"],
+  "options": {"--host": "host", "--password": "password"},
+  "set": {"directory_type": "standard"}
+}]
+```
+
+Give at least one of `words`, `addresses` or `paths`. Words match whole commands or module
+names in any case, with at least three letters and an optional `*` at one end. Addresses
+match a scheme ending in `://`, a host or a host suffix starting with `*.`. Paths match part
+of a web address. The path can also follow a variable, as in `"$SITE/directory/v1/users"`
+or `base + "/directory/v1/users"`. The address that variable holds then goes to the same system.
+
+When several signs fit one address, the most specific one wins:
+
+1. A path. A longer path wins over a shorter one: `/api/v4/posts` over `/api/v4/`.
+2. A word, when its command or client is given the address as its first argument or after a name such as
+   `--server` or `url=`, or when a variable named by the word holds it.
+3. A whole host.
+4. A host suffix. A longer one wins over a shorter one.
+5. A scheme.
+
+So `/wiki/rest/api/` wins over `*.example.org`. When one variable is followed by the paths of two systems,
+both are listed. An address that goes to a system this way is not listed under `rest` as well. A word inside
+a web address does not count.
+
+Options map the argument after a switch to a connection field. A secret
+field marks that value as a sign-in. Fixed settings in `set` must name non-secret fields.
+Use `given` for a file the person supplies, and `rest` for addresses no other sign claims.
+These lists contain no expressions and cannot run code.
+
 ## Recognising a system
 
 `recognise` lets incentru say which system answers at an address a person typed ("This is a
@@ -299,6 +339,10 @@ show a change before it runs and how to undo it, and `says`, the change in one s
 | `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
 | `about` | what the action is about: a kind from the index, such as `page`, or the label of one of the module's index lists. The app groups a system's actions by it. Give it only where the app can't tell: without it, an action is about the list it fills, else the first person or thing its form takes, else the list its key names (`create_coupon` and Coupons). Needs language 10 |
 | `expert` | the action asks for something only a specialist knows, such as a raw request, a query or a directory name. The app shows it apart, under "For experts". Needs language 10 |
+| `at_once` | how many of the action may run at the same time in a task that goes through a list, from 1 to 8. Without it they run one after another, which every system can take. Needs language 21 |
+| `makes` | the action makes something new. Give it only where the key does not say so: an action named `create` or `add`, or whose name starts with `create_`, counts as one. A task then says "will be made" and not "will change". Needs language 21 |
+| `removes`, `turns_off` | the action removes something, or turns it off. Give one only where the key does not say so: an action with a word such as `delete`, `remove`, `revoke` or `cancel` in its key counts as one that removes, and one with `disable`, `deactivate`, `suspend`, `block`, `lock`, `archive` or `turn_off` as one that turns off. A task's [`stop_if`](tasks.md#stop-when-too-much-would-change) counts by it. Not for a `read_only` action or one that `makes`. Needs language 25 |
+| `parts` | how a list that is longer than one answer is read on, as `{"ask": "page", "first": "", "next": "next"}`: the input that asks for a part, what it holds for the first one, and the output that holds what to ask for next. Give it only where the names do not say so: an output `next_page` goes into an input `page` (and `next_cursor` into `cursor`, `next_offset` into `offset`), and `more` with an input `offset` skips what was read. A task that reads a [table](tasks.md#tables) reads every part. Needs language 22; only for `read_only` actions |
 
 A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
 `vars`, `requests`, `output`); see [The declarative language](connector-language.md).
@@ -376,8 +420,13 @@ builtin module has what its Go code implements, and the check compares the two.
   credentials keep the preset's rule.
 - A control's **`default`** is the rule recommended for it, one of its `rules`.
 
-A new connection gets the recommendation while the owner's settings for every system are untouched;
-otherwise the app offers it with "Use the recommended settings". Recommended per kind of system
+New connections follow the owner's choice for every system, initially Hide everything. The app
+can suggest up to two plain fields the recommendation would show. A field is suggested when its schema
+has an `enum`, when a reading action takes it as an input and lists records with a field of that name (dates and
+`x-kind` inputs don't count),
+or when a ready-made task uses it in a condition. Its `title` is the name the person reads. A missing
+preset means Hide people for this purpose. The owner can apply the full recommendation with "Use the recommended
+settings". Recommended per kind of system
 (`category`):
 
 | Category | Recommended |
@@ -600,7 +649,7 @@ A step runs one action of the module. Its keys:
 | `admin` | the step gives administrator rights. It must be `optional` and `off`, so it runs only when the person ticks it, and the check names what is left out. Needs `"language": 11` |
 | `taken` | for a step that only reads: a CEL text over `input` and `out` that gives the login or address already in use in the system, or `""` when it is free. The task doesn't start while one is in use. Needs `"language": 11` |
 | `undo` | `{action, input}` that takes the step back; `input` can read `input` (as the step sent it), `out` and `before` |
-| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table; `rows` is a CEL list over `out`, and each column's `value` reads its row as `row` (not `item`) |
+| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table; `rows` is a CEL list over `out`, and each column's `value` reads its row as `row` (not `item`) and can call [`signs`](connector-language.md#signs-of-a-spam-sign-up) |
 
 Expressions read:
 
@@ -783,7 +832,7 @@ in the order the file has them, the required ones first, so write them in the or
 them in. At most four inputs show at once unless more are required; the others, and those that say
 which part of a list to read or take an object, are under "More options".
 
-These keywords in a property are for the form only. AI tools never get them, and an older incentru
+These keywords in a property are for the form and for the tasks people make. AI tools never get them, and an older incentru
 ignores them, so they need no language version, except where the table says so:
 
 | Keyword | What it is |
@@ -797,6 +846,7 @@ ignores them, so they need no language version, except where the table says so:
 | `x-within` | the key of the input that holds what the picked thing is inside, such as the repository of an issue. Every list the input picks from must map `within` (`"language": 19`) |
 | `x-more` | `true` puts the input under "More options", `false` keeps it out |
 | `x-long` | `true` gives a text a field of several lines |
+| `x-query` | the text has a grammar of its own: `ldap` for an LDAP filter, `dn` for a distinguished name, `sql` for a statement. A person's task that puts a value into it escapes the value, and puts none into `sql` (`"language": 21`) |
 
 `"format": "date"` and `"format": "date-time"` give a calendar.
 
@@ -870,6 +920,56 @@ What an action that reads returns is shown in the order of its `output_schema`, 
 last, so describe the fields a person wants to see first. A row links to the person or thing when the
 index has it.
 
+### An answer in sentences
+
+To put a plain answer above a step's table or value, declare `says` in the action's
+`output_schema` and return an array of strings under that key. For example:
+
+```json
+"output_schema": {"type": "object", "properties": {
+  "says": {"type": "array", "items": {"type": "string"}},
+  "count": {"type": "integer"}
+}}
+```
+
+With `{"says": ["All three orders shipped."], "count": 3}`, the person reads “All three
+orders shipped.” first. Write each sentence as plain text in the language the person should
+read. incentru displays the strings in order, without translating them or interpreting markup.
+Keep them short and leave out secrets.
+
+The same declaration can go in the `items` of a top-level list of objects. If the whole
+answer has no nonblank sentences, incentru uses the sentences from the first 200 rows of
+each such list, in row order. When the whole answer has sentences, those alone appear above
+the table. Without sentences the step's usual table or value stands on its own. When several
+connections answer together, a sentence that doesn't contain its connection's name starts with it.
+
+### Facts that come when asked for
+
+Some systems keep the same thing in different places, and some don't keep it at all: when somebody last
+signed in, for example. An action can give such things as facts. A list input asks for them by name, and
+each comes back under its own name:
+
+```json
+"input_schema": {"type": "object", "properties": {
+  "facts": {"title": "Facts", "type": "array", "items": {"type": "string", "enum": ["last_sign_in", "turned_off"]},
+            "x-options": {"last_sign_in": "Last sign-in", "turned_off": "Turned off"}}}},
+"output_schema": {"type": "object", "properties": {
+  "people": {"type": "array", "items": {"type": "object", "properties": {
+    "last_sign_in": {"title": "Last sign-in", "type": ["string", "null"], "format": "date-time", "x-fact": "facts"},
+    "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "x-fact": "facts"}}}},
+  "not_kept": {"type": "object"}}}
+```
+
+`x-fact` (`"language": 24`) is the key of the input that asks. It tells incentru three things:
+
+- The property is there only when the input names it. A task that reads it without asking for it is
+  refused when it is saved.
+- `null` means that the system doesn't say. A task's condition on a fact that is `null` doesn't hold, not
+  even `is_not`, except for `empty`, and the task's check says how many things were left out for that.
+  Never give a stand-in such as `0`, 1970 or `false`.
+- `not_kept` in the output has `true` under the name of each fact that the system keeps for nobody, as in
+  `{"last_sign_in": true}`, so that a task can say so.
+
 ## Translations
 
 `translations` carries the module's text in other languages, and the app shows it in the
@@ -909,6 +1009,7 @@ reads one sentence about them. Watches need `"language": 7`; a module may have 1
 | `index` | Or find them in the index incentru keeps: `kind` (one of the kinds the module's index lists), `changes` (kinds of noticed change: `added`, `removed`, `state_changed`, `fact_changed`, `turned_off`, `turned_on`, `admin_given`, `admin_taken`, `groups_changed`, `roles_changed`) and `if` (a CEL bool over `item`: `{id, title, state, facts}`, the facts by label, and `now`). With `changes`, the watch finds records that changed so, and a routine can start at once; without them it finds the records there are now. |
 | `says` | The sentence the person reads, at most 120 characters. `{count}` is the number of items and `{system}` the connection's name; nothing else is filled in, so no value read from the system reaches the sentence. Translatable. |
 | `fix` | Optional. The key of a task of the module, or of a ready-made task, that deals with what was found. |
+| `quiet` | Optional. What the person reads when they run the watch and it finds nothing: `one` when it looked at one thing and `many` for several, with the same limits and placeholders as `says`. Here `{count}` is how many things it looked at. With `read`, `count` gives that number (CEL over `out`); with `index`, incentru counts the records of the kind. Without `quiet`, incentru says it in general words. Translatable. Needs `"language": 26` |
 
 Give exactly one of `read` and `index`. The check refuses a watch whose action changes something,
 an unknown topic or change, and a sentence with other placeholders, and compiles every expression.

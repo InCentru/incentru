@@ -44,8 +44,10 @@ type dirSearch struct {
 	end    bool          // the directory has no more to read
 	cut    bool          // the directory stopped at a limit of its own
 	of     [sha256.Size]byte
-	since  time.Time
-	idle   *time.Timer
+	// attributes and facts are what the search asked for, for all its pages.
+	attributes, facts []string
+	since             time.Time
+	idle              *time.Timer
 }
 
 // fetch reads the directory's next page.
@@ -169,6 +171,10 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 	if !ok {
 		return nil, invalidf("'attributes' must be a list of names")
 	}
+	facts, err := factsIn(in)
+	if err != nil {
+		return nil, err
+	}
 	sizeLimit := max(1, num(in["size_limit"], 1000))
 	pageSize := min(max(1, num(in["page_size"], 500)), sizeLimit)
 	page, paged := in["page"].(string)
@@ -196,8 +202,8 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 		if paged {
 			most = 0 // the pages end where the entries do
 		}
-		s = &dirSearch{c: c, paging: ldap.NewControlPaging(uint32(pageSize)), of: connOf(conn)}
-		s.req = ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, most, 0, false, filter, attributes, []ldap.Control{s.paging})
+		s = &dirSearch{c: c, paging: ldap.NewControlPaging(uint32(pageSize)), of: connOf(conn), attributes: attributes, facts: facts}
+		s.req = ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, most, 0, false, filter, withFacts(attributes, facts), []ldap.Control{s.paging})
 	}
 	keep := false
 	defer func() {
@@ -206,11 +212,13 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 		}
 	}()
 
+	attributes, facts = s.attributes, s.facts
 	values := 0
 	if paged {
 		values = pageValues
 	}
 	entries, rows := []any{}, []any{}
+	unknown, fromKerberos, now := slices.Clone(facts), false, time.Now()
 	if err := s.take(sizeLimit, values, func(e *ldap.Entry) error {
 		next := joinRanges(e)
 		if paged {
@@ -218,8 +226,21 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 				return err
 			}
 		}
+		var about map[string]any
+		if len(facts) > 0 {
+			about, fromKerberos = factsOf(e, now), fromKerberos || fromIPA(e)
+			dropUnasked(e, attributes, facts)
+		}
 		attrs, row := entryJSON(e)
 		entry := map[string]any{"dn": e.DN, "attributes": attrs}
+		if len(facts) > 0 {
+			asked := map[string]any{}
+			for _, f := range facts {
+				asked[f], row[f] = about[f], about[f]
+			}
+			entry["facts"] = asked
+			unknown = slices.DeleteFunc(unknown, func(f string) bool { return about[f] != nil })
+		}
 		if len(next) > 0 {
 			more := []any{}
 			for _, name := range slices.Sorted(maps.Keys(next)) {
@@ -233,10 +254,97 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 		return nil, err
 	}
 	out := map[string]any{"entries": entries, "rows": rows, "count": len(entries), "more": s.left() || s.cut}
+	if len(facts) > 0 {
+		out["not_kept"] = map[string]any{}
+		if len(entries) > 0 && len(unknown) > 0 {
+			out["not_kept"] = asKeys(l.notKept(ctx, conn, s.req.BaseDN, unknown, fromKerberos))
+		}
+	}
 	if paged && s.left() {
 		keep, out["next"] = true, held.hold(s)
 	}
 	return out, nil
+}
+
+// withFacts are the attributes to ask the directory for: those a search names, all when it names
+// none, and those its facts are read from.
+func withFacts(attributes, facts []string) []string {
+	if len(facts) == 0 {
+		return attributes
+	}
+	if len(attributes) == 0 {
+		attributes = []string{"*"}
+	}
+	return append(slices.Clone(attributes), slices.DeleteFunc(factAttributes(facts), func(n string) bool {
+		return slices.ContainsFunc(attributes, func(a string) bool { return strings.EqualFold(a, n) })
+	})...)
+}
+
+// dropUnasked takes the attributes that only the facts needed out of an entry. A search that names
+// no attributes gets all but the raw values its facts stand for.
+func dropUnasked(e *ldap.Entry, attributes, facts []string) {
+	if slices.Contains(attributes, "+") {
+		return // it asked for everything the directory writes itself
+	}
+	drop := factAttributes(facts)
+	if len(attributes) == 0 || slices.Contains(attributes, "*") {
+		drop = slices.DeleteFunc(drop, func(n string) bool { return slices.Contains(ipaMarks, n) })
+	}
+	e.Attributes = slices.DeleteFunc(slices.Clone(e.Attributes), func(a *ldap.EntryAttribute) bool {
+		same := func(n string) bool { return strings.EqualFold(n, a.Name) }
+		return slices.ContainsFunc(drop, same) && !slices.ContainsFunc(attributes, same)
+	})
+}
+
+// notKept are those of the facts this directory doesn't keep for anybody, out of those no entry of
+// an answer has. A fact is left out when the directory doesn't say.
+func (l LDAP) notKept(ctx context.Context, conn map[string]any, base string, facts []string, kerberos bool) []string {
+	out := []string{}
+	ask := []string{}
+	for _, f := range facts {
+		if kerberos && ipaNotKept[f] != "" {
+			out = append(out, f)
+		} else {
+			ask = append(ask, f)
+		}
+	}
+	if len(ask) == 0 {
+		return out
+	}
+	base = widest(conn, base)
+	kept := keptOf(conn, base)
+	// The search may go on where it is, so the questions go over a connection of their own.
+	var c *ldap.Conn
+	err := kept.look(ctx, func() (ldapReader, error) {
+		var err error
+		c, err = l.open(ctx, conn)
+		return c, err
+	}, base, ask)
+	if c != nil {
+		_ = c.Close()
+	}
+	if err != nil {
+		return out
+	}
+	for _, f := range ldapFacts {
+		if !slices.Contains(ask, f.name) {
+			continue
+		}
+		if _, has, sure := kept.sources(f); sure && !has {
+			out = append(out, f.name)
+		}
+	}
+	return out
+}
+
+// widest is the connection's own base when a search looked under it: whether a directory keeps a
+// fact is not for one part of it to say.
+func widest(conn map[string]any, base string) string {
+	own := str(conn["base_dn"])
+	if own == "" || boundary(conn, base, "base_dn") != nil {
+		return base
+	}
+	return own
 }
 
 // searchBase is where a search looks: where it says, else where its connection says, else in the

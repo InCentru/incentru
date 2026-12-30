@@ -17,15 +17,23 @@ func ModuleFields(m *Module) map[string]FieldClass {
 	if m == nil {
 		return nil
 	}
-	if out, ok := moduleFields.Load(m); ok {
-		return out.(map[string]FieldClass)
+	if v, ok := moduleFields.Load(m.Key); ok {
+		if cached := v.(cachedFields); cached.module == m {
+			return cached.fields
+		}
 	}
 	out := moduleFieldsOf(m)
-	moduleFields.Store(m, out)
+	moduleFields.Store(m.Key, cachedFields{module: m, fields: out})
 	return out
 }
 
-// moduleFields holds ModuleFields' answer per module: a loaded module does not change.
+type cachedFields struct {
+	module *Module
+	fields map[string]FieldClass
+}
+
+// Keep one copy per integration. A running node reloads installed modules to
+// report changes, and each load gives the same integration a new pointer.
 var moduleFields sync.Map
 
 func moduleFieldsOf(m *Module) map[string]FieldClass {

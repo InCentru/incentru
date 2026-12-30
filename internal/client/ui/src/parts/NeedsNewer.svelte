@@ -30,7 +30,7 @@
 </div>
 
 <style>
-  .needs{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-  .bad{color:var(--bad)}
-  code{padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);overflow-wrap:anywhere}
+  .needs{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  .bad{color:var(--ba)}
+  code{padding:7px 9px;border-radius:var(--r);background:var(--btn);overflow-wrap:anywhere}
 </style>

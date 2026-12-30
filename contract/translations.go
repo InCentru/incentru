@@ -94,6 +94,12 @@ func (m *Module) Texts() []string {
 	add(m.Index.texts()...)
 	for _, w := range m.Watches {
 		add(w.Title, w.Says)
+		if w.Quiet != nil {
+			add(w.Quiet.One, w.Quiet.Many)
+		}
+	}
+	for _, s := range m.ScriptSigns {
+		add(s.Is)
 	}
 	if r := m.Recognise; r != nil {
 		add(r.Is, r.With)

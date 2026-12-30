@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/index"
 )
 
 // lookedEvery is how old the time a watch last ran gets before a newer one is written down.
@@ -33,23 +35,28 @@ type SystemWatch struct {
 // ownNewAdmins says incentru's own watch for new admins looks at the connection: it lists people
 // there, and the module has no watch of its own about them.
 func ownNewAdmins(c Conn) bool {
+	return listsPeople(c) &&
+		!slices.ContainsFunc(c.Module().Watches, func(w contract.Watch) bool { return w.Topic == newAdmins.Topic })
+}
+
+// listsPeople says the connection's module lists the people of its system.
+func listsPeople(c Conn) bool {
 	m := c.Module()
 	return m != nil && m.Index != nil &&
-		slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == newAdmins.Index.Kind }) &&
-		!slices.ContainsFunc(m.Watches, func(w contract.Watch) bool { return w.Topic == newAdmins.Topic })
+		slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == index.KindPerson })
 }
 
 // looked writes down that the watches that are true in ok ran.
-func (e *Engine) looked(ok map[string]bool, now time.Time) {
+func (e *Engine) looked(ctx context.Context, ok map[string]bool, now time.Time) {
 	st, err := e.st.state()
 	if err != nil || !slices.ContainsFunc(sortedKeys(ok), func(ref string) bool { return ok[ref] && now.Sub(st.Looked[ref]) >= lookedEvery }) {
 		return
 	}
 	there := map[string]bool{NewAdmins: true, LeftAccess: true}
-	for _, w := range e.allWatches() {
+	for _, w := range e.allWatches(ctx) {
 		there[w.ref()] = true
 	}
-	for _, c := range e.conns() {
+	for _, c := range e.conns(ctx) {
 		there[c.ID+":"+NewAdmins] = ownNewAdmins(c)
 	}
 	if err := e.st.update(func(f *stateFile) error {
@@ -90,7 +97,7 @@ func watchRefs(r contract.Routine) []string {
 }
 
 // runBy gives, by ref, the first routine that is on and runs each watch of the connection.
-func (e *Engine) runBy(conn string) (map[string]string, error) {
+func (e *Engine) runBy(ctx context.Context, conn string) (map[string]string, error) {
 	items, err := e.List()
 	if err != nil {
 		return nil, err
@@ -100,7 +107,7 @@ func (e *Engine) runBy(conn string) (map[string]string, error) {
 		if !it.On {
 			continue
 		}
-		for _, w := range e.resolve(watchRefs(it.Routine)) {
+		for _, w := range e.resolve(ctx, watchRefs(it.Routine)) {
 			ref := w.ref()
 			if ref == NewAdmins && !slices.Contains(w.except, conn) {
 				ref = conn + ":" + NewAdmins
@@ -115,13 +122,13 @@ func (e *Engine) runBy(conn string) (map[string]string, error) {
 
 // SystemWatches are the watches on the connection with the id, in the module's order, with
 // incentru's own for new admins last.
-func (e *Engine) SystemWatches(conn string) ([]SystemWatch, error) {
-	i := slices.IndexFunc(e.conns(), func(c Conn) bool { return c.ID == conn })
+func (e *Engine) SystemWatches(ctx context.Context, conn string) ([]SystemWatch, error) {
+	i := slices.IndexFunc(e.conns(ctx), func(c Conn) bool { return c.ID == conn })
 	if i < 0 {
 		return nil, nil
 	}
-	c := e.conns()[i]
-	by, err := e.runBy(conn)
+	c := e.conns(ctx)[i]
+	by, err := e.runBy(ctx, conn)
 	if err != nil {
 		return nil, err
 	}
@@ -155,12 +162,12 @@ func systemRoutine(conn string) string { return "watch-" + strings.ToLower(conn)
 // SetSystemWatch turns a watch on or off for one connection. setOff writes down on the connection
 // whether routines leave the watch out there. A watch no routine runs is added to a routine of the
 // system's own, made with the name when there is none.
-func (e *Engine) SetSystemWatch(conn, key, name string, on bool, setOff func(off bool) error) error {
+func (e *Engine) SetSystemWatch(ctx context.Context, conn, key, name string, on bool, setOff func(off bool) error) error {
 	e.watchMu.Lock()
 	defer e.watchMu.Unlock()
 	ref := conn + ":" + key
 	has := func() (bool, error) {
-		by, err := e.runBy(conn)
+		by, err := e.runBy(ctx, conn)
 		return by[ref] != "", err
 	}
 	if on {
@@ -170,9 +177,9 @@ func (e *Engine) SetSystemWatch(conn, key, name string, on bool, setOff func(off
 		if run, err := has(); err != nil || run {
 			return err
 		}
-		return e.addWatch(conn, ref, name)
+		return e.addWatch(ctx, conn, ref, name)
 	}
-	if err := e.dropWatch(conn, ref); err != nil {
+	if err := e.dropWatch(ctx, conn, ref); err != nil {
 		return err
 	}
 	run, err := has()
@@ -184,7 +191,7 @@ func (e *Engine) SetSystemWatch(conn, key, name string, on bool, setOff func(off
 
 // addWatch adds the watch to the system's own routine, and turns the routine on. What the person
 // changed in the routine stays; the watches of one that is off are not turned on with it.
-func (e *Engine) addWatch(conn, ref, name string) error {
+func (e *Engine) addWatch(ctx context.Context, conn, ref, name string) error {
 	id := systemRoutine(conn)
 	r := contract.Routine{ID: id, Name: name, Do: []contract.Do{{Tell: &contract.DoTell{Here: true, Summary: true}}}}
 	found := contract.WhenFound{Every: "1h", Back: true}
@@ -202,19 +209,19 @@ func (e *Engine) addWatch(conn, ref, name string) error {
 			found.Watches = nil
 		}
 	}
-	if found.Every == "1h" && slices.ContainsFunc(e.resolve([]string{ref}), func(w watch) bool { return w.w.Topic == siteDown }) {
+	if found.Every == "1h" && slices.ContainsFunc(e.resolve(ctx, []string{ref}), func(w watch) bool { return w.w.Topic == siteDown }) {
 		found.Every = "15m"
 	}
 	found.Watches = append(slices.Clone(found.Watches), ref)
 	r.When = contract.When{Found: &found}
-	if _, err := e.Save(r); err != nil {
+	if _, err := e.Save(ctx, r); err != nil {
 		return err
 	}
-	return e.SetOn(id, true)
+	return e.SetOn(ctx, id, true)
 }
 
 // dropWatch takes the watch out of the system's own routine, which goes with its last one.
-func (e *Engine) dropWatch(conn, ref string) error {
+func (e *Engine) dropWatch(ctx context.Context, conn, ref string) error {
 	id := systemRoutine(conn)
 	it, err := e.Get(id)
 	if errors.Is(err, ErrNotFound) || err == nil && (it.When.Found == nil || !slices.Contains(it.When.Found.Watches, ref)) {
@@ -230,7 +237,7 @@ func (e *Engine) dropWatch(conn, ref string) error {
 	}
 	r := it.Routine
 	r.When.Found = &found
-	_, err = e.Save(r)
+	_, err = e.Save(ctx, r)
 	return err
 }
 

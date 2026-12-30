@@ -214,3 +214,8 @@ const LocalModelKeyName = "settings/local-model/key"
 func ConnectionSecretName(connectionID, field string) string {
 	return "connection/" + connectionID + "/" + field
 }
+
+// Derive returns a 32-byte HKDF-SHA256 key for a distinct purpose.
+func Derive(material, info string) []byte {
+	return hkdf1([]byte(material), []byte(info), 32)
+}

@@ -12,5 +12,5 @@
 <p>{t(ON_SERVER)}</p>
 
 <style>
-  p{max-width:65ch;margin:0;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  p{max-width:75ch}
 </style>

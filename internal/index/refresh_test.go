@@ -287,12 +287,19 @@ func TestRefreshListsAnEntryWholeAfterItWasRefused(t *testing.T) {
 	}
 }
 
-func TestWhenReadsOffsetsWithoutAColon(t *testing.T) {
-	if got := when("2026-01-05T09:00:00.000+0000"); !got.Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) {
-		t.Errorf("when: %v", got)
-	}
-	if got := when("2026-01-05T11:00:00+0200"); !got.Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) {
-		t.Errorf("when: %v", got)
+func TestWhenReadsDirectoryTimesAndOffsetsWithoutAColon(t *testing.T) {
+	for _, raw := range []string{
+		"2026-01-05T09:00:00.000+0000",
+		"2026-01-05T11:00:00+0200",
+		"20260105090000Z",
+		"20260105090000.0Z",
+		"20260105040000-0500",
+		"20260105110000.0+0200",
+	} {
+		want := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+		if got := when(raw); !got.Equal(want) {
+			t.Errorf("when(%q) = %v, want %v", raw, got, want)
+		}
 	}
 }
 

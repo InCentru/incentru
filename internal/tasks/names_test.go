@@ -39,7 +39,7 @@ func TestNamesForAStepsInputs(t *testing.T) {
 		{"someone else the person has", "input.person.manager_id", nil, "88", ""},
 		{"a quantity like the order's number", "input.quantity", nil, 5.0, ""},
 	} {
-		got := e.namesFor(p, s, contract.Step{Key: "x", Action: "none", Input: map[string]string{"k": c.expr}}, c.item, map[string]any{"k": c.v})
+		got := e.namesFor(t.Context(), p, s, contract.Step{Key: "x", Action: "none", Input: map[string]string{"k": c.expr}}, c.item, map[string]any{"k": c.v})
 		if got["k"] != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got["k"], c.want)
 		}
@@ -97,7 +97,7 @@ func TestUndoNamesWhatTheStepNamedOrMade(t *testing.T) {
 	s := &System{Conn: "shop"}
 	it := &Item{UndoAction: "none", Input: map[string]any{"user": "u1", "group": "g1", "title": "Spring sale"}, Names: map[string]string{"user": "Felix Novak", "group": "Sales"},
 		Out: map[string]any{"id": "n9"}}
-	got := e.undoNames(&Plan{}, s, contract.Step{}, it, map[string]any{"user_id": "u1", "group": "g1", "id": "n9", "amount": 5.0})
+	got := e.undoNames(t.Context(), &Plan{}, s, contract.Step{}, it, map[string]any{"user_id": "u1", "group": "g1", "id": "n9", "amount": 5.0})
 	if got["user_id"] != "Felix Novak" || got["group"] != "Sales" || got["id"] != "Spring sale" || got["amount"] != "" {
 		t.Errorf("undo names: %v", got)
 	}
@@ -153,13 +153,13 @@ func TestOnlyIndexedNamesDescribePicks(t *testing.T) {
 
 func TestUndoUsesTheCurrentNameOnItsConnection(t *testing.T) {
 	e, _ := stockEngine(t, 2, nil)
-	cs, err := e.Conns()
+	cs, err := e.Conns(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := &System{Conn: "shop", conn: cs[0]}
 	it := &Item{UndoAction: "set_stock", Input: map[string]any{"product_id": 1.0}, Names: map[string]string{"product_id": "Product 2"}}
-	got := e.undoNames(&Plan{}, s, contract.Step{}, it, it.Input)
+	got := e.undoNames(t.Context(), &Plan{}, s, contract.Step{}, it, it.Input)
 	if got["product_id"] != "Product 1" {
 		t.Errorf("undo %v", got)
 	}
@@ -186,7 +186,7 @@ func TestLaterSentenceOmitsPassword(t *testing.T) {
 		p := &Plan{Inputs: map[string]any{"secret": secret}, Passwords: []string{"secret"}}
 		s := &System{Bound: p.Inputs}
 		st := &Step{Title: "Remove someone", Names: []string{secret}}
-		st.Does = e.laterDoes(p, s, st, contract.Step{Action: "remove_user", Input: map[string]string{"user_id": "input.secret"}}, nil)
+		st.Does = e.laterDoes(t.Context(), p, s, st, contract.Step{Action: "remove_user", Input: map[string]string{"user_id": "input.secret"}}, nil)
 		raw, err := json.Marshal(st)
 		if err != nil || len(st.Does) == 0 || strings.Contains(string(raw), "Secret123") {
 			t.Errorf("step %s: %v", raw, err)
@@ -198,7 +198,7 @@ func TestLaterSentenceOmitsPassword(t *testing.T) {
 // its own, as a task of steps does.
 func TestAPickIsNamedByTheSystemItIsIn(t *testing.T) {
 	e := tracker(t)
-	conns, err := e.Conns()
+	conns, err := e.Conns(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestAPickIsNamedByTheSystemItIsIn(t *testing.T) {
 	inputs := []contract.TaskInput{{Key: "team", Type: "group"}, {Key: "loose", Type: "group"}}
 	for _, parts := range [][]Part{nil, {other}} {
 		values := map[string]any{"team": map[string]any{"id": "12", "system": "tracker", "title": "admins"}, "loose": map[string]any{"id": "12", "title": "admins"}}
-		namePicks(inputs, values, parts, conns, e.searcher())
+		namePicks(inputs, values, parts, conns, e.searcher(t.Context()))
 		if got := values["team"].(map[string]any)["title"]; got != "maintainers" {
 			t.Errorf("%d parts: named %v", len(parts), got)
 		}

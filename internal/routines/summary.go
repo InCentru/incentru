@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 // every run to tell of since the last one, the changes that wait for an OK, and how many changes
 // were noticed, with people's details replaced. A summary missed while the computer slept is
 // sent once, late.
-func (e *Engine) summary(v *indexView, now time.Time) {
+func (e *Engine) summary(ctx context.Context, v *indexView, now time.Time) {
 	reach := e.reach()
 	ways := waysFor(reach, false)
 	st, err := e.st.state()
@@ -57,7 +58,7 @@ func (e *Engine) summary(v *indexView, now time.Time) {
 		return
 	}
 	lang := e.cfg.Lang()
-	body := e.SummaryText(lang, sum, now)
+	body := e.SummaryText(ctx, lang, sum, now)
 	if now.Sub(sum.Next) > Late {
 		body = i18n.T(lang, "Sent at %s instead of %s because the computer was asleep or incentru was not running.",
 			now.Format("15:04"), sum.Next.Format("15:04")) + "\n\n" + body
@@ -77,7 +78,7 @@ func (e *Engine) summary(v *indexView, now time.Time) {
 
 // SummaryText is the body of the morning summary: what each routine found and did since the
 // last one, the changes that wait for an OK, and how many changes were noticed.
-func (e *Engine) SummaryText(lang string, sum summaryState, now time.Time) string {
+func (e *Engine) SummaryText(ctx context.Context, lang string, sum summaryState, now time.Time) string {
 	var b strings.Builder
 	waiting := 0
 	told := 0
@@ -90,8 +91,8 @@ func (e *Engine) SummaryText(lang string, sum summaryState, now time.Time) strin
 			waiting++
 		}
 		told++
-		b.WriteString(run.Name + ", " + When(lang, run.Started, now) + ": " + e.Headline(lang, run) + "\n")
-		b.WriteString(e.runText(lang, run, foundOf(run)) + "\n")
+		b.WriteString(run.Name + ", " + When(lang, run.Started, now) + ": " + e.Headline(ctx, lang, run) + "\n")
+		b.WriteString(e.runText(ctx, lang, run, foundOf(run)) + "\n")
 	}
 	if told == 0 {
 		b.WriteString(i18n.T(lang, "Nothing needed your attention.") + "\n\n")
@@ -100,7 +101,7 @@ func (e *Engine) SummaryText(lang string, sum summaryState, now time.Time) strin
 		b.WriteString(i18n.N(lang, waiting, "%d change waits for your OK in the incentru app.",
 			"%d changes wait for your OK in the incentru app.", waiting) + "\n")
 	}
-	if n := len(e.view(sum.Cursor).events); n > 0 {
+	if n := len(e.view(ctx, sum.Cursor).events); n > 0 {
 		b.WriteString(i18n.N(lang, n, "incentru noticed %d change in your systems.", "incentru noticed %d changes in your systems.", n) + "\n")
 	}
 	return b.String()

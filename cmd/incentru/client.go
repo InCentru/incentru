@@ -51,6 +51,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -367,6 +368,10 @@ type nodeOps struct {
 	getenv               func(string) string
 	log                  *slog.Logger
 
+	// rules are those in force on this machine (rulesInForce).
+	rulesOnce sync.Once
+	rules     *rules.Source
+
 	// listed holds the changes the approvals list has shown with their values.
 	listedMu sync.Mutex
 	listed   map[string]bool
@@ -374,6 +379,11 @@ type nodeOps struct {
 	// checkUps are the check-ups being made, and those that could not be made, by id.
 	checkUpsMu sync.Mutex
 	checkUps   map[string]*checkUpRun
+
+	// installMu is held while an integration is installed or removed, and updates is the run that
+	// updates all of them.
+	installMu sync.Mutex
+	updates   integrationUpdates
 
 	mu     sync.Mutex
 	tested map[string]time.Time         // when each connection was last tested
@@ -446,7 +456,11 @@ func (o *nodeOps) open() (*local.Store, local.Data, error) {
 }
 
 func (o *nodeOps) identity() (identity.State, error) {
-	store, err := identity.Open(o.directory)
+	return nodeIdentity(o.directory)
+}
+
+func nodeIdentity(dir string) (identity.State, error) {
+	store, err := identity.Open(dir)
 	if err != nil {
 		return identity.State{}, err
 	}
@@ -458,10 +472,11 @@ func (o *nodeOps) identity() (identity.State, error) {
 }
 
 func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
-	_, data, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return client.Overview{}, err
 	}
+	data := seen.data
 	state, err := o.identity()
 	if err != nil {
 		return client.Overview{}, err
@@ -477,6 +492,17 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
+	preset, exact, _ := localSettings(data.Settings.Masking).PresetOn("")
+	v.HidesAll = exact && preset == masking.HideEverything
+	sees := masking.Default(inForce.MaskingFloor)
+	if data.Settings.Masking != nil {
+		sees = masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
+	}
+	conns := make([]string, len(data.Connections))
+	for i, c := range data.Connections {
+		conns[i] = c.ID
+	}
+	v.AISees = aiSees(sees, conns)
 	v.FirstRunClosed = data.Settings.FirstRun != local.FirstRunOpen
 	v.Paused = statedir.Paused(o.directory)
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
@@ -485,7 +511,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		return client.Overview{}, err
 	}
 	for _, c := range ap.Changes {
-		if c.State == approval.Pending {
+		if c.State == approval.Pending && !c.NotYours {
 			v.ApprovalsPending++
 		}
 	}
@@ -546,7 +572,7 @@ func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 				Required: slices.Contains(m.Required, f), Secret: masking.SecretShaped(f)})
 		}
 		for _, a := range m.Actions {
-			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly, AlwaysApprove: a.AlwaysApprove})
+			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly, AlwaysApprove: a.AlwaysApprove, Own: a.Own})
 		}
 		return info
 	}
@@ -577,7 +603,7 @@ func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 	}
 	for _, k := range mod.ActionKeys() {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: t(mod.Actions[k].Title), ReadOnly: mod.Actions[k].ReadOnly,
-			AlwaysApprove: mod.Actions[k].AlwaysApprove})
+			AlwaysApprove: mod.Actions[k].AlwaysApprove, Own: mod.Actions[k].Own})
 	}
 	// Tasks with a request stay suggestions to paste into an AI tool; the ones with steps run
 	// from the Tasks screen.
@@ -628,18 +654,21 @@ func view(c local.Connection, ic importContext) client.ConnectionView {
 }
 
 func (o *nodeOps) Connections(ctx context.Context) ([]client.ConnectionView, error) {
-	_, data, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
+	data := seen.data
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
 		return nil, err
 	}
 	_, registry, rerr := nodeLocks(o.directory, o.locksFile, o.getenv)
 	out := []client.ConnectionView{}
+	demos := demoNames(data)
 	for _, c := range data.Connections {
-		v := view(c, ic)
+		v := o.viewFor(ctx, c, ic)
+		v.Demo = c.Demo != "" || slices.Contains(demos, c.Name)
 		if rerr == nil {
 			v.Logo = connectorLogo(registry, c.Connector)
 		}
@@ -686,7 +715,6 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	}
 	if i < 0 {
 		data.Connections = append(data.Connections, c)
-		applyRecommended(&data, c, knownConnectors(o.directory, nil))
 	} else {
 		data.Connections[i] = c
 	}
@@ -695,7 +723,7 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	}
 	if edit.TellDown && i < 0 {
 		// The system is saved whatever comes of this; the switch is on its page too.
-		if err := o.tellDown(c.ID); err != nil {
+		if err := o.tellDown(ctx, c.ID); err != nil {
 			o.log.Warn("the check that tells when the website is down could not be turned on", "error", err)
 		}
 	}
@@ -833,6 +861,9 @@ func (o *nodeOps) RemoveConnection(ctx context.Context, name string) error {
 	if err := routines.ForgetSystem(o.directory, gone.ID); err != nil {
 		o.log.Warn("the system's routine could not be removed", "error", err)
 	}
+	if err := forgetMissing(o.directory, gone.ID); err != nil {
+		o.log.Warn("the actions AI tools missed on the system could not be forgotten", "error", err)
+	}
 	return nil
 }
 
@@ -842,8 +873,12 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 		return client.TestResult{}, err
 	}
 	i := data.Find(name)
-	if i < 0 {
-		return client.TestResult{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+	manages := o.manages(ctx)
+	if i < 0 || !manages && !o.sees(ctx, data.Connections[i].ID) {
+		return client.TestResult{}, noSystem(name)
+	}
+	if manages {
+		ctx = rules.Itself(ctx) // whether it answers says nothing of what is in it
 	}
 	r, err := o.test(ctx, store, data, data.Connections[i], true)
 	if err != nil {
@@ -876,7 +911,7 @@ func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (cl
 	if err != nil {
 		return client.TestResult{}, err
 	}
-	return o.test(ctx, store, data, c, false)
+	return o.test(rules.Itself(ctx), store, data, c, false)
 }
 
 // test tests c and, when it works, counts what the target describes of itself. saved says that c is
@@ -1051,20 +1086,21 @@ func plainCounts(lang string, test []byte, described map[string]any) []client.Co
 }
 
 func (o *nodeOps) Connection(ctx context.Context, name string) (client.ConnectionDetail, error) {
-	_, data, err := o.open()
+	about, err := o.seen(ctx)
 	if err != nil {
 		return client.ConnectionDetail{}, err
 	}
+	data := about.data
 	i := data.Find(name)
 	if i < 0 {
-		return client.ConnectionDetail{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+		return client.ConnectionDetail{}, noSystem(name)
 	}
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
 		return client.ConnectionDetail{}, err
 	}
 	c := data.Connections[i]
-	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{},
+	d := client.ConnectionDetail{ConnectionView: o.viewFor(ctx, c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{},
 		Description: c.Description}
 	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
 	if err != nil {
@@ -1091,23 +1127,28 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 		for _, f := range m.Fields {
 			field(f)
 		}
-		_, split := conn.(connector.ReadsOnlyCall)
 		for _, a := range m.Actions {
 			switch {
 			case a.ReadOnly:
-				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "read"})
-			case split && c.Connector == "http":
+				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "read", Own: a.Own})
+			case connector.EitherWay(conn, a) && c.Connector == "http":
 				// AI tools get this action as two tools: one for the reads, one for the changes.
 				d.Actions = append(d.Actions, client.ActionView{Key: a.Key + " (GET, HEAD)", Kind: "read"},
 					client.ActionView{Key: a.Key + " (POST, PUT, PATCH, DELETE)", Kind: "change", Locked: inForce.ReadOnly})
 			default:
 				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "change", Locked: inForce.ReadOnly,
-					AlwaysApprove: a.AlwaysApprove})
+					AlwaysApprove: a.AlwaysApprove, Own: a.Own})
 			}
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(c.Config)) {
 		field(f)
+	}
+	if o.rulesInForce() != nil && !o.manages(ctx) {
+		d.Fields = []client.FieldState{} // how it is set up is for who manages it
+		if conn, ok := registry.Get(c.Connector); ok {
+			d.Actions = o.actionViews(ctx, c, conn, d.Actions)
+		}
 	}
 	o.mu.Lock()
 	if r, ok := o.tests[name]; ok {
@@ -1135,6 +1176,9 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 	if err != nil {
 		return client.ActivityView{}, err
 	}
+	if entries, err = o.seenActivity(ctx, entries); err != nil {
+		return client.ActivityView{}, err
+	}
 	today := slices.IndexFunc(entries, func(e activity.Entry) bool { return !e.Time.Before(midnight) })
 	if today < 0 {
 		today = len(entries)
@@ -1152,6 +1196,9 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 		v.Entries = append(v.Entries, entries[i])
 	}
 	o.routineWords(ctx, &v)
+	if o.rulesInForce() != nil && !o.manages(ctx) {
+		return v, nil // the locks and the state of the log are for who manages the machine
+	}
 	refusals, err := locks.ReadRefusals(o.directory, since)
 	if err != nil {
 		return client.ActivityView{}, err
@@ -1865,7 +1912,7 @@ func (o *nodeOps) Recover(ctx context.Context, kit []byte) (string, error) {
 	return keyID, nil
 }
 
-func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinResult, error) {
+func (o *nodeOps) Join(ctx context.Context, setupKey, name string, tellSystems bool) (client.JoinResult, error) {
 	setupKey = strings.TrimSpace(setupKey)
 	if setupKey == "" {
 		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "Give the setup key.")
@@ -1894,6 +1941,9 @@ func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinR
 	}
 	r := client.JoinResult{AgentID: state.AgentID, OrgID: state.OrgID, ControlPlane: state.URL,
 		Next: i18n.Tc(ctx, "Keep this computer connected: switch on Stay connected below, or run `incentru up`.")}
+	if err := saveTellSystems(o.directory, state.OrgID, tellSystems); err != nil {
+		r.Next = i18n.Tc(ctx, "This computer joined, but could not save your choice about sharing system names. Check the setting below.")
+	}
 	if f, err := roster.Load(o.directory); err == nil && f.Pin != "" {
 		r.AdminsCode = roster.Code(f.Pin)
 	}

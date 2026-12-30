@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { chosenClient, EVERY, inClient, NONE, narrow, systemsOf } from "../src/lib/clients";
-import { homeView } from "../src/places/home";
+import { needs } from "../src/places/waiting";
 import { cards, folds } from "../src/places/systems";
 import { aside, looksLikeAddresses, under, wrongFirst } from "../src/places/sites";
 import type { Customer, SiteRow } from "../src/lib/types";
@@ -51,17 +51,10 @@ test("a client that is gone shows every system again", () => {
   expect(chosenClient(NONE, [])).toBe(EVERY);
 });
 
-test("Home shows the systems that need the person and a few others of a hundred", () => {
+test("only what a client's systems need waits while that client is chosen", () => {
   const a = hundred();
-  const v = homeView(a, NOW);
-  expect(v.systems).toHaveLength(9);
-  expect(v.systems[0].name).toBe("site-7");
-  expect(v.more).toBe(91);
-  const shop = homeView(a, NOW, systemsOf(a.connections, "c2"));
-  expect(shop.systems.every((s) => Number(s.name.slice(5)) > 50)).toBe(true);
-  expect(shop.needs).toHaveLength(0);
-  // A client without systems is not a computer without systems.
-  expect(homeView(a, NOW, new Set()).empty).toBe(false);
+  expect(needs(a).map((n) => n.key)).toHaveLength(1);
+  expect(needs(narrow(a, systemsOf(a.connections, "c2")))).toHaveLength(0);
 });
 
 test("Systems folds a hundred systems by client", () => {

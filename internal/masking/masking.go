@@ -121,7 +121,7 @@ var kinds = []struct {
 }
 
 // tokenRE matches a placeholder: "[email 2]", or "[email 2 part 1]" for a word of that value.
-var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]`)
+var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text|password|key|server|login|file|folder|mail|person|number) \d+(?: part \d+)?\]`)
 
 // partRE matches a part placeholder, capturing its whole value's placeholder without brackets and
 // the part's number.
@@ -187,7 +187,23 @@ func kindOf(field string) string {
 			return k.kind
 		}
 	}
-	return "value"
+	return anyKind
+}
+
+// anyKind is the kind of a value whose field says nothing about what it is.
+const anyKind = "value"
+
+// someoneRE matches fields whose value names a person though its placeholder doesn't say so, such
+// as the surname in a directory's sn. aboutRE matches those that say something about the person
+// instead, such as employeeType.
+var (
+	someoneRE = regexp.MustCompile(`(?i)^(sn|cn|gecos|from|to|cc|bcc)$|family|given|nick|initials|person|people|member|employee|manager|supervisor|boss|reports_?to|owner|author|creator|assign|request|contact|customer|client|recipient|sender|approver|reviewer|attendee|participant|(^|[a-z_])by$`)
+	aboutRE   = regexp.MustCompile(`(?i)(type|state|status|kind|role|level|tier|class)$`)
+)
+
+// namesSomeone says a value of field names a person.
+func namesSomeone(field string) bool {
+	return someoneRE.MatchString(field) && !aboutRE.MatchString(field)
 }
 
 // Exception decides for one field instead of the level. Conn "" applies it on every connection.
@@ -227,6 +243,11 @@ type Settings struct {
 	// as written. A value whose rule would send it as it is, or summarised, gets its placeholder
 	// instead, and free text gets record; only an organisational field still goes as it is.
 	Copy bool
+	// Allowed, when set, gives the fields of a connection the rules about who may do what let an AI
+	// tool of this person see (rules.Set.Fields). Only they go as written, and only where no field
+	// exception is stricter; settings that show more than the level layout don't count. all says the
+	// rules leave the connection to the other settings.
+	Allowed func(conn string) (fields []string, all bool)
 	// LeftOut is what a field that is never sent reads; "" is Withheld.
 	LeftOut string
 
@@ -313,14 +334,24 @@ func From(m *agentv2.Masking, floor string) Settings {
 // record or real. A credential is never sent, whatever an exception, a class rule, the level or the floor
 // say. Otherwise the strictest exception that names the field decides; without one, the class rule
 // for the field's class on conn, then the one on every connection, then the level. The floor then
-// makes the result stricter where it has to.
+// makes the result stricter where it has to. A field that is part of the system's layout is sent at
+// every level (see structure), unless the rules in Allowed leave it out.
 func (s Settings) Rule(field, conn string) string {
 	class := s.Class(field, conn).Class
 	if class == Credential {
 		return Never
 	}
 	r := s.rule(field, conn, class)
-	if s.Floor != "" {
+	structure := s.structure(field, conn, class)
+	if structure {
+		r = Real
+	}
+	if s.Allowed != nil {
+		if fields, all := s.Allowed(conn); !all {
+			r = s.allowed(field, conn, class, fields)
+		}
+	}
+	if s.Floor != "" && !structure {
 		r = stricter(r, ruleAt(s.Floor, class))
 	}
 	return s.forCopy(r, class)
@@ -331,6 +362,18 @@ func (s Settings) Rule(field, conn string) string {
 func (s Settings) Visible(field, conn string, number bool) bool {
 	s.number = number
 	return s.Rule(field, conn) == Real
+}
+
+// PathVisible is Visible for the field at a path with dots, where no part above it may be one that is
+// never sent.
+func (s Settings) PathVisible(path, conn string, number bool) bool {
+	keys := strings.Split(path, ".")
+	for _, k := range keys[:len(keys)-1] {
+		if s.Rule(k, conn) == Never {
+			return false
+		}
+	}
+	return s.Visible(keys[len(keys)-1], conn, number)
 }
 
 // forCopy is rule r for a field of class under Copy.
@@ -360,14 +403,31 @@ func (s Settings) withheld() string {
 	return Withheld
 }
 
-func (s Settings) rule(field, conn string, class Class) string {
-	name := strings.ToLower(field)
-	found := ""
+// allowed is rule where the rules about who may do what name the fields to show.
+func (s Settings) allowed(field, conn string, class Class, fields []string) string {
+	found := s.exception(field, conn)
+	if slices.ContainsFunc(fields, func(f string) bool { return strings.EqualFold(strings.TrimSpace(f), field) }) {
+		return stricter(found, Real)
+	}
+	if found == "" {
+		found, _ = s.classRule(class, conn)
+	}
+	return stricter(found, ruleAt(Layout, class))
+}
+
+// exception is the strictest exception that names the field, or "".
+func (s Settings) exception(field, conn string) string {
+	name, found := strings.ToLower(field), ""
 	for _, e := range s.Exceptions {
 		if e.Field == name && (e.Conn == "" || e.Conn == conn) {
 			found = stricter(found, e.Rule)
 		}
 	}
+	return found
+}
+
+func (s Settings) rule(field, conn string, class Class) string {
+	found := s.exception(field, conn)
 	if found != "" { // the strictest exception that names the field decides, over the level
 		return found
 	}
@@ -377,13 +437,12 @@ func (s Settings) rule(field, conn string, class Class) string {
 	return ruleAt(s.Level, class)
 }
 
-// DefaultRule is what happens to a field of class c under the default settings: a credential is
-// never sent, an organisational field is sent as it is, and every other field gets a placeholder.
+// DefaultRule is what a new installation sends for class c.
 func DefaultRule(c Class) string {
 	if c == Credential {
 		return Never
 	}
-	return ruleAt(Masked, c)
+	return ruleAt(Layout, c)
 }
 
 // ruleAt is what a level does with a field of class: real sends every field, masked only an
@@ -411,7 +470,7 @@ func stricter(a, b string) string {
 // Clear reports whether values go out as they are: the level is real, the floor allows it and no
 // exception or class rule hides a field.
 func (s Settings) Clear() bool {
-	if s.Level != Real || (s.Floor != "" && s.Floor != Real) {
+	if s.Allowed != nil || s.Level != Real || (s.Floor != "" && s.Floor != Real) {
 		return false
 	}
 	for _, e := range s.Exceptions {
@@ -467,10 +526,16 @@ type Table struct {
 	parts     map[string]string
 	partCount map[string]int
 	// known indexes the values the table hides, for Mask to find them in values sent as they
-	// are. Entries are only ever added, so it is made again once the table has more.
+	// are. Adding entries or learning a value is personal invalidates it.
 	known *knownValues
+	// soft marks placeholders used only for plain fields hidden by a level or class.
+	soft map[string]bool
 	// people holds the values that stand for a person (names, emails, phone numbers, ids), sorted.
 	people []string
+	// named marks "[value 1]" placeholders whose value was also met as something else, such as a
+	// login, in a field that names a person or as a likely name in a text, and those of a table
+	// read from JSON, which does not say. See wholeWord.
+	named map[string]bool
 }
 
 // addPerson keeps v in people when tok stands for a person. A part stands for a word of one
@@ -489,7 +554,7 @@ func (t *Table) addPerson(tok string, v any) {
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	return &Table{m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
+	return &Table{soft: map[string]bool{}, named: map[string]bool{}, m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
 		from: map[string][]string{}, parts: map[string]string{}, partCount: map[string]int{}}
 }
 
@@ -507,12 +572,16 @@ func ParseTable(raw []byte) (*Table, error) {
 	}
 	for tok, v := range m {
 		t.m[tok] = v
+		t.named[tok] = true
 		t.addPerson(tok, v)
 		if whole, n, ok := partOf(tok); ok {
 			if s, isText := v.(string); isText {
 				t.parts[whole+"\x00"+s] = tok
 			}
 			t.partCount[whole] = max(t.partCount[whole], n)
+			continue
+		}
+		if ScriptToken(tok) {
 			continue
 		}
 		t.byVal[valueKey(v)] = tok
@@ -576,12 +645,36 @@ func (t *Table) From(token string) []string { return slices.Clone(t.from[token])
 
 // token is Token that also records conn, when it is not "", as a connection the value came from.
 func (t *Table) token(value any, field, conn string) string {
-	return t.tokenOf(value, kindOf(field), conn)
+	tok := t.tokenOf(value, kindOf(field), conn)
+	if namesSomeone(field) {
+		t.named[tok] = true
+	}
+	return tok
 }
 
 // tokenOf is token with the kind given.
 func (t *Table) tokenOf(value any, kind, conn string) string {
+	return t.placeholder(value, kind, conn, false)
+}
+
+func (t *Table) placeholder(value any, kind, conn string, soft bool) string {
+	size := len(t.m)
 	tok := t.newToken(value, kind)
+	if kind != anyKind {
+		t.named[tok] = true
+	}
+	if soft && len(t.m) > size {
+		t.soft[tok] = true
+	} else if !soft && t.soft[tok] {
+		delete(t.soft, tok)
+		t.known = nil
+		if personKinds[kind] {
+			if text, ok := value.(string); ok {
+				i, _ := slices.BinarySearch(t.people, text)
+				t.people = slices.Insert(t.people, i, text)
+			}
+		}
+	}
 	if conn != "" && !slices.Contains(t.from[tok], conn) {
 		t.from[tok] = append(t.from[tok], conn)
 		sort.Strings(t.from[tok])
@@ -712,7 +805,7 @@ func (t *Table) RevealWhere(v any, reach Reach, allowed Flows) (any, []Stopped) 
 				if slices.Contains(from, c) {
 					continue
 				}
-				if allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
+				if !ScriptToken(tok) && allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
 					continue
 				}
 				denied = append(denied, c)
@@ -801,9 +894,44 @@ func (t *Table) Origins() map[string][]string {
 	return out
 }
 
+// ScriptToken reports whether the placeholder has a script's own kind.
+func ScriptToken(token string) bool {
+	switch KindOf(token) {
+	case "password", "key", "server", "login", "file", "folder", "mail", "person", "number":
+		return true
+	}
+	return false
+}
+
+// Adopt binds a script value only to the selected connections. A read of
+// the same value still gets its own placeholder and origins.
+func (t *Table) Adopt(token, value string, conns []string) {
+	if !ScriptToken(token) || value == "" || KindOf(token) == "password" || KindOf(token) == "key" {
+		return
+	}
+	if _, exists := t.m[token]; exists {
+		return
+	}
+	t.m[token] = value
+	t.from[token] = slices.Clone(conns)
+	t.known = nil
+}
+
+// Retire invalidates an ambiguous number for the rest of the session.
+func (t *Table) Retire(token string) {
+	if ScriptToken(token) {
+		delete(t.m, token)
+		delete(t.from, token)
+		t.known = nil
+	}
+}
+
 // AddOrigins records conns as connections the value behind token was read from. A token the
 // table does not hold and empty ids are ignored.
 func (t *Table) AddOrigins(token string, conns []string) {
+	if ScriptToken(token) {
+		return
+	}
 	if _, ok := t.m[token]; !ok {
 		return
 	}
@@ -885,27 +1013,57 @@ func Covers(key, ptr string) bool {
 }
 
 // HideKnown returns text with every value the table already hides replaced by its placeholder:
-// what a person types about somebody the model knows only as a placeholder stays one. Values of
-// fewer than 3 characters are left alone; longer values win over shorter ones, case is ignored,
-// and the text is read once, so a placeholder already put in is never rewritten.
+// what a person types or a system answers about somebody the model knows only as a placeholder
+// stays one. Names, logins, addresses, numbers and ids are also found inside words, as in
+// "ada.example-old"; a word that names nobody by itself, such as a state, only as a whole word (see
+// wholeWord). Values of fewer than 3 characters are left alone; longer values win over shorter
+// ones, case is ignored, and the text is read once, so a placeholder already put in is never
+// rewritten.
+//
+// It is for texts whose words are not known to be fixed. In a sentence of incentru, hide each value
+// put into it instead (i18n.Msg.Map).
 func (t *Table) HideKnown(text string) string {
 	var hidden []string
+	whole, inside := map[string]bool{}, map[string]bool{}
 	for tok, v := range t.m {
 		if _, _, part := partOf(tok); part {
 			continue
 		}
 		if s, ok := v.(string); ok {
 			hidden = append(hidden, s)
+			if t.wholeWord(tok, s) {
+				whole[fold(s)] = true
+			} else {
+				inside[fold(s)] = true
+			}
 		}
 	}
-	return replaceKnown(text, hidden, nil, func(value, _ string) string { return t.byVal[valueKey(value)] })
+	for v := range inside { // of two values that read the same, the one found in more places decides
+		delete(whole, v)
+	}
+	return replaceKnown(text, hidden, whole, func(value, _ string) string { return t.byVal[valueKey(value)] })
 }
+
+// wholeWord says HideKnown looks for the value behind tok as a whole word only: it is made of
+// words, was met only in fields that don't say it names a person or a thing, and its script puts spaces
+// between words. A digit or a sign such as "@" or "." makes it look like an id or an address,
+// which are found anywhere.
+func (t *Table) wholeWord(tok, value string) bool {
+	return KindOf(tok) == anyKind && !t.named[tok] && !strings.ContainsFunc(value, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsMark(r) && r != ' ' || unicode.In(r, unspaced...)
+	})
+}
+
+// unspaced are the scripts written without spaces between words.
+var unspaced = []*unicode.RangeTable{unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai,
+	unicode.Lao, unicode.Khmer, unicode.Myanmar}
 
 // HideValues returns text with each of values in it replaced by a placeholder: "[value 1]" for
 // the first value it names, "[value 2]" for the next, the same value always the same placeholder.
-// Matching is HideKnown's: values of fewer than 3 characters are left alone, case is ignored and
-// the longest value wins. It keeps the values of a run out of the text that is sent about it,
-// such as an error message, while the text still says what went wrong.
+// Nothing says what the values are, so each is also found inside words. Values of fewer than 3
+// characters are left alone, case is ignored and the longest value wins. It keeps the values of a
+// run out of the text that is sent about it, such as an error message, while the text still says
+// what went wrong.
 func HideValues(text string, values []string) string {
 	toks := map[string]string{}
 	return replaceKnown(text, values, nil, func(value, _ string) string {
@@ -1266,6 +1424,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	switch rule {
 	case Real:
 		ft.countShown(v)
+		if s.structure(field, conn, s.Class(field, conn).Class) {
+			return v // a hidden value that reads the same is not what the class stands for
+		}
 		if _, isText := v.(string); isText && s.isText(field, conn) {
 			return s.written(plain{v, conn})
 		}
@@ -1291,7 +1452,12 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	if kind == "value" && class == Identifier {
 		kind = "id"
 	}
-	tok := t.tokenOf(v, kind, conn)
+	soft := class == Organisational && !personKinds[kind] && !personKinds[kindOf(field)] &&
+		!SecretShaped(field) && !s.hasException(field, conn)
+	tok := t.placeholder(v, kind, conn, soft)
+	if namesSomeone(field) || class == Personal && s.saidPersonal(field, conn) {
+		t.named[tok] = true
+	}
 	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {
 		return hinted(text, tok, s.signs)
 	}
@@ -1335,7 +1501,7 @@ type plain struct {
 }
 
 // plainHider hides, in the values a result sends as they are, the values the table hides: a
-// string or a number of at least minKnown characters, whatever its kind, but for the parts of a
+// string or a number of at least minKnown characters, except plain fields hidden only by class or level and parts of a
 // record's text. A value that is one word (letters and digits only, such as a given name or a
 // number) matches as a whole word, so "Ion" does not rewrite "Operations" and an id does not
 // rewrite a longer number; any other value (an email, a name of several words, a phone number)
@@ -1412,7 +1578,7 @@ func (t *Table) knownValues() *knownValues {
 	}
 	toks := make([]string, 0, len(t.m))
 	for tok := range t.m {
-		if _, _, part := partOf(tok); !part {
+		if _, _, part := partOf(tok); !part && !t.soft[tok] {
 			toks = append(toks, tok)
 		}
 	}

@@ -40,6 +40,7 @@ func TestLocalModelSetup(t *testing.T) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	useHidePeople(t, map[string]string{"INCENTRU_STATE_DIR": dir})
 	getenv := func(n string) string { return map[string]string{"INCENTRU_STATE_DIR": dir}[n] }
 	ops := &nodeOps{directory: dir, explicitDir: true, getenv: getenv, log: quietLog(),
 		modelApps: []localmodel.App{{ID: "ollama", Name: "Ollama", Base: srv.URL}}}

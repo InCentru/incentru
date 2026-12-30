@@ -53,6 +53,9 @@ type IndexState struct {
 	Cached bool
 	// Problem says why the marketplace's index was not used, when it was not.
 	Problem string
+	// Unreachable is true when the marketplace did not answer, so its releases can't be fetched
+	// either.
+	Unreachable bool
 }
 
 // CacheDir is where the marketplace index is kept, in the state directory.
@@ -101,7 +104,7 @@ func (s *Source) Index(ctx context.Context) (*marketplace.Index, IndexState, err
 	}
 	if err != nil {
 		if cached != nil {
-			return cached, IndexState{Cached: true, Problem: err.Error()}, nil
+			return cached, IndexState{Cached: true, Problem: err.Error(), Unreachable: errors.Is(err, ErrUnreachable)}, nil
 		}
 		if cacheErr != nil {
 			err = fmt.Errorf("%w; %v", err, cacheErr)

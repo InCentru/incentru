@@ -164,7 +164,11 @@ type sqlTarget struct {
 func (t *sqlTarget) Close() { _ = t.db.Close() }
 
 // open builds a database handle for one action. Nothing is dialled until the first statement.
-func (s SQL) open(conn map[string]any) (*sqlTarget, error) {
+func (s SQL) open(conn map[string]any) (*sqlTarget, error) { return s.openFor(conn, 0) }
+
+// openFor is open with the time a statement may take, in place of the connection's own when it is
+// not 0.
+func (s SQL) openFor(conn map[string]any, statement time.Duration) (*sqlTarget, error) {
 	name := strings.ToLower(strings.TrimSpace(str(conn["dialect"])))
 	if name == "" {
 		name = "postgresql"
@@ -188,6 +192,9 @@ func (s SQL) open(conn map[string]any) (*sqlTarget, error) {
 	statementMS, err := sqlSetting(conn, "statement_timeout_ms", sqlStatementDefaultMS, sqlStatementMax)
 	if err != nil {
 		return nil, err
+	}
+	if statement > 0 {
+		statementMS = int(statement / time.Millisecond)
 	}
 	mode := strings.ToLower(strings.TrimSpace(str(conn["tls_mode"])))
 	if mode == "" {
@@ -686,15 +693,20 @@ func jsonValue(v any, dbType string) any {
 	return fmt.Sprint(v)
 }
 
-func readRows(rows *sql.Rows, maxRows int) ([]any, []string, bool, error) {
+// readRows reads the next rows, up to maxRows and about budget bytes; a budget of 0 is none. more
+// says it stopped before the last row. Without a budget the next call reads on from there.
+func readRows(rows *sql.Rows, maxRows, budget int) ([]any, []string, bool, error) {
 	columns, err := rows.Columns()
 	if err != nil {
 		return nil, nil, false, err
 	}
 	types, _ := rows.ColumnTypes()
 	out := []any{}
-	budget := sqlByteBudget
-	for rows.Next() {
+	limited := budget > 0
+	for limited || len(out) < maxRows {
+		if !rows.Next() {
+			return out, columns, false, rows.Err()
+		}
 		if len(out) >= maxRows {
 			return out, columns, true, nil
 		}
@@ -718,12 +730,12 @@ func readRows(rows *sql.Rows, maxRows int) ([]any, []string, bool, error) {
 				budget -= len(s)
 			}
 		}
-		if budget < 0 {
+		if limited && budget < 0 {
 			return out, columns, true, nil
 		}
 		out = append(out, row)
 	}
-	return out, columns, false, rows.Err()
+	return out, columns, true, nil
 }
 
 // --- actions ------------------------------------------------------------------------------------
@@ -748,40 +760,50 @@ func (s SQL) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 }
 
 func (t *sqlTarget) query(ctx context.Context, in map[string]any) (map[string]any, error) {
-	stmt, args, err := checkStatement(t.d, in["statement"], in["params"], true)
-	if err != nil {
-		return nil, err
-	}
 	maxRows := min(num(in["max_rows"], sqlMaxRowsDefault), sqlMaxRowsCap)
 	if maxRows < 1 {
 		return nil, invalidf("'max_rows' must be at least 1")
 	}
+	var result map[string]any
+	err := t.read(ctx, in, func(rows *sql.Rows) error {
+		out, columns, truncated, err := readRows(rows, maxRows, sqlByteBudget)
+		if err != nil {
+			return sqlFailure("query", err)
+		}
+		cols := make([]any, len(columns))
+		for i, c := range columns {
+			cols[i] = c
+		}
+		result = map[string]any{"rows": out, "columns": cols, "row_count": len(out), "truncated": truncated}
+		return nil
+	})
+	return result, err
+}
+
+// read runs the statement of the input, which only reads, and gives take its rows.
+func (t *sqlTarget) read(ctx context.Context, in map[string]any, take func(*sql.Rows) error) error {
+	stmt, args, err := checkStatement(t.d, in["statement"], in["params"], true)
+	if err != nil {
+		return err
+	}
 	c, err := t.session(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer c.Close()
 	sctx, cancel := context.WithTimeout(ctx, t.statementTimeout)
 	defer cancel()
 	tx, err := c.BeginTx(sctx, &sql.TxOptions{ReadOnly: t.d.name != "sqlserver"})
 	if err != nil {
-		return nil, sqlFailure("query", err)
+		return sqlFailure("query", err)
 	}
 	defer func() { _ = tx.Rollback() }() // a read commits nothing; on SQL Server this undoes a write
 	rows, err := tx.QueryContext(sctx, stmt, args...)
 	if err != nil {
-		return nil, sqlFailure("query", err)
+		return sqlFailure("query", err)
 	}
 	defer rows.Close()
-	out, columns, truncated, err := readRows(rows, maxRows)
-	if err != nil {
-		return nil, sqlFailure("query", err)
-	}
-	cols := make([]any, len(columns))
-	for i, c := range columns {
-		cols[i] = c
-	}
-	return map[string]any{"rows": out, "columns": cols, "row_count": len(out), "truncated": truncated}, nil
+	return take(rows)
 }
 
 type tableRef struct {
@@ -1006,7 +1028,7 @@ func (t *sqlTarget) writeIn(ctx context.Context, tx *sql.Tx, action string, in m
 			return nil, sqlFailure("insert", err)
 		}
 		defer rows.Close()
-		got, _, _, err := readRows(rows, sqlMaxRowsCap)
+		got, _, _, err := readRows(rows, sqlMaxRowsCap, sqlByteBudget)
 		if err != nil {
 			return nil, sqlFailure("insert", err)
 		}

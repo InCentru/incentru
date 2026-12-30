@@ -417,7 +417,7 @@ var approvalLink = regexp.MustCompile(`#approvals/([a-z2-7]{8})`)
 // held wants the answer to be a held change and returns its id.
 func held(t *testing.T, a answer) string {
 	t.Helper()
-	if !a.isErr || !(strings.HasPrefix(a.text, "Not run yet") || strings.HasPrefix(a.text, "Still not run")) {
+	if !a.isErr || !(strings.HasPrefix(a.text, "Not run yet") || strings.HasPrefix(a.text, "Still not run") || strings.HasPrefix(a.text, "Not added yet")) {
 		t.Fatalf("not held: %s", a.text)
 	}
 	m := approvalLink.FindStringSubmatch(a.text)

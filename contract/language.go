@@ -161,10 +161,28 @@ type Action struct {
 	About  string `json:"about,omitempty"`
 	Expert bool   `json:"expert,omitempty"`
 
+	// AtOnce is how many of the action may run at the same time in a job that goes through a list,
+	// 1 when it is not given. Makes says the action makes something new, where its key does not
+	// say so (see MakesNew). Both are language 21, and any kind of module may have them.
+	AtOnce int  `json:"at_once,omitempty"`
+	Makes  bool `json:"makes,omitempty"`
+	// Removes and TurnsOff say the action removes something, or turns it off, where its key does not
+	// say so (see Kind). Both are language 25, and any kind of module may have them.
+	Removes  bool `json:"removes,omitempty"`
+	TurnsOff bool `json:"turns_off,omitempty"`
+	// Parts says how a list that is longer than one answer is read on, where the names of the
+	// inputs and outputs do not say it (see NextPart). Language 22, only for actions that read,
+	// and any kind of module may have it.
+	Parts *Parts `json:"parts,omitempty"`
+
 	// InputOrder are the keys of the inputs in the order the module's file writes them.
 	// OutputOrder are the fields of the output the same way, a nested one as "orders.id".
 	InputOrder  []string `json:"-"`
 	OutputOrder []string `json:"-"`
+
+	// Own says the user added the action beside the module, which does not have it. Only
+	// Module.WithActions sets it: a module's file cannot.
+	Own bool `json:"-"`
 }
 
 // Undo is an action's "undo" key: the key of another action of the module that undoes it (a
@@ -393,10 +411,46 @@ func (m *Module) LanguageNeeded() (int, string) {
 	for _, t := range m.Tasks {
 		for _, s := range t.Steps {
 			for _, e := range s.Exprs() {
-				if strings.Contains(e, "signs") && signsCall.MatchString(quotedText.ReplaceAllString(e, "''")) {
+				if ReadsSigns(e) {
 					return SignsLanguage, "signs in a task's step"
 				}
 			}
+		}
+	}
+	for _, w := range m.Watches {
+		if w.Quiet != nil {
+			return QuietLanguage, "a watch's quiet"
+		}
+	}
+	for _, op := range m.Operations() {
+		switch {
+		case op.Action.Removes:
+			return KindsLanguage, "removes"
+		case op.Action.TurnsOff:
+			return KindsLanguage, "turns_off"
+		}
+	}
+	for _, op := range m.Operations() {
+		if hasWord(op.Action.OutputSchema, WordFact) {
+			return FactsLanguage, WordFact
+		}
+	}
+	if len(m.ScriptSigns) > 0 {
+		return ScriptSignsLanguage, "script_signs"
+	}
+	for _, op := range m.Operations() {
+		if op.Action.Parts != nil {
+			return PartsLanguage, "parts"
+		}
+	}
+	for _, op := range m.Operations() {
+		switch {
+		case op.Action.AtOnce != 0:
+			return ListsLanguage, "at_once"
+		case op.Action.Makes:
+			return ListsLanguage, "makes"
+		case hasWord(op.Action.InputSchema, WordQuery):
+			return ListsLanguage, WordQuery
 		}
 	}
 	for _, op := range m.Operations() {
@@ -597,6 +651,11 @@ func requestFeature(r Request) string {
 // checkLanguage refuses language values a module cannot have: limits over the language's
 // limits, more than one body, unknown names.
 func (m *Module) checkLanguage() error {
+	for i, s := range m.ScriptSigns {
+		if err := s.Check(); err != nil {
+			return fmt.Errorf("script_signs %d: %w", i+1, err)
+		}
+	}
 	if r := m.Retry; r != nil {
 		if r.MaxRetries != nil && (*r.MaxRetries < 0 || *r.MaxRetries > MaxRetriesLimit) {
 			return fmt.Errorf("retry: max_retries is %d to %d", 0, MaxRetriesLimit)
@@ -714,6 +773,21 @@ func (m *Module) checkPreviews() error {
 		}
 		if (a.Preview != nil || !a.Undo.IsZero() || a.UndoNote != "") && a.ReadOnly {
 			return fmt.Errorf("action %q: preview, undo and undo_note are for actions that change something, not read_only ones", k)
+		}
+		switch {
+		case a.AtOnce < 0 || a.AtOnce > MaxAtOnce:
+			return fmt.Errorf("action %q: at_once is from 1 to %d", k, MaxAtOnce)
+		case a.Makes && a.ReadOnly:
+			return fmt.Errorf("action %q: makes is for actions that change something, not read_only ones", k)
+		}
+		if err := a.checkKinds(); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
+		}
+		if err := a.checkParts(); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
+		}
+		if err := checkQueryWord(a.InputSchema); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
 		}
 		if a.AlwaysApprove && a.ReadOnly {
 			return fmt.Errorf("action %q: always_approve is for actions that change something, not read_only ones", k)

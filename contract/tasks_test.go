@@ -151,7 +151,7 @@ func TestAStepThatReadsNowNeedsLanguage14(t *testing.T) {
 	}
 }
 
-func TestSignUpSignsNeedLanguage21(t *testing.T) {
+func TestSignUpSignsNeedLanguage27(t *testing.T) {
 	for expr, want := range map[string]int{
 		"signs(row.login)":                       SignsLanguage,
 		"signs (row.login, row.name).join(', ')": SignsLanguage,

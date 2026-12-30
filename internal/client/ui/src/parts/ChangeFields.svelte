@@ -5,7 +5,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import type { PreviewRow } from "../lib/types";
-  import { split } from "../places/tasks";
+  import { split } from "../places/changes";
 
   /**
    * The values of one change: those incentru read, now and after, and the others it sends under
@@ -27,7 +27,7 @@
   {#if inline}
     {@render values()}
   {:else}
-    <details {open}>
+    <details class="fold" {open}>
       <summary>{t("Details")}</summary>
       {@render values()}
     </details>
@@ -35,11 +35,10 @@
 {/if}
 
 <style>
-  .read{margin:0;font-size:15px;overflow-wrap:anywhere}
-  .quiet,dt,summary{color:var(--text-2)}
+  .read{margin:0;overflow-wrap:anywhere}
+  .quiet,dt{color:var(--t2)}
   .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  summary{width:fit-content;min-height:44px;padding:11px 0;font-size:14px;line-height:22px;cursor:pointer}
-  dl{display:flex;flex-direction:column;gap:6px;margin:0;padding-bottom:6px;font-size:14px}
-  dl div{display:grid;grid-template-columns:min(40%,180px) minmax(0,1fr);gap:12px}
+  dl{display:flex;flex-direction:column;gap:4px;margin:0;font-size:var(--f-2)}
+  dl div{display:grid;grid-template-columns:min(40%,180px) minmax(0,1fr);gap:8px}
   dt,dd{margin:0;overflow-wrap:anywhere}
 </style>

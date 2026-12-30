@@ -39,6 +39,8 @@ var scopeRoutes = map[string][]string{
 		"GET /api/me",
 		"GET /api/approvals",
 		"GET /api/approvals/{id}",
+		"GET /api/approvals/{id}/things/{id}",
+		"GET /api/approvals/{id}/things/{id}/{id}",
 		"POST /api/approvals/{id}",
 		"POST /api/approvals/decide",
 	},
@@ -59,6 +61,7 @@ const ScopeDeviceApprovals = "device-approvals"
 // scopeRoutes; any path under /api/server and /api/servers is refused too, so a server is never
 // a hop to another one.
 var deviceDenied = []string{
+	"POST /api/scripts/read", "POST /api/scripts", "GET /api/scripts/{id}", "DELETE /api/scripts/{id}",
 	// Launch-key routes, for incentru processes on the server.
 	"POST /api/session", "POST /api/link", "POST /api/stop", "GET /api/app", "POST /api/app/approve",
 	"POST /api/app/copy-safe", "POST /api/app/names-back", "POST /api/app/shortcuts",
@@ -66,7 +69,7 @@ var deviceDenied = []string{
 	"POST /api/machine/update", "PUT /api/machine/address", "POST /api/machine/address/link",
 	"DELETE /api/machine/address/sessions", "PUT /api/machine/background",
 	"PUT /api/machine/shortcuts",
-	"PUT /api/node",
+	"PUT /api/node", "PUT /api/node/systems",
 	// AI tools and local models set up on the server's own disk.
 	"POST /api/mcp/setup", "POST /api/local-model/setup", "DELETE /api/local-model/setup",
 	// What a system's sign-in sends back lands on the app's computer, not here.

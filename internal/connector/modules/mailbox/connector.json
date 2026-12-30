@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 15,
+  "language": 23,
   "kind": "builtin",
   "key": "mailbox",
   "name": "Mailbox",
@@ -10,6 +10,19 @@
   "description": "Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/mailboxes.md",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "a mailbox",
+      "words": [
+        "imaplib",
+        "imapclient"
+      ],
+      "addresses": [
+        "imap://",
+        "imaps://"
+      ]
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -996,6 +1009,7 @@
   ],
   "translations": {
     "ro": {
+      "a mailbox": "o căsuță poștală",
       "Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes.": "Numără, caută și citește emailuri dintr-o căsuță de email (IMAP) și transformă mesajele de la un formular sau de la un furnizor în liste. Doar citește, dacă nu permiți modificări.",
       "Incoming mail server (IMAP)": "Serverul de email pentru primire (IMAP)",
       "The address of your mail service's incoming (IMAP) server. Your mail provider's help pages give it, often as imap. followed by the provider's domain.": "Adresa serverului de primire (IMAP) al serviciului tău de email. O găsești în paginile de ajutor ale furnizorului de email, adesea sub forma imap. urmat de domeniul furnizorului.",

@@ -18,6 +18,12 @@ export const plain = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu
 
 const words = (s: string): string[] => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
+/** says tells whether every word of q starts a word of text. */
+export function says(text: string, q: string): boolean {
+  const there = words(text);
+  return words(q).every((w) => there.some((x) => x.startsWith(w)));
+}
+
 // Words that say nothing about what is looked for, in English and Romanian.
 const SMALL = new Set(["a", "an", "the", "of", "to", "un", "o", "de", "la", "al", "ale", "cu", "in", "din", "pe", "si"]);
 
@@ -58,10 +64,12 @@ export interface Match {
   changes: boolean;
   expert: boolean;
   blocked: boolean;
+  /** The user added it. */
+  own?: boolean;
 }
 
 const task = (k: TaskSummary): Match => ({ id: k.id, title: k.title, systems: k.systems || [], changes: k.changes, expert: false, blocked: false });
-export const action = (a: ActionSummary): Match => ({ id: a.id, title: a.title, systems: [a.system], changes: a.changes, expert: !!a.expert, blocked: !!a.blocked });
+export const action = (a: ActionSummary): Match => ({ id: a.id, title: a.title, systems: [a.system], changes: a.changes, expert: !!a.expert, blocked: !!a.blocked, own: a.own });
 
 /**
  * matching are the tasks and actions a search finds. Every word of it must start a word of the

@@ -88,13 +88,12 @@
 </div>
 
 <style>
-  .field{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:640px}
-  label,.label{font-size:16px;font-weight:500}
-  .ticks{display:flex;flex-direction:column}
-  .tick{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;cursor:pointer}
-  .tick input{width:20px;height:20px}
-  .tag{color:var(--text-2);font-weight:400}
-  .help{font-size:14px;color:var(--text-2)}
-  .note{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text-2)}
-  .switch{display:flex;align-items:center;gap:14px}
+  .field{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:460px}
+  label,.label{font-weight:500}
+  .ticks{display:flex;flex-direction:column;gap:2px}
+  .tick{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s);font-weight:400;cursor:pointer}
+  .tag{color:var(--t2);font-weight:400}
+  .help{font-size:var(--f-2);color:var(--t2)}
+  .note{display:flex;align-items:center;gap:7px;font-size:var(--f-2);color:var(--t2)}
+  .switch{display:flex;align-items:center;gap:8px}
 </style>

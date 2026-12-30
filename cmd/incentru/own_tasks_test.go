@@ -185,7 +185,7 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,6 +271,19 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if code, _, errOut := invoke(t, env, in("tasks", "save", id)...); code != 1 || !strings.Contains(errOut, "saved already") {
 		t.Fatalf("saved twice: %d %s", code, errOut)
 	}
+	w.ID = ""
+	if w, err = e.Written().Save(w); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := invoke(t, env, in("tasks", "save", tasks.PrefixWritten+w.ID, "--over", "own:none")...); code != 1 {
+		t.Fatalf("saved over a task that isn't there: %d", code)
+	}
+	if code, out, errOut := invoke(t, env, in("tasks", "save", tasks.PrefixWritten+w.ID, "--over", "own:"+saved.ID)...); code != 0 || !strings.Contains(out, "Saved as own:"+saved.ID+".") {
+		t.Fatalf("saved over: %d %s%s", code, out, errOut)
+	}
+	if f, err := e.Own().Get(saved.ID); err != nil || f.Task.Name != saved.Task.Name {
+		t.Fatalf("saved over: %v %q", err, f.Task.Name)
+	}
 	if code, out, _ := invoke(t, env, in("tasks", "show", "own:"+saved.ID)...); code != 0 || !strings.Contains(out, "For each one from") || !strings.Contains(out, "id of each one") {
 		t.Fatalf("tasks show: %d %s", code, out)
 	}
@@ -283,5 +296,77 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	}
 	if list, _ := ops.WrittenTasks(ctx); len(list) != 0 {
 		t.Error("one turned down is still offered")
+	}
+}
+
+const sampleTask = `{"version":2,"name":"Greet","systems":{"s":{"integration":"echo"}},"inputs":[{"key":"who","label":"Who?","type":"text","default":"Ann"}],"steps":[
+ {"key":"a","system":"s","action":"echo","input":{"message":{"text":"Hello {ask.who}"}}},
+ {"key":"b","system":"s","action":"echo","if":[{"from":{"step":"a","value":"message"},"is":"contains","value":"ann"}],"input":{"message":{"formula":"upper(steps.a.message)"}}},
+ {"key":"c","system":"s","action":"echo","if":[{"ask":"who","is":"is","value":"Bo"}],"input":{"message":{"text":"{steps.b.message} on {today}"}}}]}`
+
+func TestATaskThatWorksThingsOutIsShownAndTried(t *testing.T) {
+	ctx := context.Background()
+	ops := testOps(t, nil)
+	addEcho(t, ops, "one")
+	look, err := ops.OpenOwnTask(ctx, sampleTask, nil)
+	if err != nil || look.Problem != "" {
+		t.Fatalf("%v %+v", err, look)
+	}
+	if d := look.Steps[0].Details[0]; d.Kind != "text" || d.Says != "Hello «Who?»" {
+		t.Errorf("a text: %+v", d)
+	}
+	b, c := look.Steps[1], look.Steps[2]
+	if b.Details[0].Kind != "formula" || b.Details[0].Says != "upper(steps.a.message)" || len(b.If) != 1 || !strings.Contains(b.If[0], "Message") || !strings.Contains(b.If[0], "ann") {
+		t.Errorf("a formula under a condition: %+v", b)
+	}
+	if !strings.Contains(c.Details[0].Says, "» on «The day it runs»") {
+		t.Errorf("a text: %+v", c.Details)
+	}
+	got, err := ops.SampleOwnTask(ctx, look.Task)
+	if err != nil || len(got.Steps) != 3 || got.Steps[0].Values[0].Value != "Hello Ann" || !strings.Contains(got.Steps[1].Values[0].Value, "HELLO ANN") ||
+		got.Steps[2].Note == "" || len(got.Steps[2].Values) != 0 {
+		t.Fatalf("tried: %v %+v", err, got)
+	}
+	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own, err := ops.OwnTask(ctx, saved.ID); err != nil || own.Look == nil || len(own.Look.Steps) != 3 || own.Look.Problem != "" {
+		t.Fatalf("read again: %v %+v", err, own)
+	}
+	if file, err := ops.ShareOwnTask(ctx, saved.ID); err != nil || !strings.Contains(file.Text, `"version": 2`) {
+		t.Fatalf("shared: %v %s", err, file.Text)
+	}
+}
+
+func TestAFormulaOverAHiddenValueIsSaidToBeHidden(t *testing.T) {
+	r := exampleOrg(t)
+	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Sort the staff","systems":{"dir":{"integration":"ldap"}},
+	 "steps":[{"key":"find","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	  {"key":"loop","each":{"step":"find","list":"rows","steps":[
+	   {"key":"set","system":"dir","action":"modify","input":{"dn":{"formula":"lower(item.dn)"},"changes":{"formula":"{'title': {'op':'replace','values':['x']}}"}}}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := r.ops.DraftOwnTask(context.Background(), task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A search filter and a name in the directory take a text, which escapes what is put into it.
+	if len(draft.Problems) != 1 || draft.Problems[0].Step != "set" || draft.Problems[0].Part != "input.dn" {
+		t.Errorf("problems: %+v", draft.Problems)
+	}
+	if got := draft.Steps["set"].Hidden; !slices.Equal(got, []string{"input.dn"}) {
+		t.Errorf("hidden: %v", got)
+	}
+	fields := map[string]client.OwnTaskField{}
+	for _, f := range draft.Steps["loop"].Item.Fields {
+		fields[f.Path] = f
+	}
+	if f := fields["dn"]; !f.Hidden || f.YesNo {
+		t.Errorf("a name in the directory: %+v", f)
+	}
+	if f := fields["turned_off"]; !f.YesNo {
+		t.Errorf("a yes or no: %+v", f)
 	}
 }

@@ -7,6 +7,8 @@
   import { get, post } from "../lib/api";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
+  import { fromScript } from "../lib/draft";
+  import { onServer } from "../lib/target.svelte";
   import { app, toast } from "../lib/store.svelte";
   import type { ConnectorInfo } from "../lib/systemtypes";
   import type { Connection } from "../lib/types";
@@ -19,7 +21,8 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import { newCheckUp } from "./checkup";
-  import { target, WEBSITE, type Offer, type Target } from "./systems";
+  import { target, type Offer, type Target } from "./picker";
+  import { WEBSITE } from "./systems";
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);
@@ -82,14 +85,14 @@
 
   function added(as: string) {
     toast(t("{name} is added.", { name: as }));
+    if (!onServer() && fromScript(key)) { location.hash = "#script"; return; }
     // A website is checked at once: its address is all that needs.
     location.hash = website ? newCheckUp(as) : to("connections", as);
   }
 </script>
 
 <PageHeader title={website ? t("Add a website") : t("Add {system}", { system: title })} line={website ? t("Type its address. incentru tells you when it stops answering, its certificate or domain is about to run out, or a link breaks.") : connector?.description || pick?.line}>
-  {#snippet picture()}<Mark url={connector?.logo || pick?.logo} label={website ? "www" : title} size={48} />{/snippet}
-  <Button href="#connect">{t("All systems")}</Button>
+  {#snippet picture()}<Mark url={connector?.logo || pick?.logo} label={website ? "www" : title} />{/snippet}
 </PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
@@ -107,12 +110,12 @@
 {:else if loaded && !connector && found}
   {#if unreachable}<p>{t("The marketplace can't be reached. Check this computer's internet connection and try again.")}</p>{/if}
   <ErrorBox text={t("There is no system called {name} on this computer.", { name: key })} />
-{:else if connector && mail}
+{:else if connector && mail && !fromScript(key)}
   {#key connector}<EmailSetup reading={key === "mailbox"} {byHand} />{/key}
 {:else if connector}
-  <div class="cols">
+  <div class={{ split: !website }}>
     {#key connector}<ConnectOne {connector} {taken} ondone={added} />{/key}
-    {#if !website}<aside class="panel side"><SetupSteps {connector} /></aside>{/if}
+    {#if !website}<aside class="pane"><SetupSteps {connector} /></aside>{/if}
   </div>
 {/if}
 
@@ -126,9 +129,6 @@
 {/snippet}
 
 <style>
-  .cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-  .panel{display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .offer{align-items:flex-start}
-  .hand{display:flex;flex-direction:column;gap:24px}
-  .side{flex:1 1 280px}
+  .hand{display:flex;flex-direction:column;gap:16px}
 </style>

@@ -24,13 +24,16 @@ const Dir = "tasks"
 // ErrBusy is returned by Store.Lock and Store.Hold while another process holds the lock.
 var ErrBusy = errors.New("another incentru is working on the task runs")
 
-// Store keeps runs on the machine, each in its own file, sealed under the local key. A run's
+// Store keeps runs on the machine, each in its own file, sealed with its envelope. A run's
 // passwords are never written.
 type Store struct {
 	State string
 	Env   *secrets.Envelope
 
 	mu sync.Mutex
+	// quick, for tests, leaves out waiting for the disk.
+	quick bool
+	pack  lastPack
 }
 
 // NewStore returns the store of the state directory state.

@@ -307,3 +307,20 @@ func TestNamesHiddenReplacesValuesSentWithHints(t *testing.T) {
 		t.Errorf("email = %#v, want its placeholder [email 1] with hints", got["email"])
 	}
 }
+
+func TestScriptOriginsDoNotGrowWithReadsOrFlows(t *testing.T) {
+	table := NewTable()
+	table.Adopt("[mail 1]", "person@example.org", []string{"a"})
+	table.AddOrigins("[mail 1]", []string{"b"})
+	table.Adopt("[mail 1]", "someone@example.org", []string{"b"})
+	table.Adopt("[password 1]", "secret", []string{"a"})
+	if table.Len() != 1 || table.Reveal("[mail 1]") != "person@example.org" {
+		t.Fatal(table.Map())
+	}
+	if _, stopped := table.RevealFor("[mail 1]", "b", func(string, string, string) bool { return true }); len(stopped) != 1 {
+		t.Fatal(stopped)
+	}
+	if tok := table.Token("person@example.org", "email"); tok != "[email 1]" {
+		t.Fatal(tok)
+	}
+}

@@ -71,6 +71,7 @@ func namedFiles(args []string, getenv func(string) string, steered func(string) 
 		}
 	case "tasks":
 		allow(named.Read, flag("rows")...)
+		allow(named.Read, flag("file")...)
 		allow(named.New, flag("save")...)
 		if sub == "check" {
 			allow(named.Read, plainArgs(rest)...)

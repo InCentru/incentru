@@ -26,7 +26,8 @@ restarts; AI tools use it the next time they start incentru.
 
 In the app, **Add a system** shows the marketplace's integrations in the same list as the systems on
 this computer. **Set up** on one that is not installed installs it, with every check below, and then
-opens its form. One with a newer release says **Update available**, with an **Update** button. When an
+opens its form. One with a newer release says **Update available**, with an **Update** button, and a line
+above the list updates [all of them at once](#update-everything). When an
 install or update fails, its row says why in plain words. The app itself uses the new version at once;
 AI tools that are open use it after they restart.
 
@@ -66,16 +67,15 @@ left out, with a message, and never used as unverified. Install it again, or rem
 app marks it "Not checked". The `connectors` lock applies to integrations as to any
 connector: an install says so when the lock leaves the integration out.
 
-## Versions stay until you change them
+## Updates
 
-The version installed on a machine is the one it uses until someone installs another. Updates
-are offered, never applied by themselves:
+Updates are offered, never applied by themselves:
 
 ```sh
 incentru integrations update            # shows what is on offer, changes nothing
 incentru integrations update keycloak   # installs the latest release of keycloak
-incentru integrations update --all      # does so for everything installed from the marketplace
-incentru integrations list              # what is installed, and any update or withdrawal
+incentru integrations update --all      # installs every update the first command shows
+incentru integrations list              # what is installed, which version is used, and any update
 ```
 
 `list` never uses the network: it compares with the index this machine last fetched. In the
@@ -83,14 +83,42 @@ app, an integration with an update on offer shows it under **Add a system**, and
 system that uses it has an **Update to** button, which also checks the system again with the new
 version. The app fetches the index again when the kept one is more than a day old.
 
+### Update everything
+
+When integrations have a newer release, a line says how many, with an **Update everything** button. It is
+above the list in **Add a system**, in **Settings**, **Updates**, and in **Systems** when a connected
+system uses one of them. **Find or do** has it too. Only people who manage incentru see it.
+
+- It updates every integration with a newer release, whether a system uses it or not and whether it came
+  from the marketplace or with incentru. Each one gets every check above.
+- They are updated one after another. One that fails does not stop the others: it is listed at the
+  end with the reason and **Try again**. You can close the window meanwhile.
+- Then every connected system whose integration changed is tested once.
+- These stay as they are: a release that needs a newer incentru, one that was withdrawn with no newer one,
+  and a version you [asked for by its number](#which-version-is-used). `update --all` leaves out the same ones
+  and names them.
+- An integration installed from a folder is left alone.
+
+### Which version is used
+
+When an integration ships with incentru and is also installed from the marketplace, incentru uses
+the newer of the two. So a new version of incentru that brings a newer integration uses that one, and
+one that brings an older integration goes on with the one you installed. There are two exceptions:
+
+- **A version you asked for by its number** (`install keycloak@1.2.0`) is used until you choose
+  another: install a different version, or run `incentru integrations update keycloak`. A version installed this way
+  with incentru 0.4.4 or earlier was not recorded as such; install it by its number again to keep it.
+- **A withdrawn version** never takes the place of the one that ships with incentru.
+
+`incentru integrations list` says which version is used and why, and so does a system's own page in the app.
+
 When a version installed here is withdrawn, incentru says so: `incentru up` logs a warning with
 the reason and the command to update, at start from the index this machine last fetched and
 then once a day from the marketplace (a machine with nothing installed from the marketplace makes
 no such requests), and the app recommends updating or removing it. `list` shows the reason too.
 
-Installing a marketplace release of a connector that also ships with incentru (a newer Keycloak
-integration, say) puts the release in place of the bundled copy, whatever their versions.
-Removing it brings the bundled copy back, so connections that use it keep working.
+Removing a marketplace release of a connector that also ships with incentru brings the bundled copy
+back, so connections that use it keep working.
 
 ## Tested system versions
 
@@ -109,6 +137,44 @@ incentru integrations remove keycloak
 
 `remove` refuses while a connection uses an integration that has no bundled copy to fall back
 on: remove those connections first.
+
+## Add an action it lacks
+
+When an integration has no action for what you need, you can add one beside its own. It uses the
+connection you have already: the same address, the same sign-in, the same masking.
+
+**With your AI tool.** Ask for what you need. The tool sees that no action does it, says so with
+`add_action`, and writes the action from the system's documentation. It then waits for you in the app,
+which shows what the action calls, what it asks for, what it gives, whether it changes something
+and how that is undone. Approve it and it can be used at once; decline it and nothing is kept.
+Adding an action waits for your approval even when changes run without asking.
+
+**By hand.** Write the action as one JSON object in
+`extras/<integration>/<key>.json` in the state directory (**Your data** in the app names it), with mode `0600`.
+[Actions of your own](connector-language.md#actions-of-your-own) has the format and an example. A running
+`incentru` reads it again by itself.
+
+An added action goes by `own_<key>` and works wherever an integration's own action does: for the AI
+tool, in tasks and in routines. The app, the approvals and `incentru integrations list` mark it as
+yours, not checked by incentru, and an AI tool reads the same.
+
+```sh
+incentru integrations list                              # the added actions are listed last
+incentru integrations remove-action example_helpdesk reopen_ticket
+```
+
+- Added actions work with integrations that talk to their system in web requests, and with a plain
+  HTTP connection. Others, such as LDAP and SQL, can't have any.
+- They call the integration's usual address and sign in the usual way. When an integration chooses
+  among several addresses or sign-ins for its own actions, an added action always gets the default one.
+- Each is checked when it is added and again whenever it is loaded. One that an update of the
+  integration no longer allows is left out, and `incentru integrations list` says why. The other
+  actions keep working.
+- An integration has at most 100, each of at most 64 KiB.
+- A computer that belongs to an organisation doesn't use them, and none can be added there. Where rules
+  about people are in force, AI tools can't ask for one, and only somebody who manages the
+  computer can approve one.
+- A [setup file](client.md#move-to-another-computer) carries them to another computer.
 
 ## Without the network
 

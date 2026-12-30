@@ -24,6 +24,6 @@
 </div>
 
 <style>
-  .wait{display:grid;gap:10px;justify-items:start}
-  p{margin:0;font-size:14px;line-height:1.45;color:var(--text-2)}
+  .wait{display:grid;gap:8px;justify-items:start}
+  p{color:var(--t2)}
 </style>

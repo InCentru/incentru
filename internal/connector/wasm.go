@@ -26,8 +26,13 @@ type Wasm struct {
 	// engine runs the module's connection-level request keys: base URL, TLS, timeout, retry and
 	// sign-in.
 	engine *Declarative
-	mu     sync.Mutex
-	prog   *sandbox.Program
+	code   *wasmCode
+}
+
+// wasmCode is a module's code, compiled when it is first used.
+type wasmCode struct {
+	mu   sync.Mutex
+	prog *sandbox.Program
 }
 
 // wasmPoller is a Wasm whose module declares the poll capability.
@@ -45,7 +50,7 @@ func newWasm(m *Module) (Connector, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the module %q: %w", m.Key, err)
 	}
-	w := &Wasm{m: m, engine: engine}
+	w := &Wasm{m: m, engine: engine, code: &wasmCode{}}
 	if m.HasCapability("poll") {
 		return wasmPoller{w}, nil
 	}
@@ -65,16 +70,16 @@ func (w *Wasm) Supports(op string) bool { return w.m.HasCapability(op) }
 
 // Program compiles the module, once, and returns it.
 func (w *Wasm) Program(ctx context.Context) (*sandbox.Program, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.prog != nil {
-		return w.prog, nil
+	w.code.mu.Lock()
+	defer w.code.mu.Unlock()
+	if w.code.prog != nil {
+		return w.code.prog, nil
 	}
 	p, err := sandbox.Compile(ctx, w.m.Wasm(), w.m.Host)
 	if err != nil {
 		return nil, err
 	}
-	w.prog = p
+	w.code.prog = p
 	return p, nil
 }
 
@@ -82,6 +87,9 @@ func (w *Wasm) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 	a, ok := w.m.Actions[call.Action]
 	if !ok {
 		return nil, invalidf("unknown action %q", call.Action)
+	}
+	if a.Own {
+		return w.engine.invokeOwn(ctx, a, call)
 	}
 	return w.run(ctx, wasmCall{op: "invoke", action: call.Action, input: call.Input, conn: call.Connection,
 		opened: call.Opened, key: call.IdempotencyKey, readOnly: a.ReadOnly})
@@ -172,7 +180,7 @@ func (w *Wasm) run(ctx context.Context, c wasmCall) (map[string]any, error) {
 		return nil, err
 	}
 	env := map[string]any{"host": contract.HostVersion, "op": c.op, "action": c.action, "input": input,
-		"connection": w.visibleConnection(conn), "idempotency_key": c.key, "secret_tag": h.tag,
+		"connection": visibleConnection(w.m.Official(), conn), "idempotency_key": c.key, "secret_tag": h.tag,
 		"now": time.Now().UTC().Format(time.RFC3339Nano)}
 	if c.query != nil {
 		env["query"] = c.query
@@ -227,36 +235,4 @@ func (w *Wasm) run(ctx context.Context, c wasmCall) (map[string]any, error) {
 	}
 	out, _ := h.scrubValue(a.Output).(map[string]any)
 	return out, nil
-}
-
-// visibleConnection is what the module sees of a connection: its declared fields, without the
-// secret ones and the credentials.
-func (w *Wasm) visibleConnection(conn map[string]any) map[string]any {
-	classes := w.m.FieldClasses()
-	out := map[string]any{}
-	for _, f := range w.m.Connection.Fields {
-		if f.Secret || classes[strings.ToLower(f.Key)] == contract.ClassCredential {
-			continue
-		}
-		if v, ok := conn[f.Key]; ok {
-			out[f.Key] = v
-		}
-	}
-	return out
-}
-
-// secretFields are the connection's secret values by field: the fields marked secret and those
-// of class credential.
-func (w *Wasm) secretFields(conn map[string]any) map[string]string {
-	classes := w.m.FieldClasses()
-	out := map[string]string{}
-	for _, f := range w.m.Connection.Fields {
-		if !f.Secret && classes[strings.ToLower(f.Key)] != contract.ClassCredential {
-			continue
-		}
-		if v, ok := conn[f.Key]; ok && v != nil {
-			out[f.Key] = scalarText(v)
-		}
-	}
-	return out
 }

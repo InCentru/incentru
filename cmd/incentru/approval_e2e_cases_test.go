@@ -453,6 +453,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		{requestTool, ticketInput("Checked"), 1},
 		{"run_workflow", workflowInput(), 0},
 		{"run_task", map[string]any{"task": "task:" + demoDirectoryName + ":unlock", "inputs": map[string]any{"person": person("priya.nair")}}, 1},
+		{"add_action", closeTicketAction(), 0},
 	}
 	// The changes come after the reads and name ticket 1 by its number, so no read may show a ticket.
 	reads := map[string]map[string]any{
@@ -464,6 +465,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		"discover":                      {"connection": demoAPIName},
 		"search":                        {"connection": demoDirectoryName, "query": "mei"},
 		"find":                          {"query": "mei"},
+		"ask_to_see":                    {"connection": demoAPIName, "field": "status", "why": "count the tickets"},
 		"read_" + dir("search"):         in(map[string]any{"filter": "(uid=mei.chen)"}),
 		"read_" + dir("find_available"): in(map[string]any{"attribute": "uid", "candidate": "mei.chen"}),
 		"read_" + requestTool:           in(map[string]any{"path": "/"}),
@@ -841,4 +843,20 @@ func TestApprovalClientDecisionsDoNotRace(t *testing.T) {
 	}
 	r.wantWrites(0)
 	ai.close()
+}
+
+// closeTicketAction asks to add an action to the demo helpdesk.
+func closeTicketAction() map[string]any {
+	return map[string]any{"connection": demoAPIName, "need": "close a ticket", "key": "close_ticket", "action": map[string]any{
+		"title":       "Close a ticket",
+		"description": "Closes an open ticket.",
+		"input_schema": map[string]any{"type": "object", "required": []any{"id"},
+			"properties": map[string]any{"id": map[string]any{"type": "integer", "description": "The ticket's number."}}},
+		"require":       []any{"id"},
+		"requests":      []any{map[string]any{"name": "t", "method": "PATCH", "path": "'/tickets/' + seg(input.id)", "json": "{'state': 'closed'}"}},
+		"output":        "{'id': r.t.body.id}",
+		"output_schema": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "integer"}}},
+		"classes":       map[string]any{"id": "identifier"},
+		"undo":          false,
+	}}
 }

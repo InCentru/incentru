@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/strictjson"
 )
 
 // Device is a member's device the administrators approved, or an administrator device of the
@@ -59,19 +61,19 @@ func parseApproval(statement []byte) (Device, string, error) {
 	if len(statement) > MaxStatement {
 		return Device{}, "", errors.New("the approval is too large")
 	}
-	o, err := parseObject(statement, what)
+	o, err := strictjson.Parse(statement, what)
 	if err != nil {
 		return Device{}, "", err
 	}
-	if err := onlyFields(o, what, "v", "org", "user", "device", "encryption_public_key", "signing_public_key", "approved_at"); err != nil {
+	if err := strictjson.OnlyFields(o, what, "v", "org", "user", "device", "encryption_public_key", "signing_public_key", "approved_at"); err != nil {
 		return Device{}, "", err
 	}
-	if !isOne(o, "v") {
+	if !strictjson.IsOne(o, "v") {
 		return Device{}, "", errors.New("the approval is not v1")
 	}
 	var f [6]string
 	for i, key := range []string{"org", "user", "device", "encryption_public_key", "signing_public_key", "approved_at"} {
-		if f[i], err = str(o, key, what); err != nil {
+		if f[i], err = strictjson.Str(o, key, what); err != nil {
 			return Device{}, "", err
 		}
 	}

@@ -1,0 +1,128 @@
+{
+  "v": 1,
+  "org": "org-example",
+  "number": 2,
+  "created_at": "2026-12-29T09:00:00Z",
+  "groups": [
+    {
+      "id": "g-help",
+      "name": "Helpdesk"
+    },
+    {
+      "id": "g-leads",
+      "name": "Leads"
+    }
+  ],
+  "people": [
+    {
+      "id": "u-17",
+      "name": "Priya Nair",
+      "groups": [
+        "g-help"
+      ]
+    },
+    {
+      "id": "u-18",
+      "name": "Tomas Berg",
+      "groups": [
+        "g-leads"
+      ]
+    }
+  ],
+  "systems": [
+    {
+      "id": "conn-directory",
+      "name": "Example Directory",
+      "integration": "ldap",
+      "version": "1.0.0",
+      "actions": {
+        "search": "look",
+        "add": "change",
+        "modify": "change",
+        "delete": "change",
+        "move": "change",
+        "set_password": "change",
+        "unlock": "change",
+        "enable": "change",
+        "disable": "change",
+        "group_add_member": "change",
+        "group_remove_member": "change",
+        "find_available": "look",
+        "create_person": "change",
+        "clone": "change"
+      }
+    },
+    {
+      "id": "conn-files",
+      "name": "Example Files",
+      "integration": "nextcloud",
+      "version": "1.18.0",
+      "actions": {
+        "get_user": "look",
+        "find_users": "look",
+        "create_user": "change",
+        "update_user": "change",
+        "disable_user": "change",
+        "enable_user": "change",
+        "delete_user": "change",
+        "add_to_group": "change",
+        "remove_from_group": "change",
+        "list_groups": "look",
+        "list_changeable_groups": "look",
+        "list_group_members": "look",
+        "get_group_member": "look",
+        "create_group": "change",
+        "server_status": "look",
+        "list_apps": "look",
+        "get_app": "look",
+        "enable_app": "change",
+        "disable_app": "change",
+        "restore_app": "change",
+        "quota_usage": "look",
+        "list_shares": "look",
+        "get_share": "look",
+        "create_share_link": "change",
+        "set_share_expiry": "change",
+        "remove_share": "change",
+        "list_folder": "look"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "r-1",
+      "who": {
+        "group": "g-help"
+      },
+      "system": "conn-directory",
+      "level": "look"
+    },
+    {
+      "id": "r-2",
+      "who": {
+        "person": "u-17"
+      },
+      "system": "conn-directory",
+      "level": "ask",
+      "actions": [
+        "set_password"
+      ]
+    },
+    {
+      "id": "r-3",
+      "who": {
+        "group": "g-leads"
+      },
+      "system": "conn-files",
+      "level": "change"
+    },
+    {
+      "id": "r-4",
+      "who": {
+        "group": "g-help"
+      },
+      "system": "conn-files",
+      "level": "nothing"
+    }
+  ]
+}

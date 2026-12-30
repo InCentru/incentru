@@ -25,7 +25,7 @@ import (
 const ownModule = `{"contract":1,"key":"KEY","name":"Example KEY","kind":"builtin","version":"1","language":10,
 "index":{"kinds":[{"kind":"person","label":"People","action":"list","rows":"out.people","fields":{"id":"row.id","title":"row.name"}}]},
 "actions":{
-  "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"}}},
+  "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"},"scope":{"type":"string","default":"every"}}},
      "output_schema":{"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","title":"Number"},"by":{"type":"object","properties":{"email":{"type":"string"}}},"login":{"type":"string","title":"Sign-in name"},"created":{"type":"string"},"total":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}}}}}}},
   "note":{"title":"Add a note","undo":"unnote","input_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string","x-long":true}},"required":["id"]},
      "output_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}}}},
@@ -57,7 +57,7 @@ func ownEngine(t *testing.T, st *Store, files map[string]string) (*Engine, *fake
 	}
 	s := index.NewSearcher(snaps, nil)
 	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	f.outs = map[string]any{"list": map[string]any{"orders": []any{
 		map[string]any{"id": 12345678, "by": map[string]any{"id": 5, "email": "mei@example.org"}}, map[string]any{"id": 9}},
 		"title": `{"a":1}`, "none": []any{}},
@@ -262,7 +262,7 @@ func TestAScheduledOwnTaskBindsWhatIsFoundLater(t *testing.T) {
 	// system whose action is gone does.
 	r = schedule()
 	gone, f3 := ownEngine(t, st, nil)
-	conns, _ := gone.conns()
+	conns, _ := gone.conns(t.Context())
 	delete(conns[0].Module().Actions, "send")
 	conns[0].C = without{conns[0].C, "send"}
 	gone.cfg.Conns = func() ([]Conn, error) { return conns, nil }
@@ -324,6 +324,8 @@ func TestAnOwnTaskIsCheckedAgainstTheSystems(t *testing.T) {
 		{"a kept password", "", `{"key":"a","system":"shop","action":"reset","input":{"who":{"always":"mei"},"password":{"always":"x"}}}`, "is a password"},
 		{"a question of another type", `{"key":"n","label":"How many","type":"number"}`,
 			`{"key":"a","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "does not ask for what Id takes"},
+		{"a text for a person and a text", `{"key":"n","label":"Who","type":"text"}`,
+			`{"key":"a","system":"shop","action":"off","input":{"who":{"ask":"n"}}},{"key":"b","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "already fills in something of another kind: ask for Id with an input of its own"},
 		{"all values for one", "", listStep + `,{"key":"a","system":"shop","action":"note","input":{"id":{"from":{"step":"find","value":"orders.id","take":"all"}}}}`, "takes one value"},
 		{"making accounts", "", `{"key":"a","recipe":"someone_joining"}`, "No system here has"},
 	} {
@@ -331,14 +333,14 @@ func TestAnOwnTaskIsCheckedAgainstTheSystems(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), c.want) {
 			t.Errorf("%s: %v %+v", c.name, err, d.Problem)
 		}
 	}
 	task, _ := contract.ParseOwnTask([]byte(own("", listStep)))
 	task.Systems["shop"] = contract.OwnSystem{Integration: "shop", ID: "old", Name: "Old shop"}
-	if d, _ := e.OwnDef(task); d.Problem == nil {
+	if d, _ := e.OwnDef(t.Context(), task); d.Problem == nil {
 		t.Error("a task made for a system that is gone took another one")
 	}
 }
@@ -353,7 +355,7 @@ func TestChoicesInsideAStep(t *testing.T) {
 		t.Fatalf("the person could not turn it on again: %v", f.changes())
 	}
 	task, _ := contract.ParseOwnTask([]byte(own("", strings.Replace(step, "shop/tell", "shop/note", 1))))
-	if d, _ := e.OwnDef(task); d.Problem == nil || !strings.Contains(d.Problem.English(), "no step note to choose") {
+	if d, _ := e.OwnDef(t.Context(), task); d.Problem == nil || !strings.Contains(d.Problem.English(), "no step note to choose") {
 		t.Fatalf("a step that always runs was turned off: %+v", d.Problem)
 	}
 }
@@ -461,3 +463,27 @@ func (w without) Manifest() connector.Manifest {
 	return m
 }
 func (w without) Module() *contract.Module { return connector.ModuleOf(w.Connector) }
+
+// A search that finds everything when it is given nothing must not run in place of the one that was
+// asked for: what it finds may be deleted by the next step.
+func TestARequiredQuestionIsNotAnsweredByTheActionsDefault(t *testing.T) {
+	const step = `{"key":"find","system":"shop","action":"list","input":{"scope":{"ask":"scope"}}}`
+	e, f := ownEngine(t, nil, map[string]string{
+		"required": own(`{"key":"scope","label":"Which orders","type":"text","required":true}`, step),
+		"preset":   own(`{"key":"scope","label":"Which orders","type":"text","required":true,"default":"open"}`, step),
+		"optional": own(`{"key":"scope","label":"Which orders","type":"text"}`, step),
+	})
+	for _, given := range []map[string]any{nil, {"scope": ""}} {
+		if _, err := e.Plan(context.Background(), PrefixOwn+"required", Request{Inputs: given}, nil); err == nil || err.Error() != "Fill in Which orders." {
+			t.Errorf("given %v: %v", given, err)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("the search ran: %+v", f.calls)
+	}
+	for id, want := range map[string]string{"preset": "open", "optional": "every"} {
+		if got := planOwnTask(t, e, id, Request{}).Inputs["scope"]; got != want {
+			t.Errorf("%s: %v, want %s", id, got, want)
+		}
+	}
+}

@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
+  import { yours } from "../lib/own";
   import { setPicked } from "../lib/picked";
   import { to } from "../lib/router";
   import type { FindItem } from "../lib/types";
@@ -28,34 +29,30 @@
 </script>
 
 {#snippet row(m: Match)}
-  <span class="icon"><Icon name={m.changes ? "edit" : "look"} size={20} /></span>
-  <span class="what"><span>{m.title}</span>{#if words}<span class="note">{kind(m)}</span>{/if}</span>
+  <span class="icon"><Icon name={m.changes ? "edit" : "look"} /></span>
+  <span class="what"><span>{m.title}</span>{#if words}<span class="note">{kind(m)}</span>{/if}{#if m.own}<span class="note">{yours()}</span>{/if}</span>
   {#if systems}<span class="tags">{#each m.systems as system (system)}<span>{system}</span>{/each}</span>{/if}
 {/snippet}
 
-<ul>
+<ul class="lines one">
   {#each items as m (m.id)}
     <li>
       {#if m.blocked}
-        <span class="row off">{@render row(m)}</span>
+        <span class="row whole off">{@render row(m)}</span>
       {:else}
-        <a class="row" href={to("task", m.id)} onclick={() => item && setPicked(m.id, item)}>{@render row(m)}</a>
+        <a class="row whole" href={to("task", m.id)} onclick={() => item && setPicked(m.id, item)}>{@render row(m)}</a>
       {/if}
     </li>
   {/each}
 </ul>
 
 <style>
-  ul{list-style:none;width:100%;border:1px solid var(--border);border-radius:16px;background:var(--surface);overflow:hidden}
-  li + li{border-top:1px solid var(--border)}
-  .row{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 20px;color:var(--text);text-decoration:none}
-  a.row:hover{background:var(--tile-over)}
-  a.row:focus-visible{outline-offset:-2px}
-  .off,.off .icon{color:var(--text-2)}
-  .icon{flex:none;display:grid;color:var(--text-2)}
-  .what{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
-  .note{color:var(--text-2);font-size:14px}
-  .tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
-  .tags span{padding:5px 10px;border-radius:8px;background:var(--tile);font-size:13px}
-  @media (max-width:640px){.row{flex-wrap:wrap;padding:10px 16px}.tags{padding-left:34px}}
+  .tags span + span::before{content:", ";white-space:pre}
+  .off:hover{background:none}
+  .row{color:var(--t1);text-decoration:none}
+  .off,.off .icon{color:var(--t3);cursor:default}
+  .icon{flex:none;display:grid;color:var(--t2)}
+  .what{flex:1 1 200px;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;overflow-wrap:anywhere}
+  .note{color:var(--t3);font-size:var(--f-2)}
+  .tags{color:var(--t3);font-size:var(--f-2)}
 </style>

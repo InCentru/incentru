@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -153,6 +154,7 @@ func TestDemoAnswersEveryReadOfItsIntegrations(t *testing.T) {
 		"chat:list_channels":           {"team_id": "TEAM"},
 		"shared-files:latest_backup":   {},
 		"shared-files:list":            {"recursive": true},
+		"shared-files:read_table":      {"path": "reports/staff.csv"},
 		"shared-files:watch_new_files": {},
 	}
 	channels := r.read("chat:list_team_channels", nil)
@@ -385,7 +387,7 @@ func TestDemoSomeoneIsJoiningEverywhere(t *testing.T) {
 	if !slices.Equal(on, []string{"chat", "devices", "helpdesk", demoDirectoryName, "website-admin"}) {
 		t.Fatalf("systems: %v", on)
 	}
-	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +436,7 @@ func TestDemoSomeoneIsJoiningWithoutALaptop(t *testing.T) {
 	if err != nil || len(plan.Blocked) > 0 {
 		t.Fatalf("plan: %v %+v", err, plan.Blocked)
 	}
-	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,6 +493,9 @@ func TestDemoConvertsAnEarlierHelpdesk(t *testing.T) {
 // The model gets a help article as written, with names hidden, and a ticket's text not at all.
 func TestDemoSendsArticlesAndHoldsBackTickets(t *testing.T) {
 	r := exampleOrg(t)
+	if code, _, errOut := invoke(t, r.env, "settings", "masking", "--exception", "body=record@helpdesk", "--exception", "title=record@helpdesk", "--exception", "snippet=record@helpdesk"); code != 0 {
+		t.Fatal(errOut)
+	}
 	session := func(tool string, input map[string]any) string {
 		t.Helper()
 		call, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/call",
@@ -694,7 +699,7 @@ func TestUndoingALeaverNamesThem(t *testing.T) {
 	r := exampleOrg(t)
 	ctx := context.Background()
 	p := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org", "successor": "priya.nair@example.org"})
-	run, err := r.ops.RunTask(ctx, p.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -729,7 +734,7 @@ func TestAPartThatIsAlreadySoIsNotCountedSentOrUndone(t *testing.T) {
 	if p.Changes != before-1 {
 		t.Fatalf("%d changes before, %d with the account off already", before, p.Changes)
 	}
-	run, err := r.ops.RunTask(ctx, p.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -782,13 +787,52 @@ func TestAnApprovalOfATaskSaysOnlyWhatRuns(t *testing.T) {
 	}
 }
 
+// With everything hidden, a request keeps placeholders for the values and its own words whole. The
+// person reads the real values in every text of it.
+func TestARequestHidesValuesAndNotTheWordsAroundThem(t *testing.T) {
+	r := exampleOrg(t)
+	r.env["INCENTRU_APPROVE_CHANGES"] = "true"
+	ai := approvalRigFor(t, r.env, func() string { return "" }).mcp()
+	for _, person := range []string{"felix.novak", "priya.nair", "mei.chen"} {
+		a := ai.call("read_staff-directory__search", map[string]any{"input": map[string]any{"filter": "(uid=" + person + ")"}})
+		if a.isErr || !strings.Contains(a.text, "inetOrgPerson") || strings.Contains(a.text, "Novak") {
+			t.Fatalf("entry: %s", a.text)
+		}
+	}
+	id := held(t, ai.call("run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": map[string]any{"person": "felix.novak@example.org"}}))
+	store, _, err := r.ops.approvals()
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes, err := store.List()
+	if err != nil || len(changes) != 1 {
+		t.Fatalf("kept: %v %+v", err, changes)
+	}
+	b, _ := json.Marshal(changes[0].Steps)
+	kept := string(b)
+	if !strings.Contains(kept, "laptop 3") || strings.Contains(kept, "Felix Novak") || regexp.MustCompile(`\pL\[[a-z]+ \d+\]|\[[a-z]+ \d+\]\pL`).MatchString(kept) {
+		t.Errorf("kept steps: %s", kept)
+	}
+	d, err := r.ops.Approval(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = json.Marshal(struct{ Steps, Preview any }{d.Steps, d.Preview})
+	if tokens := masking.Tokens(string(b)); len(tokens) != 0 {
+		t.Errorf("the person sees %v in %s", tokens, b)
+	}
+	if strings.Join(d.Names, "|") != "Felix Novak|Sales laptop 3" {
+		t.Errorf("under the title: %q", d.Names)
+	}
+}
+
 func TestAPartThatIsNoLongerSoWhenTheTaskRunsIsMade(t *testing.T) {
 	r := exampleOrg(t)
 	dn := "dn=uid=felix.novak," + demo.PeopleDN
 	r.run("action:staff-directory:disable", dn)
 	p := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org"})
 	r.run("action:staff-directory:enable", dn)
-	run, err := r.ops.RunTask(context.Background(), p.ID, time.Time{})
+	run, err := r.ops.RunTask(context.Background(), p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

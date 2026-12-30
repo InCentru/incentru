@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 23,
   "kind": "builtin",
   "key": "sql",
   "name": "SQL database",
@@ -10,6 +10,67 @@
   "description": "Read and change data in a PostgreSQL, MySQL or SQL Server database.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#sql",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "PostgreSQL",
+      "words": [
+        "psql",
+        "psycopg",
+        "psycopg2"
+      ],
+      "set": {
+        "dialect": "postgresql"
+      },
+      "options": {
+        "-h": "host",
+        "-U": "user",
+        "-d": "database"
+      },
+      "addresses": [
+        "postgres://",
+        "postgresql://"
+      ]
+    },
+    {
+      "is": "MySQL or MariaDB",
+      "words": [
+        "mysql",
+        "mariadb",
+        "mysqldump",
+        "pymysql"
+      ],
+      "set": {
+        "dialect": "mysql"
+      },
+      "options": {
+        "-h": "host",
+        "-u": "user",
+        "--password": "password"
+      },
+      "addresses": [
+        "mysql://"
+      ]
+    },
+    {
+      "is": "SQL Server",
+      "words": [
+        "sqlcmd",
+        "Invoke-Sqlcmd",
+        "SqlConnection",
+        "pyodbc"
+      ],
+      "set": {
+        "dialect": "sqlserver"
+      },
+      "options": {
+        "-S": "host",
+        "-U": "user",
+        "-P": "password",
+        "-d": "database",
+        "-ServerInstance": "host"
+      }
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -181,6 +242,7 @@
         "type": "object",
         "properties": {
           "statement": {
+            "x-query": "sql",
             "title": "Statement",
             "x-long": true,
             "type": "string",
@@ -228,6 +290,7 @@
         "type": "object",
         "properties": {
           "statement": {
+            "x-query": "sql",
             "title": "Statement",
             "x-long": true,
             "type": "string",

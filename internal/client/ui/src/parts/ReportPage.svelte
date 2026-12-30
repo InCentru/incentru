@@ -30,6 +30,7 @@
         <h3>{s.title}</h3>
       </div>
       {#if s.problem}<p class="quiet">{s.problem}</p>{/if}
+      {#each s.says || [] as line, j (j)}<p>{line}</p>{/each}
       {#if s.figures.length}
         <dl class="figures">
           {#each s.figures as f, j (j)}
@@ -46,7 +47,7 @@
           <h4>{l.label}</h4>
           {#if l.rows.length}
             <div class="scroll">
-              <table>
+              <table class="t small">
                 {#if l.columns.length}<thead><tr>{#each l.columns as c, k (k)}<th scope="col">{c}</th>{/each}</tr></thead>{/if}
                 <tbody>
                   {#each l.rows as row, r (r)}<tr>{#each row as cell, k (k)}<td>{cell}</td>{/each}</tr>{/each}
@@ -66,22 +67,15 @@
 </div>
 
 <style>
-  .report{display:flex;flex-direction:column;gap:16px}
-  .period{color:var(--text-2)}
-  .system{display:flex;flex-direction:column;gap:14px;padding:18px;border:1px solid var(--border);border-radius:14px}
-  .head{display:flex;align-items:center;gap:12px}
-  h3{font-size:17px;font-weight:600}
-  h4{font-size:15px;font-weight:600}
-  .figures{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px 20px}
-  .figure{display:flex;flex-direction:column;gap:2px}
-  dt{color:var(--text-2);font-size:14px}
+  .report{display:flex;flex-direction:column;gap:12px}
+  .period{color:var(--t2)}
+  .system{display:flex;flex-direction:column;gap:10px;padding:12px 0 0;border-top:1px solid var(--ln)}
+  .head{display:flex;align-items:center;gap:8px}
+  .figures{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 14px}
+  .figure{display:flex;flex-direction:column}
+  dt{color:var(--t3);font-size:var(--f-2)}
   dd{margin:0}
-  .value{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-  .was{color:var(--text-2);font-size:14px;font-variant-numeric:tabular-nums}
-  .list{display:flex;flex-direction:column;gap:8px}
-  .scroll{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
-  table{width:100%;border-collapse:collapse;font-size:15px}
-  th,td{padding:8px 12px;text-align:left;vertical-align:top;border-top:1px solid var(--border);overflow-wrap:anywhere}
-  th{border-top:0;color:var(--text-2);font-weight:500;background:var(--surface-2)}
-  .quiet{color:var(--text-2)}
+  .value{font-size:var(--f-k);font-weight:500;overflow-wrap:anywhere}
+  .was{color:var(--t3);font-size:var(--f-2)}
+  .list{display:flex;flex-direction:column;gap:6px}
 </style>

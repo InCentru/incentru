@@ -112,6 +112,7 @@ func (s *server) canWrite(steps []repeats.Step, conns []local.Connection, gate f
 	if s.cfg.Tasks.Written() == nil || s.cfg.Locks.ReadOnly {
 		return false
 	}
+	set, who := s.rulesNow()
 	for _, st := range steps {
 		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == st.Connection })
 		if i < 0 {
@@ -123,6 +124,9 @@ func (s *server) canWrite(steps []repeats.Step, conns []local.Connection, gate f
 		}
 		m := tasks.Conn{Connection: conns[i], C: c}.Module()
 		if m == nil || m.Actions[st.Action] == nil {
+			return false
+		}
+		if !set.May(who, conns[i].ID, st.Action, m.Actions[st.Action].ReadOnly, time.Now()).Allowed() {
 			return false
 		}
 		if held, blocked := gate(&conns[i]); !m.Actions[st.Action].ReadOnly && (held || blocked != "") {

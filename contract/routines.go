@@ -93,6 +93,24 @@ type Do struct {
 	CheckUp *DoCheckUp `json:"check_up,omitempty"`
 	// Reports makes a report for each client, of that client's systems alone, and emails it to them.
 	Reports *DoReports `json:"reports,omitempty"`
+	// Result saves or emails the table of what the task before it did.
+	Result *DoResult `json:"result,omitempty"`
+}
+
+// DoResult saves the result of the task before it as a table on this machine, or emails it, once the
+// task is done.
+type DoResult struct {
+	// Save is the name of the saved table, in place of the one of that name.
+	Save  string `json:"save,omitempty"`
+	Email bool   `json:"email,omitempty"`
+	// To are the addresses the email goes to; "input.<key>" takes them from the routine's inputs.
+	// Without them it goes to the email addresses chosen in Settings.
+	To []string `json:"to,omitempty"`
+	// Format is "csv" or "xlsx"; csv without it.
+	Format string `json:"format,omitempty"`
+	// AsTheyAre leaves the values as they are. Without it everything AI tools do not get is a
+	// stand-in.
+	AsTheyAre bool `json:"as_they_are,omitempty"`
 }
 
 // DoReports makes a report for each client and emails it to the client's addresses.
@@ -163,6 +181,9 @@ type DoTask struct {
 	Systems []string          `json:"systems,omitempty"`
 	// Steps turn the task's optional steps on or off, by the ids its form gives them.
 	Steps map[string]bool `json:"steps,omitempty"`
+	// StopIf says when the task would change too much for the routine, in place of what the task's
+	// own file says.
+	StopIf []OwnStop `json:"stop_if,omitempty"`
 }
 
 // StepSystem reads an entry of DoTask.Systems that limits one step of a task a person made:

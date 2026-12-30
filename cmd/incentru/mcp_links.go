@@ -59,7 +59,7 @@ func (l appLinks) place(page string) string {
 	where := " (in the InCentru app: switch to the server " + info.Name
 	switch page {
 	case "approvals":
-		where += ", then Activity, Waiting for you"
+		where += ", then Waiting for you"
 	case "sessions":
 		where += ", then Activity"
 	}

@@ -62,7 +62,7 @@ func (s *server) generalTools() []tool {
 		change := map[string]any{"connection": connArg, "action": action, "input": input}
 		maps.Copy(change, changeSchema())
 		out = append(out, tool{name: toolRunAction, title: "Run an action that changes a system", unlisted: true,
-			description: "Runs an action of a connection that changes the system (`changes` in `connections`): " + askFirst(true, false),
+			description: "Runs an action of a connection that changes the system (`changes` in `connections`): " + askFirst(true, false, ""),
 			schema:      map[string]any{"type": "object", "properties": change, "required": required}})
 	}
 	return out
@@ -175,6 +175,9 @@ func (s *server) actionHelp(tools []tool, args map[string]any) (any, error) {
 			if t.action.AlwaysApprove {
 				a["always_approve"] = true
 			}
+		}
+		if t.action.Own {
+			a["note"] = ownAction
 		}
 		if len(want) > 0 {
 			if does != "" && t.half != halfChange { // its read half has said it

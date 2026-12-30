@@ -11,7 +11,7 @@
   import { answers, app, ask, finding } from "../lib/store.svelte";
   import type { Account, FindItem, PersonView, TaskRun } from "../lib/types";
   import { names, when } from "../lib/when";
-  import Back from "../parts/Back.svelte";
+  import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -27,15 +27,18 @@
   import Points from "../parts/Points.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
+  import SideHead from "../parts/SideHead.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, forAccount, runsAbout, states } from "./fits";
   import { single } from "./tasks";
+
+  /** pane: it stands beside another page, whose address stays. */
+  let { id, pane = false }: { id: string; pane?: boolean } = $props();
 
   let person = $state.raw<PersonView | null>(null);
   let error = $state("");
   let failed = $state("");
   let busy = $state(false);
-  const id = $derived(app.route.arg || "");
   const systems = $derived(new Set(person?.accounts.map((a) => a.system)).size);
 
   async function load(want: string, items = 0) {
@@ -91,6 +94,10 @@
       finding.asked = ""; // what was found names the people as they were
       if (id === from) {
         person = got;
+        if (pane) {
+          if (app.side?.id === from) app.side = { kind: "person", id: got.id, title: got.name };
+          return void (busy = false);
+        }
         const hash = to("person", got.id);
         history.replaceState(null, "", location.pathname + hash);
         app.route = { name: "person", arg: got.id, hash };
@@ -102,6 +109,7 @@
   }
 
   const same = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const under = $derived(person && !same(person.email, person.name) ? person.email : undefined);
   const FEW = 5;
   const some = (list: string[]) =>
     list.length > FEW
@@ -140,11 +148,14 @@
   const about = (m: FindItem) => [m.detail, names(m.systems || [])].filter(Boolean).join(" · ");
 </script>
 
-<Back />
 {#if error}
-  <Gone title={t("Person")} {error} />
+  <Gone title={t("Person")} {error} {pane} />
+{:else if pane}
+  <SideHead title={person?.name || t("Person")} line={under} href={to("person", id)}>
+    {#snippet picture()}{#if person}<Initials name={person.name} large />{/if}{/snippet}
+  </SideHead>
 {:else}
-  <PageHeader title={person?.name || t("Person")} line={person && !same(person.email, person.name) ? person.email : undefined}>
+  <PageHeader title={person?.name || t("Person")} line={under}>
     {#snippet picture()}{#if person}<Initials name={person.name} large />{/if}{/snippet}
   </PageHeader>
 {/if}
@@ -202,21 +213,20 @@
 
     <Points things={who.things} links onall={() => load(who.id, 200)} />
     <Lately noticed={who.noticed} runs={done} />
-    <Section id="copy" title={t("Send it to someone")}>
+    {#if keeps()}<Section id="copy" title={t("Send it to someone")}>
       <SaveCopy source={{ person: who.id }} label={t("Save a copy without names")} line={t("Need to send this to someone? Save a copy with names, email addresses and other details replaced. Only this computer can put them back.")} />
-    </Section>
+    </Section>{/if}
   {/key}
 {/if}
 
 <style>
-  .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
-  article{display:flex;flex-direction:column;gap:16px;min-width:0;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .top{display:flex;align-items:center;gap:12px}
+  .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:0 32px}
+  article{display:flex;flex-direction:column;gap:9px;min-width:0;padding:12px 0;border-top:1px solid var(--ln)}
+  .top{display:flex;align-items:center;gap:8px}
   .fix{display:flex}
-  h3{flex:1;min-width:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
-  .state{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
-  .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 22px;border:1px dashed var(--border-strong);border-radius:16px}
+  h3{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+  .state{display:flex;align-items:center;gap:6px;color:var(--t2);font-size:var(--f-2)}
+  .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px}
   .joined p{flex:1 1 280px}
-  .joined p,.note{color:var(--text-2);font-size:15px}
-  a{text-underline-offset:3px}
+  .joined p,.note{color:var(--t2)}
 </style>

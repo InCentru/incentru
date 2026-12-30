@@ -5,7 +5,12 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -16,12 +21,13 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // taskRunner runs a task's calls on this machine through an agent built as `incentru mcp`
 // builds one, under the owner's locks as they are now: it builds the agent again when it is
-// more than half a minute old.
+// more than half a minute old, or when an action was added to an integration or removed since.
 type taskRunner struct {
 	directory, locksFile string
 	getenv               func(string) string
@@ -31,12 +37,14 @@ type taskRunner struct {
 	a       *agent.Agent
 	inForce locks.Locks
 	built   time.Time
+	own     string // the added actions the agent was built with
 }
 
 func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.a != nil && time.Since(r.built) < 30*time.Second {
+	own := ownActionsNow(r.directory)
+	if r.a != nil && own == r.own && time.Since(r.built) < 30*time.Second {
 		return r.a, r.inForce, nil
 	}
 	store, err := local.Open(r.directory)
@@ -55,7 +63,7 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 		Registry: registry, Log: r.log, Locks: inForce, Recorder: locks.NewRecorder(r.directory, quietLog()),
 		Secrets:    agent.LocalSecrets(r.getenv, r.getenv("INCENTRU_SECRETS_DIR")),
 		LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: r.directory,
-		Changed: noteIndexChange(r.directory, r.log),
+		Changed: noteIndexChange(r.directory, r.log), Rules: rules.NewSource(r.directory),
 	}
 	if store.HasKey() {
 		if cfg.Local, err = store.Key(); err != nil {
@@ -65,17 +73,39 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 	a := agent.New(cfg)
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
-	r.a, r.inForce, r.built = a, inForce, time.Now()
+	r.a, r.inForce, r.built, r.own = a, inForce, time.Now(), own
 	return a, inForce, nil
 }
 
 func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	result, detail, _ := r.runParts(ctx, t, nil)
+	return result, detail
+}
+
+func (r *taskRunner) runParts(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (*agentv2.Result, string, bool) {
 	a, _, err := r.agent()
 	if err != nil {
 		return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{NoSideEffects: true, Error: &agentv2.TaskError{
-			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, ""
+			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, "", false
 	}
-	return a.RunLocalDetail(ctx, t)
+	return a.RunLocalParts(ctx, t, each)
+}
+
+// changesSince gives the changes in the activity log from since on. all says the log still goes
+// back that far.
+func changesSince(directory string, since time.Time) (made []activity.Entry, all bool) {
+	entries, err := activity.Read(directory, time.Time{})
+	if err != nil {
+		return nil, false
+	}
+	_, err = os.Stat(filepath.Join(directory, activity.File+".1"))
+	all = errors.Is(err, fs.ErrNotExist) || len(entries) > 0 && entries[0].Time.Before(since)
+	for _, x := range entries {
+		if x.Change && !x.Time.Before(since) {
+			made = append(made, x)
+		}
+	}
+	return made, all
 }
 
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
@@ -88,14 +118,17 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		return nil, err
 	}
 	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log}
+	inRules := rules.NewSource(directory)
 	cfg := tasks.Config{
-		Conns: func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
-		Run:   runner.run,
+		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
+		Run:      runner.run,
+		RunParts: runner.runParts,
 		Activity: func(e activity.Entry) {
 			if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+		Changes: func(since time.Time) ([]activity.Entry, bool) { return changesSince(directory, since) },
 		ReadOnly: func() bool {
 			_, inForce, err := runner.agent()
 			return err == nil && inForce.ReadOnly
@@ -103,6 +136,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		Finished: finished,
 		Own:      ownTasks(directory, locksFile),
 		Made:     made,
+		Rules:    inRules,
 		Log:      log,
 	}
 	if store.HasKey() {
@@ -113,7 +147,9 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		if cache == nil {
 			cache = &index.Cache{Store: index.NewStore(directory, env)}
 		}
-		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
+		cfg.Index = func(ctx context.Context) (*index.Searcher, error) {
+			return seenIndex(ctx, cache, inRules, cfg.Conns)
+		}
 		cfg.Events = cache.Store.AllEvents
 		cfg.Store = tasks.NewStore(directory, env)
 		cfg.Written = tasks.NewWrittenStore(directory, env)
@@ -143,6 +179,26 @@ func taskConns(store *local.Store, directory, locksFile string, getenv func(stri
 		}
 	}
 	return out, nil
+}
+
+// seenIndex is the searcher over what the person in ctx may see of the index, by the rules in force.
+func seenIndex(ctx context.Context, cache *index.Cache, in *rules.Source, conns func() ([]tasks.Conn, error)) (*index.Searcher, error) {
+	set := in.Current()
+	if set == nil {
+		return cache.Searcher(nil)
+	}
+	cs, err := conns()
+	if err != nil {
+		return nil, err
+	}
+	who, now := rules.From(ctx), time.Now()
+	return cache.SearcherOf(func(id string) (index.Kinds, bool) {
+		i := slices.IndexFunc(cs, func(c tasks.Conn) bool { return c.ID == id })
+		if i < 0 {
+			return nil, who.Machine || who.Itself // kept from a connection that is gone
+		}
+		return set.Kinds(who, id, cs[i].Module(), now)
+	})
 }
 
 // runDue starts the tasks whose time has come, every minute and soon after the computer wakes,

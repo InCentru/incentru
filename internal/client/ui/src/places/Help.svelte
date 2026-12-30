@@ -14,7 +14,6 @@
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
 
   interface Fix { label: string; action?: string; link?: string }
   interface Item { id: string; subject?: string; problem: boolean; text: string; fix?: Fix; more?: Fix }
@@ -99,7 +98,6 @@
   }
 </script>
 
-<ToSettings />
 <PageHeader title={t("Help")} line={t("See whether everything works, and find help when something doesn't.")} />
 
 {#if error}
@@ -115,7 +113,7 @@
     {#each areas as a (a.id)}
       <div class="area">
         <div class="title">
-          <Dot state={a.ok ? "ok" : "warn"} size={12} />
+          <Dot state={a.ok ? "ok" : "warn"} />
           <div><strong>{a.title}</strong><span class="sr">{a.ok ? t(": fine") : t(": needs attention")}</span><p class="quiet">{a.summary}</p></div>
         </div>
         {#each a.items ?? [] as item (item.id + (item.subject ?? ""))}
@@ -146,7 +144,7 @@
   {#if guides.length}
     <section class="panel" aria-labelledby="guides">
       <h2 id="guides">{t("Guides")}</h2>
-      <ul>
+      <ul class="lines one">
         {#each guides as g (g.key)}<li><a href={g.url} target="_blank" rel="noopener noreferrer">{g.title}</a>{#if g.summary}<span class="quiet sum">{g.summary}</span>{/if}</li>{/each}
       </ul>
     </section>
@@ -163,19 +161,15 @@
 {/if}
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:16px;max-width:75ch;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{margin:0;font-size:20px}
-  p{margin:0}
-  .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-  .quiet{color:var(--text-2)}
-  .area{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--border)}
-  .title{display:flex;gap:12px;align-items:flex-start}
-  .item{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:24px}
-  .item.bad .text{color:var(--bad)}
+  strong{font-weight:500}
+  .panel{max-width:760px}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .area{display:flex;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid var(--ln)}
+  .title{display:flex;gap:8px;align-items:baseline}
+  .item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:15px}
+  .item.bad .text{color:var(--ba)}
   .text{flex:1;min-width:220px}
-  .foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .sum{display:block}
-  ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
-  a{color:var(--text)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>

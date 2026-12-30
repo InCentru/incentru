@@ -41,7 +41,8 @@ on the local network, with its name. On a server that joined InCentru Cloud, upd
 - **Update incentru:** the files come from github.com.
 - **Open the page to add a system or a system's own page, or install or update an integration:** the
   marketplace's list and the integration come from github.com. Opening a page fetches the list only when
-  the one kept on your computer is more than a day old.
+  the one kept on your computer is more than a day old. **Systems**, **Settings** and **Find or do** fetch it the
+  same way, to say what can be updated, unless **Check for updates automatically** is off.
 - **Add a system by its web address:** that website, and the one it sends visitors to.
 - **Add a mailbox by its email address:** for a provider incentru doesn't know, the name servers of the
   address's domain and the settings page mail programs look for at that domain and at its mail provider.
@@ -71,8 +72,14 @@ provider, under that provider's terms. incentru itself sends nothing to an AI pr
 Joining is your choice and needs a setup key. incentru then sends InCentru Cloud this machine's name,
 system and version, which kinds of system it can connect to, the connections you choose to bring in, how
 busy it is, its locks, what state each run is in, and numbers that show whether its activity record was
-changed. The data of runs is encrypted with your organisation's key before it leaves. Some things
-InCentru Cloud can read, such as the tool calls of its assistant chats. [The security
+changed. The data of runs is encrypted with your organisation's key before it leaves.
+
+A server also sends the names of the systems it holds, what their integrations can do, and the names and key
+fingerprints of its paired apps. On your own computer this is off until you turn it on, and
+`incentru settings organisation-systems off` turns it off anywhere.
+[Sharing local system names](cloud.md#sharing-local-system-names) says more.
+
+Some things InCentru Cloud can read, such as the tool calls of its assistant chats. [The security
 model](security-model.md#incentru-cloud-when-enrolled) lists them.
 
 ## What stays on your computer

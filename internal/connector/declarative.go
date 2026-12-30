@@ -38,7 +38,6 @@ import (
 	"cel.dev/cel-go/ext"
 
 	"github.com/InCentru/incentru/contract"
-	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -247,6 +246,9 @@ func (d *Declarative) Invoke(ctx context.Context, call Call) (map[string]any, er
 	if !ok {
 		return nil, invalidf("unknown action %q", call.Action)
 	}
+	if op.Own {
+		return d.invokeOwn(ctx, op, call)
+	}
 	return d.run(ctx, op, call.Connection, call.Input, call.IdempotencyKey)
 }
 
@@ -340,6 +342,8 @@ type declRun struct {
 	claims map[string]any
 	// test says the run is a connection test.
 	test bool
+	// own is set while the run is of an action the user added (see own.go).
+	own *ownRun
 }
 
 func (r *declRun) activation(extra map[string]any) map[string]any {
@@ -411,15 +415,25 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, NoSideEffects: true,
 			Message: "the " + d.m.Key + " connector does not support this"}
 	}
+	return d.newRun(conn, input, key, test).perform(ctx, op)
+}
+
+// newRun is a run of one operation on conn, with the connection's defaults filled in.
+func (d *Declarative) newRun(conn, input map[string]any, key string, test bool) *declRun {
 	if key == "" {
 		var b [16]byte
 		_, _ = rand.Read(b[:])
 		key = fmt.Sprintf("%x", b)
 	}
-	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults(), conn), vars: map[string]any{},
+	return &declRun{d: d, input: input, conn: withDefaults(d.m.ConnectionDefaults(), conn), vars: map[string]any{},
 		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}, test: test,
 		requests: new(atomic.Int64)}
-	r.input = withDefaults(op.Defaults, input)
+}
+
+// perform runs op: its checks and vars, its requests in order, and its output.
+func (r *declRun) perform(ctx context.Context, op *DeclOp) (map[string]any, error) {
+	d := r.d
+	r.input = withDefaults(op.Defaults, r.input)
 	for _, name := range op.Require {
 		switch v := r.input[name].(type) {
 		case float64, int, int64:
@@ -432,10 +446,11 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		}
 		return nil, invalidf("%q is required and must be a non-empty string or a number", name)
 	}
-	for _, checks := range [][]DeclCheck{d.m.Checks, op.Checks} {
-		if err := r.check(checks, false); err != nil {
-			return nil, err
-		}
+	if err := r.module().check(d.m.Checks, false); err != nil {
+		return nil, err
+	}
+	if err := r.check(op.Checks, false); err != nil {
+		return nil, err
 	}
 	for _, v := range op.Vars {
 		val, err := r.eval(v.Expr, nil)
@@ -499,6 +514,9 @@ func (r *declRun) check(checks []DeclCheck, after bool) error {
 
 // prepare connects the run and signs it in.
 func (r *declRun) prepare(ctx context.Context) error {
+	if r.own != nil {
+		return r.prepareOwn(ctx)
+	}
 	if err := r.connect(ctx); err != nil {
 		return err
 	}
@@ -1165,6 +1183,10 @@ func evaluate(expr string, act map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return evalProgram(p, act)
+}
+
+func evalProgram(p cel.Program, act map[string]any) (any, error) {
 	out, _, err := p.Eval(act)
 	if err != nil {
 		return nil, err
@@ -1211,14 +1233,15 @@ func native(v ref.Val) any {
 	return v.Value()
 }
 
-// RequiredInput names the inputs action of c needs: a declarative action's Require. It is nil
-// for a built-in connector.
+// RequiredInput names the inputs action of c needs: a declarative action's Require, or an added
+// one's. It is nil for a built-in connector's own actions.
 func RequiredInput(c Connector, action string) []string {
-	d, ok := c.(*Declarative)
-	if !ok {
+	m := ModuleOf(c)
+	if m == nil {
 		return nil
 	}
-	if op := d.m.Actions[action]; op != nil {
+	_, written := c.(*Declarative)
+	if op := m.Actions[action]; op != nil && (written || op.Own) {
 		return op.Require
 	}
 	return nil
@@ -1258,17 +1281,6 @@ func (helperLib) CompileOptions() []cel.EnvOption {
 				}))),
 		cel.Function("text", cel.Overload("text_dyn", []*cel.Type{dyn}, cel.StringType,
 			cel.UnaryBinding(func(v ref.Val) ref.Val { return types.String(textOf(v)) }))),
-		cel.Function("signs",
-			cel.Overload("signs_string", []*cel.Type{cel.StringType}, cel.ListType(cel.StringType),
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					return types.NewStringList(types.DefaultTypeAdapter, masking.Signs(textOf(v)))
-				})),
-			cel.Overload("signs_string_string", []*cel.Type{cel.StringType, cel.StringType}, cel.ListType(cel.StringType),
-				cel.BinaryBinding(func(login, name ref.Val) ref.Val {
-					value := textOf(login)
-					signs := append(masking.Signs(value), masking.DisplaySigns(value, textOf(name))...)
-					return types.NewStringList(types.DefaultTypeAdapter, signs)
-				}))),
 		cel.Function("present", cel.Overload("present_dyn", []*cel.Type{dyn}, cel.BoolType,
 			cel.UnaryBinding(func(v ref.Val) ref.Val {
 				switch x := v.(type) {

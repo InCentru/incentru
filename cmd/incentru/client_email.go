@@ -67,7 +67,7 @@ func (o *nodeOps) FindEmail(ctx context.Context, address string) (client.EmailFo
 		out.Told = out.Told || w.Kind == local.ReachEmail && (w.Urgent || w.Rest)
 	}
 	if f.Way == mailfind.WayConnection {
-		if err := o.mailThrough(data, f.Connection, lang, &out); err != nil {
+		if err := o.mailThrough(ctx, data, f.Connection, lang, &out); err != nil {
 			return none, err
 		}
 	}
@@ -87,7 +87,7 @@ func sendsAs(c local.Connection, address string) bool {
 
 // mailThrough says how the connector key sends the address's mail: through a connection there is,
 // or through one to add. It says nothing when that connector sends no mail.
-func (o *nodeOps) mailThrough(data local.Data, key, lang string, out *client.EmailFound) error {
+func (o *nodeOps) mailThrough(ctx context.Context, data local.Data, key, lang string, out *client.EmailFound) error {
 	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
 	if err != nil {
 		return err
@@ -97,7 +97,7 @@ func (o *nodeOps) mailThrough(data local.Data, key, lang string, out *client.Ema
 		if !m.SendsMail(filled) {
 			return nil
 		}
-		for _, c := range o.reachCandidates(lang) {
+		for _, c := range o.reachCandidates(ctx, lang) {
 			for _, have := range data.Connections {
 				if have.ID == c.Connection && have.Connector == key && c.Kind == local.ReachEmail {
 					out.Through = &c
@@ -265,7 +265,7 @@ func (o *nodeOps) AddEmail(ctx context.Context, in client.EmailEdit) (client.Ema
 		w.ReachWhen = local.ReachWhen{Urgent: true, Rest: true}
 		r.Ways = append(r.Ways, w)
 		// The email works whatever comes of this, and Settings has the same choice.
-		if err := o.saveReach(r); err != nil {
+		if err := o.saveReach(ctx, r); err != nil {
 			o.log.Warn("messages could not be turned on for the new email", "error", err)
 		} else {
 			out.Told = true

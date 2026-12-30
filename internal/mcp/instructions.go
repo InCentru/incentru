@@ -55,7 +55,7 @@ const (
 	aboutTasks = "For a job of several steps, such as someone leaving, search `tasks` first. "
 
 	// aboutJobs is for when run_task is there.
-	aboutJobs = "If no task does it and it goes through a list or will be done again, write it as a job: `tasks` with " +
+	aboutJobs = "To replace a script call `tasks` with `script` first (empty string if unnamed). If no task does it and it goes through a list or will be done again, write it as a job: `tasks` with " +
 		"`write` explains how. It runs in one call, and the user can run it again without you. "
 
 	// aboutUsual is for when `connections` names usual jobs.
@@ -77,6 +77,9 @@ func (s *server) instructions() string {
 		tools = nil // the rules still go out; tools/list gives the error
 	}
 	text := aboutServer + aboutPlaceholders + aboutResults + aboutLists
+	if listed(tools, toolAsk) {
+		text += "If a hidden plain field, such as a status or a date, matters to the answer or to which records you pick, call ask_to_see and give the user its link. Never guess what a placeholder stands for: write it in your answer as it is, and the user sees the value. "
+	}
 	if s.sendsHints() {
 		text += aboutSigns
 	}

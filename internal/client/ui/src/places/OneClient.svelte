@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { sure } from "../lib/sure.svelte";
   import { onMount } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { t, tn } from "../lib/i18n";
@@ -92,8 +93,8 @@
     toast(t("Saved."));
     await load();
   });
-  function remove() {
-    if (!confirm(t("Remove {name}? Its systems stay in incentru, under no client.", { name: who!.name }))) return;
+  async function remove() {
+    if (!(await sure(t("Remove {name}? Its systems stay in incentru, under no client.", { name: who!.name }), t("Remove")))) return;
     void run("remove", async () => {
       await api("DELETE", path);
       await Promise.all([ask("clients", "/api/clients"), ask("connections", "/api/connections")]).catch(() => {});
@@ -110,9 +111,7 @@
 {#if missing}
   <PageHeader title={t("This client is no longer here.")}><Button href="#clients">{t("All clients")}</Button></PageHeader>
 {:else}
-  <PageHeader title={who?.name || t("Client")} line={who && tn(who.systems.length, "{n} system", "{n} systems")}>
-    <Button href="#clients">{t("All clients")}</Button>
-  </PageHeader>
+  <PageHeader title={who?.name || t("Client")} line={who && tn(who.systems.length, "{n} system", "{n} systems")} />
   {#if failed.load}<ErrorBox text={failed.load} />{/if}
 {/if}
 
@@ -134,18 +133,18 @@
   <Section id="theirs" title={t("Systems")}>
     {#if !changing}
       {#if mine.length}
-        <ul class="rows">
+        <ul class="rows lines one">
           {#each mine as c (c.name)}
-            <li><a href={"#connections/" + encodeURIComponent(c.name)}><Mark url={c.logo} label={c.connector} /><span class="name">{c.name}</span></a></li>
+            <li><a class="whole" href={"#connections/" + encodeURIComponent(c.name)}><Mark url={c.logo} label={c.connector} /><span class="name">{c.name}</span></a></li>
           {/each}
         </ul>
       {:else}<p class="quiet">{t("No system is under this client yet.")}</p>{/if}
       <div class="buttons"><Button onclick={() => (changing = true)}>{t("Choose its systems")}</Button></div>
     {:else}
       {#if connections.length > 12}<input class="in" type="search" bind:value={query} placeholder={t("Search your systems")} aria-label={t("Search your systems")} />{/if}
-      <ul class="rows ticks">
+      <ul class="rows ticks lines one">
         {#each fits as c (c.name)}
-          <li><label>
+          <li><label class="whole">
             <input type="checkbox" value={c.name} bind:group={ticked} />
             <span class="name">{c.name}</span>
             {#if c.client && others.has(c.client)}<span class="quiet">{t("Under {name} now", { name: others.get(c.client)! })}</span>{/if}
@@ -178,15 +177,9 @@
 {/if}
 
 <style>
-  .rows{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .rows li + li{border-top:1px solid var(--border)}
-  .rows a,.rows label{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:56px;padding:8px 24px;text-decoration:none;cursor:pointer}
-  .rows a:hover,.rows label:hover{background:var(--tile-over)}
-  .rows input{width:20px;height:20px;accent-color:var(--primary)}
   .ticks{max-height:480px;overflow-y:auto}
-  .name{font-weight:500;overflow-wrap:anywhere}
-  .form{display:flex;flex-direction:column;gap:18px;max-width:640px}
-  .field{display:flex;flex-direction:column;gap:8px}
+  .name{overflow-wrap:anywhere}
+  .form{display:flex;flex-direction:column;gap:12px;max-width:460px}
+  .field{display:flex;flex-direction:column;gap:4px}
   .label{font-weight:500}
-  @media (max-width:640px){.rows a,.rows label{padding:8px 16px}}
 </style>

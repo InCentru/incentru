@@ -69,7 +69,7 @@ func (o *nodeOps) Health(ctx context.Context, here client.HealthLocal, force boo
 	if force || stale {
 		o.runHealthChecks(ctx, force)
 	}
-	s, err := o.healthState(here)
+	s, err := o.healthState(ctx, here)
 	if err != nil {
 		return health.View{}, err
 	}
@@ -160,7 +160,7 @@ func (o *nodeOps) testedLongestAgo(conns []local.Connection) []local.Connection 
 }
 
 // healthState gathers what Health shows from this machine and the last checks' results.
-func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
+func (o *nodeOps) healthState(ctx context.Context, here client.HealthLocal) (health.State, error) {
 	_, data, err := o.open()
 	if err != nil {
 		return health.State{}, err
@@ -174,7 +174,7 @@ func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
 	if o.movedPort != 0 && here.Port == o.movedPort {
 		s.Port, s.UsualPort = o.movedPort, client.DefaultPort
 	}
-	down, looked := o.sitesWatched()
+	down, looked := o.sitesWatched(ctx)
 	o.mu.Lock()
 	s.Checked = o.health.checked
 	s.Update.Managed, s.Update.Off = enrolled(o.directory), data.Settings.UpdateCheckOff
@@ -193,15 +193,34 @@ func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
 		s.Systems = append(s.Systems, sys)
 	}
 	o.mu.Unlock()
+	s.Withdrawn = withdrawnInUse(o.directory, data)
 	return s, nil
+}
+
+// withdrawnInUse are the integrations of the machine's connections whose version was withdrawn, by
+// the marketplace's index as it was last fetched.
+func withdrawnInUse(directory string, data local.Data) []health.Withdrawn {
+	ix := keptIndex(directory)
+	if ix == nil {
+		return nil
+	}
+	installed, _ := installedByKey(directory)
+	_, stay := offers(ix, installed)
+	var out []health.Withdrawn
+	for _, s := range stay {
+		if s.Withdrawn != "" && slices.ContainsFunc(data.Connections, func(c local.Connection) bool { return c.Connector == s.Key }) {
+			out = append(out, health.Withdrawn{Name: s.Name, Version: s.Current, Reason: s.Withdrawn})
+		}
+	}
+	return out
 }
 
 // sitesWatched is what the routines that tell when a website is down say of the connections.
 // Without an answer, Health speaks for every system itself.
-func (o *nodeOps) sitesWatched() (down map[string]bool, looked map[string]time.Time) {
+func (o *nodeOps) sitesWatched(ctx context.Context) (down map[string]bool, looked map[string]time.Time) {
 	e, err := o.routineEngine()
 	if err == nil {
-		down, looked, err = e.SitesWatched()
+		down, looked, err = e.SitesWatched(ctx)
 	}
 	if err != nil {
 		o.log.Warn("what the routines say of the websites could not be read", "error", err)
@@ -301,7 +320,7 @@ func (o *nodeOps) Diagnostics(ctx context.Context, local client.HealthLocal) ([]
 	if err != nil {
 		return nil, err
 	}
-	s, err := o.healthState(local)
+	s, err := o.healthState(ctx, local)
 	if err != nil {
 		return nil, err
 	}
@@ -339,6 +358,7 @@ func (o *nodeOps) Diagnostics(ctx context.Context, local client.HealthLocal) ([]
 		d.Tools = append(d.Tools, health.DiagTool{ID: t.ID, Found: t.Found, Entry: t.Entry})
 	}
 	installed, _ := integrations.Load(integrations.Dir(o.directory), integrationKeys)
+	installed = usedHere(o.directory, installed, connector.Builtin())
 	o.mu.Lock()
 	for _, c := range data.Connections {
 		ds := health.DiagSystem{Connector: c.Connector}

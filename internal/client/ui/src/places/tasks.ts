@@ -8,7 +8,7 @@ import { EVERY, NONE, type Systems } from "../lib/clients";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
 import { local } from "../lib/when";
-import type { Customer, PreviewRow, Routine, TaskForm, TaskFormStep, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
+import type { Customer, Routine, TaskForm, TaskFormStep, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskItemView, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
 export const FAMILIES: [string, string][] = [
@@ -116,82 +116,11 @@ export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[
   return [own, ...out].filter((g) => g.tasks.length);
 }
 
-export interface ChangeRow {
-  system: string;
-  /** What the change does and to whom, in one sentence. */
-  does: string;
-  /** What is known of when or how it is worked out. */
-  note?: string;
-  /** What undoing the change does. */
-  undoHow?: string;
-  /** Each value it sets. */
-  rows: PreviewRow[];
-  /** It already is so: nothing is changed. */
-  same?: boolean;
-  /** A problem with this change, in words. */
-  problem?: string;
-}
-
-const changing = (s: TaskStepView) => s.changes && s.on && !s.skipped;
+/** changing says the step will change something when it runs. */
+export const changing = (s: TaskStepView) => s.changes && s.on && !s.skipped;
 
 /** still says everything the step would change already is so. */
 const still = (s: TaskStepView) => !!s.items?.length && s.items.every((i) => i.same);
-
-/** changes are what a task will change, one row for each change, system by system. */
-export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
-  const rows: ChangeRow[] = [];
-  for (const sys of systems || []) {
-    if (sys.off || sys.left_out) continue;
-    for (const step of (sys.steps || []).filter(changing)) {
-      if (step.later) {
-        const wait = step.wait_days ? tn(step.wait_days, "After {n} day", "After {n} days") : "";
-        const known = step.does?.length ? step.does : step.names?.length ? step.names.map((n) => `${step.title}: ${n}`) : [];
-        const note = [wait, ...(sys.details || []), known.length || sys.details?.length ? "" : t("Worked out when it runs")].filter(Boolean).join(" · ");
-        for (const does of known.length ? known : [step.title]) rows.push({ system: sys.system, does, rows: [], note: note || undefined });
-        continue;
-      }
-      for (const item of step.items || []) {
-        const problem = [step.blocked, ...(item.problems || [])].filter(Boolean).join(" ") || undefined;
-        const p = item.preview;
-        rows.push({
-          system: sys.system, does: p?.does || p?.summary || step.title, rows: p?.rows || [],
-          undoHow: item.same ? undefined : p?.undo_how, problem, same: item.same || undefined,
-        });
-      }
-    }
-  }
-  return rows;
-}
-
-/** split parts the values incentru read now, where they differ, from the others a change sends. A value that is empty now and stays so says nothing. */
-export function split(rows?: PreviewRow[] | null): { read: PreviewRow[]; sent: PreviewRow[] } {
-  const read = (rows || []).filter((r) => r.has_before && (r.before || "") !== (r.after || ""));
-  return { read, sent: (rows || []).filter((r) => !read.includes(r) && !(r.has_before && !r.before && !r.after)) };
-}
-
-/** already says why nothing changes: the values as they are now, such as "Account: not locked". */
-export const already = (row: ChangeRow): string => row.rows.map((r) => `${r.field}: ${r.after || t("nothing")}`).join(" · ");
-
-/** MANY is how many sentences stand for a system's changes before the others are counted. */
-const MANY = 3;
-
-/**
- * perSystem is one row for each system, those with a problem first: its change, or what its
- * changes are when it has several.
- */
-export function perSystem(rows: ChangeRow[]): (ChangeRow & { all: ChangeRow[] })[] {
-  const by = new Map<string, ChangeRow[]>();
-  for (const r of rows) by.set(r.system, [...(by.get(r.system) || []), r]);
-  const out = [...by.entries()].map(([system, all]) => {
-    const problem = [...new Set(all.map((r) => r.problem).filter(Boolean))].join(" ") || undefined;
-    if (all.length === 1) return { ...all[0], problem, all };
-    const undoHow = [...new Set(all.map((r) => r.undoHow).filter(Boolean))].join(" ") || undefined;
-    const says = [...new Set(all.map((r) => r.does))];
-    const more = says.length - MANY;
-    return { system, does: [...says.slice(0, MANY), ...(more > 0 ? [tn(more, "and {n} more", "and {n} more")] : [])].join(" · "), rows: [], problem, undoHow, all };
-  });
-  return [...out.filter((r) => r.problem), ...out.filter((r) => !r.problem)];
-}
 
 /** lacking says a step is about someone or something the person did not pick, so it does not run. */
 export const lacking = (step: Pick<TaskFormStep, "needs">, has: (key: string) => boolean): boolean => (step.needs || []).some((k) => !has(k));
@@ -220,6 +149,14 @@ export const failedFirst = (systems: TaskSystemView[]): TaskSystemView[] => {
   const failed = (s: TaskSystemView) => ["failed", "stopped"].includes(systemState(s));
   return [...systems.filter(failed), ...systems.filter((s) => !failed(s))];
 };
+
+/** wentWrong are the changes of a run that did not work, with why. Things of a list are not in it: the list has them first. */
+export const wentWrong = (systems: TaskSystemView[] | null): { system: string; does: string; why: string }[] =>
+  (systems || []).filter((s) => !s.off && !s.left_out && !s.things).flatMap((s) =>
+    (s.steps || []).filter((st) => st.on && !st.skipped).flatMap((st) =>
+      (st.items?.length ? st.items : [{ state: st.state } as TaskItemView])
+        .filter((i) => (i.state || st.state) === "failed")
+        .map((i) => ({ system: s.system, does: i.preview?.does || i.preview?.summary || st.title, why: [st.blocked, i.message, ...(i.problems || [])].filter(Boolean).join(" ") }))));
 
 /** PICK is how many systems a task has before they are picked from a list with a search. */
 export const PICK = 6;
@@ -293,9 +230,9 @@ export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
 export const foundAfter = (run: Pick<TaskRun, "systems" | "results">): TaskShown[] =>
   (run.systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some(changing)) ? [] : run.results || [];
 
-/** permanent says some change of the plan can't be undone. */
+/** permanent says some change of the plan can't be undone. Of a list it is only known what can be undone from here. */
 export const permanent = (systems: TaskSystemView[] | null): boolean =>
-  (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && !still(k) && k.undo === "no"));
+  (systems || []).some((s) => !s.off && !s.left_out && !s.things && (s.steps || []).some((k) => changing(k) && !still(k) && k.undo === "no"));
 
 /** A step of a person's own task, or the whole of any other task, with the systems it runs on. */
 export interface Stage {
@@ -330,27 +267,36 @@ export const needed = (i: TaskInput, on: Record<string, boolean>): boolean => !i
 export const choosing = (form: Pick<TaskForm, "steps_by_system">): boolean =>
   stages(form).some((g) => g.systems.length > 1 || g.systems.some((s) => s.steps.some((k) => k.optional)));
 
-/** csv is a report's results as a spreadsheet file reads them, each table with its name above it. */
-export function csv(results: TaskShown[]): string {
-  const line = (cells: string[]) => cells.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",");
-  const table = (r: TaskShown): string[] => {
-    const lines = [line([r.label])];
-    if (r.columns?.length) lines.push(line(r.columns), ...(r.rows || []).map(line));
-    else if (r.value || !r.parts?.length) lines.push(line([r.value || ""]));
-    return [lines.join("\n"), ...(r.parts || []).flatMap(table)];
-  };
-  return results.flatMap(table).join("\n\n");
-}
-
 /**
  * undoing says how much of the plan's changes can be undone: "all" when every change can, "some"
  * when only part can, "" when none is known to be undoable.
  */
 export const undoing = (systems: TaskSystemView[] | null): "all" | "some" | "" => {
-  const steps = (systems || []).flatMap((s) => (s.steps || []).filter((k) => changing(k) && !still(k)));
-  const yes = steps.filter((st) => st.undo === "yes").length;
-  return !yes ? "" : yes === steps.length ? "all" : "some";
+  const undos = [
+    ...(systems || []).filter((s) => !s.things).flatMap((s) => (s.steps || []).filter((k) => changing(k) && !still(k))).map((st) => st.undo),
+    ...lists(systems).flatMap((s) => (s.things!.undo ? [s.things!.undo as string] : [])),
+  ];
+  const yes = undos.filter((u) => u === "yes").length;
+  return yes === undos.length && yes ? "all" : yes || undos.includes("part") ? "some" : "";
 };
+
+/** lists are the steps that go through a list, with several steps for each thing. */
+export const lists = (systems: TaskSystemView[] | null): TaskSystemView[] => (systems || []).filter((s) => !s.off && !s.left_out && s.things);
+
+/** reached is how many things of a run's lists are finished: done, or undone while it is being undone. */
+export function reached(run: Pick<TaskRun, "state" | "systems">): { done: number; of: number } {
+  const all = lists(run.systems).flatMap((s) => s.things!.counts);
+  const left = run.state === "undoing" ? ["made", "changed", "undoing"] : ["will_make", "will_change", "running"];
+  const sum = (list: typeof all) => list.reduce((n, c) => n + c.n, 0);
+  return { done: sum(all.filter((c) => !left.includes(c.state))), of: sum(all) };
+}
+
+/** thingDot is the colour that goes with the state of a thing of a list. */
+export function thingDot(state: string): "ok" | "warn" | "bad" | "none" {
+  if (["made", "changed", "already", "read"].includes(state)) return "ok";
+  if (["failed", "wrong", "check"].includes(state)) return "bad";
+  return ["will_make", "will_change", "running", "undoing"].includes(state) ? "warn" : "none";
+}
 
 const STATES: Record<string, string> = {
   read: N_("Read"),
@@ -365,6 +311,9 @@ const STATES: Record<string, string> = {
   partly: N_("Partly undone"),
   cancelled: N_("Cancelled"),
   scheduled: N_("Planned"),
+  asked: N_("Waits for an OK"),
+  paused: N_("Paused"),
+  undoing: N_("Being undone"),
 };
 
 /** stateWords says a step's or a run's state in words. */
@@ -374,7 +323,7 @@ export const stateWords = (state?: string): string => (state && STATES[state] ? 
 export function dot(state?: string): "ok" | "warn" | "bad" | "none" {
   if (state === "done" || state === "read") return "ok";
   if (state === "failed" || state === "stopped") return "bad";
-  if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled" || state === "partly") return "warn";
+  if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled" || state === "asked" || state === "partly" || state === "paused" || state === "undoing") return "warn";
   return "none";
 }
 
@@ -389,7 +338,7 @@ export function listLine(run: Pick<TaskRun, "list" | "state">): string {
 }
 
 /** runState is the state to show for a run: one with a failed step shows as failed while it waits, and one with some changes undone and others not as partly undone. */
-export const runState = (run: TaskRun): string => (run.failed ? "failed" : run.state === "done" && run.systems?.some((s) => ["undone", "partly"].includes(systemState(s))) ? "partly" : run.state);
+export const runState = (run: TaskRun): string => (["paused", "undoing"].includes(run.state) ? run.state : run.failed ? "failed" : run.state === "done" && run.systems?.some((s) => ["undone", "partly"].includes(systemState(s))) ? "partly" : run.state);
 
 /** nextStep is when the first of a run's waiting steps runs, or "" when none waits. */
 export function nextStep(run: Pick<TaskRun, "systems">): string {
@@ -407,7 +356,7 @@ export function runWords(run: TaskRun): string {
 }
 
 /** over says a run will run no more steps. */
-export const over = (run: TaskRun): boolean => !["scheduled", "running", "waiting"].includes(run.state);
+export const over = (run: TaskRun): boolean => !["scheduled", "asked", "running", "waiting", "paused", "undoing"].includes(run.state);
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const pad = (n: number) => String(n).padStart(2, "0");

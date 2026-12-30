@@ -88,7 +88,8 @@ copy. The fields:
 | `change` | Set when the action changes something. |
 | `dry_run` | Set when a change was only checked, not sent. |
 | `ok` | Whether the call succeeded. |
-| `refused` | Set when incentru did not run the call because it would have carried values to a connection they did not come from. |
+| `refused` | Set when incentru did not run the call: because it would have carried values to a connection they did not come from, or for the reason in `refused_by`. |
+| `refused_by` | `rules` when the rules about who may do what refused the call. |
 | `hidden` | How many values were hidden behind placeholders. |
 | `texts`, `summaries` | How many of those were free texts held back whole, and how many of those went with a summary a local model wrote. |
 | `reveal` | Set when a person was shown values: `session`, `chat`, `text` or `approval`. |
@@ -100,6 +101,7 @@ copy. The fields:
 | `approval` | On a change that waits for approval: `requested`, `approved`, `rejected` or `expired`. |
 | `approval_id` | The held change's id. |
 | `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the app. |
+| `person` | The id of the person whose call it was, as the rules about who may do what name them. Left out without such rules. |
 | `app` | The name of the app paired with the server that asked for the call or made the decision; empty for what was done on the server itself. |
 | `app_key` | That app's key fingerprint, which tells apart two apps paired under the same name. |
 

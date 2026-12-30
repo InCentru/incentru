@@ -17,13 +17,14 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // check works out the rows' plans, a few at a time.
 func (e *Engine) check(ctx context.Context, j *listJob, rr *rowReader, s *index.Searcher) {
 	defer e.drop(j)
-	conns, connsErr := e.conns()
-	from := planFrom{searcher: s, conns: func() ([]Conn, error) { return conns, connsErr }}
+	conns, connsErr := e.conns(ctx)
+	from := planFrom{searcher: s, conns: func(context.Context) ([]Conn, error) { return conns, connsErr }}
 	rows := make([]rowInputs, len(j.plans))
 	for i := range rows {
 		rows[i] = rr.row(i)
@@ -201,9 +202,17 @@ func unread(p *Plan, err error) string {
 	if err != nil || p == nil {
 		return ""
 	}
+	return p.unread(func(*Step) bool { return true })
+}
+
+// unread names the systems that the steps asked for could not read, or is "".
+func (p *Plan) unread(asked func(st *Step) bool) string {
 	var out []string
 	for _, s := range p.Systems {
 		for _, st := range s.Steps {
+			if !asked(st) {
+				continue
+			}
 			for _, it := range st.Items {
 				failed := it.Preview != nil && it.Preview.ReadFailed || !st.Changes && it.State == StateFailed && it.Message != ""
 				if failed && !slices.Contains(out, s.Conn) {
@@ -245,6 +254,10 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 		r.Why = &b[0]
 		return r
 	}
+	if p.Brake != nil {
+		r.Why = &p.Brake.Msg
+		return r
+	}
 	on := 0
 	var leftOut *i18n.Msg
 	for _, s := range p.Systems {
@@ -267,9 +280,16 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 	}
 	readFailure := ""
 	changed := false
+	var undone *System // a block that changes nothing, and not because all is already so
 	for _, s := range p.Systems {
 		if s.Off || s.LeftOut != nil {
 			continue
+		}
+		if b := s.Things; b != nil {
+			changed = changed || b.Changes > 0
+			if b.Changes == 0 && (b.Counts[ThingWrong] > 0 || b.Counts[ThingLeftOut] > 0) && (undone == nil || undone.Things.Counts[ThingWrong] == 0) {
+				undone = s
+			}
 		}
 		for _, st := range s.Steps {
 			if st.On && st.Changes && st.Later && !st.Skipped {
@@ -305,6 +325,15 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 		r.Why = firstCut(p)
 	case readFailure != "":
 		r.Text = redactString(readFailure, values)
+	case p.noneFound() != nil:
+		r.State, r.Why = RowWrong, p.noneFound()
+	case undone != nil:
+		if undone.Things.Counts[ThingWrong] == 0 {
+			r.State = RowNothing
+		}
+		r.Why = note(ThingsMsg(undone))
+	case leftOut != nil:
+		r.State, r.Why = RowNothing, leftOut
 	default:
 		r.State, r.Why = RowNothing, note(NothingMsg())
 	}
@@ -329,8 +358,7 @@ func showsAll(c connector.Connector, action string, in map[string]any) bool {
 		return slices.Contains(shownBy, action)
 	}
 	a := m.Actions[action]
-	_, written := c.(*connector.Declarative)
-	if _, ok := c.(connector.Previewer); ok && !written {
+	if _, ok := c.(connector.Previewer); ok && !connector.Extendable(c) {
 		return true // a connector written in Go shows all it sets
 	}
 	if a == nil || a.Preview == nil || a.Preview.Read == "" {
@@ -400,6 +428,12 @@ func rowChanges(p *Plan) []RowChange {
 		if s.Off || s.LeftOut != nil {
 			continue
 		}
+		if s.Things != nil {
+			if s.Things.Changes > 0 {
+				out = append(out, RowChange{Conn: strings.Join(s.Things.Conns, ", "), Title: s.StageTitle, Undo: s.Things.Undo})
+			}
+			continue
+		}
 		for _, st := range s.Steps {
 			if !st.Changes || !st.On || st.Skipped {
 				continue
@@ -448,6 +482,16 @@ func (e *Engine) StartList(ctx context.Context, id string, without []int, by By)
 	}
 	if err := ready(); err != nil {
 		return nil, err
+	}
+	by.Who = rules.From(ctx)
+	by.OK = slices.Concat(by.OK, rules.OKs(ctx))
+	for i, p := range j.plans {
+		if p != nil && !slices.Contains(without, j.list.Rows[i].N) {
+			if err := e.mayStart(ctx, p, by.OK, by); err != nil {
+				return nil, err
+			}
+			break // the rows are plans of one task
+		}
 	}
 	if err := e.take(j); err != nil {
 		return nil, err
@@ -505,6 +549,9 @@ func (e *Engine) runList(ctx context.Context, j *listJob, unhold func()) {
 			continue
 		}
 		if j.stopping() || !c.wait(ctx) {
+			break
+		}
+		if problem = e.ruledOut(ctx, p); problem != nil {
 			break
 		}
 		if e.runRow(ctx, j, i, p) {
@@ -603,6 +650,14 @@ func failure(r *Run) (*i18n.Msg, string) {
 func undoOf(r *Run) string {
 	can, not := 0, 0
 	for _, s := range r.Plan.Systems {
+		if b := s.Things; b != nil {
+			if b.Undo == "yes" || b.Undo == "part" {
+				can++
+			}
+			if b.Undo == "no" || b.Undo == "part" {
+				not++
+			}
+		}
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
 				switch {
@@ -801,13 +856,7 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 			add(say(i18n.F("Password in %s", i18n.V(s))))
 		}
 	}
-	own := func(s string) string {
-		// A spreadsheet program would run such a text from a CSV file as a formula.
-		if format == "csv" && s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-			return "'" + s
-		}
-		return s
-	}
+	own := func(s string) string { return CellText(format, s) }
 	for i, r := range l.Rows {
 		row := make([]string, len(out.Columns))
 		if src != nil {
@@ -825,6 +874,15 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 		out.Rows = append(out.Rows, row)
 	}
 	return connector.WriteTable(format, []connector.Table{out})
+}
+
+// CellText is a text for a cell. A spreadsheet program would run some texts from a CSV file as a
+// formula.
+func CellText(format, s string) string {
+	if format == "csv" && s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // happenedTo says in one text what happened to a row.
@@ -854,4 +912,61 @@ func happenedTo(r ListRow, say func(i18n.Msg) string) string {
 		return text
 	}
 	return text + ": " + why
+}
+
+// noneFound says what the person asked for is not in the system, when a step was left out because
+// the search for it gave an empty list, or nil.
+func (p *Plan) noneFound() *i18n.Msg {
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut == nil {
+			continue
+		}
+		if s.Each != nil {
+			if m := p.askedFor(s.Each.Step, splitPath(s.Each.List), s.Each.People); m != nil {
+				return m
+			}
+		}
+		for _, g := range s.Given {
+			if g.From != nil {
+				path := splitPath(g.From.Value)
+				if m := p.askedFor(g.From.Step, path[:max(0, len(path)-1)], g.Person); m != nil {
+					return m
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// askedFor says that what the person gave for the step's search is not in its system, when the list
+// at path in what the step gave is empty and one answer alone was searched for.
+func (p *Plan) askedFor(step string, path []string, person bool) *i18n.Msg {
+	i := slices.IndexFunc(p.Systems, func(x *System) bool { return step != "" && x.Stage == step })
+	if i < 0 || len(p.Systems[i].Steps) == 0 {
+		return nil
+	}
+	src := p.Systems[i]
+	out, state := src.output()
+	if n, ok := sizeAt(out, path); state != StateDone || !ok || n > 0 {
+		return nil
+	}
+	asked := ""
+	for _, g := range src.Given {
+		if g.Ask == "" {
+			continue
+		}
+		v, ok := p.Inputs[g.Ask].(string)
+		if !ok || asked != "" || slices.Contains(p.Passwords, g.Ask) {
+			return nil
+		}
+		asked = v
+	}
+	switch {
+	case asked == "":
+		return nil
+	case person && strings.Index(asked, "@") > 0:
+		return bad("%s has no account in %s.", i18n.V(asked), i18n.V(src.Conn))
+	}
+	// The search can be for something else than a name, such as a department or a status.
+	return bad("Nothing was found for %s in %s.", i18n.V(asked), i18n.V(src.Conn))
 }

@@ -347,7 +347,9 @@ func (c *cleaner) hideWords(s string, values []string, kind string) string {
 				k = "email"
 			}
 		}
-		return c.t.tokenOf(value, k, c.conn)
+		tok := c.t.tokenOf(value, k, c.conn)
+		c.t.named[tok] = true // a likely name, which HideKnown also looks for inside words
+		return tok
 	})
 }
 

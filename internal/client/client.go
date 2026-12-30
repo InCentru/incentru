@@ -24,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
+	"github.com/InCentru/incentru/internal/suggest"
 )
 
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
@@ -32,16 +33,22 @@ type Ops interface {
 	PeopleAccessOps
 	ReviewOps
 	CheckUpOps
+	BesideOps
+	UpdateOps
 	TaskOps
 	ListOps
+	TableOps
 	ClientOps
 	OwnTaskOps
+	OwnDraftOps
 	RoutineOps
+	TaskListOps
 	ReachOps
 	EmailOps
 	JobOps
 	UsageOps
 	CopyOps
+	ScriptOps
 	ClipOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
@@ -92,7 +99,7 @@ type Ops interface {
 	// CancelLocalModelSetup stops the setup that is running.
 	CancelLocalModelSetup(ctx context.Context) (LocalModelSetupView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
-	Join(ctx context.Context, setupKey, name string) (JoinResult, error)
+	Join(ctx context.Context, setupKey, name string, tellSystems bool) (JoinResult, error)
 	// Recover hands the recovery kit to the running node, which restores the org key from it,
 	// and returns the key id. The kit is never stored; the caller wipes it.
 	Recover(ctx context.Context, kit []byte) (string, error)
@@ -107,6 +114,8 @@ type Ops interface {
 	// SessionFields is what one AI session got of each field of each system, with the choice in
 	// force for it and corrections worth a look.
 	SessionFields(ctx context.Context, id string) (SessionFields, error)
+	Suggestions(ctx context.Context, connection string) ([]suggest.Entry, error)
+	AnswerSuggestion(ctx context.Context, answer SuggestionAnswer) error
 	// CorrectField sets what the AI gets of one field, on one system or on every system, as an
 	// exception in the masking settings.
 	CorrectField(ctx context.Context, c FieldCorrection) (MaskingView, error)
@@ -127,7 +136,7 @@ type Ops interface {
 	// Approvals lists the changes AI tools asked for that wait for the user's approval, and those
 	// decided in the last day, without their values.
 	Approvals(ctx context.Context) (ApprovalsView, error)
-	// ApprovalsNamed is Approvals with the real values each pending change names, unless the
+	// ApprovalsNamed is Approvals with the real values each change names, unless the
 	// owner keeps no values. Showing them is recorded in the activity log as a reveal.
 	ApprovalsNamed(ctx context.Context) (ApprovalsView, error)
 	// Approval is one change with the real values filled in. Opening it is recorded in the
@@ -136,6 +145,9 @@ type Ops interface {
 	// DecideApproval approves or rejects a pending change, and records that in the activity log.
 	// A rejection keeps reason, which the AI tool reads.
 	DecideApproval(ctx context.Context, id string, approve bool, reason string) (ApprovalDetail, error)
+	// TellApproval answers a pending change with words for the AI tool instead of a yes: the change
+	// does not run, and the AI tool may ask again for one that follows them.
+	TellApproval(ctx context.Context, id, words string) (ApprovalDetail, error)
 
 	// Demo is the sample systems: whether they run, where, and the last requests they received.
 	Demo(ctx context.Context) (DemoView, error)
@@ -195,6 +207,8 @@ type Ops interface {
 	Node(ctx context.Context) (NodeView, error)
 	// SetNode runs `incentru up` in the background for this user, at every sign-in, or stops it.
 	SetNode(ctx context.Context, on bool) (NodeView, error)
+	// SetNodeSystems chooses whether to tell this organisation about local systems.
+	SetNodeSystems(ctx context.Context, on bool) (NodeView, error)
 	// Leave takes this machine out of its organisation: it stops the user's node and deletes
 	// what joining wrote, keeping the local connections and settings. confirm is the node's name.
 	Leave(ctx context.Context, confirm string) (Overview, error)
@@ -340,6 +354,11 @@ type ImportResult struct {
 	// and are added again from the marketplace by hand.
 	IntegrationsAdded   []string `json:"integrations_added"`
 	IntegrationsMissing []string `json:"integrations_missing"`
+	// ActionsAdded are the titles of the actions added to integrations that were brought in;
+	// ActionsKept those already here, left as they are; ActionsLeft those that can't be used here.
+	ActionsAdded []string `json:"actions_added"`
+	ActionsKept  []string `json:"actions_kept"`
+	ActionsLeft  []string `json:"actions_left"`
 	// TasksAdded are the names of the tasks the person made that were brought in; TasksKept
 	// those already here, left as they are.
 	TasksAdded []string `json:"tasks_added"`
@@ -387,9 +406,14 @@ type IntegrationEntry struct {
 	Problem   string `json:"problem,omitempty"`
 	// Bundled is the version of the copy that ships with incentru, if any.
 	Bundled string `json:"bundled,omitempty"`
+	// Current is the version used now: the installed one or the bundled one. Why says in a sentence
+	// why it is that one, when there are two or it was chosen by its number, which sets Chosen.
+	Current string `json:"current,omitempty"`
+	Why     string `json:"why,omitempty"`
+	Chosen  bool   `json:"chosen,omitempty"`
 	// Update is the release on offer to replace what is used now.
 	Update string `json:"update,omitempty"`
-	// Withdrawn is why the installed release was withdrawn.
+	// Withdrawn is why the release used now was withdrawn.
 	Withdrawn string               `json:"withdrawn,omitempty"`
 	Releases  []IntegrationRelease `json:"releases,omitempty"`
 	// System and Tested are the system versions the latest release was tested against.
@@ -421,11 +445,12 @@ type PreflightReport struct {
 // NodeView is the node that runs in the background for this user. Problem says why it cannot be
 // switched from the Client, and Command what to run instead.
 type NodeView struct {
-	On      bool   `json:"on"`
-	Running bool   `json:"running"`
-	Status  string `json:"status"`
-	Problem string `json:"problem,omitempty"`
-	Command string `json:"command,omitempty"`
+	SystemsTold bool   `json:"systems_told"`
+	On          bool   `json:"on"`
+	Running     bool   `json:"running"`
+	Status      string `json:"status"`
+	Problem     string `json:"problem,omitempty"`
+	Command     string `json:"command,omitempty"`
 }
 
 // LocksView is every lock: what is in force and who set it. Mine are the user's own locks.
@@ -621,11 +646,11 @@ type ApprovalSummary struct {
 	// when it was decided on the server.
 	DecidedBy string `json:"decided_by,omitempty"`
 	// Names are up to three of the real values the change names, in the order it names them,
-	// for a pending change listed by ApprovalsNamed or a change shown in detail.
+	// for a change listed by ApprovalsNamed or shown in detail.
 	Names []string `json:"names,omitempty"`
 	// Summary says what the change does in one sentence, and First is its first field now and
-	// after ("Account: locked → unlocked"), both with the real values for a pending change listed
-	// by ApprovalsNamed, and with placeholders otherwise.
+	// after ("Account: locked → unlocked"), both with the real values for a change listed by
+	// ApprovalsNamed, and with placeholders otherwise.
 	Summary string `json:"summary,omitempty"`
 	First   string `json:"first,omitempty"`
 	// Undo is "yes", "no" or "" (unknown).
@@ -633,6 +658,27 @@ type ApprovalSummary struct {
 	// Why is the sentence the AI tool gave for asking, with the real values for a change listed
 	// by ApprovalsNamed or shown in detail, and with placeholders otherwise.
 	Why string `json:"why,omitempty"`
+	// Stopped says the task stopped because it would change more than its rules allow, and how much. It
+	// names nobody.
+	Stopped string `json:"stopped,omitempty"`
+	// For is the name of the person whose change it is, under the rules about who may do what.
+	For string `json:"for,omitempty"`
+	// NeedsOK names the people and groups whose OK is still missing, and OKBy who gave theirs.
+	NeedsOK []string `json:"needs_ok,omitempty"`
+	OKBy    []string `json:"ok_by,omitempty"`
+	// NotYours is set when a yes of the person who asks for the list would not count. MayRefuse is
+	// set next to it when they can still say no, because the change is theirs.
+	NotYours  bool `json:"not_yours,omitempty"`
+	MayRefuse bool `json:"may_refuse,omitempty"`
+	// Own says the change adds or runs an action the user added, which incentru has not checked.
+	Own bool `json:"own,omitempty"`
+	// Simple is set when First and Summary show everything the change does.
+	Simple bool `json:"simple,omitempty"`
+	// Kind is the same for changes of the same kind from the same asker, which can be answered
+	// together. It is empty for a task that stopped.
+	Kind string `json:"kind,omitempty"`
+	// Tell is set when the person answered the AI tool with words instead of a yes or a no.
+	Tell bool `json:"tell,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
@@ -661,10 +707,95 @@ type ApprovalDetail struct {
 	// like Preview.
 	Task  string             `json:"task,omitempty"`
 	Steps []approval.Preview `json:"steps,omitempty"`
+	// Lists are the lists the task goes through. Their things are at
+	// /api/approvals/{id}/things/{list}, when the values are kept.
+	Lists []ApprovalList `json:"lists,omitempty"`
 	// Written is the task it runs when an AI tool wrote that task, with all its steps in words.
 	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
+	// RoutineID is the routine that asks and StoppedTask the id of its task, for a task that stopped.
+	// Runs are how much this run and the ones before it were to change, the newest first.
+	RoutineID   string     `json:"routine_id,omitempty"`
+	StoppedTask string     `json:"stopped_task,omitempty"`
+	Runs        []BrakeRun `json:"runs,omitempty"`
+	// PreviewAI and StepsAI are Preview and Steps as far as the AI tool knows them, step by step and
+	// row by row in the same order.
+	PreviewAI *ApprovalSeen  `json:"preview_ai,omitempty"`
+	StepsAI   []ApprovalSeen `json:"steps_ai,omitempty"`
+	// SummaryParts, StepParts and WhyParts are Summary, what each step does (without its system) and
+	// Why, cut into words and values, and NameParts are Names. SummaryParts and WhyParts are empty
+	// for a sentence without a value, and all of them when no values are kept.
+	SummaryParts []ApprovalPart   `json:"summary_parts,omitempty"`
+	StepParts    [][]ApprovalPart `json:"step_parts,omitempty"`
+	WhyParts     []ApprovalPart   `json:"why_parts,omitempty"`
+	NameParts    []ApprovalPart   `json:"name_parts,omitempty"`
+	// Story is what the AI session did before it asked, when the session is kept.
+	Story *ApprovalStory `json:"story,omitempty"`
+	// Result is what came of the change once it was used.
+	Result *ApprovalResult `json:"result,omitempty"`
+	// Field is the hidden field the AI session needed most lately on the change's system.
+	Field *suggest.Entry `json:"field,omitempty"`
+}
+
+// ApprovalPart is a piece of a sentence as the person reads it. Seen is what the AI tool has in its
+// place, when that differs, and Hidden marks a value it does not know.
+type ApprovalPart struct {
+	Text   string `json:"text"`
+	Seen   string `json:"seen,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"`
+}
+
+// ApprovalSeen is what the AI tool knows of one change: Target and Rows hold placeholders and
+// what it sent itself. TargetHidden, BeforeHidden and AfterHidden mark what it does not know.
+type ApprovalSeen struct {
+	Target       string            `json:"target,omitempty"`
+	TargetHidden bool              `json:"target_hidden,omitempty"`
+	Rows         []ApprovalSeenRow `json:"rows,omitempty"`
+}
+
+// ApprovalSeenRow is a row of ApprovalSeen.
+type ApprovalSeenRow struct {
+	Before       string `json:"before,omitempty"`
+	BeforeHidden bool   `json:"before_hidden,omitempty"`
+	After        string `json:"after,omitempty"`
+	AfterHidden  bool   `json:"after_hidden,omitempty"`
+}
+
+// ApprovalStory is what an AI session did before it asked for a change: how often it read and
+// changed something, and its last steps, oldest first. Earlier counts the steps left out.
+type ApprovalStory struct {
+	Started time.Time           `json:"started"`
+	Reads   int                 `json:"reads"`
+	Changes int                 `json:"changes"`
+	Earlier int                 `json:"earlier,omitempty"`
+	Steps   []ApprovalStoryStep `json:"steps"`
+}
+
+// ApprovalStoryStep is one or more calls in a row that did the same. Kind is read, change, failed,
+// refused or asked.
+type ApprovalStoryStep struct {
+	At         time.Time `json:"at"`
+	Kind       string    `json:"kind"`
+	Title      string    `json:"title,omitempty"`
+	Connection string    `json:"connection,omitempty"`
+	Times      int       `json:"times"`
+	// Found counts the records it read, when its answers were lists.
+	Found int `json:"found,omitempty"`
+}
+
+// ApprovalResult is what came of a change that was used. OK is absent while that is not known.
+type ApprovalResult struct {
+	OK *bool `json:"ok,omitempty"`
+	// Run is the task run that made the change, and UndoUntil is until when it can be taken back.
+	Run       string    `json:"run,omitempty"`
+	UndoUntil time.Time `json:"undo_until,omitzero"`
+}
+
+// ApprovalList is a list the task of a change goes through.
+type ApprovalList struct {
+	Title string `json:"title"`
+	ThingsSum
 }
 
 // ApprovalDecision is what deciding one change of several came to: its state, or Error in words.
@@ -903,6 +1034,8 @@ type Overview struct {
 	ControlPlane string `json:"control_plane,omitempty"`
 	Connections  int    `json:"connections"`
 	Masking      string `json:"masking"`
+	// HidesAll says the AI gets no values of any system but where a system's own settings say so.
+	HidesAll     bool   `json:"hides_all"`
 	MaskingFloor string `json:"masking_floor,omitempty"`
 	Locks        string `json:"locks"`
 	// ApproveChanges is set when every change an AI tool asks for waits for the user's approval
@@ -918,6 +1051,11 @@ type Overview struct {
 	MaskingChosen bool `json:"masking_chosen"`
 	// ApprovalsPending counts the changes waiting for the user's decision in Approvals.
 	ApprovalsPending int `json:"approvals_pending"`
+	// Waiting counts everything that waits for the user, as the app's menu by the clock does: those
+	// changes, the ones on paired servers, what routines found, and the problems they can fix.
+	Waiting int `json:"waiting"`
+	// AISees says in short what an AI tool gets to see now.
+	AISees AISees `json:"ai_sees"`
 	// AIUsed says an AI tool has made a request through this machine: the activity log holds
 	// something.
 	AIUsed bool `json:"ai_used"`
@@ -933,6 +1071,15 @@ type Overview struct {
 	// not joined an organisation links to.
 	CloudPage string `json:"cloud_page"`
 	Waitlist  string `json:"waitlist"`
+}
+
+// AISees is what an AI tool gets to see of the systems' values. With None false and no Fields, it
+// sees more than a few fields.
+type AISees struct {
+	// None says every value of every system goes as a placeholder.
+	None bool `json:"none"`
+	// Fields are the only fields whose values it sees.
+	Fields []string `json:"fields,omitempty"`
 }
 
 // Field is a connection field a connector reads, as its module describes it for the form.
@@ -964,6 +1111,8 @@ type ConnectorAction struct {
 	Title         string `json:"title,omitempty"`
 	ReadOnly      bool   `json:"read_only"`
 	AlwaysApprove bool   `json:"always_approve,omitempty"`
+	// Own says the user added the action: incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 }
 
 // ConnectorInfo is a connector this node may use, from its module.
@@ -1021,6 +1170,7 @@ type Task struct {
 
 // ConnectionView is a local connection; a secret field's value is "(secret)".
 type ConnectionView struct {
+	Demo      bool           `json:"demo,omitempty"`
 	Name      string         `json:"name"`
 	Connector string         `json:"connector"`
 	ID        string         `json:"id"`
@@ -1140,6 +1290,8 @@ type ActionView struct {
 	Kind          string `json:"kind"`
 	Locked        bool   `json:"locked,omitempty"`
 	AlwaysApprove bool   `json:"always_approve,omitempty"`
+	// Own says the user added the action: incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 }
 
 // ConnectionDetail is one connection in full.
@@ -1413,8 +1565,8 @@ type FieldClass struct {
 	Suggest    string `json:"suggest,omitempty"`
 	SuggestWhy string `json:"suggest_why,omitempty"`
 	// Rule is what the model gets of the field on the connection: never, standin, summary,
-	// record or real. RuleBy says what decides it: level, connection, every-system, floor or
-	// credential. Rules are the rules a choice for this connection alone can give it.
+	// record or real. RuleBy says what decides it: level, class, connection, every-system, floor,
+	// credential or structure (the field says what kind of thing an entry is). Rules are the rules a choice for this connection alone can give it.
 	Rule   string   `json:"rule,omitempty"`
 	RuleBy string   `json:"rule_by,omitempty"`
 	Rules  []string `json:"rules,omitempty"`
@@ -1673,4 +1825,10 @@ type RecommendationsView struct {
 // PauseState says whether AI access is paused on this machine.
 type PauseState struct {
 	Paused bool `json:"paused"`
+}
+
+type SuggestionAnswer struct {
+	Connection string `json:"connection"`
+	Field      string `json:"field"`
+	Answer     string `json:"answer"`
 }

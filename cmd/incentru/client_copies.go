@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -65,27 +66,16 @@ func (o *nodeOps) textState(withPeople bool) (*copyState, error) {
 	if err != nil {
 		return nil, err
 	}
-	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	settings, err := maskingHere(o.directory, o.locksFile, o.getenv, data)
 	if err != nil {
 		return nil, err
-	}
-	m, err := mcpMasking(o.directory, data)
-	if err != nil {
-		return nil, err
-	}
-	settings := masking.Default(inForce.MaskingFloor)
-	if m != nil {
-		settings = masking.From(m, inForce.MaskingFloor)
 	}
 	// A thing's title is written by people: it is free text, with the names in it replaced.
 	settings.Text["title"] = true
 	cs := &copyState{conns: map[string]string{}, store: copies.NewStore(o.directory, env)}
-	per := connSchemas{}
 	for _, c := range data.Connections {
 		cs.conns[c.Name] = c.ID
-		per[c.ID] = agent.PreviewSchemas(o.directory, registry, c.ID, c.Connector, connectionSchema(c))
 	}
-	settings.Schemas = per
 	cs.settings = settings
 	if withPeople {
 		cs.words = copies.OwnWords(data)
@@ -94,6 +84,29 @@ func (o *nodeOps) textState(withPeople bool) (*copyState, error) {
 		}
 	}
 	return cs, nil
+}
+
+// maskingHere are the privacy settings AI tools get values by on this machine, with the classes of the
+// fields of its connections.
+func maskingHere(directory, locksFile string, getenv func(string) string, data local.Data) (masking.Settings, error) {
+	inForce, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return masking.Settings{}, err
+	}
+	m, err := mcpMasking(directory, data)
+	if err != nil {
+		return masking.Settings{}, err
+	}
+	settings := masking.Default(inForce.MaskingFloor)
+	if m != nil {
+		settings = masking.From(m, inForce.MaskingFloor)
+	}
+	per := connSchemas{}
+	for _, c := range data.Connections {
+		per[c.ID] = agent.PreviewSchemas(directory, registry, c.ID, c.Connector, connectionSchema(c))
+	}
+	settings.Schemas = per
+	return settings, nil
 }
 
 // made is a copy made of a source, before it is saved.
@@ -341,7 +354,7 @@ func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker,
 	if strings.TrimSpace(f.Q) == "" && len(f.Systems) == 0 {
 		return client.Problemf(http.StatusBadRequest, "Search for something first.")
 	}
-	s, registry, err := o.searcher()
+	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return err
 	}

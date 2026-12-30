@@ -53,6 +53,8 @@ type setupPayload struct {
 	LocalModelKey string                       `json:"local_model_key,omitempty"`
 	UserLocks     *locks.Locks                 `json:"user_locks,omitempty"`
 	Integrations  []setupIntegration           `json:"integrations,omitempty"`
+	// Actions are those added to the integrations the connections use.
+	Actions []setupAction `json:"actions,omitempty"`
 	// Tasks are the tasks the person made in the app, by id.
 	Tasks map[string]contract.OwnTask `json:"tasks,omitempty"`
 	// Clients are who the connections are looked after for.
@@ -80,6 +82,8 @@ type setupIntegration struct {
 	Version string `json:"version,omitempty"`
 	// Dev marks one installed from a folder, which the marketplace cannot install again.
 	Dev bool `json:"dev,omitempty"`
+	// Chosen marks a version asked for by its number, which stays on the other computer too.
+	Chosen bool `json:"chosen,omitempty"`
 }
 
 // setupFileName is the name a setup file saved at now is given.
@@ -157,9 +161,10 @@ func collectSetup(dir string) (setupPayload, error) {
 	for _, key := range slices.Sorted(maps.Keys(used)) {
 		if in, ok := integrations.Read(integrations.Dir(dir), key); ok {
 			p.Integrations = append(p.Integrations, setupIntegration{Key: key, Version: in.Version,
-				Dev: in.Source == connector.SourceDev})
+				Dev: in.Source == connector.SourceDev, Chosen: in.Chosen})
 		}
 	}
+	p.Actions = setupActions(dir, used)
 	for _, f := range tasks.NewOwnStore(dir, nil).List() {
 		if f.Problem != "" {
 			continue // it could not run here either
@@ -216,7 +221,8 @@ func openSetup(file, passphrase []byte) (setupPayload, time.Time, error) {
 }
 
 // installFunc installs a marketplace integration at a version, the newest when version is "".
-type installFunc func(ctx context.Context, key, version string) error
+// chosen says somebody asked for that version by its number.
+type installFunc func(ctx context.Context, key, version string, chosen bool) error
 
 // applySetup brings the setup p into the state directory dir. A connection whose ID or name is
 // already here is left as it is; the others are added with their own IDs, so the masking choices
@@ -268,12 +274,13 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview, routin
 			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
 		case preview:
 			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
-		case install(ctx, in.Key, in.Version) == nil || install(ctx, in.Key, "") == nil:
+		case install(ctx, in.Key, in.Version, in.Chosen) == nil || install(ctx, in.Key, "", false) == nil:
 			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
 		default:
 			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
 		}
 	}
+	res.ActionsAdded, res.ActionsKept, res.ActionsLeft = importActions(dir, p.Actions, needed, preview)
 	own := tasks.NewOwnStore(dir, nil)
 	var addTasks []contract.OwnTask
 	for _, id := range slices.Sorted(maps.Keys(p.Tasks)) {
@@ -395,7 +402,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview, routin
 	}
 	// Last, when all they work with is here.
 	for _, r := range addRoutines {
-		if err := engine.Add(withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
+		if err := engine.Add(ctx, withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
 			return client.ImportResult{}, err
 		}
 	}
@@ -639,8 +646,8 @@ func runData(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 		if err != nil {
 			return fail(err)
 		}
-		install := func(ctx context.Context, key, version string) error {
-			_, err := integrations.Install(ctx, marketSource(directory, getenv), integrations.Dir(directory), key, version)
+		install := func(ctx context.Context, key, version string, chosen bool) error {
+			_, err := integrations.Restore(ctx, marketSource(directory, getenv), integrations.Dir(directory), key, version, chosen)
 			return err
 		}
 		res, err := importSetup(ctx, directory, raw, pass, *preview, *routinesOn, install)
@@ -717,6 +724,15 @@ func printImport(w io.Writer, r client.ImportResult, preview bool) {
 	}
 	if len(r.SystemsKept) > 0 {
 		fmt.Fprintf(w, "Already here, left as they are: %s\n", strings.Join(r.SystemsKept, ", "))
+	}
+	if len(r.ActionsAdded) > 0 {
+		fmt.Fprintf(w, "%s actions to integrations, not checked by incentru: %s\n", verb, strings.Join(r.ActionsAdded, ", "))
+	}
+	if len(r.ActionsKept) > 0 {
+		fmt.Fprintf(w, "Actions already here, left as they are: %s\n", strings.Join(r.ActionsKept, ", "))
+	}
+	if len(r.ActionsLeft) > 0 {
+		fmt.Fprintf(w, "Actions left out: %s\n", strings.Join(r.ActionsLeft, ", "))
 	}
 	if len(r.TasksAdded) > 0 {
 		fmt.Fprintf(w, "%s your tasks: %s\n", verb, strings.Join(r.TasksAdded, ", "))

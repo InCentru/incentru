@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -198,7 +199,7 @@ func TestAppStateCountsWhatRoutinesFound(t *testing.T) {
 	if st.Needs.Count != 4 || st.Labels["needs"] != "4 things need you" {
 		t.Fatalf("app state: %+v", st)
 	}
-	if len(st.Needs.More) != 3 || st.Needs.More[1] != (AppItem{Text: "Morning check found something", Route: "home"}) {
+	if len(st.Needs.More) != 3 || st.Needs.More[1] != (AppItem{Text: "Morning check found something", Route: "approvals"}) {
 		t.Fatalf("more: %+v", st.Needs.More)
 	}
 }
@@ -211,5 +212,42 @@ func TestAppLabelsFitANotification(t *testing.T) {
 				t.Errorf("%s %s is cut short: %q", lang, key, CleanText(text))
 			}
 		}
+	}
+}
+
+// countingOps counts how often the systems are tested.
+type countingOps struct {
+	foundOps
+	tests *atomic.Int32
+}
+
+func (o countingOps) Health(ctx context.Context, l HealthLocal, now bool) (health.View, error) {
+	o.tests.Add(1)
+	return o.foundOps.Health(ctx, l, now)
+}
+
+func (countingOps) Overview(context.Context) (Overview, error) {
+	return Overview{ApprovalsPending: 2}, nil
+}
+
+func (countingOps) UnseenRoutineRuns(context.Context) ([]RoutineRun, error) {
+	return []RoutineRun{{ID: "0123456789abcdef"}}, nil
+}
+
+func TestThePageAndTheTrayCountTheSame(t *testing.T) {
+	ops := countingOps{tests: new(atomic.Int32)}
+	h := newAppHarnessWith(t, ops)
+	h.s.serverWaiting.Store(3)
+	var st AppState
+	json.Unmarshal(h.do("GET", "/api/app", "", map[string]string{"Authorization": "Bearer " + h.s.Key()}).Body.Bytes(), &st)
+	session := map[string]string{"Authorization": "Bearer " + h.session()}
+	for range 3 {
+		var o Overview
+		if w := h.do("GET", "/api/overview", "", session); json.Unmarshal(w.Body.Bytes(), &o) != nil || o.Waiting != st.Needs.Count || o.Waiting != 7 {
+			t.Fatalf("the page says %d, the tray %d", o.Waiting, st.Needs.Count)
+		}
+	}
+	if n := ops.tests.Load(); n != 1 {
+		t.Fatalf("the systems were tested %d times", n)
 	}
 }

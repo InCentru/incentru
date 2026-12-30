@@ -4,7 +4,9 @@
 package routines
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +51,20 @@ var (
 		"alerts_firing":      i18n.F("When monitoring alerts fire"),
 	}
 )
+
+// Cadence gives the interval for a recurring check and the schedule for other routines.
+func Cadence(r contract.Routine) i18n.Msg {
+	if f := r.When.Found; f != nil {
+		d, err := every(f.Every)
+		if err == nil && d%time.Minute == 0 {
+			if d%time.Hour == 0 {
+				return i18n.F("every %s", i18n.P(int(d/time.Hour), "%d hour", "%d hours"))
+			}
+			return i18n.F("every %s", i18n.P(int(d/time.Minute), "%d minute", "%d minutes"))
+		}
+	}
+	return WhenWords(r)
+}
 
 // WhenWords says when a routine runs, such as "Every day at 08:00".
 func WhenWords(r contract.Routine) i18n.Msg {
@@ -123,24 +139,102 @@ func StateWords(state string) i18n.Msg {
 }
 
 // Headline is a run's result in one sentence: the first thing it found, or how it ended.
-func (e *Engine) Headline(lang string, run *Run) string {
+func (e *Engine) Headline(ctx context.Context, lang string, run *Run) string {
 	if len(run.Found) > 0 {
-		s := e.says(lang, run.Found[0])
+		s := e.says(ctx, lang, run.Found[0])
 		if n := len(run.Found) - 1; n > 0 {
 			s += " " + i18n.N(lang, n, "(and %d more finding)", "(and %d more findings)", n)
 		}
 		return s
 	}
+	if len(run.Did) == 0 && (run.State == StateDone || run.State == StateNothing) {
+		if says := e.quietHeadline(ctx, lang, run.Quiet); says != "" {
+			return says
+		}
+	}
 	return StateWords(run.State).In(lang, nil)
+}
+
+// quietHeadline sums up checks that found nothing, in one sentence.
+func (e *Engine) quietHeadline(ctx context.Context, lang string, quiet []Quiet) string {
+	if len(quiet) == 1 {
+		q := quiet[0]
+		says := e.quietSays(ctx, lang, q)
+		if q.Unread || q.ownWords() {
+			return says
+		}
+		return says + " " + i18n.T(lang, "Nothing there needs you.")
+	}
+	n := 0
+	for _, q := range quiet {
+		if !q.Unread {
+			n++
+		}
+	}
+	switch {
+	case len(quiet) == 0:
+		return ""
+	case n == 0:
+		return i18n.T(lang, "incentru has not read your systems yet. Check again in a few minutes.")
+	}
+	return i18n.N(lang, n, "%d check found nothing that needs you.", "%d checks found nothing that needs you.", n)
+}
+
+// QuietLines say what each check of a run looked at without finding anything. There are none
+// when the headline already says it.
+func (e *Engine) QuietLines(ctx context.Context, lang string, run *Run) []string {
+	if len(run.Quiet) < 2 && len(run.Did) == 0 && len(run.Found) == 0 {
+		return nil
+	}
+	var out []string
+	for _, q := range run.Quiet {
+		says := e.quietSays(ctx, lang, q)
+		if q.ownWords() && !strings.Contains(says, q.System) {
+			says = q.System + ": " + says
+		}
+		out = append(out, says)
+	}
+	return out
+}
+
+func (q Quiet) ownWords() bool { return q.One != "" && q.Count > 0 }
+
+func (e *Engine) quietSays(ctx context.Context, lang string, q Quiet) string {
+	var m *contract.Module
+	for _, c := range e.conns(ctx) {
+		if c.ID == q.Conn {
+			m = c.Module()
+		}
+	}
+	own := func(text string) string {
+		if m != nil {
+			if tr := m.Translations[lang][text]; tr != "" {
+				return tr
+			}
+		}
+		return text
+	}
+	title := watchTitle(lang, WatchInfo{Key: q.Watch, Title: q.Title}, m)
+	switch {
+	case q.Unread:
+		return i18n.T(lang, "%s: incentru has not read %s yet. Check again in a few minutes.", title, q.System)
+	case q.ownWords() && q.Count == 1:
+		return Fill(own(q.One), 1, q.System)
+	case q.ownWords():
+		return Fill(own(q.Many), q.Count, q.System)
+	case q.Count >= 0 && q.Label != "":
+		return i18n.T(lang, "%s: nothing found. Looked at %s on %s: %d.", title, own(q.Label), q.System, q.Count)
+	}
+	return i18n.T(lang, "%s: nothing found on %s.", title, q.System)
 }
 
 // LastWords says when a routine last ran and what came of it, such as "Last run today at
 // 08:00: 7 paid orders haven't shipped in 2 days".
-func (e *Engine) LastWords(lang string, run *Run) string {
+func (e *Engine) LastWords(ctx context.Context, lang string, run *Run) string {
 	if run == nil {
 		return i18n.T(lang, "Has not run yet")
 	}
-	return i18n.T(lang, "Last run %s: %s", When(lang, run.Started, e.cfg.Now()), e.Headline(lang, run))
+	return i18n.T(lang, "Last run %s: %s", When(lang, run.Started, e.cfg.Now()), e.Headline(ctx, lang, run))
 }
 
 // When says a time near now in words: "today at 08:00", "tomorrow at 08:00", or the date.
@@ -176,27 +270,64 @@ func CheckedWords(lang string, checked, now time.Time) string {
 }
 
 // Says is a finding's sentence in the language.
-func (e *Engine) Says(lang string, f Finding) string { return e.says(lang, f) }
+func (e *Engine) Says(ctx context.Context, lang string, f Finding) string {
+	return e.says(ctx, lang, f)
+}
+
+// EnabledChecks names the checks that are on, by topic, each title once. It leaves out those that
+// work with no other system than the ones called without.
+func (e *Engine) EnabledChecks(ctx context.Context, lang string, without []string) map[string][]string {
+	conns := slices.DeleteFunc(e.conns(ctx), func(c Conn) bool { return slices.Contains(without, c.Name) })
+	checks := map[string][]string{}
+	for _, w := range e.resolve(ctx, contract.WatchTopics) {
+		var m *contract.Module
+		switch {
+		case w.conn.ID != "":
+			if slices.Contains(without, w.conn.Name) {
+				continue
+			}
+			m = w.conn.Module()
+		case w.w.Key == NewAdmins:
+			if !slices.ContainsFunc(conns, func(c Conn) bool { return ownNewAdmins(c) && !slices.Contains(w.except, c.ID) }) {
+				continue
+			}
+		case !slices.ContainsFunc(conns, func(c Conn) bool { return listsPeople(c) }):
+			continue
+		}
+		title := watchTitle(lang, w.info(), m)
+		if !slices.Contains(checks[w.w.Topic], title) {
+			checks[w.w.Topic] = append(checks[w.w.Topic], title)
+		}
+	}
+	return checks
+}
 
 // WatchTitle is a watch's title in the language.
-func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
+func (e *Engine) WatchTitle(ctx context.Context, lang string, w WatchInfo) string {
+	for _, c := range e.conns(ctx) {
+		if c.ID == w.Conn {
+			return watchTitle(lang, w, c.Module())
+		}
+	}
+	return watchTitle(lang, w, nil)
+}
+
+func watchTitle(lang string, w WatchInfo, m *contract.Module) string {
 	if w.Key == NewAdmins {
 		return newAdminsTitle.In(lang, nil)
 	}
 	if w.Key == LeftAccess {
 		return leftAccessTitle.In(lang, nil)
 	}
-	for _, c := range e.conns() {
-		if m := c.Module(); m != nil && c.ID == w.Conn {
-			if tr := m.Translations[lang][w.Title]; tr != "" {
-				return tr
-			}
+	if m != nil {
+		if tr := m.Translations[lang][w.Title]; tr != "" {
+			return tr
 		}
 	}
 	return w.Title
 }
 
-func (e *Engine) says(lang string, f Finding) string {
+func (e *Engine) says(ctx context.Context, lang string, f Finding) string {
 	// One website is named, rather than counted.
 	if f.Topic == "site_down" && len(f.Items) == 1 && f.Count == 1 {
 		if f.Over {
@@ -207,7 +338,7 @@ func (e *Engine) says(lang string, f Finding) string {
 	if f.Over {
 		was := f
 		was.Over = false
-		return i18n.F("Over after about %s: %s", lengthMsg(f.Minutes), i18n.V(e.says(lang, was))).In(lang, nil)
+		return i18n.F("Over after about %s: %s", lengthMsg(f.Minutes), i18n.V(e.says(ctx, lang, was))).In(lang, nil)
 	}
 	text := f.Template
 	switch {
@@ -222,7 +353,7 @@ func (e *Engine) says(lang string, f Finding) string {
 	case text == "":
 		return f.Says
 	default:
-		for _, c := range e.conns() {
+		for _, c := range e.conns(ctx) {
 			if m := c.Module(); m != nil && c.ID == f.Conn {
 				if tr := m.Translations[lang][text]; tr != "" {
 					text = tr
@@ -235,7 +366,7 @@ func (e *Engine) says(lang string, f Finding) string {
 
 // runText is a run as plain text, for an email: what it found, with a few of the items'
 // stand-ins, and what it did.
-func (e *Engine) runText(lang string, run *Run, fs []found) string {
+func (e *Engine) runText(ctx context.Context, lang string, run *Run, fs []found) string {
 	var b strings.Builder
 	if run.Note != nil {
 		b.WriteString(run.Note.In(lang, nil) + "\n")
@@ -244,7 +375,7 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 		b.WriteString(StateWords(run.State).In(lang, nil) + "\n")
 	}
 	for _, f := range fs {
-		b.WriteString("- " + e.says(lang, f.Finding))
+		b.WriteString("- " + e.says(ctx, lang, f.Finding))
 		if len(f.Items) > 0 {
 			b.WriteString(": " + strings.Join(f.Items, ", "))
 		}
@@ -261,6 +392,9 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 	}
 	for _, s := range run.Report {
 		b.WriteString("\n" + s.Label + "\n")
+		for _, line := range s.Says {
+			b.WriteString(line + "\n")
+		}
 		if s.Value != "" {
 			b.WriteString(s.Value + "\n")
 		}

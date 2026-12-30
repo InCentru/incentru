@@ -30,6 +30,8 @@
     const added = result.routines_added || [];
     const all: [string, string[]][] = [
       [t("Systems added"), result.systems_added || []],
+      [t("Actions added, not checked by incentru"), result.actions_added || []],
+      [t("Actions left out"), result.actions_left || []],
       [t("Tasks added"), result.tasks_added || []],
       [t("Routines that now run there"), added.filter((r) => r.on).map((r) => r.name)],
       [t("Routines added, turned off as they were here"), added.filter((r) => !r.on).map((r) => r.name)],
@@ -61,7 +63,7 @@
 
 <section class="copy" aria-labelledby={"copy-" + server.id}>
   {#if result}
-    <h3 id={"copy-" + server.id} role="status"><Dot state="ok" size={12} />{t("{name} has your setup", { name: server.name })}</h3>
+    <h3 id={"copy-" + server.id} role="status"><Dot state="ok" />{t("{name} has your setup", { name: server.name })}</h3>
     {#each lists as [title, names] (title)}
       <div><strong>{title}</strong><ul>{#each names as n}<li>{n}</li>{/each}</ul></div>
     {/each}
@@ -94,11 +96,10 @@
 </section>
 
 <style>
-  .copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px;width:100%;padding:20px 24px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
-  h3{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600;overflow-wrap:anywhere}
+  .copy{display:flex;flex-direction:column;align-items:flex-start;gap:9px;width:100%;padding:12px 14px;border-radius:var(--r);background:var(--btn)}
+  h3{display:flex;align-items:center;gap:7px}
   p{max-width:65ch}
   .what{font-weight:500}
-  ul{margin:4px 0 0;padding-left:20px;overflow-wrap:anywhere}
-  label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
-  input{flex:none;width:20px;height:20px}
+  ul{margin:3px 0 0;padding-left:14px;list-style:disc}
+  label{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s);cursor:pointer}
 </style>

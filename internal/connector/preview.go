@@ -19,6 +19,9 @@ type PreviewRow struct {
 	After  string `json:"after,omitempty"`
 	// HasBefore says Before was read from the target (an empty Before then means "nothing").
 	HasBefore bool `json:"has_before,omitempty"`
+	// Reads, when set, is what a later read finds once the change is made, where After says it in
+	// words of its own: "not locked" for an account that is unlocked.
+	Reads string `json:"-"`
 	// FieldMsg, BeforeMsg and AfterMsg are Field, Before and After in a form other languages can
 	// be made from, or nil.
 	FieldMsg, BeforeMsg, AfterMsg *i18n.Msg `json:"-"`
@@ -51,6 +54,18 @@ type PreviewPlan struct {
 	UndoHow string
 	// UndoMsg is UndoHow in a form other languages can be made from, or nil.
 	UndoMsg *i18n.Msg
+	// Back, when set, tells afterwards whether the change was made, where Read can't: it finds what
+	// an action makes, or that what it takes away is gone.
+	Back *PreviewBack
+}
+
+// PreviewBack is a read-only action of the same connection that finds what a change leaves behind.
+type PreviewBack struct {
+	Read      string
+	ReadInput map[string]any
+	// Rows are the rows of the change with Before as the value found, and without one where the
+	// read doesn't tell. Found is false when the target says the thing isn't there.
+	Rows func(now map[string]any, found bool) []PreviewRow
 }
 
 // SetUndo sets how to undo the change, in both forms.

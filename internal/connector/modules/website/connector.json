@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 15,
+  "language": 26,
   "kind": "builtin",
   "key": "website",
   "name": "Website",
@@ -1003,6 +1003,10 @@
           "count": {
             "type": "integer"
           },
+          "checked": {
+            "type": "integer",
+            "description": "how many websites were checked"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -1049,6 +1053,10 @@
           },
           "count": {
             "type": "integer"
+          },
+          "checked": {
+            "type": "integer",
+            "description": "how many websites were checked"
           },
           "items": {
             "type": "array",
@@ -1217,7 +1225,12 @@
         "action": "watch_down",
         "when": "out.found"
       },
-      "says": "Websites on {system} that don't answer: {count}"
+      "says": "Websites on {system} that don't answer: {count}",
+      "quiet": {
+        "count": "out.checked",
+        "one": "It answers. You hear from incentru only when it does not.",
+        "many": "All {count} websites answer. You hear from incentru only when one does not."
+      }
     },
     {
       "key": "expiring",
@@ -1227,7 +1240,12 @@
         "action": "watch_expiring",
         "when": "out.found"
       },
-      "says": "Certificates or domains on {system} that run out soon: {count}"
+      "says": "Certificates or domains on {system} that run out soon: {count}",
+      "quiet": {
+        "count": "out.checked",
+        "one": "Its certificate and domain do not run out soon.",
+        "many": "No certificate or domain runs out soon. Websites checked: {count}."
+      }
     },
     {
       "key": "dns_changed",
@@ -1292,6 +1310,10 @@
       "DNS records changed": "Înregistrări DNS schimbate",
       "New broken links": "Linkuri stricate noi",
       "Websites on {system} that don't answer: {count}": "Site-uri de pe {system} care nu răspund: {count}",
+      "It answers. You hear from incentru only when it does not.": "Răspunde. incentru te anunță doar când nu răspunde.",
+      "Its certificate and domain do not run out soon.": "Certificatul și domeniul lui nu expiră curând.",
+      "No certificate or domain runs out soon. Websites checked: {count}.": "Niciun certificat sau domeniu nu expiră curând. Site-uri verificate: {count}.",
+      "All {count} websites answer. You hear from incentru only when one does not.": "Răspund toate site-urile, în număr de {count}. incentru te anunță doar când unul nu răspunde.",
       "Certificates or domains on {system} that run out soon: {count}": "Certificate sau domenii de pe {system} care expiră curând: {count}",
       "DNS records changed on {system}": "S-au schimbat înregistrări DNS pe {system}",
       "New broken links on {system}: {count}": "Linkuri stricate noi pe {system}: {count}",

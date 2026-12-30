@@ -251,3 +251,35 @@ func Count(texts ...string) map[string]int {
 	}
 	return out
 }
+
+// Places visits details in the original text. Known names may also be identifiers
+// in a program, so the caller decides which of those to mark.
+func (sc *Scanner) Places(text string, mark func(start, end int, kind string)) {
+	for _, d := range emailRE.FindAllStringIndex(text, -1) {
+		mark(d[0], d[1], "mail")
+	}
+	for _, d := range phoneSpans(text) {
+		mark(d[0], d[1], "number")
+	}
+	for _, d := range ibanRE.FindAllStringIndex(text, -1) {
+		if masking.ValidIBAN(text[d[0]:d[1]]) {
+			mark(d[0], d[1], "number")
+		}
+	}
+	for _, d := range cnpRE.FindAllStringIndex(text, -1) {
+		if masking.ValidCNP(text[d[0]:d[1]]) {
+			mark(d[0], d[1], "number")
+		}
+	}
+	if sc == nil {
+		return
+	}
+	sc.own.replace(text, sc.details, func(w Word, i, j int) string { mark(i, j, "person"); return text[i:j] })
+	for _, d := range sc.known.Spans(text) {
+		before, _ := utf8.DecodeLastRuneInString(text[:d[0]])
+		after, _ := utf8.DecodeRuneInString(text[d[1]:])
+		if !wordRune(before) && !wordRune(after) {
+			mark(d[0], d[1], "person")
+		}
+	}
+}

@@ -14,19 +14,35 @@ ask for the rest, for only some fields, or for a count by one field; each of the
 answer (see [Long lists, chosen fields and counts](ai-tools.md#long-lists-chosen-fields-and-counts)). When the
 model names a placeholder in a tool call, the node puts the real value back.
 
-A value the chat already holds behind a placeholder stays behind it where values are sent as they are
-(a plain field, level `real`, a system's own messages): whole or inside a longer text, it is replaced
-by its placeholder. So a placeholder written into a plain field and read back comes back as the
-placeholder. In a field, a value of one word, such as a given name or a number, is matched as a
-whole word, so `Ion` does not change `Operations`.
+A value hidden only because its plain field is hidden by level or class can appear in another
+plain field you show. You can also show that field itself from the next call. The old placeholder
+still works. A value also hidden as a personal detail, id, text or by a field exception stays hidden
+in plain fields, at level `real` and in a system's own messages. For example, an email written
+into a plain field as `[email 1]` comes back as `[email 1]` when read again. In a field, a value of
+one word, such as a given name or a number, is matched as a whole word, so `Ion` does not change `Operations`.
+In a system's own messages, a value made only of letters that names nobody by itself (`[value 1]`) is matched
+as a whole word too, so a hidden `top` does not change `laptop`. Names, logins, addresses and ids are also hidden
+inside longer words there, such as `priya.nair` in `priya.nair-old`. The words of `incentru` and of an
+integration are never searched: only the values put into them are hidden.
 
-Masking is on by default at level `masked`; InCentru Cloud can change the settings, but never past
-`INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
-key is sent as it is.
+New installations start at `layout` (Hide everything). Updates keep the existing choice: an
+installation made with version 0.4.4 or earlier stays at `masked` (Hide people) until you choose
+something else. InCentru Cloud can change the settings, but never past `INCENTRU_MASKING_FLOOR` when
+it is set. Field names (object keys) are never masked, so data used as a key is sent as it is. The object
+classes of a directory entry say what kind of entry it is, so they are shown at every level too. A rule for
+`objectClass` hides them.
 
 Masking also makes the copies you save to send to someone, with stricter rules: a copy never
 holds a person's detail as written, whatever an AI tool may see (see
 [Share without names](share-without-names.md)).
+
+## Script copies
+
+[Start from a script](guides/replace-a-script.md) uses its own stand-ins. Passwords, keys and
+sign-in logins never fill in. Other values such as `[mail 1]`, `[server 1]`, `[folder 1]` and
+`[file 1]` can fill in only on connections chosen for the script. They do not grant flows to
+other systems. Read the copy again if a second script uses the same numbers in a chat.
+With `no_reveal`, ask for values as task inputs instead.
 
 ## What your AI may see
 
@@ -34,8 +50,8 @@ You choose what the AI may see with a preset. Each one says what happens to four
 
 | Preset | Names, emails, phones, addresses | Logins, ids, account numbers | Text people wrote | Plain fields (status, dates, departments) |
 |---|---|---|---|---|
-| Hide everything | hidden | hidden | hidden | hidden |
-| Hide people (the default) | hidden | hidden | hidden | shown |
+| Hide everything (the default) | hidden | hidden | hidden | hidden |
+| Hide people | hidden | hidden | hidden | shown |
 | Hide personal details only | hidden | shown | shown, names replaced | shown |
 | Show everything (I trust this AI) | shown | shown | shown | shown |
 
@@ -55,10 +71,25 @@ such as showing the text of a public website's posts.
 
 **Recommended for the kind of system.** A connector can recommend settings for its kind of system:
 for a website, that posts and pages are shown while the people who wrote them stay hidden. A new
-connection gets them while your settings for every system are the ones incentru starts with (Hide
-people, nothing changed); otherwise it follows your settings for every system, and the app offers
-"Use the recommended settings". A connector can never recommend Show everything, nor show personal
+connection follows your settings for every system. Choose "Use the recommended settings" to apply
+the connector's recommendation. A connector can never recommend Show everything, nor show personal
 details or passwords. The machine's minimum still applies.
+
+**Show one field.** For a week after you add a system, Privacy can suggest up to two useful
+plain fields. It chooses them by what they hold, in any language, in this order: fields whose possible
+values the integration names or that one of its actions searches by, fields in which a few values repeat
+over many records, and fields that a task uses in a condition. The repeating values come from the lists
+incentru reads on this computer for Find, so such a suggestion can come after the first reading.
+A suggestion says what your AI would get: up to four of the most frequent values and how many there are.
+You see them; your AI does not. Values never make a field less hidden by themselves. When nothing but its
+values speaks for a field, the suggestion asks you to check that they say nothing about a person. A field
+with only one value or with too many is not suggested, nor one that holds people's names. With the
+`no_reveal` lock no values are kept or shown.
+If a hidden field gets in the way during a session, incentru can tell you what your AI tried
+and show an example. **Show** makes an exception for that system from the next call. **No thanks**
+stops suggestions for that field on that system, including in later chats. You can still change
+the field by hand. Personal details, identifiers, text people wrote, credentials and fields a
+minimum or an exception keeps hidden are never suggested for sharing.
 
 **See it on a real record.** "See it on a real record" reads up to 20 records from the system with
 one of its actions that only reads and needs no input, and shows one of them next to what the AI
@@ -80,6 +111,9 @@ share" for one system or for every system.
 From the command line:
 
 ```sh
+incentru settings suggestions                                 # which fields would help
+incentru settings suggestions --show status@helpdesk          # just this field on this system
+incentru settings suggestions --no priority@helpdesk          # stop asking about this one
 incentru settings masking --preset hide-personal              # for every system
 incentru settings masking --preset show-everything@website    # for one system
 incentru settings masking --preset same@website               # follow every system's again
@@ -425,8 +459,8 @@ connection only; `--articles help-center=real` sends them exactly as written, an
 placeholder, such as the email address of a person read from the directory, keeps its placeholder
 in the article. Anybody else an article names is sent as written, so do this only for articles
 written for readers, never for a knowledge base that holds people's details. A masking floor of
-`masked` or `layout` still holds the articles back. `incentru demo` sends its sample helpdesk's
-articles this way too, with exceptions on `title`, `snippet` and `body`, which is what Zendesk calls them.
+`masked` or `layout` still holds the articles back. To try this on the sample helpdesk in
+`incentru demo`, choose Names replaced for `title`, `snippet` and `body`.
 
 In InCentru Cloud, open Settings, Assistant, and under Exceptions add three rows for that
 connection, one each for `article_title`, `article_text` and `article_url`, with the rule

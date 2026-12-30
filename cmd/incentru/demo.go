@@ -23,7 +23,6 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
-	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/routines"
 )
 
@@ -326,20 +325,12 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 			data.Connections[i] = c
 		} else {
 			data.Connections = append(data.Connections, c)
-			if want.role != "helpdesk" {
-				// Zendesk's integration recommends summaries of ticket text, which need a model on this
-				// computer. The demo hides the text instead, so it needs nothing set up.
-				applyRecommended(&data, c, known)
-			}
 		}
 	}
 	// The directory may send emails and names to the helpdesks, the equipment list and the chat, so
 	// a ticket can be opened for a person found there, a laptop handed to them and a message can
 	// name them; every other value stays in the system it came from.
 	from := data.Connections[data.Find(demoName(data, "directory"))].ID
-	if data.Settings.Masking == nil {
-		data.Settings.Masking = &local.Masking{Level: masking.Masked}
-	}
 	for _, name := range append(slices.Clone(helpdesks), demoName(data, "devices"), demoName(data, "chat")) {
 		to := data.Connections[data.Find(name)].ID
 		for _, kind := range []string{"email", "name"} {
@@ -347,20 +338,6 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 				if err := data.AllowFlow(from, to, []string{kind}); err != nil {
 					return nil, err
 				}
-			}
-		}
-	}
-	for _, name := range helpdesks {
-		to := data.Connections[data.Find(name)].ID
-		// The helpdesk's help articles are sample text written for readers, so they go to the model
-		// with names hidden.
-		fields := articleFields
-		if name == helpdesks[0] {
-			fields = []string{"body", "snippet", "title"} // what Zendesk calls them; a ticket has a subject
-		}
-		for _, f := range fields {
-			if !slices.ContainsFunc(data.Settings.Masking.Exceptions, func(e local.Exception) bool { return e.ConnectionID == to && e.Field == f }) {
-				data.Settings.Masking.Exceptions = append(data.Settings.Masking.Exceptions, local.Exception{Field: f, Rule: masking.Record, ConnectionID: to})
 			}
 		}
 	}
@@ -530,8 +507,9 @@ Then ask it:
 The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
 them in only on the system they came from: %s may send emails and names to
 %s, %s and %s ("incentru connection show %s"), and every other
-value stays where it is. The helpdesk's help articles are sample text, so they go to the model as
-written, names hidden ("incentru settings"). What each system really receives is printed below.
+value stays where it is. On a new installation every value is hidden from the model:
+"incentru settings suggestions" lists plain fields worth showing it, such as a ticket's status.
+What each system really receives is printed below.
 Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
 `, dirName, s.directoryAddress, apiName, s.apiAddress, demoName(data, "devices"), demoName(data, "chat"), demoName(data, "files"),

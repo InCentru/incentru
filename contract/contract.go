@@ -36,7 +36,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 21
+	LanguageVersion = 27
 	MinLanguage     = 1
 )
 
@@ -183,7 +183,8 @@ type Module struct {
 	Index *Index `json:"index,omitempty"`
 	// Watches are what is worth telling a person about that incentru can look for in the
 	// system. Routines run them.
-	Watches []Watch `json:"watches,omitempty"`
+	Watches     []Watch      `json:"watches,omitempty"`
+	ScriptSigns []ScriptSign `json:"script_signs,omitempty"`
 	// Recognise says how the system shows itself at an address. Any kind of module may have it.
 	Recognise *Recognise `json:"recognise,omitempty"`
 
@@ -224,6 +225,8 @@ type Module struct {
 	logo []byte
 	// wasm is a wasm module's code, when the module was loaded from a directory.
 	wasm []byte
+	// official is the module without the actions the user added, when it has some.
+	official *Module
 }
 
 // Signature is reserved for signed modules.

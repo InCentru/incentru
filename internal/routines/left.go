@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"errors"
 
 	"github.com/InCentru/incentru/contract"
@@ -22,11 +23,18 @@ var leftAccess = contract.Watch{Key: LeftAccess, Title: "Someone who left still 
 var errNotWhole = errors.New("the main list of people was not read to its end")
 
 // peopleSystems are the connections whose lists hold people.
-func (e *Engine) peopleSystems(st *index.Store) []access.System {
+func (e *Engine) peopleSystems(ctx context.Context, st *index.Store) []access.System {
 	statuses := st.Statuses()
 	var out []access.System
-	for _, c := range e.conns() {
+	sees := func(string) (index.Kinds, bool) { return nil, true }
+	if e.cfg.Tasks != nil {
+		sees = e.cfg.Tasks.Kinds(ctx)
+	}
+	for _, c := range e.conns(ctx) {
 		m := c.Module()
+		if kinds, ok := sees(c.ID); !ok || !kinds.Has(index.KindPerson) {
+			continue
+		}
 		if s := statuses[c.ID]; m != nil && s.People > 0 && s.State != index.StateOff {
 			out = append(out, access.System{ID: c.ID, Name: c.Name, Connector: m.Key, Category: m.Category, People: s.People})
 		}
@@ -36,7 +44,7 @@ func (e *Engine) peopleSystems(st *index.Store) []access.System {
 
 // knowsWhoLeft says there is a main list of people, and another system with people to compare
 // with it.
-func (e *Engine) knowsWhoLeft() bool {
+func (e *Engine) knowsWhoLeft(ctx context.Context) bool {
 	if e.cfg.Index == nil {
 		return false
 	}
@@ -44,7 +52,7 @@ func (e *Engine) knowsWhoLeft() bool {
 	if st == nil {
 		return false
 	}
-	systems := e.peopleSystems(st)
+	systems := e.peopleSystems(ctx, st)
 	if len(systems) < 2 {
 		return false
 	}
@@ -53,11 +61,11 @@ func (e *Engine) knowsWhoLeft() bool {
 }
 
 // whoLeft finds the accounts of people who left, a finding for each system.
-func (e *Engine) whoLeft(w watch, v *indexView) ([]found, error) {
+func (e *Engine) whoLeft(ctx context.Context, w watch, v *indexView) ([]found, error) {
 	if v.st == nil {
 		return nil, errors.New("there is no list of people yet")
 	}
-	systems := e.peopleSystems(v.st)
+	systems := e.peopleSystems(ctx, v.st)
 	kept, err := v.st.Access()
 	if err != nil {
 		return nil, err

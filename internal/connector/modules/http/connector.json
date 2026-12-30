@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 23,
   "kind": "builtin",
   "key": "http",
   "name": "HTTP API",
@@ -10,6 +10,21 @@
   "description": "Call a web service's API, while the sign-in details stay on this computer.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#http",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "a web API",
+      "words": [
+        "Invoke-RestMethod",
+        "Invoke-WebRequest",
+        "curl",
+        "requests",
+        "httpx",
+        "axios",
+        "fetch"
+      ],
+      "rest": true
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -191,6 +206,7 @@
   },
   "translations": {
     "ro": {
+      "a web API": "un API web",
       "Call a web service's API, while the sign-in details stay on this computer.": "Apelează API-ul unui serviciu web, în timp ce datele de autentificare rămân pe acest computer.",
       "Address of the API": "Adresa API-ului",
       "The web address that all requests start from, for example https://api.example.org/v1. Requests cannot go outside it. The system's developer or API documentation lists it.": "Adresa web de la care pornesc toate cererile, de exemplu https://api.example.org/v1. Cererile nu pot ieși din ea. O găsești în documentația pentru dezvoltatori sau API a sistemului.",

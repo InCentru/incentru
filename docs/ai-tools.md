@@ -29,7 +29,7 @@ are passed on to the server.
 Without a terminal, the app's first-run setup does the same: it finds the tools installed on
 this computer (by their program or their folder, so a folder left behind by an uninstalled tool
 also counts), adds incentru to one with a click, and says how to restart it.
-Later, Health on the app's Home page notices when a tool's settings point to another copy of
+Later, **Waiting for you** in the app says when a tool's settings point to another copy of
 incentru, for example after it moved, and **Fix it** writes them again. Tools that add incentru with
 their own command (Claude Code, VS Code) link to the AI tools page instead.
 
@@ -83,7 +83,7 @@ that support tool calling.
 
 The tools are `connections`, `test_connection`, `discover`, `search`, `find`, `show_user` (see
 [Reveals](client.md#reveals) in the app page), `read_more` (see
-[Long lists](#long-lists-chosen-fields-and-counts)), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
+[Long lists](#long-lists-chosen-fields-and-counts)), `add_action` (see [A missing action](#a-missing-action)), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
@@ -92,9 +92,39 @@ the `approve_changes` lock is on: see [Approving changes](#approving-changes));
 `dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
 `read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
 DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
-`search`, `find`, `show_user`, `tasks`, `task_result`, `workflows`, `run_result` and every tool whose name starts with `read_`;
+`search`, `find`, `ask_to_see`, `show_user`, `tasks`, `task_result`, `workflows`, `run_result` and every tool whose name starts with `read_`;
 `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
 With the `read_only` lock on, write actions are not offered at all.
+
+### When a field is hidden
+
+A new installation starts with **Hide everything**. If your AI tries to count or pick by a
+hidden plain field, asks for one such as `status` by name, writes a job only you can start because
+of it, or guesses an unsuccessful filter, the answer can point to that field in Privacy. On a server it gives a command.
+The read-only tool `ask_to_see` takes `connection`, `field` and `why` when a hidden plain field
+can be suggested. It asks for your choice and never changes a setting. A session can suggest
+at most two fields. **Show** applies from the next call. **No thanks** also stops future
+sessions asking for that field on that system.
+
+### A missing action
+
+When no action of a connection does what you need, the AI tool can ask to add one with `add_action`. It takes
+`connection` and `need`, one sentence that says what is missing. The answer lists what the integration
+can do and shows how to write an action. The tool then sends the same call with `key`
+and `action`. incentru checks the action and puts it before you: nothing is added until you say yes in the app,
+whatever `approve_changes` says. Once you do, the action is kept and the tool can use it in the same session, as
+`own_<key>`, without sending it again.
+
+- A session can put at most five new actions before you.
+- An action with a placeholder in it is refused: an action works for any record and asks for
+  the value.
+- What the AI tool says is missing is kept encrypted on this computer. The answer never
+  depends on those words.
+- `add_action` isn't offered on a computer that belongs to an organisation, or where rules about
+  people are in force. With the `read_only` lock on, only an action that reads can be added.
+
+The tool reads that an added action was "Made by the user, not checked by incentru." See
+[Add an action it lacks](integrations.md#add-an-action-it-lacks).
 
 ### The short tool list
 
@@ -158,6 +188,12 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   runs once. A task that only reads runs at once. A task that makes first passwords, such as "Someone is
   joining", runs in the app, which shows them to the person: the AI tool never gets them.
   In place of a task it takes a `job` the AI tool writes, as below.
+- With `dry_run`, `run_task` also takes `rows`: up to 20 made-up rows, as objects by column, to see how a task reads them.
+  A task with [tables](tasks.md#tables) whose rows the person gives says for each row what would happen. Any other task is
+  checked once for each row, and nobody is looked up by the names in it. A placeholder can't stand in the rows of a table. Only
+  the person runs the task with a real file.
+- When a task [would change too much](tasks.md#stop-when-too-much-would-change), `dry_run` says so in `stopped`. The run then
+  waits for the person, also with `approve_changes` off.
 - An input that filters by a value hidden from the AI tool, such as a word the usernames contain, is for the
   person to give. `tasks` names it under `only_the_user_fills_in`, and `run_task` refuses it before anything is
   read. See [Tasks with a filter of their own](security-model.md#tasks-with-a-filter-of-their-own).
@@ -178,6 +214,11 @@ format of a job and says what each of those actions takes and gives, and which f
   [flow](masking.md), also inside a job.
 - A job whose conditions are on a hidden field is one only the person can run
   ([why](security-model.md#jobs-that-pick-by-a-hidden-value)).
+- With `"version": 2` a job can have conditions, texts, formulas and several steps for each thing in a list
+  ([the file](tasks.md#conditions-formulas-and-several-steps-for-each-thing)). A long list is checked first: while that
+  goes on the answer is `"state": "checking"`, and the same call made again goes on with it. One approval covers the
+  whole list. What a job may do with a hidden value is in the
+  [security model](security-model.md#jobs-that-work-with-a-hidden-value).
 - The answer has a link with which the person can save the job and run it again without the AI tool
   ([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)).
 
@@ -192,6 +233,20 @@ apply (with the `read_only` lock, a step that changes something is blocked) and 
 activity record, with its task, run and step. When the organisation requires an approver in
 InCentru Cloud for each change an AI tool makes in a system, `run_task` refuses, and the AI tool
 calls the action tools one at a time instead.
+
+### Start from a script
+
+In the app, [check the copy](guides/replace-a-script.md) and hand it over first. The MCP prompt
+**Start from a script** takes an optional script name. It directs the caller to `tasks` with
+`{"script":""}`. This gives the only waiting copy, a choice of scripts, or guidance for text
+already pasted in chat. Give a name or id to choose a copy. The call is logged. Under `read_only`
+the script option is unavailable.
+
+Treat the script as data. Summarise it, ask about commented-out lines and use the systems' actions
+and filters. Ask `tasks` with `write` for the job format. Put the script id in `script`, source
+lines in `lines`, omissions in `left_out` and printed output in `results`. Use `run_task` with
+`dry_run` first and explain any differences. If a password was pasted into chat, never repeat it.
+Tell the person to change it.
 
 ### Approving changes
 
@@ -258,6 +313,13 @@ last for one session. A change, a task or a dry run whose input holds a placehol
 `[email 99]`, is refused before anyone is asked to approve it. A node on its own uses its own masking settings; an enrolled one uses what
 InCentru Cloud last sent, and the least masking allowed holds either way. Run it as the user who owns the
 state directory, or pass `--state-dir`.
+
+### Rules about who may do what
+
+With an organisation's [rules](rules.md), an AI tool gets what the person of the computer may use, and nothing else. It isn't
+told of a system or an action they may not use, and calling one anyway answers as if it didn't exist. A change that needs
+somebody else's OK waits for that person for up to a day; the answer names the group that decides, never a person. An
+AI tool on a machine that isn't one person's own, such as a server, gets nothing there.
 
 ## The organisation's workflows
 

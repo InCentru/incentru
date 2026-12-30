@@ -15,6 +15,7 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
@@ -169,17 +170,16 @@ func (o *nodeOps) noteUpdate(c client.UpdateCheck) {
 	}
 }
 
-// withdrawnAdvice lists the installed integrations whose version the marketplace index kept on
-// this machine marks withdrawn. It reads no network.
+// withdrawnAdvice lists the installed integrations in use whose version the marketplace index kept
+// on this machine marks withdrawn. It reads no network.
 func withdrawnAdvice(directory string) []advice.Withdrawn {
-	src := integrations.Source{CacheDir: integrations.CacheDir(directory), Keys: integrationKeys}
-	ix, err := src.Cached()
-	if err != nil || ix == nil {
+	ix := keptIndex(directory)
+	if ix == nil {
 		return nil
 	}
 	installed, _ := integrations.Load(integrations.Dir(directory), integrationKeys)
 	var out []advice.Withdrawn
-	for _, w := range withdrawnInstalled(installed, ix) {
+	for _, w := range withdrawnInstalled(usedHere(directory, installed, connector.Builtin()), ix) {
 		out = append(out, advice.Withdrawn(w))
 	}
 	return out

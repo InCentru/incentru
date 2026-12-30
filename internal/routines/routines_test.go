@@ -213,7 +213,7 @@ func TestNextKeepsTheClockAcrossMonthsAndDaylightSaving(t *testing.T) {
 func TestMorningCheckRunsOnceAndOnceLateAfterSleep(t *testing.T) {
 	day := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
 	w := newWorld(t, day)
-	r, err := w.e.FromReady("morning_check", nil)
+	r, err := w.e.FromReady(t.Context(), "morning_check", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestMorningCheckRunsOnceAndOnceLateAfterSleep(t *testing.T) {
 	if len(runs) != 1 || runs[0].Late || len(runs[0].Found) != 1 || runs[0].Found[0].Count != 2 || !runs[0].Worked {
 		t.Fatalf("runs: %+v", runs)
 	}
-	if got := w.e.Headline(i18n.English, runs[0]); got != "2 paid orders haven't shipped in 2 days" {
+	if got := w.e.Headline(t.Context(), i18n.English, runs[0]); got != "2 paid orders haven't shipped in 2 days" {
 		t.Fatalf("headline: %q", got)
 	}
 	if items := runs[0].Found[0].Items; len(items) != 2 || items[0] != "Order 1041 for [Person 1]" {
@@ -267,7 +267,7 @@ func (w *world) paid(id, total string, at time.Time) {
 func TestABigOrderWaitsForAnOKThenPosts(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
 	w := newWorld(t, now)
-	r, err := w.e.FromReady("big_orders", map[string]any{"amount": 500, "post_to": "c1"})
+	r, err := w.e.FromReady(t.Context(), "big_orders", map[string]any{"amount": 500, "post_to": "c1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestAskFirstOffRunsAtOnceUnlessALockAsks(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
 	w := newWorld(t, now)
 	no := false
-	r, err := w.e.Save(contract.Routine{Name: "Ship the old ones", AskFirst: &no,
+	r, err := w.e.Save(t.Context(), contract.Routine{Name: "Ship the old ones", AskFirst: &no,
 		When: contract.When{Schedule: &contract.Schedule{Every: "hours", Hours: 1}},
 		Do: []contract.Do{{Check: &contract.DoCheck{Watches: []string{"orders_not_shipped"}}},
 			{Task: &contract.DoTask{ID: "task:Example Shop:ship", Input: map[string]string{"ids": "found[0].items.map(i, i.id)"}}}}})
@@ -354,7 +354,7 @@ func TestAskFirstOffRunsAtOnceUnlessALockAsks(t *testing.T) {
 func TestAFoundRoutineTellsOnlyWhatIsNew(t *testing.T) {
 	now := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
 	w := newWorld(t, now)
-	r, err := w.e.Save(contract.Routine{Name: "Late orders", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
+	r, err := w.e.Save(t.Context(), contract.Routine{Name: "Late orders", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
 		Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}, {List: &contract.DoList{Name: "late-orders", From: "found"}}}})
 	if err != nil {
 		t.Fatal(err)
@@ -388,7 +388,7 @@ func TestAFoundRoutineTellsOnlyWhatIsNew(t *testing.T) {
 	// What the summary says has stand-ins too.
 	st, _ := w.e.st.state()
 	st.Summary.Runs = []string{runs[0].ID}
-	if body := w.e.SummaryText(i18n.English, st.Summary, w.clock()); !strings.Contains(body, "[Person 1]") || strings.Contains(body, "Mei Chen") {
+	if body := w.e.SummaryText(t.Context(), i18n.English, st.Summary, w.clock()); !strings.Contains(body, "[Person 1]") || strings.Contains(body, "Mei Chen") {
 		t.Fatalf("summary: %s", body)
 	}
 }
@@ -400,7 +400,7 @@ func TestARunThatOnlyTellsOrStopsAtItsConditionDidNoWork(t *testing.T) {
 		{Name: "Reminder", When: daily, Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}}},
 		{Name: "Never", When: daily, If: "false", Do: []contract.Do{{Check: &contract.DoCheck{Watches: []string{"c1:not_shipped"}}}}},
 	} {
-		saved, err := w.e.Save(r)
+		saved, err := w.e.Save(t.Context(), r)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -433,7 +433,7 @@ func TestRoutinesFromFilesAndBadOnes(t *testing.T) {
 			}
 		}
 	}
-	if err := w.e.SetOn("nightly", false); err != nil {
+	if err := w.e.SetOn(t.Context(), "nightly", false); err != nil {
 		t.Fatal(err)
 	}
 	if it, _ := w.e.Get("nightly"); it.On {
@@ -473,11 +473,11 @@ func TestAMonthlyReportIsEmailedWithStandInsAndAPDF(t *testing.T) {
 	if err := w.idx.Save(&index.Snapshot{Conn: "c1", Accounts: []index.Account{{ID: "u1", Name: "Mei Chen"}}}); err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.e.FromReady("monthly_report", map[string]any{"to": "owner@example.org"})
+	r, err := w.e.FromReady(t.Context(), "monthly_report", map[string]any{"to": "owner@example.org"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, err = w.e.Save(r); err != nil {
+	if r, err = w.e.Save(t.Context(), r); err != nil {
 		t.Fatal(err)
 	}
 	run, err := w.e.RunNow(context.Background(), r.ID)
@@ -510,12 +510,12 @@ func TestAMonthlyReportIsEmailedWithStandInsAndAPDF(t *testing.T) {
 func TestWhatARoutineToldOfHereStaysUntilSeen(t *testing.T) {
 	now := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
 	w := newWorld(t, now)
-	here, err := w.e.Save(contract.Routine{Name: "Late orders", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
+	here, err := w.e.Save(t.Context(), contract.Routine{Name: "Late orders", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
 		Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	summary, err := w.e.Save(contract.Routine{Name: "Late orders by summary", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
+	summary, err := w.e.Save(t.Context(), contract.Routine{Name: "Late orders by summary", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
 		Do: []contract.Do{{Tell: &contract.DoTell{Summary: true}}}})
 	if err != nil {
 		t.Fatal(err)
@@ -570,7 +570,15 @@ func TestANewAdminIsCountedOnceWhenTheSystemHasItsOwnWatch(t *testing.T) {
 	people := `{"kind":"person","label":"People","action":"list_orders","rows":"out.people","fields":{"id":"row.id","title":"row.name"}},`
 	module := strings.Replace(shopModule, `"index":{"kinds":[`, `"index":{"kinds":[`+people, 1)
 	w := newWorldWith(t, time.Now(), strings.Replace(module, `"watches":[`, `"watches":[`+own, 1))
-	ws := w.e.resolve([]string{"new_admin"})
+	// The other system lists people and relies on the built-in watch.
+	other := newWorldWith(t, time.Now(), module)
+	conns, _ := w.tasks.Conns(t.Context())
+	second, _ := other.tasks.Conns(t.Context())
+	second[0].ID, second[0].Name = "c2", "Second shop"
+	w.e.cfg.Tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) {
+		return append(conns, second...), nil
+	}})
+	ws := w.e.resolve(t.Context(), []string{"new_admin"})
 	for conn, want := range map[string]string{"c1": "c1:new_admin", "c2": NewAdmins} {
 		ev := index.Event{Conn: conn, Kind: index.AdminGiven, Item: index.EventItem{Kind: index.KindPerson, ID: "7"}}
 		var got []string
@@ -601,10 +609,10 @@ func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
 	if task, err = own.Save(task); err != nil {
 		t.Fatal(err)
 	}
-	conns, _ := w.tasks.Conns()
+	conns, _ := w.tasks.Conns(t.Context())
 	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return conns, nil }, Run: w.run, Now: w.clock, Own: own})
 	w.e.cfg.Tasks = w.tasks
-	r, err := w.e.Save(contract.Routine{Name: "Every day", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
+	r, err := w.e.Save(t.Context(), contract.Routine{Name: "Every day", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
 		Do: []contract.Do{{Task: &contract.DoTask{ID: tasks.PrefixOwn + task.ID, Steps: map[string]bool{"@more": false}}}}})
 	if err != nil {
 		t.Fatal(err)
@@ -644,5 +652,21 @@ func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
 	}
 	if got := did(); len(got) != 2 || !strings.Contains(got[1], "Order 1041") {
 		t.Fatalf("changes: %v", got)
+	}
+}
+
+func TestReportSentencesAreMaskedWithTheTable(t *testing.T) {
+	e := Engine{cfg: Config{Mask: func(v any) any {
+		data, _ := json.Marshal(v)
+		var masked any
+		if err := json.Unmarshal([]byte(strings.ReplaceAll(string(data), "Mei Chen", "[name 1]")), &masked); err != nil {
+			t.Fatal(err)
+		}
+		return masked
+	}}}
+	sh := &tasks.Shown{Says: []string{"Mei Chen replied."}, Rows: [][]string{{"Mei Chen"}}}
+	got := e.maskReport([]*tasks.Shown{sh})[0]
+	if !slices.Equal(got.Says, []string{"[name 1] replied."}) || len(got.Rows) != 1 || got.Rows[0][0] != "[name 1]" {
+		t.Fatalf("masked report: %+v", got)
 	}
 }

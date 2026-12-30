@@ -60,7 +60,7 @@ func (s *server) hiddenFilters(d tasks.Def, only []string, page bool) map[string
 		}
 	}
 	if d.Own != nil {
-		for _, st := range d.Stages {
+		for _, st := range d.AllStages() {
 			for input, h := range s.hiddenFilters(st.Def, nil, page) {
 				ask := st.Input[input].Ask
 				if ask == "" {
@@ -104,7 +104,7 @@ func (s *server) hiddenFilters(d tasks.Def, only []string, page bool) map[string
 // AI tool is asked for: a fixed value, one from an earlier step, or a default.
 func (s *server) fillsHidden(d tasks.Def) bool {
 	page := d.HasPage()
-	for _, st := range d.Stages {
+	for _, st := range d.AllStages() {
 		for input := range s.hiddenFilters(st.Def, nil, page) {
 			v, ok := st.Input[input]
 			switch {
@@ -115,7 +115,7 @@ func (s *server) fillsHidden(d tasks.Def) bool {
 				}) {
 					return true
 				}
-			case v.From != nil, v.Item != "", v.DaysAgo != nil, !tasks.Empty(v.Always):
+			case v.From != nil, v.Item != "", v.DaysAgo != nil, v.Text != "", v.Formula != "", !tasks.Empty(v.Always):
 				return true
 			}
 		}

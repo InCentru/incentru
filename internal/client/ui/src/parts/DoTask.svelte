@@ -124,7 +124,7 @@
 <div class="task">
   <div class="field">
     <label for={"task-" + n}>{t("Task")}</label>
-    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; task.systems = undefined; }}>
+    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; task.systems = undefined; task.stop_if = undefined; }}>
       {#if !task.id}<option value="">{t("Choose a task…")}</option>{/if}
       {#if task.id && !tasks.some((k) => k.id === task.id)}<option value={task.id}>{task.id}</option>{/if}
       {#each listed as k (k.id)}<option value={k.id}>{k.same && !k.several ? `${k.title} · ${where(k.systems)}` : k.title}</option>{/each}
@@ -188,12 +188,12 @@
 </div>
 
 <style>
-  .task{display:flex;flex-direction:column;gap:16px}
-  .field{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:640px}
+  .task{display:flex;flex-direction:column;gap:12px}
+  .field{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:460px}
   label,.label,legend{font-weight:500}
-  .mode{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0;padding:0;border:0}
-  .mode legend{margin-bottom:8px}
-  .mode label{display:flex;align-items:center;gap:10px;font-weight:400}
-  code{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
-  .bad{color:var(--bad)}
+  .mode{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;border:0}
+  .mode legend{margin-bottom:6px}
+  .mode label{display:flex;align-items:center;gap:8px;font-weight:400}
+  code{overflow-wrap:anywhere}
+  .bad{color:var(--ba)}
 </style>

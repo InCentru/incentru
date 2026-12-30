@@ -10,8 +10,9 @@ telling you.
 
 ![Find: a search for Priya Nair in the demo](images/app-find.png)
 
-Open **Find**, or press Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
-address or a few words from a title. People come first, then every other kind of thing. The buttons
+Press **Find or do** at the top of the menu, or Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
+address or a few words from a title. What you choose opens beside the page you are on. The last row
+opens the page **Find** with everything found: people come first, then every other kind of thing. The buttons
 under the search field show one kind only, such as tickets or orders.
 
 Type what you want to do, such as "refund" or "broken links", and Find lists it under **Things you
@@ -48,7 +49,7 @@ none.
 
 ## Who has access
 
-**Find**, then **Who has access**, shows everyone's accounts in all your systems side by side, who the
+**Systems**, then **Who has access**, shows everyone's accounts in all your systems side by side, who the
 administrators are, and who left and still has an account. See [Who has access](access.md).
 
 ## What is kept
