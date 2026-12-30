@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A job finds a thing by its name.** A job your AI tool wrote can ask for a channel, a device or another thing, and you give its
+  name, number or id, as in the ready-made tasks. It stops when nothing has that name, or when several things do.
+  A number that is not in the list yet, such as a new order's, goes to the system as you gave it.
+- **A list says who was not found.** When you do a job for a list, a row whose person or thing is not in the system says so,
+  instead of "already so". A row that no condition fits says that.
+- **A job that does several steps for each thing** can run for a list too.
+- **A job can pass on an id that is a number** and hidden from your AI tool. It was refused with "may not be used", also in the
+  system the id came from.
+- **A required question of a job is always asked.** When the action had a default of its own, a run without an answer used
+  that default. For a search it could mean everything, and the next step then changed everything it found.
+- **A job your AI tool sends with a bracket missing** is refused with the place where it breaks.
 - **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
   what comes next.
 - **Enrolled servers start sending local system names to their organisation on update.** To stop, run

@@ -642,6 +642,11 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		return nil, err
 	}
 	req.Inputs = fillPlaces(d, req.Inputs, from.searcher)
+	if d.Own != nil {
+		if req.Inputs, err = d.findTyped(req.Inputs, nil, from.searcher); err != nil {
+			return nil, err
+		}
+	}
 	checked, left, err := check(d.Needed(req.Steps), req.Inputs, now)
 	if err != nil {
 		return nil, err

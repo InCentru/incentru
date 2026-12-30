@@ -280,9 +280,16 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 	}
 	readFailure := ""
 	changed := false
+	var undone *System // a block that changes nothing, and not because all is already so
 	for _, s := range p.Systems {
 		if s.Off || s.LeftOut != nil {
 			continue
+		}
+		if b := s.Things; b != nil {
+			changed = changed || b.Changes > 0
+			if b.Changes == 0 && (b.Counts[ThingWrong] > 0 || b.Counts[ThingLeftOut] > 0) && (undone == nil || undone.Things.Counts[ThingWrong] == 0) {
+				undone = s
+			}
 		}
 		for _, st := range s.Steps {
 			if st.On && st.Changes && st.Later && !st.Skipped {
@@ -318,6 +325,15 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 		r.Why = firstCut(p)
 	case readFailure != "":
 		r.Text = redactString(readFailure, values)
+	case p.noneFound() != nil:
+		r.State, r.Why = RowWrong, p.noneFound()
+	case undone != nil:
+		if undone.Things.Counts[ThingWrong] == 0 {
+			r.State = RowNothing
+		}
+		r.Why = note(ThingsMsg(undone))
+	case leftOut != nil:
+		r.State, r.Why = RowNothing, leftOut
 	default:
 		r.State, r.Why = RowNothing, note(NothingMsg())
 	}
@@ -411,6 +427,12 @@ func rowChanges(p *Plan) []RowChange {
 	var out []RowChange
 	for _, s := range p.Systems {
 		if s.Off || s.LeftOut != nil {
+			continue
+		}
+		if s.Things != nil {
+			if s.Things.Changes > 0 {
+				out = append(out, RowChange{Conn: strings.Join(s.Things.Conns, ", "), Title: s.StageTitle, Undo: s.Things.Undo})
+			}
 			continue
 		}
 		for _, st := range s.Steps {
@@ -891,4 +913,61 @@ func happenedTo(r ListRow, say func(i18n.Msg) string) string {
 		return text
 	}
 	return text + ": " + why
+}
+
+// noneFound says what the person asked for is not in the system, when a step was left out because
+// the search for it gave an empty list, or nil.
+func (p *Plan) noneFound() *i18n.Msg {
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut == nil {
+			continue
+		}
+		if s.Each != nil {
+			if m := p.askedFor(s.Each.Step, splitPath(s.Each.List), s.Each.People); m != nil {
+				return m
+			}
+		}
+		for _, g := range s.Given {
+			if g.From != nil {
+				path := splitPath(g.From.Value)
+				if m := p.askedFor(g.From.Step, path[:max(0, len(path)-1)], g.Person); m != nil {
+					return m
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// askedFor says that what the person gave for the step's search is not in its system, when the list
+// at path in what the step gave is empty and one answer alone was searched for.
+func (p *Plan) askedFor(step string, path []string, person bool) *i18n.Msg {
+	i := slices.IndexFunc(p.Systems, func(x *System) bool { return step != "" && x.Stage == step })
+	if i < 0 || len(p.Systems[i].Steps) == 0 {
+		return nil
+	}
+	src := p.Systems[i]
+	out, state := src.output()
+	if n, ok := sizeAt(out, path); state != StateDone || !ok || n > 0 {
+		return nil
+	}
+	asked := ""
+	for _, g := range src.Given {
+		if g.Ask == "" {
+			continue
+		}
+		v, ok := p.Inputs[g.Ask].(string)
+		if !ok || asked != "" || slices.Contains(p.Passwords, g.Ask) {
+			return nil
+		}
+		asked = v
+	}
+	switch {
+	case asked == "":
+		return nil
+	case person && strings.Index(asked, "@") > 0:
+		return bad("%s has no account in %s.", i18n.V(asked), i18n.V(src.Conn))
+	}
+	// The search can be for something else than a name, such as a department or a status.
+	return bad("Nothing was found for %s in %s.", i18n.V(asked), i18n.V(src.Conn))
 }
