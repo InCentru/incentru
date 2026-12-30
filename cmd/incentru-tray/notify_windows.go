@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/client"
@@ -34,15 +35,21 @@ func (a *app) notify(n client.Notice) {
 	cmd := hidden(exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", toastScript))
 	cmd.Env = append(os.Environ(), env...)
 	go func() {
-		if err := cmd.Run(); err != nil {
-			log.Printf("the notification could not be shown: %v", err)
+		out, err := cmd.CombinedOutput()
+		said := strings.Join(strings.Fields(string(out)), " ")
+		if err != nil {
+			log.Printf("the notification could not be shown: %v: %s", err, said)
+		} else if said != "" {
+			log.Printf("the notification: %s", said)
 		}
 	}()
 }
 
 // toastScript shows a notification from the INCENTRU_ environment values. The text only ever
-// travels in the environment, and is escaped for the XML here.
+// travels in the environment, and is escaped for the XML here. When Windows refuses the app's own
+// name, the notification shows under PowerShell's, and the script prints why.
 const toastScript = `$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
 $e = { param($s) [System.Security.SecurityElement]::Escape($s) }
@@ -56,6 +63,7 @@ $xml.LoadXml('<toast activationType="protocol" launch="' + (& $e $env:INCENTRU_O
 try {
   [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:INCENTRU_APP).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
 } catch {
+  "shown under the name of PowerShell: $($_.Exception.Message)"
   $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
   [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
 }`

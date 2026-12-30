@@ -4,7 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- The Windows tray log records failures to show a notification.
+- **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
+- **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
+  becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
+  differs in a table. A script file dropped anywhere in the window starts from it.
 - **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
@@ -56,6 +59,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and `total` keep a hidden value apart from one the tool can read, and `sort` puts the hidden ones last and says so. A step that
   runs for each thing never says that a hidden one is the same as one the tool can read. When they could be the same, the one with
   the hidden value is left for you. When you run the task yourself, nothing changes.
+- **A step that runs for each thing no longer skips one whose text is put together later.** When a text or a formula used the
+  thing in hand and also the result of an earlier step that had not run yet, such as the id of a new account, two things could
+  be taken for the same and only the first was done. Now each of them is done, also when the values are used in a block or a
+  list step inside.
 - **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
