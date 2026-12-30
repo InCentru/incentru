@@ -27,7 +27,7 @@ const settle = async () => {
     flushSync();
   }
 };
-async function open(name = "tasks", rows = ROWS, more: Record<string, unknown> = {}) {
+async function open(name = "tasks", rows = ROWS, more: Record<string, unknown> = {}, system: string | null = null) {
   sent = [];
   const a = example();
   const answers: Record<string, unknown> = {
@@ -43,7 +43,7 @@ async function open(name = "tasks", rows = ROWS, more: Record<string, unknown> =
     const body = answers[path];
     return body === undefined ? new Response('{"error":"No."}', { status: 404 }) : new Response(JSON.stringify(body));
   });
-  app.route = { name, hash: "#" + name, arg: null } as unknown as typeof app.route;
+  app.route = { name, hash: "#" + name, arg: system } as unknown as typeof app.route;
   shown = mount(Tasks, { target: document.body });
   await settle();
 }
@@ -68,6 +68,38 @@ test("each tab has its tasks, and the page is always called Tasks", async () => 
     unmount(shown!);
     shown = undefined;
   }
+});
+
+const leaving = () => document.querySelector('.group a[href="#task/recipe%3Asomeone_leaving"]');
+
+test.each([1, 5])("ready-made tasks follow a table of %i rows", async (n) => {
+  const routines = [ROWS[0], ...Array.from({ length: n - 1 }, (_, i) => row("Routine " + i, { starts: "schedule" }))];
+  await open("tasks", routines);
+  expect(names()).toHaveLength(n);
+  expect(document.querySelector("a.halted")).not.toBeNull();
+  expect(document.querySelector("table")!.compareDocumentPosition(leaving()!))
+    .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(document.querySelector('p a[href="#by-hand"]')).toBeNull();
+});
+
+test("six rows leave a focusable link to the ready-made tasks", async () => {
+  await open("tasks", Array.from({ length: 6 }, (_, i) => row("Task " + i)));
+  expect(names()).toHaveLength(6);
+  expect(leaving()).toBeNull();
+  const link = document.querySelector<HTMLAnchorElement>('p a[href="#by-hand"]')!;
+  expect(link.textContent).toBe("1 more task that your systems bring");
+  expect(link.tabIndex).toBe(0);
+  link.focus();
+  expect(document.activeElement).toBe(link);
+  app.route = { ...app.route, name: "by-hand", hash: "#by-hand" };
+  await settle();
+  expect(leaving()).not.toBeNull();
+});
+
+test("choosing a system shows its ready-made tasks", async () => {
+  await open("tasks", Array.from({ length: 6 }, (_, i) => row("Task " + i)), {}, "Staff");
+  expect(names()).toEqual([]);
+  expect(leaving()).not.toBeNull();
 });
 
 test("a stopped task says so on top, with its numbers and the way to its answer", async () => {

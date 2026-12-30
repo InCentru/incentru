@@ -38,6 +38,7 @@
   import { unfinished } from "./waiting";
 
   const TO_PICK = 30;
+  const MAX_ROWS_WITH_GROUPS = 5;
   /** More slabs than this say nothing more. */
   const SLABS = 5;
   let rows = $state.raw<ListedTask[]>([]);
@@ -85,7 +86,7 @@
   const inRows = $derived(new Set(rows.map((r) => r.task)));
   const shown = $derived(groups((narrow(answers(), system ? null : shownSystems()).tasks || []).filter((x) => system || (!x.own && !inRows.has(x.id))), system));
   const more = $derived(shown.reduce((n, g) => n + g.tasks.length, 0));
-  const withGroups = $derived(!!system || tab === "by-hand" || (tab === "tasks" && loaded && !all.length));
+  const withGroups = $derived(!!system || tab === "by-hand" || (tab === "tasks" && loaded && listed.length <= MAX_ROWS_WITH_GROUPS));
   /** The task whose systems are open to choose from. */
   let openRow = $state("");
 
@@ -287,7 +288,7 @@
                 <td data-label={t("Last time")}>
                   <span class="what">
                     {#if r.problem}<span class="cut problem" title={r.problem}><Dot state="bad" />{r.problem}</span>
-                    {:else if r.last}<span class={["cut", r.last.state === "stopped" && "amber"]} title={r.last.words}>{#if r.last.state === "failed"}<Dot state="bad" />{/if}{r.last.words}</span>{/if}
+                    {:else if r.last}<span class={["last", r.last.state === "stopped" && "amber"]} title={r.last.words}>{#if r.last.state === "failed"}<Dot state="bad" />{/if}{r.last.words}</span>{/if}
                     {#if r.last}<span class="under">{when(r.last.at)}</span>{/if}
                   </span>
                 </td>
@@ -391,7 +392,8 @@
   .what{display:flex;flex-direction:column;min-width:0}
   .title,.cut,.under{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .title{font-weight:500}
-  .cut :global(.dot){display:inline-block;margin-right:7px}
+  .last{overflow-wrap:anywhere}
+  .cut :global(.dot),.last :global(.dot){display:inline-block;margin-right:7px}
   .soft{color:var(--t2)}
   .amber{color:var(--wa)}
   .under{color:var(--t3);font-size:var(--f-2)}
