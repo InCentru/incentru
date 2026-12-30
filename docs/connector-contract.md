@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 26, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 27, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -649,7 +649,7 @@ A step runs one action of the module. Its keys:
 | `admin` | the step gives administrator rights. It must be `optional` and `off`, so it runs only when the person ticks it, and the check names what is left out. Needs `"language": 11` |
 | `taken` | for a step that only reads: a CEL text over `input` and `out` that gives the login or address already in use in the system, or `""` when it is free. The task doesn't start while one is in use. Needs `"language": 11` |
 | `undo` | `{action, input}` that takes the step back; `input` can read `input` (as the step sent it), `out` and `before` |
-| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table; `rows` is a CEL list over `out`, and each column's `value` reads its row as `row` (not `item`) |
+| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table; `rows` is a CEL list over `out`, and each column's `value` reads its row as `row` (not `item`) and can call [`signs`](connector-language.md#signs-of-a-spam-sign-up) |
 
 Expressions read:
 
