@@ -110,7 +110,8 @@ Amara's change. Go back and choose **All of them** to see both changes. Amara jo
 For a script that also updates existing accounts, the [nightly Sales task](../../examples/scripts/9-nightly-sync/)
 compares job titles and uses a database table as its first list. In a run, open **What it read** under
 **Compare two lists** to see the counts and lists. When a change needs approval, open it in **Waiting for you**
-to see the comparison before you decide. If real values are hidden, the approval shows only the counts.
+to see the counts before you decide, with the lists under **What it read**. If real values are hidden, the
+approval shows only the counts.
 
 [All eleven examples](../../examples/scripts/) include the expected results. You can also
 [ask for each comparison in one sentence](../../examples/scripts/#compare-two-lists).

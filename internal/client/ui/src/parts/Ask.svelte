@@ -269,7 +269,12 @@
     {/if}
 
     {#each c.comparisons || [] as shown, i (i)}
-      <section class="part"><Shown shown={ai ? { ...shown, parts: [] } : shown} /></section>
+      <section class="part">
+        <Shown shown={{ ...shown, parts: [] }} />
+        {#if !ai && shown.parts?.length}
+          <details class="fold"><summary>{t("What it read")}</summary><Shown shown={{ label: shown.label, parts: shown.parts }} named={false} /></details>
+        {/if}
+      </section>
     {/each}
 
     {#each c.lists || [] as l (l.id)}

@@ -595,7 +595,7 @@
           {#if form.pick_one}
             <label class="choice"><input type="radio" name="which" checked={which === "one"} onchange={() => (which = "one")} />{t("Only for one")}</label>
             {#if which === "one"}
-              <label>{t("Value that identifies the row, such as a login or email address")}
+              <label class="one">{t("Value that identifies the row, such as a login or email address")}
                 <input class="in" bind:value={rowID} required />
               </label>
             {/if}
@@ -822,6 +822,7 @@
   .what{display:flex;flex-direction:column}
   .note{color:var(--t2);font-size:var(--f-2)}
   .at{max-width:240px}
+  .one{max-width:460px}
   .group{display:flex;flex-direction:column;gap:6px}
   .group ul{max-height:300px;overflow-y:auto}
   .group li{justify-content:space-between}

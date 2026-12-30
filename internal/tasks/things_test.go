@@ -287,7 +287,7 @@ func TestListApprovalSummaryInRomanian(t *testing.T) {
 	e, _, _ := w.with(t, rowsStep+","+forEach("groups", "rows", "rows", findTeam+","+editTeam))
 	p := planOwnTask(t, e, "x", Request{})
 	var change approval.Change
-	p.Describe(&change)
+	p.Describe(&change, false)
 	if len(change.Steps) != 1 || change.Steps[0].SummaryMsg == nil {
 		t.Fatalf("expected one approval summary, got %+v", change.Steps)
 	}
