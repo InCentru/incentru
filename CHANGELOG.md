@@ -6,6 +6,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **A job finds a thing by its name.** A job your AI tool wrote can ask for a channel, a device or another thing, and you give its
   name, number or id, as in the ready-made tasks. It stops when nothing has that name, or when several things do.
+  A number that is not in the list yet, such as a new order's, goes to the system as you gave it.
 - **A list says who was not found.** When you do a job for a list, a row whose person or thing is not in the system says so,
   instead of "already so". A row that no condition fits says that.
 - **A job that does several steps for each thing** can run for a list too.

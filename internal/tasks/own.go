@@ -458,8 +458,11 @@ func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.
 		own = b.t.Inputs[i]
 	}
 	if own.Type != in.Type {
+		if b.asks[key].Key != "" {
+			return note(i18n.F("%s already fills in something of another kind: ask for %s with an input of its own.", i18n.V(own.Label), i18n.M(in.Label)))
+		}
 		if contract.IsIndexKind(in.Type) {
-			return note(i18n.F("%s does not ask for what %s takes: leave its type out.", i18n.V(own.Label), i18n.M(in.Label)))
+			return note(i18n.F("%s does not ask for what %s takes: give it the type text.", i18n.V(own.Label), i18n.M(in.Label)))
 		}
 		return note(i18n.F("%s does not ask for what %s takes: give it the type %s.", i18n.V(own.Label), i18n.M(in.Label), i18n.V(in.Type)))
 	}

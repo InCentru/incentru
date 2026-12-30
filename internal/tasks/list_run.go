@@ -965,8 +965,9 @@ func (p *Plan) askedFor(step string, path []string, person bool) *i18n.Msg {
 	switch {
 	case asked == "":
 		return nil
-	case person:
+	case person && strings.Index(asked, "@") > 0:
 		return bad("%s has no account in %s.", i18n.V(asked), i18n.V(src.Conn))
 	}
-	return bad("%s is not in %s.", i18n.V(asked), i18n.V(src.Conn))
+	// The search can be for something else than a name, such as a department or a status.
+	return bad("Nothing was found for %s in %s.", i18n.V(asked), i18n.V(src.Conn))
 }

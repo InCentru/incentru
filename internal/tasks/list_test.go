@@ -597,22 +597,23 @@ func TestARowSaysWhoWasNotFound(t *testing.T) {
 	who := `{"key":"who","label":"Who","type":"text","required":true}`
 	some := []any{map[string]any{"id": 9, "login": "mei"}}
 	for _, c := range []struct {
-		name, steps string
-		orders      []any
-		state, want string
+		name, who, steps string
+		orders           []any
+		state, want      string
 	}{
-		{"each person", `{"key":"a","system":"shop","action":"off","each":{"step":"find","list":"orders"},"input":{"who":{"item":"login"}}}`, []any{}, RowWrong, "mei has no account in shop."},
-		{"a person from the search", `{"key":"a","system":"shop","action":"off","input":{"who":{"from":{"step":"find","value":"orders.login"}}}}`, []any{}, RowWrong, "mei has no account in shop."},
-		{"each thing", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders"},"input":{"id":{"item":"id"}}}`, []any{}, RowWrong, "mei is not in shop."},
-		{"a block", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"off","input":{"who":{"item":"login"}}}]}}`, []any{}, RowWrong, "mei has no account in shop."},
-		{"a block that changes something", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"note","input":{"id":{"item":"id"}}}]}}`, some, RowReady, ""},
-		{"a condition that does not hold", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders","where":[{"field":"login","is":"is","value":"omar"}]},"input":{"id":{"item":"id"}}}`, some, RowNothing, "meets the conditions"},
+		{"each person", "mei@example.org", `{"key":"a","system":"shop","action":"off","each":{"step":"find","list":"orders"},"input":{"who":{"item":"login"}}}`, []any{}, RowWrong, "mei@example.org has no account in shop."},
+		{"a person from the search", "mei@example.org", `{"key":"a","system":"shop","action":"off","input":{"who":{"from":{"step":"find","value":"orders.login"}}}}`, []any{}, RowWrong, "mei@example.org has no account in shop."},
+		{"each thing", "mei", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders"},"input":{"id":{"item":"id"}}}`, []any{}, RowWrong, "Nothing was found for mei in shop."},
+		{"people of a department", "Sales", `{"key":"a","system":"shop","action":"off","each":{"step":"find","list":"orders"},"input":{"who":{"item":"login"}}}`, []any{}, RowWrong, "Nothing was found for Sales in shop."},
+		{"a block", "mei@example.org", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"off","input":{"who":{"item":"login"}}}]}}`, []any{}, RowWrong, "mei@example.org has no account in shop."},
+		{"a block that changes something", "mei", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"note","input":{"id":{"item":"id"}}}]}}`, some, RowReady, ""},
+		{"a condition that does not hold", "mei", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders","where":[{"field":"login","is":"is","value":"omar"}]},"input":{"id":{"item":"id"}}}`, some, RowNothing, "meets the conditions"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			store, _, _ := joiningStore(t)
 			e, f := ownEngine(t, store, map[string]string{"x": strings.Replace(own(who, find+","+c.steps), "{", `{"version":2,`, 1)})
 			f.outs["list"] = map[string]any{"orders": c.orders}
-			l := checked(t, e, PrefixOwn+"x", "Who\nmei\n", nil)
+			l := checked(t, e, PrefixOwn+"x", "Who\n"+c.who+"\n", nil)
 			if len(l.Rows) != 1 {
 				t.Fatalf("rows: %+v", l.Rows)
 			}

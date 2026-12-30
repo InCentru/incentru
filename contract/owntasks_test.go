@@ -104,7 +104,7 @@ func TestARefusedDetailSaysWhatToWrite(t *testing.T) {
 		return `{"version":2,"name":"x","systems":{"chat":{"integration":"mattermost"}},"inputs":[` + inputs + `],"steps":[{"key":"find","system":"chat","action":"list_users"},` + step + `]}`
 	}
 	for _, c := range []struct{ file, want string }{
-		{task(`{"key":"c","label":"C","type":"channel"}`, `{"key":"a","system":"chat","action":"b"}`), "leave the type out"},
+		{task(`{"key":"c","label":"C","type":"channel"}`, `{"key":"a","system":"chat","action":"b"}`), "use text: the input then takes the type of the detail"},
 		{task("", `{"key":"a","system":"chat","task":"task:chat:tidy"}`), `write them apart, "system":"chat" and the key "tidy"`},
 		{task(`{"key":"c","label":"C","type":"text"}`, `{"key":"a","list":{"step":"find","list":"users","do":"filter","where":[{"field":"n","is":"is","value":{"ask":"c"}}]}}`),
 			"give the answer to the search of the step that finds the list"},

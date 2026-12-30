@@ -362,7 +362,7 @@ func checkOwnInputs(list []OwnInput) (map[string]OwnInput, error) {
 		}
 		switch {
 		case in.Type == NewPassword || !slices.Contains(InputTypes, in.Type) && !IsIndexKind(in.Type):
-			return nil, fmt.Errorf("%s: unknown type %q: the types are %s, %s. For a person or a thing, such as a channel, leave the type out: it is that of the detail it fills in", where, in.Type,
+			return nil, fmt.Errorf("%s: unknown type %q: the types are %s, %s. For a person or a thing, such as a channel, use text: the input then takes the type of the detail it fills in", where, in.Type,
 				strings.Join(slices.DeleteFunc(slices.Clone(InputTypes), func(t string) bool { return t == NewPassword }), ", "),
 				strings.Join(IndexKinds, ", "))
 		case in.Type == "password" && in.Default != nil:

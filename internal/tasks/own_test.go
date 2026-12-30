@@ -325,7 +325,7 @@ func TestAnOwnTaskIsCheckedAgainstTheSystems(t *testing.T) {
 		{"a question of another type", `{"key":"n","label":"How many","type":"number"}`,
 			`{"key":"a","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "does not ask for what Id takes"},
 		{"a text for a person and a text", `{"key":"n","label":"Who","type":"text"}`,
-			`{"key":"a","system":"shop","action":"off","input":{"who":{"ask":"n"}}},{"key":"b","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "does not ask for what Id takes: give it the type text"},
+			`{"key":"a","system":"shop","action":"off","input":{"who":{"ask":"n"}}},{"key":"b","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "already fills in something of another kind: ask for Id with an input of its own"},
 		{"all values for one", "", listStep + `,{"key":"a","system":"shop","action":"note","input":{"id":{"from":{"step":"find","value":"orders.id","take":"all"}}}}`, "takes one value"},
 		{"making accounts", "", `{"key":"a","recipe":"someone_joining"}`, "No system here has"},
 	} {

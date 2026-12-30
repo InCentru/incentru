@@ -285,8 +285,9 @@ and the file's name without `.json`.
 - `systems`: the systems the steps use, by a short name of your choice. `name` is the connection's
   name; without it, incentru takes the only connection of the integration.
 - `inputs`: what the task asks for. `type` is that of the detail it fills in, as `incentru tasks show`
-  prints it. For a person or a thing, such as a channel, you can leave it out. Whoever runs the task then gives a name, a
-  number or an id, and the task stops when nothing in the system has it, or when several things do.
+  prints it. For a person or a thing, such as a channel, `text` will do. Whoever runs the task then gives a name, a
+  number or an id, and the task stops when nothing in the system has it, or when several things do. A number that is
+  not in incentru's list yet, such as a new order's, goes to the system as it is.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
   for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
