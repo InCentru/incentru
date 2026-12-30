@@ -4,6 +4,7 @@
 // What Systems, "Find or do" and the picker show of each system, worked out from the Client's answers.
 // Nothing here draws or asks for anything.
 
+import { plain } from "./actions";
 import type { Answers } from "../lib/cache";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
@@ -122,6 +123,29 @@ export const FAMILIES: Family[] = [
   { key: "code", label: N_("Code"), categories: ["code", "issues"] },
   { key: "data", label: N_("Databases and spreadsheets"), categories: ["database"] },
 ];
+
+// Each translation lists the search words for a category. English works in every language.
+const directoryWords = N_("directory directories people accounts users");
+const categoryWords = new Map([
+  ["website", N_("website websites site sites")],
+  ["shop", N_("shop shops store stores")],
+  ["directory", directoryWords],
+  ["identity", directoryWords],
+  ["helpdesk", N_("helpdesk ticket tickets support")],
+  ["chat", N_("chat messaging messages")],
+  ["documents", N_("documents files storage")],
+  ["mail", N_("mail email calendars")],
+  ["assets", N_("assets devices inventory")],
+  ["crm", N_("crm customers sales")],
+  ["payments", N_("payments")],
+  ["accounting", N_("accounting")],
+  ["code", N_("code repositories")],
+  ["issues", N_("issues projects")],
+  ["database", N_("database databases spreadsheets")],
+  ["hr", N_("hr employees")],
+  ["monitoring", N_("monitoring")],
+  ["alerts", N_("alerts")],
+]);
 
 /** WEBSITE is the connector that checks a website from its address alone. */
 export const WEBSITE = "website";
@@ -282,16 +306,48 @@ export function target(key: string, connectors: (Omit<Connector, "name"> & { nam
 /** families are the chips that have something to show. */
 export const families = (all: Pick[]): Family[] => FAMILIES.filter((f) => all.some((p) => f.categories.includes(p.category)));
 
+interface SearchSystem {
+  key: string;
+  name: string;
+  product?: string;
+  category: string;
+  line: string;
+}
+
+/** Rank each system by the weakest match needed to account for every word. */
+export function matchingSystems<S extends SearchSystem>(all: S[], query: string): S[] {
+  const q = plain(query.trim());
+  if (!q) return all;
+  const words = q.split(/\s+/);
+  const familyOnly = 4;
+  const matches = all.flatMap((system) => {
+    const { name, product, key, category, line } = system;
+    const names = [plain(name), plain(product || "")];
+    const aliases = categoryWords.get(category) || "";
+    const terms = plain([category, aliases, t(aliases)].join(" ")).split(/\s+/);
+    const description = plain(line);
+    const family = familyOf(category);
+    const label = family ? plain(t(family.label)) : "";
+    let score = names.some((n) => n.startsWith(q)) ? 0 : 1;
+    for (const word of words) {
+      if (names.some((n) => n.includes(word)) || plain(key).includes(word)) continue;
+      if (terms.includes(word)) score = Math.max(score, 2);
+      else if (description.includes(word)) score = Math.max(score, 3);
+      else if (label.includes(word)) score = familyOnly;
+      else return [];
+    }
+    return [{ system, score }];
+  });
+  const hideFamily = matches.filter((m) => m.score < familyOnly).length >= 5;
+  return matches.filter((m) => !hideFamily || m.score < familyOnly)
+    .sort((a, b) => a.score - b.score || rank(a.system.key) - rank(b.system.key) || a.system.name.localeCompare(b.system.name))
+    .map((m) => m.system);
+}
+
 /** pickable is what the picker shows for the words typed and the chip chosen ("" for all). */
 export function pickable(all: Pick[], query: string, family: string): Pick[] {
-  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const f = FAMILIES.find((x) => x.key === family);
-  return all.filter((p) => {
-    if (f && !f.categories.includes(p.category)) return false;
-    const fam = familyOf(p.category);
-    const text = [p.name, p.key, p.line, fam ? t(fam.label) : ""].join(" ").toLocaleLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  return matchingSystems(f ? all.filter((p) => f.categories.includes(p.category)) : all, query);
 }
 
 /** NAME is what a system's name may be. */

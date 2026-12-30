@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
+  helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
+
 - **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
   chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
   The list it looks in is now read whole, or the task stops before it changes anything.
