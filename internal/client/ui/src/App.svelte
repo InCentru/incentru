@@ -68,6 +68,16 @@
     e.preventDefault();
     search();
   }
+  // A script dropped anywhere in the window is started from. A page with a place of its own for
+  // files takes them first, and the page that starts from a script reads any file itself.
+  const takes = (e: DragEvent) => app.phase === "in" && !setup && !approvalsOnly() && !onServer() && mayOpen("script")
+    && !(app.route.name === "script" && !app.route.arg) && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
+  async function drop(e: DragEvent) {
+    if (!takes(e)) return;
+    e.preventDefault(); // or the browser opens the file in place of the app
+    const file = e.dataTransfer?.files[0];
+    if (file) await (await import("./lib/drop")).startFrom(file);
+  }
   // The skip link moves the focus without changing the address, which picks the screen.
   function skip(e: MouseEvent) {
     e.preventDefault();
@@ -78,7 +88,7 @@
 <svelte:head>
   <title>{(waiting ? `(${waiting}) ` : "") + (app.title && app.phase === "in" ? `${app.title} · ` : "") + "incentru"}</title>
 </svelte:head>
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} ondragover={(e) => { if (takes(e)) e.preventDefault(); }} ondrop={drop} />
 
 {#if app.phase === "out"}
   <Gate />

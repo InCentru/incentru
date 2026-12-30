@@ -16,6 +16,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   only for sessions that began after the setting arrived. Each session shows exactly what was sent. The names can be opened only
   with a reason, and you see who did, when and why. See
   [When an organisation collects AI session records](docs/oversight.md).
+- **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
+  becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
+  differs in a table. A script file dropped anywhere in the window starts from it.
 - **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
