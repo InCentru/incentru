@@ -21,6 +21,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -184,6 +185,8 @@ type Step struct {
 	// Fields are the inputs the AI tool gave, by name, and About the placeholders in them.
 	Fields []string `json:"fields,omitempty"`
 	About  []string `json:"about,omitempty"`
+	// From holds, for each placeholder of About, the ids of the connections its value came from.
+	From map[string][]string `json:"from,omitempty"`
 	// Approval is the id of the change a person decides on, and Until how long it waits.
 	Approval string    `json:"approval,omitempty"`
 	Until    time.Time `json:"until,omitzero"`
@@ -644,6 +647,14 @@ func (s *Step) take(o Step) {
 		s.Found = &sum
 	}
 	s.About = union(s.About, o.About, MaxAbout)
+	from := maps.Clone(s.From)
+	for tok, names := range o.From {
+		if from == nil {
+			from = map[string][]string{}
+		}
+		from[tok] = union(from[tok], names, len(from[tok])+len(names))
+	}
+	s.From = from
 	s.Fields = union(s.Fields, o.Fields, MaxFields)
 }
 

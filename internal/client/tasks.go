@@ -110,6 +110,8 @@ type ActionSummary struct {
 	AlwaysApprove bool `json:"always_approve,omitempty"`
 	// Blocked says it changes something and this computer may only look.
 	Blocked bool `json:"blocked,omitempty"`
+	// Own says the user added it; incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 	// Picks are the inputs that take a person or a thing.
 	Picks []ActionPick `json:"picks,omitempty"`
 }
@@ -264,6 +266,8 @@ type TaskFormStep struct {
 	Optional bool   `json:"optional"`
 	On       bool   `json:"on"`
 	Changes  bool   `json:"changes"`
+	// Own says the user added the step's action; incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 	// Admin says it gives administrator rights, which is chosen each time the task runs.
 	Admin bool `json:"admin,omitempty"`
 	// Undo is "yes" when the step can be undone, "no" when it cannot, "" when not known.
@@ -376,6 +380,8 @@ type TaskStepView struct {
 	Changes  bool   `json:"changes"`
 	Optional bool   `json:"optional"`
 	On       bool   `json:"on"`
+	// Own says the user added the step's action; incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 	// Later says the step's changes are worked out when it runs.
 	Later bool `json:"later,omitempty"`
 	// Names are what a later step goes through, such as the groups it adds someone to.

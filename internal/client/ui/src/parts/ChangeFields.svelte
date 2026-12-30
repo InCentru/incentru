@@ -5,7 +5,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import type { PreviewRow } from "../lib/types";
-  import { split } from "../places/tasks";
+  import { split } from "../places/changes";
 
   /**
    * The values of one change: those incentru read, now and after, and the others it sends under

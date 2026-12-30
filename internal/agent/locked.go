@@ -108,7 +108,7 @@ func (a *Agent) lockRefusal(t *agentv2.Task) (lock, what string) {
 		if !ok {
 			continue // check releases it as unsupported
 		}
-		if _, maybe := c.(connector.ReadsOnlyCall); !action.ReadOnly && !maybe {
+		if !action.ReadOnly && !connector.EitherWay(c, action) {
 			return locks.ReadOnly, "the action " + inv.GetConnector() + " " + inv.GetAction()
 		}
 	}

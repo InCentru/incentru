@@ -46,7 +46,8 @@ record without them stays until it was sent, and can then be deleted. Deleting i
 
 Which AI tool it was, when the session began and ended, the line the AI tool wrote about what it was for, and the steps: the
 system, the kind of action, how many were found, hidden or changed, the names of the fields, what was refused and why, and whether a
-change was approved. What a step was about is a placeholder, such as `[name 1]`.
+change was approved. What a step was about is a placeholder, such as `[name 1]`, and only if its value came from a system the
+organisation knows.
 
 Not in it:
 
@@ -54,6 +55,7 @@ Not in it:
 - the real values behind the placeholders;
 - the name of a system the organisation wasn't told about. Such a step says only what kind it was. The organisation knows the systems in
   its rules, those it brought in itself, and those of a machine that [tells it its systems](cloud.md#sharing-local-system-names);
+- the name and the fields of an [action the person added](integrations.md#add-an-action-it-lacks) to an integration;
 - the name of the person who approved a change.
 
 The line about what a session was for is in the AI tool's own words. incentru hides the values the session knows and what looks like
@@ -70,6 +72,7 @@ Somebody the setting names can ask to see the values behind a session's placehol
 computer decides:
 
 - It checks that the setting in force lets them look at this person's records, and that an administrator approved their device.
+  When the setting changes who may look, that also counts for the records collected before.
 - It writes who, when and why into the session, where the person sees it, and into the activity log. When it can't write that down,
   the names stay closed.
 - It encrypts the values for that one device.

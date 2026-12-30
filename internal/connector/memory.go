@@ -36,7 +36,7 @@ func (r *Registry) KeepIn(dir string) *Registry {
 			out.byKey[key] = m.keepIn(dir)
 		}
 	}
-	return out
+	return newRegistry(out)
 }
 
 // memoryDir is the folder sub of the state directory dir, or of the one incentru finds from its

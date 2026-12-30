@@ -103,7 +103,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 	if !dryRun {
 		fill := func(c *approval.Change) {
 			title, _ := actionText(t)
-			c.Title = title
+			c.Title, c.Own = title, t.action.Own
 			sum := i18n.F("%s: %s", i18n.M(title), i18n.P(len(list), "%d change", "%d changes"))
 			c.Preview = &approval.Preview{Summary: sum.English(), SummaryMsg: &sum}
 			c.Steps = s.previews(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown)

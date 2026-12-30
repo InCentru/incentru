@@ -576,7 +576,7 @@ func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 				Required: slices.Contains(m.Required, f), Secret: masking.SecretShaped(f)})
 		}
 		for _, a := range m.Actions {
-			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly, AlwaysApprove: a.AlwaysApprove})
+			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly, AlwaysApprove: a.AlwaysApprove, Own: a.Own})
 		}
 		return info
 	}
@@ -607,7 +607,7 @@ func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 	}
 	for _, k := range mod.ActionKeys() {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: t(mod.Actions[k].Title), ReadOnly: mod.Actions[k].ReadOnly,
-			AlwaysApprove: mod.Actions[k].AlwaysApprove})
+			AlwaysApprove: mod.Actions[k].AlwaysApprove, Own: mod.Actions[k].Own})
 	}
 	// Tasks with a request stay suggestions to paste into an AI tool; the ones with steps run
 	// from the Tasks screen.
@@ -864,6 +864,9 @@ func (o *nodeOps) RemoveConnection(ctx context.Context, name string) error {
 	}
 	if err := routines.ForgetSystem(o.directory, gone.ID); err != nil {
 		o.log.Warn("the system's routine could not be removed", "error", err)
+	}
+	if err := forgetMissing(o.directory, gone.ID); err != nil {
+		o.log.Warn("the actions AI tools missed on the system could not be forgotten", "error", err)
 	}
 	return nil
 }
@@ -1128,18 +1131,17 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 		for _, f := range m.Fields {
 			field(f)
 		}
-		_, split := conn.(connector.ReadsOnlyCall)
 		for _, a := range m.Actions {
 			switch {
 			case a.ReadOnly:
-				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "read"})
-			case split && c.Connector == "http":
+				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "read", Own: a.Own})
+			case connector.EitherWay(conn, a) && c.Connector == "http":
 				// AI tools get this action as two tools: one for the reads, one for the changes.
 				d.Actions = append(d.Actions, client.ActionView{Key: a.Key + " (GET, HEAD)", Kind: "read"},
 					client.ActionView{Key: a.Key + " (POST, PUT, PATCH, DELETE)", Kind: "change", Locked: inForce.ReadOnly})
 			default:
 				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "change", Locked: inForce.ReadOnly,
-					AlwaysApprove: a.AlwaysApprove})
+					AlwaysApprove: a.AlwaysApprove, Own: a.Own})
 			}
 		}
 	}

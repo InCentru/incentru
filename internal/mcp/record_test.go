@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -84,6 +85,9 @@ func TestARecordTellsTheStepsOfASession(t *testing.T) {
 	}
 	if a := s.Steps[2]; a.Approval == "" || a.Until.IsZero() || s.Steps[3].Approval != a.Approval {
 		t.Fatalf("%+v", s.Steps)
+	}
+	if from := s.Steps[2].From["[email 1]"]; !slices.Equal(from, []string{"c1"}) {
+		t.Fatalf("a placeholder came from %q", from)
 	}
 	if f := s.Steps[1].Found; f == nil || *f == 0 {
 		t.Fatalf("a read says how many it found: %+v", s.Steps[1])

@@ -77,19 +77,23 @@ func (a *Agent) maybeSendSessionRecords(now time.Time, force bool) {
 	set := c.terms.Current()
 	a.reportShown(set, force)
 	since, keep, on := set.Earliest()
+	// What was sent stays for the person to see also once nothing is collected any more.
+	oldest := now.Add(-sessions.Keep)
+	if on {
+		oldest = now.AddDate(0, 0, -keep)
+	}
+	if now.Sub(c.swept) > time.Hour {
+		c.swept = now
+		if err := sessions.SweepSent(dir, env, oldest); err != nil {
+			a.log.Warn("what was sent of old AI sessions cannot be deleted", "error", err)
+		}
+	}
 	a.mu.Lock()
 	orgID := a.state.OrgID
 	a.mu.Unlock()
 	cur := a.orgKeys().cur()
 	if !on || cur == nil || orgID == "" || a.cfg.Locks.OrgKeyAtLeast(locks.OrgKeyNever) {
 		return
-	}
-	oldest := now.AddDate(0, 0, -keep)
-	if now.Sub(c.swept) > time.Hour {
-		c.swept = now
-		if err := sessions.SweepSent(dir, env, oldest); err != nil {
-			a.log.Warn("what was sent of old AI sessions cannot be deleted", "error", err)
-		}
 	}
 	if since.Before(oldest) {
 		since = oldest
@@ -243,11 +247,11 @@ func (a *Agent) knownSystems(orgID string) (sessions.Known, error) {
 	}
 	type system struct{ name, integration string }
 	known, untold := map[system]bool{}, map[system]bool{}
-	integrations := map[string]bool{}
+	from, integrations := map[string]bool{}, map[string]bool{}
 	for _, c := range data.Connections {
 		k := system{c.Name, c.Connector}
 		if told || ids[c.ID] {
-			known[k], integrations[c.Connector] = true, true
+			known[k], from[c.ID], integrations[c.Connector] = true, true, true
 		} else {
 			untold[k] = true
 		}
@@ -255,7 +259,7 @@ func (a *Agent) knownSystems(orgID string) (sessions.Known, error) {
 	k := sessions.Known{System: func(name, integration string) bool {
 		s := system{name, integration}
 		return known[s] && !untold[s]
-	}}
+	}, From: func(id string) bool { return from[id] }}
 	for s := range untold {
 		k.Untold = append(k.Untold, s.name)
 		if !integrations[s.integration] {

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/InCentru/incentru/contract"
 )
 
 // MaxOut is the size of the largest record that is sent to an organisation, in bytes.
@@ -73,6 +75,8 @@ type OutStep struct {
 type Known struct {
 	// System reports whether it knows the system with this name and integration.
 	System func(name, integration string) bool
+	// From reports whether it knows the system whose connection has this id, which a value came from.
+	From func(id string) bool
 	// Untold are the names of the systems and integrations it doesn't know: they are taken out of
 	// the purposes and titles too.
 	Untold []string
@@ -80,6 +84,10 @@ type Known struct {
 
 // unnamed stands for the name of a system the organisation wasn't told about.
 const unnamed = "[system]"
+
+// mark holds the place of a name while others are looked for. No name can match it, not even one that
+// is a word of unnamed.
+const mark = "\uE000"
 
 func (k Known) scrub(names []string) func(string) string {
 	names = slices.Clone(names)
@@ -96,13 +104,25 @@ func (k Known) scrub(names []string) func(string) string {
 	re := regexp.MustCompile(`(?i)(^|[^\pL\pN])(?:` + strings.Join(quoted, "|") + `)($|[^\pL\pN])`)
 	return func(s string) string {
 		for { // two names may share the space between them
-			next := re.ReplaceAllString(s, "${1}"+unnamed+"${2}")
+			next := re.ReplaceAllString(s, "${1}"+mark+"${2}")
 			if next == s {
-				return s
+				return strings.ReplaceAll(s, mark, unnamed)
 			}
 			s = next
 		}
 	}
+}
+
+// about are the placeholders of st whose values came from a system the organisation knows. The others
+// would let it open what only a system it wasn't told about holds.
+func (k Known) about(st *Step) []string {
+	var out []string
+	for _, tok := range st.About {
+		if slices.ContainsFunc(st.From[tok], k.From) {
+			out = append(out, tok)
+		}
+	}
+	return out
 }
 
 // Out makes what is sent of s.
@@ -118,18 +138,22 @@ func (s *Session) Out(k Known) Out {
 	for _, p := range s.Purposes {
 		o.Purposes = append(o.Purposes, OutPurpose{Text: scrub(p.Clean), At: p.At})
 	}
-	for _, st := range s.Steps {
+	for i := range s.Steps {
+		st := &s.Steps[i]
 		t := OutStep{At: st.At, Last: st.Last, Times: st.Times, What: st.What, Found: st.Found, Of: st.Of,
 			Hidden: st.Hidden, Texts: st.Texts, Why: st.Why}
 		switch {
 		case st.System == "":
-			t.About = st.About
-			if st.What == Task || st.What == Tried {
+			t.About = k.about(st)
+			if st.What != Shown { // what a text for the person is about
 				t.Title = scrub(st.Title)
 			}
 		case k.System(st.System, st.Integration):
-			t.System, t.Integration, t.Action, t.Title, t.Does = st.System, st.Integration, st.Action, st.Title, st.Does
-			t.Fields, t.About = st.Fields, st.About
+			t.System, t.Integration, t.Does, t.About = st.System, st.Integration, st.Does, k.about(st)
+			// The words of an action the person added are the person's own, not the integration's.
+			if !strings.HasPrefix(st.Action, contract.OwnPrefix) {
+				t.Action, t.Title, t.Fields = st.Action, st.Title, st.Fields
+			}
 		default:
 			t.Untold = true
 		}

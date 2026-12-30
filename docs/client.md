@@ -464,8 +464,8 @@ and how long it stays. Everything is in the state directory the page names.
 
 **Save your setup** writes `incentru-setup-<date>.incentru`, encrypted with a passphrase of at least
 12 characters that you choose. It holds the connections with their passwords, the privacy
-choices, the local model and its key, your own locks, the tasks and routines you made and the list of integrations the connections
-use. It leaves AI sessions, activity and refusal logs (including files set aside), approvals, run history and an organisation's
+choices, the local model and its key, your own locks, the tasks and routines you made, the actions you added to
+integrations and the list of integrations the connections use. It leaves AI sessions, activity and refusal logs (including files set aside), approvals, run history and an organisation's
 membership on this computer. Without the passphrase no one can open the file, not even you.
 
 On the other computer, **Bring a setup in** (also offered on the first-run page, as "Bring my setup from another computer") opens
@@ -477,6 +477,8 @@ the file with its passphrase and shows what will change before anything does:
   folder is listed to add again by hand.
 - Tasks and routines already there stay as they are; the others are added. Routines come in turned
   off, unless you tick **Turn its routines on here**, so that they don't run on two computers.
+- Actions you added to integrations come along, listed as not checked by incentru. One already there stays as
+  it is, and a computer that belongs to an organisation takes none.
 - The passwords are encrypted again with the new computer's own key; keys never move.
 
 The same works from a terminal with `incentru data export <file>` and `incentru data import <file>`

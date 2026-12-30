@@ -360,6 +360,11 @@ type ImportResult struct {
 	// and are added again from the marketplace by hand.
 	IntegrationsAdded   []string `json:"integrations_added"`
 	IntegrationsMissing []string `json:"integrations_missing"`
+	// ActionsAdded are the titles of the actions added to integrations that were brought in;
+	// ActionsKept those already here, left as they are; ActionsLeft those that can't be used here.
+	ActionsAdded []string `json:"actions_added"`
+	ActionsKept  []string `json:"actions_kept"`
+	ActionsLeft  []string `json:"actions_left"`
 	// TasksAdded are the names of the tasks the person made that were brought in; TasksKept
 	// those already here, left as they are.
 	TasksAdded []string `json:"tasks_added"`
@@ -671,6 +676,8 @@ type ApprovalSummary struct {
 	// set next to it when they can still say no, because the change is theirs.
 	NotYours  bool `json:"not_yours,omitempty"`
 	MayRefuse bool `json:"may_refuse,omitempty"`
+	// Own says the change adds or runs an action the user added, which incentru has not checked.
+	Own bool `json:"own,omitempty"`
 	// Simple is set when First and Summary show everything the change does.
 	Simple bool `json:"simple,omitempty"`
 	// Kind is the same for changes of the same kind from the same asker, which can be answered
@@ -1238,6 +1245,8 @@ type ConnectorAction struct {
 	Title         string `json:"title,omitempty"`
 	ReadOnly      bool   `json:"read_only"`
 	AlwaysApprove bool   `json:"always_approve,omitempty"`
+	// Own says the user added the action: incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 }
 
 // ConnectorInfo is a connector this node may use, from its module.
@@ -1415,6 +1424,8 @@ type ActionView struct {
 	Kind          string `json:"kind"`
 	Locked        bool   `json:"locked,omitempty"`
 	AlwaysApprove bool   `json:"always_approve,omitempty"`
+	// Own says the user added the action: incentru has not checked it.
+	Own bool `json:"own,omitempty"`
 }
 
 // ConnectionDetail is one connection in full.

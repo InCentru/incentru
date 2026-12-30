@@ -94,7 +94,14 @@ func (r *declRun) skipped(req DeclReq, scope map[string]any) (bool, error) {
 // sign_in_refused whether its own sign-in was refused; an optional one is kept when it was.
 func (r *declRun) fetch(ctx context.Context, req DeclReq, scope map[string]any) (map[string]any, bool, error) {
 	if req.SignInWith == nil {
-		return r.fetchAs(ctx, req, scope, r)
+		res, ok, err := r.fetchAs(ctx, req, scope, r.module())
+		if r.own != nil && res != nil {
+			res = r.own.hide(res) // a next page's address comes from a header
+		}
+		return res, ok, err
+	}
+	if r.own != nil {
+		return nil, false, invalidf("an added action signs in as its connection does, and one of its requests asks for another sign-in")
 	}
 	by, err := r.signInWith(ctx, req, scope)
 	if err != nil {
@@ -417,6 +424,9 @@ func (r *declRun) onAPI(from *url.URL, ref string) (*url.URL, error) {
 		return nil, leave
 	}
 	u := from.ResolveReference(p)
+	if r.own != nil {
+		u.RawQuery = r.own.withoutHidden(u.Query())
+	}
 	u.Fragment, u.RawFragment = "", ""
 	base := strings.TrimSuffix(r.base.Path, "/")
 	if u.Scheme != r.base.Scheme || u.Host != r.base.Host || u.User != nil ||
@@ -431,6 +441,11 @@ func (r *declRun) build(req DeclReq, scope map[string]any) (*built, error) {
 	path, err := r.evalStringIn(req.Path, scope)
 	if err != nil {
 		return nil, r.d.manifestError(err)
+	}
+	if r.own != nil {
+		if err := r.own.allows(req, path); err != nil {
+			return nil, err
+		}
 	}
 	target, err := r.scoped(path)
 	if err != nil {
@@ -448,6 +463,9 @@ func (r *declRun) build(req DeclReq, scope map[string]any) (*built, error) {
 		if err != nil {
 			return nil, r.d.manifestError(err)
 		}
+		if v, err = r.fillValue(v); err != nil {
+			return nil, err
+		}
 		if b.body, err = json.Marshal(v); err != nil {
 			return nil, r.d.manifestError(err)
 		}
@@ -463,21 +481,34 @@ func (r *declRun) build(req DeclReq, scope map[string]any) (*built, error) {
 		if err != nil {
 			return nil, r.d.manifestError(err)
 		}
+		if s, err = r.fillText(s); err != nil {
+			return nil, err
+		}
 		b.body, b.contentType = []byte(s), req.ContentType
 	case req.Multipart != nil:
 		if b.body, b.contentType, err = r.multipartBody(req.Multipart, scope); err != nil {
 			return nil, err
 		}
 	}
-	for _, hs := range []map[string]string{r.d.m.Headers, req.Headers} {
-		for k, expr := range hs {
-			v, err := r.evalStringIn(expr, scope)
-			if err != nil {
-				return nil, r.d.manifestError(err)
-			}
-			if v != "" {
-				b.headers.Set(k, v)
-			}
+	for k, expr := range r.d.m.Headers {
+		v, err := r.module().evalStringIn(expr, scope)
+		if err != nil {
+			return nil, r.d.manifestError(err)
+		}
+		if v != "" {
+			b.headers.Set(k, v)
+		}
+	}
+	for k, expr := range req.Headers {
+		v, err := r.evalStringIn(expr, scope)
+		if err != nil {
+			return nil, r.d.manifestError(err)
+		}
+		if v, err = r.fillText(v); err != nil {
+			return nil, err
+		}
+		if v != "" {
+			b.headers.Set(k, v)
 		}
 	}
 	return b, nil
@@ -505,7 +536,11 @@ func (r *declRun) values(exprs map[string]string, scope map[string]any, q url.Va
 			if x == nil || x == "" {
 				continue
 			}
-			q.Add(k, scalarText(x))
+			s, err := r.fillText(scalarText(x))
+			if err != nil {
+				return err
+			}
+			q.Add(k, s)
 		}
 	}
 	return nil
@@ -518,6 +553,9 @@ func (r *declRun) multipartBody(parts []contract.Part, scope map[string]any) ([]
 		value, err := r.evalStringIn(p.Value, scope)
 		if err != nil {
 			return nil, "", r.d.manifestError(err)
+		}
+		if value, err = r.fillText(value); err != nil {
+			return nil, "", err
 		}
 		data := []byte(value)
 		if p.Encoding == "base64" {
@@ -603,6 +641,9 @@ func (r *declRun) do(ctx context.Context, b *built, format string, by *declRun) 
 		if err != nil {
 			return nil, resp, err
 		}
+		if r.own != nil {
+			parsed = r.own.answer(parsed)
+		}
 		if by != nil && resp.StatusCode == http.StatusUnauthorized && !reauthed && by.reauth != nil {
 			reauthed = true
 			if err := by.renew(ctx, gen); err != nil {
@@ -661,7 +702,7 @@ func retryStatus(rt *contract.Retry) []int {
 // response, else the Retry-After header, else a backoff doubled on each try, with jitter.
 func (r *declRun) retryWait(rt *contract.Retry, parsed map[string]any, h http.Header, attempt int) time.Duration {
 	if rt.WaitS != "" {
-		if v, err := r.eval(rt.WaitS, map[string]any{"resp": parsed}); err == nil {
+		if v, err := r.module().eval(rt.WaitS, map[string]any{"resp": parsed}); err == nil {
 			if f, ok := toFloat(v); ok && f >= 0 {
 				return time.Duration(f * float64(time.Second))
 			}
@@ -708,7 +749,7 @@ func (r *declRun) judge(req DeclReq, b *built, parsed map[string]any, resp *http
 	}
 	detail := ""
 	if r.d.m.ErrorMessage != "" {
-		if v, err := r.eval(r.d.m.ErrorMessage, map[string]any{"body": parsed["body"]}); err == nil {
+		if v, err := r.module().eval(r.d.m.ErrorMessage, map[string]any{"body": parsed["body"]}); err == nil {
 			if s, ok := v.(string); ok {
 				detail = s
 			}

@@ -154,6 +154,14 @@ func (s *server) recordStep(t tool, e activity.Entry, args, m map[string]any, ca
 	st.Line = line
 	st.Approval, _ = m[approvalIDKey].(string)
 	st.About = s.known(sentInput(t, args))
+	for _, tok := range st.About {
+		if from := s.table.From(tok); len(from) > 0 {
+			if st.From == nil {
+				st.From = map[string][]string{}
+			}
+			st.From[tok] = from
+		}
+	}
 	conn := t.conn
 	if conn == nil {
 		if name, _ := args["connection"].(string); name != "" {
@@ -168,6 +176,9 @@ func (s *server) recordStep(t tool, e activity.Entry, args, m map[string]any, ca
 	dry := e.DryRun && !t.readOnly
 	answer := answerText(m)
 	did := s.does(t, args, dry, answer, &st)
+	if t.name == ToolAddAction && did == sessions.Changed && m[approvalKey] == nil {
+		st.Found = new(int) // it was there already
+	}
 
 	why, _ := m[whyKey].(string)
 	var rpc *rpcError
@@ -194,7 +205,7 @@ func (s *server) recordStep(t tool, e activity.Entry, args, m map[string]any, ca
 		st.Found = nil
 	}
 	if st.What == sessions.Prep {
-		st.About = nil
+		st.About, st.From = nil, nil
 	}
 	if callErr == nil && st.What != sessions.Refused && t.name != toolShow {
 		st.Hidden, st.Texts = masking.CountHidden(answer), masking.CountTexts(answer)
@@ -217,6 +228,12 @@ func (s *server) does(t tool, args map[string]any, dry bool, answer string, st *
 		return sessions.AskedToSee
 	case toolShow:
 		return sessions.Shown
+	case ToolAddAction:
+		if args["action"] == nil { // it read how to write one
+			return sessions.Prep
+		}
+		st.Title = addActionTitle
+		return sessions.Changed
 	case toolRunTask:
 		if id, _ := args["task"].(string); id != "" && args["job"] == nil {
 			if d, err := s.cfg.Tasks.Def(s.as(context.Background()), id); err == nil {

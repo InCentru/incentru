@@ -161,8 +161,10 @@ var hidden = map[string]any{"[name 1]": "Ada Example", "[email 1]": "ada@example
 
 func usual() []sessions.Step {
 	return []sessions.Step{
-		{What: sessions.Searched, System: "Example HR", Integration: "http", Action: "find", Title: "Find people", About: []string{"[email 1]", "[name 1]"}, Fields: []string{"email"}, Hidden: 4},
-		{What: sessions.Changed, System: "Home Diary", Integration: "ldap", Action: "add_page", Title: "Add a page", Does: "add", About: []string{"[phone 1]"}},
+		{What: sessions.Searched, System: "Example HR", Integration: "http", Action: "find", Title: "Find people", About: []string{"[email 1]", "[name 1]"},
+			From: map[string][]string{"[email 1]": {"hr"}, "[name 1]": {"hr"}}, Fields: []string{"email"}, Hidden: 4},
+		{What: sessions.Changed, System: "Home Diary", Integration: "ldap", Action: "add_page", Title: "Add a page", Does: "add", About: []string{"[phone 1]"},
+			From: map[string][]string{"[phone 1]": {"hr"}}},
 	}
 }
 
@@ -385,6 +387,25 @@ func TestARecordIsSentUntilItIsAcknowledged(t *testing.T) {
 	// What the organisation has deleted by now is not sent again either.
 	if got := w.tick(now.AddDate(0, 0, 31), true); len(got) != 0 {
 		t.Errorf("sent after its days: %v", got)
+	}
+}
+
+// With the setting off nothing is sent, and what was sent still goes when its time is over.
+func TestWhatWasSentIsForgottenAlsoWithTheSettingOff(t *testing.T) {
+	w := newWatched(t, Config{})
+	w.setting(covering)
+	id, now := w.session(usual()...).ID(), time.Now().Add(time.Minute)
+	if got := w.tick(now, false); len(got) != 1 {
+		t.Fatalf("sent %d", len(got))
+	}
+	w.setting(`,"on":false`)
+	w.tick(now.Add(2*time.Hour), false)
+	if sent, err := sessions.LoadSent(w.dir, w.env, id); err != nil || sent == nil {
+		t.Fatalf("after two hours: %v, %v", sent, err)
+	}
+	w.tick(now.Add(sessions.Keep+2*time.Hour), false)
+	if sent, err := sessions.LoadSent(w.dir, w.env, id); err != nil || sent != nil {
+		t.Fatalf("after its time: %v, %v", sent, err)
 	}
 }
 
