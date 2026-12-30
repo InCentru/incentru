@@ -58,6 +58,15 @@ func TestATaskIsHandedOverToBeChanged(t *testing.T) {
 	if s := compactJSON(got[3]); !strings.Contains(s, "keeps it or not") || strings.Contains(s, "isError\":true") {
 		t.Errorf("the answer to the changed task: %s", s)
 	}
+	for _, args := range []string{`{"task":"written:%s","dry_run":true}`, `{"task":"written:%s"}`} {
+		later := stepSession(t, cfg, initialize, call(2, "run_task", fmt.Sprintf(args, jobs[0].ID)))
+		if s := compactJSON(later[2]); !strings.Contains(s, "there is no task") {
+			t.Errorf("the changed task ran: %s", s)
+		}
+	}
+	if jobs = st.WrittenStore.List(); jobs[0].Runs != 0 {
+		t.Errorf("the changed task ran %d times", jobs[0].Runs)
+	}
 	task.Steps[0].Input["title"] = contract.OwnValue{Formula: "'ana@example.org'"}
 	if _, err := scripts.HandOver(task, "x", scan); err != scripts.ErrFormulaNames {
 		t.Errorf("a formula with a value: %v", err)

@@ -243,32 +243,54 @@ later or as a routine, and your AI tool can run it under the same approvals.
 
 There are two ways to start:
 
-- **New task**, then **Choose its steps**, on the Tasks page. Search what your systems can do and add up to 12 steps. A step is
-  a ready-made task or any single action.
+- **New task**, then **Choose its steps**, on the Tasks page. Search what your systems can do and add up to 40 steps. A step is
+  a ready-made task, any single action, or work on a list.
 - **Save as a task**, after something you ran. With **New task**, then **From what you did lately**, you can tick
   several things you did, and they become the steps in the order you did them. incentru fills in where each
   detail comes from as well as it can, and you check it before you save.
+
+Each step reads as a sentence. The underlined parts can change: choose one and it opens beside the steps. What is
+still missing, or can't run, is said beside the part it is about, and a task with such a problem can't be saved.
 
 For each detail of a step, say where it comes from:
 
 - **Always this**: the same value every time.
 - **Ask me**: a question you answer when you run the task. Two steps can share one answer, such as the
   person both are about. Passwords are always asked for, and never kept.
-- **From an earlier step**: something an earlier step gives, such as the number of the first order it
-  found. This is offered when the earlier step is a single action whose integration says what it gives.
-  Where there can be several values, the first one is used, or all of them when the detail takes a list. An
-  id means something only in its own system, so the only thing you can pick by it in another system is a
+- **From the list or an earlier step**: a field of the thing the step runs for, or something an earlier step gives, such
+  as the number of the first order it found. This is offered when the earlier step is a single action whose integration
+  says what it gives. Where there can be several values, the first one is used, or all of them when the detail takes a
+  list. An id means something only in its own system, so the only thing you can pick by it in another system is a
   person, by their email address.
-- **From each one**: a field of the thing the step runs for, in a step that goes through a list.
+- **Put together from pieces**: words and values one after the other. Each value can be changed on the way: small or
+  capital letters, without accents, only the first letters, as a date. Below the pieces you see what it comes to for the
+  first things of your own list, and the text of the formula, which is exactly what runs. You can write that text
+  yourself too.
 - **A date, counted from the day it runs**: such as 7 days before, so that a weekly task needs no new
   dates.
 
-**Do this for each** makes a step run once for each thing in a list an earlier step gives, up to 200
-things. Add conditions to pick only some of them: a field is, is not, contains, starts with or ends with
-a text, is empty, is more or less than a number, or is a date in the last days or longer ago. For a login or
-an email address, a condition can also say what it looks like, such as random letters, or whether its mail
-domain is a public, a throwaway or its own. A thing is picked when it meets every condition. The check
-shows each thing it picked with its change, and each can be undone. Both steps have to be single actions.
+A value AI tools don't get is marked **hidden from AI tools**, and so is everything made of it.
+
+A step can do more than one thing in order:
+
+- **Only if**: the step runs only when its conditions are met. A field is, is not, contains, starts with or ends with
+  a text, is empty, is more or less than a number, or is a date in the last days or longer ago. For a login or
+  an email address, a condition can also say what it looks like, such as random letters, or whether its mail
+  domain is a public, a throwaway or its own.
+- **For each of a list**: the steps inside run once for each thing in a list an earlier step gives, or in a table you give
+  the task. Conditions pick only some of them. The check shows each thing it picked with its changes.
+- **Work on a list**: keep some of it, sort it, put it into groups, add it up, look each one up in another list, or
+  compare it with a second list. Comparing has three outcomes: only in the first, only in the second, and in both but
+  different. Each can have its own steps. When those steps change something, the task also needs a limit that stops it
+  when it is too much, and the editor suggests one.
+
+**Move up**, **Move down** and **Take out** are below an open step. The keys work too: Alt with the up or down arrow moves the
+step you are on, Delete takes it out, Ctrl+Z undoes and
+Ctrl+Shift+Z does it again.
+
+**Or say it in words** hands the task to your AI tool: write what should be different and paste the request there. People,
+email addresses and other values it should not see are replaced first. When it sends the task back, you see each thing it changed,
+before and after, and choose **Keep it** or **Discard**. The AI tool can't run that task, and nothing is saved until you save it.
 
 A step can be left out when you run the task, if you say so in the editor. What only that step asks
 for is then not asked. When a step needs something a change before it gives, the preview says where the
@@ -276,8 +298,7 @@ detail will come from, and incentru works out the rest when the step runs. When 
 it don't run. When the step is a task over several systems, it still finishes in the other systems first.
 
 A few things can't be steps: another task of your own, "Someone is joining", and any task that makes
-passwords itself. A step that goes through a list gives nothing to later steps, and a task of your own runs
-for one person at a time.
+passwords itself. A task of your own runs for one person at a time.
 
 ### Giving a task to somebody else
 

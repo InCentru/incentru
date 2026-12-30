@@ -105,3 +105,35 @@ func TestExamplesOfAFormula(t *testing.T) {
 		t.Errorf("a side: %v %+v", err, got)
 	}
 }
+
+func TestADraftSaysPlainlyWhatIsNotFilledIn(t *testing.T) {
+	e, _ := ownEngine(t, nil, nil)
+	for steps, want := range map[string]string{
+		// A step that uses one after it, or one that is gone.
+		`{"key":"note","system":"shop","action":"note","input":{"id":{"from":{"step":"find","value":"orders.id","take":"first"}}}},` + plainList: "It uses a step that is gone or comes later. Choose again.",
+		plainList + `,{"key":"note","if":[{"is":"is"}],"system":"shop","action":"note","input":{"id":{"always":"1"}}}`:                          "",
+		plainList + `,{"key":"loop","each":{"step":"find","list":"orders","where":[{"field":"","is":"is"}],"steps":[]}}`:                        "",
+		plainList + `,{"key":"some","list":{"do":"filter","step":"find","list":"orders","where":[{"field":"login","is":"is"}]}}`:                "",
+		plainList + `,{"key":"two","list":{"do":"compare","first":{},"second":{}}}`:                                                             "",
+	} {
+		d := draftOf(t, e, own2("", steps))
+		if len(d.Problems) == 0 {
+			t.Errorf("%s: nothing is wrong", steps)
+			continue
+		}
+		var all []string
+		for _, p := range d.Problems {
+			s := p.Msg.English()
+			all = append(all, s)
+			// The words of the file are for who writes the file.
+			for _, word := range []string{"\"", "where", "each.", "steps.", "input."} {
+				if strings.Contains(s, word) {
+					t.Errorf("%s: %s", steps, s)
+				}
+			}
+		}
+		if want != "" && !slices.Contains(all, want) {
+			t.Errorf("%s: %q", steps, all)
+		}
+	}
+}

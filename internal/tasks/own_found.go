@@ -31,10 +31,10 @@ type nameTree struct {
 }
 
 const (
-	foundMost  = 100 // the actions names are kept of
-	foundRows  = 50  // the things of a list that are looked at
-	foundWide  = 60  // the names in one object
-	foundDeep  = 4
+	foundMost = 100 // the actions names are kept of
+	foundRows = 50  // the things of a list that are looked at
+	foundWide = 60  // the names in one object
+	foundDeep = 4
 	foundLong = 64
 )
 
