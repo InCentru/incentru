@@ -21,6 +21,7 @@
     /** The conditions of the step. */
     before?: Word[];
     count?: string;
+    /** Why there is no number, when the list could not be read. */
     unread?: string;
     /** The part that opens when the line is chosen. */
     first: string;
@@ -60,7 +61,7 @@
   <Slab state={on ? "run" : wrong.length ? "wait" : "done"} />
   <span class="says">{#if before?.length}<span class="quiet">{t("Only if")}{" "}</span>{#each before as w, i (i)}{#if i}{t(" and ")}{/if}<Sentence {e} {step} text={"{w}"} parts={{ w }} />{/each}<span class="quiet">{": "}</span>{/if}<Sentence {e} {step} {text} {parts} /></span>
   <span class="count">{count}</span>
-  {#if wrong.length || unread}<span class="wrong">{wrong[0]?.says || unread}</span>{/if}
+  {#if wrong.length}<span class="wrong">{wrong[0].says}</span>{:else if unread}<span class="unread">{unread}</span>{/if}
 </div>
 
 <style>
@@ -72,5 +73,7 @@
   .count{color:var(--t3);font-size:var(--f-2);font-variant-numeric:tabular-nums;text-align:right}
   @media (pointer:coarse){.says{line-height:2.2}}
   @media (max-width:560px){.count{grid-column:2;text-align:left}}
-  .wrong{grid-column:2 / -1;padding-bottom:3px;color:var(--wa);font-size:var(--f-2)}
+  .wrong,.unread{grid-column:2 / -1;padding-bottom:3px;font-size:var(--f-2)}
+  .wrong{color:var(--wa)}
+  .unread{color:var(--t3);overflow-wrap:anywhere}
 </style>

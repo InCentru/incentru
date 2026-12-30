@@ -59,9 +59,13 @@
       const made = new Editing(start?.task || blank(), !!own?.file);
       if (!start) for (const f of takeSteps()) {
         const form = await made.form(f);
-        if (form) made.change((task) => void addRun(task, form, made.forms));
+        if (form) made.change((task) => {
+          addRun(task, form, made.forms);
+          made.suggest(task, form);
+        });
       }
-      if (start || made.task.steps.length) await made.check();
+      await made.check();
+      if (start) made.reveal();
       saved = id ? now(made.task) : "";
       if (made.task.steps.length || made.task.tables?.length) made.choose("", "name");
       else made.add({});
@@ -80,10 +84,11 @@
   const now = (task: OwnTaskFile) => JSON.stringify(tidy(task));
   const readOnly = $derived(!!own?.file);
   const changed = $derived(!!e && !readOnly && (id ? now(e.task) !== saved || !!written : !!written || now(e.task) !== now(blank())));
+  const wrongs = (n: number) => tn(n, "{n} thing to put right", "{n} things to put right");
   const problems = $derived(e?.problems || []);
   const news = $derived<Change[] | undefined>(answer && e ? changes(answer.was, e) : undefined);
   const cannot = $derived(busy || !!answer || !e?.checked || problems.length > 0);
-  const standing = $derived(readOnly || (!id && !changed && !e?.checked) ? "" : !e?.checked ? t("checking…") : problems.length ? tn(problems.length, "{n} thing to put right", "{n} things to put right") : changed ? t("not saved") : id ? t("saved") : "");
+  const standing = $derived(readOnly ? "" : !e?.checked ? t("checking…") : problems.length ? wrongs(problems.length) : changed ? t("not saved") : id ? t("saved") : "");
 
   /** save keeps the task as one of the person's own; place is the id of the one whose place it takes. */
   async function save(place = "") {
@@ -92,7 +97,12 @@
     error = "";
     try {
       await e.check();
-      if (e.failed || e.problems.length) return;
+      e.reveal();
+      if (e.failed) return;
+      if (e.problems.length) {
+        toast(wrongs(e.problems.length));
+        return;
+      }
       const k = await post<OwnTask>("/api/own-tasks", { id: place || id, written, task: tidy(e.task) });
       saved = now(e.task);
       written = "";
@@ -107,9 +117,10 @@
   }
   async function checkNow() {
     if (!e) return;
-    await e.check();
+    await e.check(true);
     if (e.failed) return;
-    toast(e.problems.length ? tn(e.problems.length, "{n} thing to put right", "{n} things to put right") : t("Nothing is wrong. It can run."));
+    e.reveal();
+    toast(e.problems.length ? wrongs(e.problems.length) : t("Nothing is wrong. It can run."));
   }
 
   /** put makes the task another one, as one change. */
@@ -227,9 +238,9 @@
       {#if error || e.failed}<ErrorBox text={error || e.failed} />{/if}
 
       <div class="steps">
-        <Row {e} step="" text={N_("This task is called {name}")} parts={{ name: { part: "name", words: e.task.name || t("Choose…") } }} first="name" title={t("Name")} />
+        <Row {e} step="" text={N_("This task is called {name}")} parts={{ name: { part: "name", words: e.task.name || t("give it a name") } }} first="name" title={t("Name")} />
         {#each e.task.inputs || [] as q (q.key)}
-          <Row {e} step="" text={N_("Ask {question}")} parts={{ question: { part: "ask." + q.key, words: q.label || t("Choose…") } }} first={"ask." + q.key} title={t("The question")} count={q.required ? "" : t("optional")} />
+          <Row {e} step="" text={N_("Ask for: {question}")} parts={{ question: { part: "ask." + q.key, words: q.label || t("Choose…") } }} first={"ask." + q.key} title={t("The question")} count={q.required ? "" : t("optional")} />
         {/each}
         {#each e.task.tables || [] as x (x.key)}
           {@const says = tableLine(x)}

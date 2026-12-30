@@ -5,7 +5,7 @@
 <script lang="ts">
   import { atKey, lists, walk } from "../lib/edit";
   import type { Editing } from "../lib/editing.svelte";
-  import { listName } from "../lib/editwords";
+  import { listName, stepName } from "../lib/editwords";
   import { t } from "../lib/i18n";
   import type { OwnTaskListAt } from "../lib/types";
 
@@ -26,11 +26,13 @@
   const options = $derived.by(() => {
     const steps = new Map<string, number>();
     walk(e.task, (s) => steps.set(s.key, steps.size + 1));
-    return all.map((l) => {
+    const named = all.map((l) => {
       const name = listName(e, l.at);
-      const n = steps.get(l.from);
-      return { key: atKey(l.at), name: n ? t("{list} · Step {n}", { list: name, n }) : name };
+      const from = stepName(e, l.from);
+      return { key: atKey(l.at), n: steps.get(l.from), name: l.at.table || e.stepOf(l.from)?.list || name === from ? name : `${name} · ${from}` };
     });
+    // Two lists with the same name are told apart by the number of their step.
+    return named.map((l) => ({ key: l.key, name: l.n && named.some((x) => x !== l && x.name === l.name) ? t("{list} · Step {n}", { list: l.name, n: l.n }) : l.name }));
   });
   const now = $derived(atKey(at));
 </script>

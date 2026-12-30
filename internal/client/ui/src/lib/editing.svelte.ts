@@ -4,7 +4,7 @@
 // A task that is being changed: the file, what incentru says about it, and what is chosen on the page.
 
 import { get, post } from "./api";
-import { askFacts, atKey, formOf, History, open, stepOf, tidy, walk, type Forms, type Where } from "./edit";
+import { askFacts, atKey, formOf, History, open, runs, stepOf, tidy, walk, type Forms, type Where } from "./edit";
 import type { OwnTaskDraft, OwnTaskExamples, OwnTaskFile, OwnTaskFileStep, OwnTaskListAt, OwnTaskPlace, OwnTaskProblem, TaskForm } from "./types";
 
 /** Chosen is the part of the task that is open in the pane: of a step or table, or of the task with step "". */
@@ -12,6 +12,17 @@ export interface Chosen {
   step: string;
   part: string;
 }
+
+/** Told is a part whose missing values are told; with all, also what other steps have to bring. */
+interface Told extends Chosen {
+  all?: boolean;
+}
+
+/** within says the problem is about the part or something in it. */
+const within = (p: OwnTaskProblem, part: string): boolean =>
+  (p.part || "") === part || (p.part === "list" && part.startsWith("list.")) || (p.part || "").startsWith(part + ".");
+
+const LONGEST_NAME = 60;
 
 /** The pane's id. */
 export const PANE = "edit-pane";
@@ -41,6 +52,12 @@ export class Editing {
   private counting: ReturnType<typeof setTimeout> | undefined;
   private counted = "";
   private round = 0;
+  /** The parts whose missing values are told: those the person left, and those there at the last reveal. */
+  private told = $state.raw<Told[]>([]);
+  /** The parts left since the last check, which may be filled in by now. */
+  private left: Chosen[] = [];
+  /** The name the task got from its first step. */
+  private suggested = "";
 
   constructor(file: OwnTaskFile, readonly readOnly = false, private wait = 250) {
     this.history = new History(open(file));
@@ -49,6 +66,7 @@ export class Editing {
 
   private show(task: OwnTaskFile): void {
     this.task = task;
+    this.told = this.told.filter((x) => !x.step || this.has(x.step));
     this.canUndo = this.history.canUndo;
     this.canRedo = this.history.canRedo;
     this.later();
@@ -82,17 +100,40 @@ export class Editing {
     return found;
   }
 
+  /** suggest names a task without a name after what its first step runs. */
+  suggest(task: OwnTaskFile, form: TaskForm): void {
+    let n = 0;
+    walk(task, (s) => (n += runs(s) ? 1 : 0));
+    const name = form.title.trim();
+    if (n === 1 && name.length <= LONGEST_NAME && (!task.name.trim() || task.name === this.suggested)) task.name = this.suggested = name;
+  }
+
+  /** leave notes that the person is done with the chosen part, so what is missing there is told. */
+  private leave(next?: Chosen): void {
+    const c = this.chosen;
+    if (!c || (c.step === next?.step && c.part === next.part)) return;
+    if (this.checked) this.told = [...this.told, c];
+    else this.left.push(c);
+  }
+  /** reveal tells everything that is missing now. */
+  reveal(): void {
+    this.told = [...this.told, ...(this.draft?.problems || []).filter((p) => p.missing).map((p) => ({ step: p.step || "", part: p.part || "", all: true }))];
+  }
+
   choose(step: string, part = ""): void {
     this.settle();
+    this.leave({ step, part });
     this.adding = undefined;
     this.chosen = this.last = { step, part };
   }
   add(where: Where): void {
     this.settle();
+    this.leave();
     this.chosen = undefined;
     this.adding = where;
   }
   close(): void {
+    this.leave();
     this.chosen = this.adding = undefined;
   }
 
@@ -103,9 +144,10 @@ export class Editing {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.check(), this.wait);
   }
-  /** check asks incentru what is wrong with the task, and what its steps give. */
-  async check(): Promise<void> {
+  /** check asks incentru what is wrong with the task, and what its steps give. With again, the lists are read once more. */
+  async check(again = false): Promise<void> {
     clearTimeout(this.timer);
+    if (again) this.counted = "";
     const round = ++this.round;
     const task = this.task;
     try {
@@ -122,6 +164,7 @@ export class Editing {
         this.history.task = this.task = asked;
         return await this.check();
       }
+      this.told = [...this.told, ...this.left.splice(0).filter((x) => !x.step || this.has(x.step))];
       this.checked = true;
       this.count();
     } catch (e) {
@@ -142,18 +185,16 @@ export class Editing {
   }
   /** count asks how many things the lists have. It reads them, so only when what is read is another. */
   private count(): void {
-    const { tables, steps, systems, inputs } = this.task;
-    let reads = !!tables?.length;
+    const { tables, systems, inputs } = this.task;
+    const of: unknown[] = [];
     walk(this.task, (s) => {
-      reads ||= !!s.list || (!s.each && !this.draft?.steps[s.key]?.changes);
+      const reads = !s.each && !this.draft?.steps[s.key]?.changes;
+      if (s.list || s.each || reads) of.push([s.key, s.list, s.if, { ...s.each, steps: undefined }, reads && { ...s }]);
     });
-    const now = JSON.stringify([tables, steps, systems, inputs]);
-    if (now === this.counted) return;
-    this.counts = {};
-    this.unread = {};
-    this.countError = "";
-    this.counted = "";
-    if (!reads || this.draft?.problems?.some((p) => p.step)) return;
+    if (!tables?.length && !of.length) return;
+    const now = JSON.stringify([tables, systems, inputs, of]);
+    // A block without steps, or a list nothing uses yet, keeps no other list from being read.
+    if (now === this.counted || this.draft?.problems?.some((p) => p.step && p.missing !== "step")) return;
     clearTimeout(this.counting);
     const task = this.task;
     const round = this.round;
@@ -168,10 +209,14 @@ export class Editing {
         // What was read says what the things in it are called, where the system alone knows that.
         await this.check();
       } catch (e) {
-        if (round === this.round) this.countError = (e as Error).message;
+        if (round !== this.round) return;
+        this.counts = {};
+        this.unread = {};
+        this.countError = (e as Error).message;
       }
     }, this.wait * 4);
   }
+  /** unreadAt says why there is no number for the list, or "". */
   unreadAt(at: OwnTaskListAt | undefined): string {
     if (!at?.step && !at?.table) return "";
     return this.unread[at.table || at.step || ""] || (this.countOf(at) === undefined ? this.countError : "");
@@ -190,12 +235,17 @@ export class Editing {
   formOf(s: OwnTaskFileStep): string {
     return formOf(this.task, s, this.draft);
   }
+  /**
+   * problems are what is wrong. What is only not filled in yet counts once the person left that part,
+   * or asked to check or save the task.
+   */
   get problems(): OwnTaskProblem[] {
-    return this.draft?.problems || [];
+    return (this.draft?.problems || []).filter((p) => !p.missing || this.told.some((x) => x.step === (p.step || "") &&
+      (x.all ? x.part === (p.part || "") : p.missing === "value" && (within(p, x.part) || (!p.part && !!x.step)))));
   }
   /** problemsOf are what is wrong with a part, or with any part of the step. */
   problemsOf(step: string, part?: string): OwnTaskProblem[] {
-    return this.problems.filter((p) => (p.step || "") === step && (part === undefined || (p.part || "") === part || (p.part === "list" && part.startsWith("list.")) || (p.part || "").startsWith(part + ".")));
+    return this.problems.filter((p) => (p.step || "") === step && (part === undefined || within(p, part)));
   }
   place(key: string): OwnTaskPlace | undefined {
     return this.draft?.steps[key] || this.draft?.tables[key];
@@ -204,7 +254,7 @@ export class Editing {
     return !!(step ? this.place(step)?.hidden : this.draft?.hidden)?.includes(part);
   }
   countOf(at: OwnTaskListAt | undefined): number | undefined {
-    if (!atKey(at)) return undefined;
+    if (!atKey(at) || !this.has(at!.table || at!.step || "")) return undefined;
     return this.counts[at!.table || at!.step || ""]?.[at!.list || ""];
   }
 }

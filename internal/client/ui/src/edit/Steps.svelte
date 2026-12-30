@@ -82,9 +82,7 @@
         {#each OUTCOMES as list (list)}
           {@const block = there.find((x) => x.each?.list === list)}
           {@const n = e.countOf({ step: s.key, list })}
-          {@const side = list === "only_first" ? s.list.first : list === "only_second" ? s.list.second : undefined}
-          {@const source = listName(e, side)}
-          {@const name = source ? t("Only in {list}", { list: source }) : listName(e, { step: s.key, list })}
+          {@const name = listName(e, { step: s.key, list })}
           <div class="br" role="group" aria-label={name}>
             <div class="branch"><span>{name}</span><span class="n">{n === undefined ? "" : n.toLocaleString()}</span></div>
             {#if block}<Steps {e} steps={block.each?.steps || []} deep={deep + 1} />{/if}

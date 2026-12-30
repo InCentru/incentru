@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { amount, isShare, OF, rule, type Kind } from "../lib/brake";
-  import { isBlock, runs, sources, spot, walk } from "../lib/edit";
+  import { isBlock, sources, spot, walk } from "../lib/edit";
   import type { Editing } from "../lib/editing.svelte";
   import { t } from "../lib/i18n";
   import type { OwnTaskFile, OwnTaskValue, StopRule } from "../lib/types";
@@ -14,14 +14,6 @@
 
   /** What is about the whole task: its name, when it stops, and what its result shows. */
   let { e, part }: { e: Editing; part: string } = $props();
-
-  const suggested = $derived.by(() => {
-    let name = "";
-    walk(e.task, (s) => {
-      if (runs(s)) name = (e.forms[e.formOf(s)]?.title || e.draft?.steps[s.key]?.title || "").trim();
-    });
-    return name.length <= 60 ? name : "";
-  });
 
   const stops = $derived(e.task.stop_if || []);
   const setStops = (all: StopRule[], what?: string) => e.change((task) => (task.stop_if = all), what);
@@ -49,7 +41,6 @@
 
 {#if part === "name" || part === "description"}
   <label class="field"><span>{t("Name")}</span><input class="in" id="name" maxlength="60" autocomplete="off" data-focus="name" placeholder={t("Such as Friday clean-up")} value={e.task.name} oninput={(ev) => { const v = ev.currentTarget.value; e.change((task) => (task.name = v), "name"); }} /></label>
-  {#if !e.task.name.trim() && suggested}<div><Button size="small" onclick={() => e.change((task) => (task.name = suggested))}>{t("Use “{name}”", { name: suggested })}</Button></div>{/if}
   {#each e.problemsOf("", "name") as p, i (i)}<p class="problem"><Dot state="warn" />{p.says}</p>{/each}
   <label class="field"><span>{t("Description")}<span class="quiet">{" · "}{t("optional")}</span></span><textarea class="in" rows="2" maxlength="300" data-focus="description" value={e.task.description || ""} oninput={(ev) => { const v = ev.currentTarget.value; e.change((task) => (task.description = v), "description"); }}></textarea></label>
 {:else if part === "stop_if"}

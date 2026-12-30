@@ -41,6 +41,8 @@ type OwnTaskProblem struct {
 	Step string `json:"step,omitempty"`
 	Part string `json:"part,omitempty"`
 	Says string `json:"says"`
+	// Missing is "value" when the part is only not filled in yet, and "step" when a step is.
+	Missing string `json:"missing,omitempty"`
 	// Stops are the limits that would put it right.
 	Stops []contract.OwnStop `json:"stops,omitempty"`
 }
@@ -104,7 +106,8 @@ type OwnTaskExamples struct {
 	Note string `json:"note,omitempty"`
 	// Counts are how many things each step gives, by its key and the path of the list.
 	Counts map[string]map[string]int `json:"counts"`
-	Unread map[string]string         `json:"unread,omitempty"`
+	// Unread says why there is no number for a step or table, by its key.
+	Unread map[string]string `json:"unread,omitempty"`
 }
 
 // OwnTaskExample is what the value comes to for one thing, or why there is none.

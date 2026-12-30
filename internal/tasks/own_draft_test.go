@@ -123,6 +123,21 @@ func TestExamplesDistinguishUnreadAndEmptyLists(t *testing.T) {
 	}
 }
 
+func TestADraftTellsWhatIsMissingFromWhatIsWrong(t *testing.T) {
+	e, _ := ownEngine(t, nil, nil)
+	for steps, want := range map[string]DraftProblem{
+		"": {Part: "steps", Missing: MissingStep},
+		`{"key":"note","system":"shop","action":"note"}`:                                                                    {Step: "note", Part: "input.id", Missing: MissingValue},
+		`{"key":"note","system":"shop","action":"note","input":{"id":{}}}`:                                                  {Step: "note", Part: "input.id", Missing: MissingValue},
+		`{"key":"note","system":"shop","action":"note","input":{"id":{"from":{"step":"gone","value":"x","take":"first"}}}}`: {Step: "note", Part: "input.id"},
+	} {
+		got := draftOf(t, e, own2("", steps)).Problems
+		if len(got) != 1 || got[0].Step != want.Step || got[0].Part != want.Part || got[0].Missing != want.Missing {
+			t.Errorf("%s: %+v", steps, got)
+		}
+	}
+}
+
 func TestADraftSaysPlainlyWhatIsNotFilledIn(t *testing.T) {
 	e, _ := ownEngine(t, nil, nil)
 	for steps, want := range map[string]string{
