@@ -155,7 +155,7 @@ func TestABlockInsideCountsByWhereSomethingIsHidden(t *testing.T) {
 			list = append(list, []handedValue{{key: "name", hides: h}})
 		}
 		b.look(list)
-		return (&Plan{Systems: []*System{{Stage: "in", Things: b}}}).handed()[0]
+		return (&Plan{Systems: []*System{{Stage: "in", Things: b}}}).handed(&Engine{})[0]
 	}
 	if a, b := inside(true, false), inside(false, true); !a.hides || !b.hides || a.view == b.view {
 		t.Error("two blocks that hide something in other things look the same")

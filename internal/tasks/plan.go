@@ -1544,6 +1544,13 @@ func sortedKeys(m map[string]any) []string {
 	return out
 }
 
+// waiting says something of the own task's step is worked out only when it runs, because it waits
+// for an earlier one.
+func (s *System) waiting() bool {
+	return s.Stage != "" && !s.Off && s.LeftOut == nil &&
+		(s.Later || slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Later && st.On }))
+}
+
 // Binding is what the plan changes, for binding an approval to it: each change step that is on,
 // with the input of each of its items, and whether it is worked out when it runs. A step of an
 // own task that waits for an earlier one counts with where its details come from, also when it
@@ -1553,8 +1560,7 @@ func sortedKeys(m map[string]any) []string {
 func (p *Plan) Binding() []any {
 	var out []any
 	for _, sys := range p.Systems {
-		waits := sys.Stage != "" && !sys.Off && sys.LeftOut == nil &&
-			(sys.Later || slices.ContainsFunc(sys.Steps, func(st *Step) bool { return st.Later && st.On }))
+		waits := sys.waiting()
 		if waits {
 			from, answers := map[string]any{}, map[string]any{}
 			for _, g := range sys.Given {

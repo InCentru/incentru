@@ -61,6 +61,8 @@ type Things struct {
 	// what it sees of all of them.
 	hides bool
 	view  [sha256.Size]byte
+	// waits stands for the values the things have for what waits for a step. Digest does not count them.
+	waits [sha256.Size]byte
 }
 
 // Thing is the line of the index about one thing.

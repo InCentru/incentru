@@ -235,7 +235,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			if t == nil {
 				t = p.inner(sc, s, row.both)
 			}
-			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed()
+			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed(e)
 			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both)}, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
@@ -281,7 +281,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	for i := range all {
 		line := &all[i]
 		if line.State == ThingWillMake || line.State == ThingWillChange {
-			key := string(sums[i][:]) + hiddenView(handed[i])
+			key := string(sums[i][:]) + hiddenView(handed[i]) + "\x00" + waitingValues(handed[i])
 			if n, twice := first[key]; twice {
 				line.State, line.Why, line.Changes, line.Same = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0, n
 				line.Kinds = Kinds{}
