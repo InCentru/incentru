@@ -33,6 +33,13 @@
     return ({ ok: "done", warn: "wait", bad: "wait", none: "dim" } as const)[dot(state)];
   }
 
+  /** ahead are the items a live run has not come to yet. Some were looked up before it began: they are done, but the thread waits. */
+  const ahead = $derived.by(() => {
+    const items = itemsOf(live || []);
+    const next = items.findIndex((i) => ["pending", "waiting", "running", "undoing"].includes(i.state || ""));
+    return new Set(next < 0 ? [] : items.slice(next).map((i) => i.id));
+  });
+
   // With many systems, each is one line that opens to what was done there.
   const folded = (list: TaskSystemView[]) => list.length > A_FEW && !list.some((s) => s.stage);
   /** before says a step read what a list later in the run is made from. */
@@ -97,7 +104,7 @@
     {@const items = step.items?.length ? step.items : [{ id: step.id, state: step.state, can_undo: false }]}
     {#each items as item (item.id)}
       {@const state = item.state || step.state}
-      <li class:go={state === "done" || (!!live && (state === "undone" || state === "read"))}>
+      <li class:go={state === "done" || (!!live && !ahead.has(item.id) && (state === "undone" || state === "read"))}>
         <Slab state={slab(state)} />
         <div class="what">
           {#if live}

@@ -5,7 +5,11 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -85,6 +89,23 @@ func (r *taskRunner) runParts(ctx context.Context, t *agentv2.Task, each func(pa
 	return a.RunLocalParts(ctx, t, each)
 }
 
+// changesSince gives the changes in the activity log from since on. all says the log still goes
+// back that far.
+func changesSince(directory string, since time.Time) (made []activity.Entry, all bool) {
+	entries, err := activity.Read(directory, time.Time{})
+	if err != nil {
+		return nil, false
+	}
+	_, err = os.Stat(filepath.Join(directory, activity.File+".1"))
+	all = errors.Is(err, fs.ErrNotExist) || len(entries) > 0 && entries[0].Time.Before(since)
+	for _, x := range entries {
+		if x.Change && !x.Time.Before(since) {
+			made = append(made, x)
+		}
+	}
+	return made, all
+}
+
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
 // `incentru tasks`. Without a local key nothing is indexed and runs are not kept, so a run
 // cannot be scheduled. made, when set, keeps the passwords runs make, for the person to see once.
@@ -105,6 +126,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+		Changes: func(since time.Time) ([]activity.Entry, bool) { return changesSince(directory, since) },
 		ReadOnly: func() bool {
 			_, inForce, err := runner.agent()
 			return err == nil && inForce.ReadOnly

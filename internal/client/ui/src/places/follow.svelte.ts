@@ -95,7 +95,9 @@ export function follow(report?: (error: string) => void) {
     live = systems;
     if (!live) speech = "";
     else {
-      const items = itemsOf(live);
+      // The page's title counts changes, so what was only looked up doesn't count here either.
+      const changes = live.map(s => ({ ...s, steps: s.steps!.filter(step => step.changes) }));
+      const items = itemsOf(changes).length ? itemsOf(changes) : itemsOf(live);
       const done = items.filter(finished).length;
       if (!working(next)) speech = runWords(next);
       else if (next.state === "undoing") speech = t("Undoing it…");

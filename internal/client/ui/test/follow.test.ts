@@ -65,6 +65,16 @@ test("six changes settle in order before the summary and controls appear", async
   expect(document.querySelector('[role="status"]')?.textContent).toBe("Done");
 });
 
+test("what was looked up before the run is not counted and its thread waits for the run", async () => {
+  const states = ["pending", "read", "pending", "pending"];
+  const looked = (r: TaskRun) => { r.systems![1].steps![0].changes = false; return r; };
+  await open(looked(run("running", ...states)), looked(run("running", "done", "read", "running", "pending")));
+  expect(document.querySelectorAll(".steplist li.go")).toHaveLength(0);
+  await advance(300);
+  expect(document.querySelectorAll(".steplist li.go")).toHaveLength(2);
+  expect(document.querySelector('[role="status"]')?.textContent).toBe("1 of 3 done");
+});
+
 test("a single change settles immediately with reduced motion", async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   await open(run("running", "pending"), run("done", "done"));

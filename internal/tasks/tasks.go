@@ -92,6 +92,9 @@ type Config struct {
 	// ReadOnly, when set, says whether the owner's read_only lock is on: steps that change
 	// something are blocked.
 	ReadOnly func() bool
+	// Changes, when set, gives the changes incentru made since a time, whoever asked for them, and
+	// whether it knows of all of them.
+	Changes func(since time.Time) (made []activity.Entry, all bool)
 	// Changed, when set, is told the connection a step changed.
 	Changed func(conn string)
 	// Finished, when set, is told of a scheduled or waiting run that finished, and of a run
@@ -125,7 +128,11 @@ type Engine struct {
 	making map[string]string
 	// checks are the plans being worked out in the background.
 	checks map[string]*planCheck
-	seq    int
+	// besides are the comparisons with a script being worked out here, by their ids, and besideMu is
+	// held while one that is over is changed.
+	besides  map[string]*planCheck
+	besideMu sync.Mutex
+	seq      int
 }
 
 // New returns an engine.
@@ -137,7 +144,7 @@ func New(cfg Config) *Engine {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{},
-		making: map[string]string{}, checks: map[string]*planCheck{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
+		making: map[string]string{}, checks: map[string]*planCheck{}, besides: map[string]*planCheck{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
 }
 
 // The prefixes of a task's id.

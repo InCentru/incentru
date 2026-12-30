@@ -271,6 +271,19 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if code, _, errOut := invoke(t, env, in("tasks", "save", id)...); code != 1 || !strings.Contains(errOut, "saved already") {
 		t.Fatalf("saved twice: %d %s", code, errOut)
 	}
+	w.ID = ""
+	if w, err = e.Written().Save(w); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := invoke(t, env, in("tasks", "save", tasks.PrefixWritten+w.ID, "--over", "own:none")...); code != 1 {
+		t.Fatalf("saved over a task that isn't there: %d", code)
+	}
+	if code, out, errOut := invoke(t, env, in("tasks", "save", tasks.PrefixWritten+w.ID, "--over", "own:"+saved.ID)...); code != 0 || !strings.Contains(out, "Saved as own:"+saved.ID+".") {
+		t.Fatalf("saved over: %d %s%s", code, out, errOut)
+	}
+	if f, err := e.Own().Get(saved.ID); err != nil || f.Task.Name != saved.Task.Name {
+		t.Fatalf("saved over: %v %q", err, f.Task.Name)
+	}
 	if code, out, _ := invoke(t, env, in("tasks", "show", "own:"+saved.ID)...); code != 0 || !strings.Contains(out, "For each one from") || !strings.Contains(out, "id of each one") {
 		t.Fatalf("tasks show: %d %s", code, out)
 	}

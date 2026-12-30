@@ -57,6 +57,57 @@ id is optional), `"lines": "9-12"` on each input and step, and
 `"left_out": [{"lines":"7","what":"Pause for a key","why":"Review happens before the run"}]`.
 Give up to 20 omissions, with up to 200 characters per text. Sharing a task drops these details.
 
+## Try it beside the script
+
+Before a task takes over from a script, compare the two on your own data. incentru only reads for this: the task changes
+nothing, and nothing is written to your systems. There are two ways, for a task you made.
+
+**The script writes a file**, such as a list of accounts. Give incentru that file, CSV or Excel with the names of the columns
+in the first row, and the column that says which row is which:
+
+```sh
+incentru tasks beside own:accounts --file accounts.csv --by login
+```
+
+incentru checks the task now and compares the file with the table the task gives. Columns with the same name go together, and
+`--column "Mail address=email"` says it for one with another name (`--column "Mail address="` when it has none). A task that ends by [comparing two lists](#compare-two-lists)
+gives several tables: add a `filter` step that keeps one of them, such as `only_first`.
+
+**The script changes something**, such as accounts. incentru reads what the task would change before the script runs and again
+after it:
+
+```sh
+incentru tasks beside before own:join --rows people.csv
+# run the script
+incentru tasks beside after own:join
+```
+
+Give `before` what you would give to run the task. It then compares what the script changed with what the task would have
+changed.
+
+Both ways end with how many are the same, different, only the script's and only the task's. Differences that look alike
+stand together, with both values, and with what they have in common when incentru finds it: "The script cuts at 20 letters."
+or "The script skips every row without Team." `--save differences.xlsx` writes every one of them to a file.
+
+- **Not sure** is an answer too. When a list was cut short, a system didn't answer, the task was changed or incentru itself
+  changed something meanwhile, the comparison says so, and doesn't call it the same or different. It isn't sure either when the
+  file and the table share no column but the one that says which row is which.
+- **Somebody else can change something meanwhile.** What only the script seems to have changed may be theirs. Run `after` right
+  after the script ends, and compare when nobody else works in the system.
+- **What incentru can't see** is counted apart: passwords, messages that were sent, and what a system has no way to read. Check
+  those yourself.
+- **What the task doesn't look at** isn't compared. A script that also changes something the task knows nothing about still
+  agrees with it. Another field of the same thing that changed shows as only the script's when incentru read it. In a directory it
+  reads only the attributes that the task uses.
+
+To correct the task, ask the AI tool that wrote it to call `tasks` with the script again. It gets the task as it is saved, the
+counts, what the differences have in common and up to three examples of each sort, with a placeholder for every value. Save
+its new job over the task with `incentru tasks save <written task> --over <task>`, then compare again. For a file,
+`incentru tasks beside again <task>` uses the same file.
+
+When the two agree several times in a row, let the task take over: run it yourself or [by a routine](routines.md), and turn the
+script off where it runs, such as in Task Scheduler or cron, so that the two don't both make the changes.
+
 ## Running a task
 
 In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of
@@ -721,6 +772,10 @@ is over, or for a day when it doesn't run.
 To say what is usual, incentru keeps how many things the last 60 runs of a task changed. For
 [only what is new or changed](#only-what-is-new-or-changed), it keeps hashes of the rows that are done, no values. Both are
 encrypted, and deleted when the task hasn't run for 400 days.
+
+What a [comparison with a script](#try-it-beside-the-script) read is kept encrypted for 7 days, with the script's file and what
+you gave the task. `incentru tasks beside delete <task>` deletes it sooner, and so does deleting the task in the app. How the comparisons ended is kept: the times and
+the counts, no values.
 
 ## Locks and the activity record
 

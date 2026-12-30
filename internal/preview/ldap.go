@@ -195,7 +195,9 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 					if !isLocked(entryAttrs(before)) {
 						after = i18n.F("not locked") // nothing to unlock
 					}
-					return accountRow(before, locked, after)
+					rows := accountRow(before, locked, after)
+					rows[0].Reads = i18n.F("not locked").English()
+					return rows
 				}, dn)}, i18n.F("Turn the account off if it should not be used.")),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Unlock %s’s account", t) }
 	case "enable", "disable":
@@ -261,7 +263,7 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 		if i := len(rdnOfDN(dn)); i < len(dn) {
 			old = strings.TrimPrefix(dn[i:], ",")
 		}
-		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes,
+		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes, Back: movedBack(dn, parent),
 				Build: func(map[string]any) (string, []connector.PreviewRow, error) {
 					row := connector.Row(i18n.F("Place"), i18n.V(parent))
 					if old != "" {
@@ -272,7 +274,7 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Move %s", t) }
 	case "add":
 		attrs, _ := in["attributes"].(map[string]any)
-		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes,
+		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes, Back: addedBack(dn, strs(in["object_class"]), attrs),
 				Build: func(map[string]any) (string, []connector.PreviewRow, error) {
 					var rows []connector.PreviewRow
 					if oc := strs(in["object_class"]); len(oc) > 0 {
@@ -293,7 +295,7 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 		if parent == "" && like != "" {
 			parent = strings.TrimSpace(strings.TrimPrefix(like[len(rdnOfDN(like)):], ","))
 		}
-		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes,
+		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes, Back: personBack(in, parent),
 				Build: func(map[string]any) (string, []connector.PreviewRow, error) {
 					rows := []connector.PreviewRow{connector.Row(i18n.F("Login"), i18n.V(str(in["login"])))}
 					if email := str(in["email"]); email != "" {
@@ -309,7 +311,7 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Make an account for %s", t) }
 	case "delete":
 		read, input := readEntry(dn, nil)
-		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo,
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo, Back: deletedBack(read, input),
 				Build: named(func(map[string][]string, map[string]any) []connector.PreviewRow {
 					return []connector.PreviewRow{connector.Row(i18n.F("Entry"), i18n.F("deleted")).WithBefore(i18n.F("exists"))}
 				}, dn)}, i18n.F("A deleted entry can’t be brought back.")),
