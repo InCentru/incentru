@@ -8,7 +8,7 @@ What you get, in about half an hour, most of it spent in Google's or Microsoft's
 
 You don't need an AI tool or an account with us.
 
-**Want to look first?** Choose **Try it on a made-up company first** when incentru opens, or **Start
+**Want to look first?** Choose **Look around first** when incentru opens, or **Start
 Example Org** on **Systems**. Example Org has no Google or Microsoft account: its `staff-directory`,
 helpdesk, chat, devices and website stand in for them. Apart from the two forms, the pictures show it.
 
@@ -92,7 +92,7 @@ another. What a system doesn't tell is listed under **Could not be checked**.
 4. Read every line. Nothing has changed yet.
 5. Click **Make the changes**.
 
-![Someone is leaving on Example Org shows six changes for Felix Novak, including taking back Sales laptop 3 and removing him from sales](../images/guide-office-task.png)
+![Someone is leaving on Example Org shows six changes for Felix Novak, including taking back Sales laptop 3 and removing them from sales](../images/guide-office-task.png)
 
 To do it on their last day, choose **Later** under **When?** on the first step. If it was a mistake, click
 **Undo** at the end or, for 30 days, in **Activity**. Files and tickets that were handed over don't come

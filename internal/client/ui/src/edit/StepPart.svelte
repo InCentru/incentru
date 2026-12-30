@@ -47,7 +47,10 @@
     }
     error = "";
     picking = false;
-    e.change((task) => run(task, e.stepOf(step.key, task)!, next));
+    e.change((task) => {
+      run(task, e.stepOf(step.key, task)!, next);
+      e.suggest(task, next);
+    });
   }
 
   // A task that runs on several systems can leave some of them, and some of what it does, out.

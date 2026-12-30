@@ -49,11 +49,14 @@ const [link, dir] = process.argv.slice(2);
     await shot("app-person", { fullPage: true });
 
     // Unlock someone who is locked out, up to its check step.
-    await open("task/" + encodeURIComponent("task:staff-directory:unlock"), "form");
-    await page.locator("form input").first().fill("Priya Nair");
-    await page.locator("main button", { hasText: "Priya Nair" }).first().click();
-    await page.locator("main button", { hasText: /^Next/ }).first().click();
-    await page.waitForTimeout(1500);
+    const unlock = async () => {
+      await open("task/" + encodeURIComponent("task:staff-directory:unlock"), "form");
+      await page.locator("form input").first().fill("Priya Nair");
+      await page.locator("main button", { hasText: "Priya Nair" }).first().click();
+      await page.locator("main button", { hasText: /^Next/ }).first().click();
+      await page.waitForTimeout(1500);
+    };
+    await unlock();
     await shot("app-task-preview");
 
     // Who left and can still get in.
@@ -74,7 +77,7 @@ const [link, dir] = process.argv.slice(2);
     await open("connections/shop", "#todo");
     const all = page.locator("details", { has: page.getByText("Everything you can do here", { exact: true }) }).first();
     await all.locator("summary").first().click();
-    await all.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 40));
+    await all.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 68));
     await page.waitForTimeout(300);
     await shot("app-system-actions");
 
@@ -95,6 +98,10 @@ const [link, dir] = process.argv.slice(2);
     await open("tasks");
     await shot("app-tasks");
 
+    // Activity, once the account is unlocked.
+    await unlock();
+    await page.getByRole("button", { name: "Make the change", exact: true }).click();
+    await page.waitForTimeout(2500);
     await open("activity");
     await shot("app-activity");
     await open("systems");

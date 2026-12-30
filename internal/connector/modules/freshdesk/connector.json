@@ -4,7 +4,7 @@
   "language": 15,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -344,9 +344,11 @@
         "properties": {
           "agent_id": {
             "type": "string",
-            "title": "Agent number",
+            "title": "Agent",
             "description": "the agent id, from List agents",
-            "x-help": "Whose tickets to find; the list of agents shows the number."
+            "x-help": "Pick the agent whose tickets to find, or type their number.",
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
         "required": ["agent_id"]
@@ -421,6 +423,22 @@
             "description": "the page of the conversation to read; 1 when empty",
             "x-help": "Only for a long conversation: the next page of replies and notes.",
             "minimum": 1
+          },
+          "with_agent": {
+            "type": "string",
+            "title": "Agent to look up",
+            "description": "the id of an agent whose name to look up as well, returned as with_agent_name",
+            "x-help": "An agent's number, to get their name in the answer too.",
+            "x-kind": "person",
+            "x-field": "id",
+            "x-more": true
+          },
+          "with_group": {
+            "type": "string",
+            "title": "Group to look up",
+            "description": "the id of a group whose name to look up as well, returned as with_group_name",
+            "x-help": "A group's number, to get its name in the answer too.",
+            "x-more": true
           }
         },
         "required": ["ticket_id"]
@@ -443,6 +461,11 @@
           "requester_mobile": {"type": "string"},
           "responder_id": {"type": "string"},
           "group_id": {"type": "string"},
+          "responder_name": {"type": "string", "description": "the name of the agent it is assigned to, when with_agent is given"},
+          "with_agent_name": {"type": "string", "description": "the name of the agent asked for in with_agent"},
+          "with_agent_email": {"type": "string", "description": "the email address of that agent"},
+          "group_name": {"type": "string", "description": "the name of the group it is in, when with_group is given"},
+          "with_group_name": {"type": "string", "description": "the name of the group asked for in with_group"},
           "company_id": {"type": "string"},
           "created_at": {"type": "string"},
           "updated_at": {"type": "string"},
@@ -475,6 +498,11 @@
         "requester_id": "identifier",
         "responder_id": "identifier",
         "group_id": "identifier",
+        "responder_name": "personal",
+        "with_agent_name": "personal",
+        "with_agent_email": "personal",
+        "group_name": "organisational",
+        "with_group_name": "organisational",
         "tags": "text",
         "due_by": "organisational",
         "next_page": "organisational",
@@ -492,7 +520,7 @@
         "to_emails": "personal",
         "more_conversations": "organisational"
       },
-      "defaults": {"conversations_page": 1},
+      "defaults": {"conversations_page": 1, "with_agent": null, "with_group": null},
       "require": ["ticket_id"],
       "checks": [
         {
@@ -512,9 +540,41 @@
           "method": "GET",
           "path": "'/tickets/' + seg(input.ticket_id) + '/conversations'",
           "query": {"per_page": "100", "page": "int(input.conversations_page)"}
+        },
+        {
+          "name": "responder",
+          "when": "present(input.with_agent) && present(get(r.ticket.body, 'responder_id'))",
+          "method": "GET",
+          "path": "'/agents/' + seg(text(r.ticket.body.responder_id))",
+          "ok_if": "true",
+          "optional": true
+        },
+        {
+          "name": "with_agent",
+          "when": "text(input.with_agent).trim().matches('^[0-9]+$')",
+          "method": "GET",
+          "path": "'/agents/' + seg(text(input.with_agent).trim())",
+          "ok_if": "true",
+          "optional": true
+        },
+        {
+          "name": "group",
+          "when": "present(input.with_group) && present(get(r.ticket.body, 'group_id'))",
+          "method": "GET",
+          "path": "'/groups/' + seg(text(r.ticket.body.group_id))",
+          "ok_if": "true",
+          "optional": true
+        },
+        {
+          "name": "with_group",
+          "when": "text(input.with_group).trim().matches('^[0-9]+$')",
+          "method": "GET",
+          "path": "'/groups/' + seg(text(input.with_group).trim())",
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(src, {'1': 'email', '2': 'portal', '3': 'phone', '7': 'chat', '9': 'feedback_widget', '10': 'outbound_email'}, cel.bind(kinds, {'0': 'reply', '2': 'note', '5': 'tweet', '6': 'survey_feedback', '7': 'facebook', '8': 'forwarded_email', '9': 'phone', '11': 'ecommerce'}, cel.bind(t, obj(r.ticket.body), cel.bind(rq, obj(get(t, 'requester')), cel.bind(cs, objects(r.convs.body), {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'description': first([get(t, 'description_text'), get(t, 'description')]), 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'type': get(t, 'type'), 'source': cel.bind(o, text(get(t, 'source', '')), o in src ? src[o] : o), 'tags': get(t, 'tags', []), 'requester_id': text(get(t, 'requester_id', '')), 'requester_name': get(rq, 'name'), 'requester_email': get(rq, 'email'), 'requester_phone': get(rq, 'phone'), 'requester_mobile': get(rq, 'mobile'), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'company_id': present(get(t, 'company_id')) ? dyn(text(t.company_id)) : null, 'created_at': get(t, 'created_at'), 'updated_at': get(t, 'updated_at'), 'due_by': get(t, 'due_by'), 'conversations': cs.map(c, {'conversation_id': text(get(c, 'id', '')), 'kind': cel.bind(k, text(get(c, 'source', '')), k in kinds ? kinds[k] : k), 'private': get(c, 'private', false), 'incoming': get(c, 'incoming', false), 'author_id': present(get(c, 'user_id')) ? dyn(text(c.user_id)) : null, 'from_email': get(c, 'from_email'), 'to_emails': get(c, 'to_emails', []), 'body': first([get(c, 'body_text'), get(c, 'body')]), 'created_at': get(c, 'created_at')}), 'more_conversations': linkNext(r.convs, 'page') != null})))))))"
+      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(src, {'1': 'email', '2': 'portal', '3': 'phone', '7': 'chat', '9': 'feedback_widget', '10': 'outbound_email'}, cel.bind(kinds, {'0': 'reply', '2': 'note', '5': 'tweet', '6': 'survey_feedback', '7': 'facebook', '8': 'forwarded_email', '9': 'phone', '11': 'ecommerce'}, cel.bind(t, obj(r.ticket.body), cel.bind(rq, obj(get(t, 'requester')), cel.bind(cs, objects(r.convs.body), {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'description': first([get(t, 'description_text'), get(t, 'description')]), 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'type': get(t, 'type'), 'source': cel.bind(o, text(get(t, 'source', '')), o in src ? src[o] : o), 'tags': get(t, 'tags', []), 'requester_id': text(get(t, 'requester_id', '')), 'requester_name': get(rq, 'name'), 'requester_email': get(rq, 'email'), 'requester_phone': get(rq, 'phone'), 'requester_mobile': get(rq, 'mobile'), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'responder_name': 'responder' in r && r.responder.status == 200 ? get(r.responder.body, 'contact.name') : null, 'with_agent_name': 'with_agent' in r && r.with_agent.status == 200 ? get(r.with_agent.body, 'contact.name') : null, 'with_agent_email': 'with_agent' in r && r.with_agent.status == 200 ? get(r.with_agent.body, 'contact.email') : null, 'group_name': 'group' in r && r.group.status == 200 ? get(r.group.body, 'name') : null, 'with_group_name': 'with_group' in r && r.with_group.status == 200 ? get(r.with_group.body, 'name') : null, 'company_id': present(get(t, 'company_id')) ? dyn(text(t.company_id)) : null, 'created_at': get(t, 'created_at'), 'updated_at': get(t, 'updated_at'), 'due_by': get(t, 'due_by'), 'conversations': cs.map(c, {'conversation_id': text(get(c, 'id', '')), 'kind': cel.bind(k, text(get(c, 'source', '')), k in kinds ? kinds[k] : k), 'private': get(c, 'private', false), 'incoming': get(c, 'incoming', false), 'author_id': present(get(c, 'user_id')) ? dyn(text(c.user_id)) : null, 'from_email': get(c, 'from_email'), 'to_emails': get(c, 'to_emails', []), 'body': first([get(c, 'body_text'), get(c, 'body')]), 'created_at': get(c, 'created_at')}), 'more_conversations': linkNext(r.convs, 'page') != null})))))))"
     },
     "get_contact": {
       "title": "Get a contact",
@@ -971,9 +1031,11 @@
             "x-help": "Type low, medium, high or urgent."
           },
           "responder_id": {
-            "title": "Agent number",
+            "title": "Agent",
             "description": "the id of the agent to assign, a number",
-            "x-help": "The number of the agent to assign; the list of agents shows it."
+            "x-help": "Pick the agent to assign, or type their number.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "group_id": {
             "title": "Group number",
@@ -1044,9 +1106,9 @@
       "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(t, obj(r.update.body), {'ticket_id': input.ticket_id, 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'updated': true})))",
       "preview": {
         "read": "get_ticket",
-        "input": "{'ticket_id': input.ticket_id}",
+        "input": "{'ticket_id': input.ticket_id, 'with_agent': get(input, 'responder_id'), 'with_group': get(input, 'group_id')}",
         "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
-        "rows": "(present(input.status) ? [{'field': 'Status', 'before': text(get(before, 'status')), 'after': text(input.status)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': text(get(before, 'priority')), 'after': text(input.priority)}] : []) + (present(input.responder_id) ? [{'field': 'Agent', 'before': text(get(before, 'responder_id')), 'after': text(input.responder_id)}] : []) + (present(input.group_id) ? [{'field': 'Group', 'before': text(get(before, 'group_id')), 'after': text(input.group_id)}] : [])"
+        "rows": "(present(input.status) ? [{'field': 'Status', 'before': text(get(before, 'status')), 'after': text(input.status)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': text(get(before, 'priority')), 'after': text(input.priority)}] : []) + (present(input.responder_id) ? [{'field': 'Agent', 'before': text(first([get(before, 'responder_name'), get(before, 'responder_id')])), 'after': present(get(before, 'with_agent_name')) ? text(before.with_agent_name) + ' (' + text(before.with_agent_email) + ')' : text(input.responder_id)}] : []) + (present(input.group_id) ? [{'field': 'Group', 'before': text(first([get(before, 'group_name'), get(before, 'group_id')])), 'after': text(first([get(before, 'with_group_name'), input.group_id]))}] : [])"
       },
       "undo_note": "Change the fields back to undo it."
     },
@@ -1064,6 +1126,13 @@
             "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
+          },
+          "with_group": {
+            "type": "string",
+            "title": "Group to look up",
+            "description": "the id of a group whose name to look up as well, returned as with_group_name",
+            "x-help": "A group's number, to get its name in the answer too.",
+            "x-more": true
           }
         }
       },
@@ -1098,6 +1167,10 @@
           },
           "count": {
             "type": "integer"
+          },
+          "with_group_name": {
+            "type": "string",
+            "description": "the name of the group asked for in with_group"
           }
         }
       },
@@ -1109,10 +1182,12 @@
         "available": "organisational",
         "occasional": "organisational",
         "group_ids": "identifier",
-        "count": "organisational"
+        "count": "organisational",
+        "with_group_name": "organisational"
       },
       "defaults": {
-        "max": 100
+        "max": 100,
+        "with_group": null
       },
       "requests": [
         {
@@ -1129,9 +1204,17 @@
             "size": "100",
             "limit": "int(input.max)"
           }
+        },
+        {
+          "name": "with_group",
+          "when": "text(input.with_group).trim().matches('^[0-9]+$')",
+          "method": "GET",
+          "path": "'/groups/' + seg(text(input.with_group).trim())",
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "{'agents': r.list.items.map(a, {'agent_id': text(get(a, 'id', '')), 'name': get(a, 'contact.name'), 'email': get(a, 'contact.email'), 'available': get(a, 'available') == true, 'occasional': get(a, 'occasional') == true, 'group_ids': get(a, 'group_ids', []).map(g, text(g))}), 'count': size(r.list.items)}"
+      "output": "{'agents': r.list.items.map(a, {'agent_id': text(get(a, 'id', '')), 'name': get(a, 'contact.name'), 'email': get(a, 'contact.email'), 'available': get(a, 'available') == true, 'occasional': get(a, 'occasional') == true, 'group_ids': get(a, 'group_ids', []).map(g, text(g))}), 'count': size(r.list.items), 'with_group_name': 'with_group' in r && r.with_group.status == 200 ? get(r.with_group.body, 'name') : null}"
     },
     "list_groups": {
       "title": "List groups",
@@ -1225,9 +1308,11 @@
           },
           "responder_id": {
             "type": "string",
-            "title": "Agent number",
+            "title": "Agent",
             "description": "the agent to assign, from List agents",
-            "x-help": "The number of the agent to assign; the list of agents shows it."
+            "x-help": "Pick the agent to assign, or type their number.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "group_id": {
             "type": "string",
@@ -1298,8 +1383,10 @@
       ],
       "output": "{'job_id': text(get(r.update.body, 'job_id')), 'tickets': size(input.ticket_ids)}",
       "preview": {
+        "read": "list_agents",
+        "input": "{'max': text(input.responder_id) != '' ? 1000 : 1, 'with_group': input.group_id}",
         "target": "string(size(input.ticket_ids)) + ' tickets'",
-        "rows": "[text(input.responder_id) != '' ? [{'field': 'Agent', 'before': '', 'after': text(input.responder_id)}] : [], text(input.group_id) != '' ? [{'field': 'Group', 'before': '', 'after': text(input.group_id)}] : [], text(input.status) != '' ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : [], text(input.priority) != '' ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : []].flatten()"
+        "rows": "[text(input.responder_id) != '' ? [{'field': 'Agent', 'before': '', 'after': before == null ? text(input.responder_id) : first(before.agents.filter(a, a.agent_id == text(input.responder_id).trim()).map(a, text(a.name) + ' (' + text(a.email) + ')') + [text(input.responder_id)])}] : [], text(input.group_id) != '' ? [{'field': 'Group', 'before': '', 'after': text(first([get(before, 'with_group_name'), input.group_id]))}] : [], text(input.status) != '' ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : [], text(input.priority) != '' ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : []].flatten()"
       },
       "undo_note": "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back."
     },
@@ -1313,13 +1400,17 @@
             "type": "string",
             "title": "From agent",
             "description": "the agent id, from List agents",
-            "x-help": "Whose tickets they are; the list of agents shows the number."
+            "x-help": "Pick the agent whose tickets they are, or type their number.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "to_agent": {
             "type": "string",
             "title": "To agent",
             "description": "the agent id, from List agents",
-            "x-help": "Who takes them over; the list of agents shows the number."
+            "x-help": "Pick the agent who takes them over, or type their number.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "ticket_ids": {
             "type": "array",
@@ -1361,8 +1452,10 @@
       ],
       "output": "{'job_id': text(get(r.update.body, 'job_id')), 'tickets': size(input.ticket_ids), 'to_agent': input.to_agent}",
       "preview": {
+        "read": "list_agents",
+        "input": "{'max': 1000}",
         "target": "string(size(input.ticket_ids)) + ' tickets'",
-        "rows": "[{'field': 'Agent', 'before': input.from_agent, 'after': input.to_agent}]"
+        "rows": "before == null ? [{'field': 'From agent', 'before': '', 'after': input.from_agent}, {'field': 'To agent', 'before': '', 'after': input.to_agent}] : [{'field': 'Agent', 'before': first(before.agents.filter(a, a.agent_id == text(input.from_agent).trim()).map(a, text(a.name) + ' (' + text(a.email) + ')') + [text(input.from_agent)]), 'after': first(before.agents.filter(a, a.agent_id == text(input.to_agent).trim()).map(a, text(a.name) + ' (' + text(a.email) + ')') + [text(input.to_agent)])}]"
       },
       "undo_note": "To undo it, hand the same tickets back to the first agent."
     },
@@ -2792,8 +2885,6 @@
       "Email addresses to copy, separated by commas.": "Adrese de e-mail în copie, separate prin virgulă.",
       "Type open, pending, resolved or closed, or the number of a custom status.": "Scrie open, pending, resolved sau closed, ori numărul unei stări personalizate.",
       "Type low, medium, high or urgent.": "Scrie low, medium, high sau urgent.",
-      "Agent number": "Numărul agentului",
-      "The number of the agent to assign; the list of agents shows it.": "Numărul agentului care preia tichetul; îl vezi în lista de agenți.",
       "Group number": "Numărul grupului",
       "The number of the group to assign; the list of groups shows it.": "Numărul grupului care preia tichetul; îl vezi în lista de grupuri.",
       "Up to 1000; 100 when left empty.": "Cel mult 1000; 100 dacă nu completezi.",
@@ -2848,11 +2939,16 @@
       "Find an agent's unsolved tickets": "Găsește tichetele nerezolvate ale unui agent",
       "Hand an agent's tickets to another": "Predă tichetele unui agent altuia",
       "Role": "Rol",
-      "Whose tickets to find; the list of agents shows the number.": "Tichetele cui să fie căutate; numărul e în lista agenților.",
       "From agent": "De la agentul",
       "To agent": "Către agentul",
-      "Whose tickets they are; the list of agents shows the number.": "Ale cui sunt tichetele; numărul e în lista agenților.",
-      "Who takes them over; the list of agents shows the number.": "Cine le preia; numărul e în lista agenților.",
+      "Pick the agent whose tickets to find, or type their number.": "Alege agentul ale cărui tichete le cauți sau scrie-i numărul.",
+      "Pick the agent to assign, or type their number.": "Alege agentul care preia tichetul sau scrie-i numărul.",
+      "Pick the agent whose tickets they are, or type their number.": "Alege agentul ale cărui tichete sunt sau scrie-i numărul.",
+      "Pick the agent who takes them over, or type their number.": "Alege agentul care le preia sau scrie-i numărul.",
+      "Agent to look up": "Agent de aflat",
+      "An agent's number, to get their name in the answer too.": "Numărul unui agent, ca răspunsul să dea și numele lui.",
+      "Group to look up": "Grup de aflat",
+      "A group's number, to get its name in the answer too.": "Numărul unui grup, ca răspunsul să dea și numele lui.",
       "To undo it, hand the same tickets back to the first agent.": "Pentru anulare, predă aceleași tichete înapoi primului agent.",
       "Hand over their Freshdesk tickets": "Predă-i tichetele Freshdesk",
       "Look up the agents": "Caută agenții",

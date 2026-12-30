@@ -249,8 +249,10 @@ There are two ways to start:
   several things you did, and they become the steps in the order you did them. incentru fills in where each
   detail comes from as well as it can, and you check it before you save.
 
-Each step reads as a sentence. The underlined parts can change: choose one and it opens beside the steps. What is
-still missing, or can't run, is said beside the part it is about, and a task with such a problem can't be saved.
+Each step reads as a sentence. The underlined parts can change: choose one and it opens beside the steps. What
+can't run is said beside the part it is about. What is still missing is said once you leave that part, or press
+**Check now** or **Save**, and a task with either can't be saved. A new task is named after its first step until you
+give it a name. Beside a list you see how many things it has, or why it could not be read.
 
 For each detail of a step, say where it comes from:
 
@@ -267,7 +269,7 @@ For each detail of a step, say where it comes from:
   first things of your own list, and the text of the formula, which is exactly what runs. You can write that text
   yourself too.
 - **A date, counted from the day it runs**: such as 7 days before, so that a weekly task needs no new
-  dates.
+  dates. Details with their own syntax, such as LDAP filters, do not offer this choice.
 
 A value AI tools don't get is marked **hidden from AI tools**, and so is everything made of it.
 

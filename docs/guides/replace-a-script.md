@@ -5,7 +5,7 @@ has used for 180 days. The task does the same, but shows you who is affected fir
 and can run every morning and wait for your OK.
 
 You can follow it on Example Org, a made-up company that comes with incentru. On the app's first
-page, choose **Try it on a made-up company first**.
+page, choose **Look around first**.
 
 ## Read the script
 

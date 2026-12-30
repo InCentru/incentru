@@ -115,8 +115,11 @@ type fieldClasses struct {
 	dir string // "" keeps what is learned in memory only
 	log *slog.Logger
 
-	now   func() time.Time
-	model FieldModel // nil when there is no local model
+	now         func() time.Time
+	model       FieldModel // nil when there is no local model
+	modelCtx    context.Context
+	cancelModel context.CancelFunc
+	questions   sync.WaitGroup
 
 	// lang is the language the reasons Evidence gives are written in; "" is English.
 	lang string
@@ -125,6 +128,7 @@ type fieldClasses struct {
 	every time.Duration
 
 	mu        sync.Mutex
+	asking    map[string]bool // connections with a question in progress
 	conns     map[string]LearnedClasses
 	declared  map[string]map[string]connector.FieldClass // fields a connection's settings list
 	attempted map[string]time.Time                       // last read of the schema, whether it worked
@@ -226,8 +230,41 @@ func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[str
 	f.inventory(&learned, classes, FromSchema)
 	f.conns[id] = learned
 	f.save(id, true)
+	f.startQuestion(id)
 	f.mu.Unlock()
-	f.ask(ctx, id)
+}
+
+// startQuestion runs at most one question per connection, independent of the task
+// that supplied the schema. The caller holds f.mu.
+func (f *fieldClasses) startQuestion(id string) {
+	if f.model == nil || f.modelCtx.Err() != nil || f.asking[id] {
+		return
+	}
+	f.asking[id] = true
+	f.questions.Go(func() {
+		defer func() {
+			f.mu.Lock()
+			delete(f.asking, id)
+			f.mu.Unlock()
+			if r := recover(); r != nil {
+				f.log.Warn("reading what the fields hold failed", "connection", id, "error", r)
+			}
+		}()
+		f.ask(f.modelCtx, id)
+	})
+}
+
+// StopFieldClassification cancels outstanding questions and waits for catalogue writes
+// to finish. Call it when serving local tasks without Run or RunStandalone.
+func (a *Agent) StopFieldClassification() {
+	f := a.classes
+	if f == nil || f.model == nil {
+		return
+	}
+	f.mu.Lock()
+	f.cancelModel()
+	f.mu.Unlock()
+	f.questions.Wait()
 }
 
 // inventory adds fields to c's catalogue as seen at from, and starts c's baseline when this is
@@ -450,15 +487,11 @@ func (f *fieldClasses) Classes(conn string) map[string]masking.Classed {
 	return ConnectionClasses(f.reg, c.Connector, c.Schema, declared)
 }
 
-// ask has a local model read the names and descriptions of connection id's fields that no
-// schema or module classes, when they changed since it last read them. Its answers only ever
-// make a field stricter (masking.Settings.Class).
-func (f *fieldClasses) ask(ctx context.Context, id string) {
-	if f.model == nil {
-		return
-	}
+// question collects unclassified fields whose names or descriptions have changed.
+func (f *fieldClasses) question(id string) map[string]string {
 	ask := map[string]string{}
-	f.mu.Lock() // Observe and save change the catalogue's maps in place
+	f.mu.Lock()
+	defer f.mu.Unlock() // Observe and save change the catalogue's maps in place
 	c := f.conns[id]
 	classed := ConnectionClasses(f.reg, c.Connector, c.Schema)
 	for name, fc := range c.Schema {
@@ -474,12 +507,17 @@ func (f *fieldClasses) ask(ctx context.Context, id string) {
 			ask[name] = ""
 		}
 	}
-	f.mu.Unlock()
+	return ask
+}
+
+// ask has a local model read the names and descriptions of connection id's fields that no
+// schema or module classes, when they changed since it last read them. Its answers only ever
+// make a field stricter (masking.Settings.Class).
+func (f *fieldClasses) ask(ctx context.Context, id string) {
+	ask := f.question(id)
 	if len(ask) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, learnTimeout)
-	defer cancel()
 	answers, err := f.model.ClassifyFields(ctx, ask)
 	if err != nil {
 		f.log.Debug("the local model could not read the fields", "connection", id, "error", err)
@@ -487,7 +525,7 @@ func (f *fieldClasses) ask(ctx context.Context, id string) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	c = f.conns[id]
+	c := f.conns[id]
 	if c.Model == nil {
 		c.Model, c.ModelFor = map[string]connector.FieldClass{}, map[string]string{}
 	}

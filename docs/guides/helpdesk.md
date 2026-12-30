@@ -8,7 +8,7 @@ What you get, in about fifteen minutes:
 
 You don't need an AI tool, an account with us or a terminal.
 
-**Want to look first?** Choose **Try it on a made-up company first** when incentru opens, or **Start
+**Want to look first?** Choose **Look around first** when incentru opens, or **Start
 Example Org** on **Systems**. Everything below works there too: its helpdesk is called `helpdesk`. The
 pictures show it.
 
@@ -57,7 +57,7 @@ The secret or key is kept encrypted on your computer and is never shown again.
 3. Read the list of tickets. Nothing has changed yet.
 4. Click **Make the change**.
 
-![The check step: one ticket goes from Hana Sato to Mei Chen](../images/guide-helpdesk-task.png)
+![The check step: one ticket goes to Mei Chen](../images/guide-helpdesk-task.png)
 
 Only tickets that are still open or waiting move, up to 100 at once in Zendesk and 30 in Freshdesk. If there
 are more, run the task again. Keep the list: **Undo** doesn't give these tickets back, so

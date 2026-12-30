@@ -9,6 +9,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -138,8 +139,8 @@ func (s *server) filterRefused(d tasks.Def, only []string, given map[string]any)
 			slices.Sort(h.fields)
 			what = strings.Join(h.fields, ", ")
 		}
-		return refuse("Not run: `" + in.Key + "` picks by " + what + " on " + strings.Join(h.systems, ", ") +
-			", hidden from you there, so only the user can give it. Run the task without it, or ask the user to run it " +
+		return refuse(sessions.WhyInput, "Not run: `"+in.Key+"` picks by "+what+" on "+strings.Join(h.systems, ", ")+
+			", hidden from you there, so only the user can give it. Run the task without it, or ask the user to run it "+
 			"in the incentru app. Nothing was read or changed.")
 	}
 	return nil
