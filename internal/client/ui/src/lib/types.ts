@@ -1518,6 +1518,8 @@ export interface RoutineReport {
 
 export interface RoutineDetail extends RoutineSummary {
   routine: Routine;
+  /** answers are what the person filled in when they turned a ready-made routine on. */
+  answers?: { label: string; value: string }[];
   runs: RoutineRun[] | null;
 }
 

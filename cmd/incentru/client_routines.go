@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -227,7 +228,7 @@ func (o *nodeOps) Routine(ctx context.Context, id string) (client.RoutineDetail,
 		return client.RoutineDetail{}, routineProblem(err)
 	}
 	lang := i18n.From(ctx)
-	d := client.RoutineDetail{RoutineSummary: routineSummary(ctx, lang, e, it), Routine: it.Routine, Runs: []client.RoutineRun{}}
+	d := client.RoutineDetail{RoutineSummary: routineSummary(ctx, lang, e, it), Routine: it.Routine, Answers: routineAnswers(lang, e, it), Runs: []client.RoutineRun{}}
 	for i, r := range e.Runs(id) {
 		if i == 20 {
 			break
@@ -235,6 +236,33 @@ func (o *nodeOps) Routine(ctx context.Context, id string) (client.RoutineDetail,
 		d.Runs = append(d.Runs, routineRun(ctx, lang, e, r))
 	}
 	return d, nil
+}
+
+// routineAnswers are what the person filled in when they turned the ready-made routine on.
+func routineAnswers(lang string, e *routines.Engine, it routines.Item) (out []client.RoutineAnswer) {
+	ready := e.Ready().Routine(it.Ready)
+	if ready == nil {
+		return nil
+	}
+	for _, in := range ready.Inputs {
+		text := ""
+		switch v := it.Inputs[in.Key].(type) {
+		case nil:
+		case []any:
+			for i, x := range v {
+				if i > 0 {
+					text += ", "
+				}
+				text += fmt.Sprint(x)
+			}
+		default:
+			text = fmt.Sprint(v)
+		}
+		if text != "" {
+			out = append(out, client.RoutineAnswer{Label: i18n.T(lang, in.Label), Value: text})
+		}
+	}
+	return out
 }
 
 func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (client.RoutineSummary, error) {
