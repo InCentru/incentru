@@ -20,6 +20,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
+  as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
+  an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See
+  [Conditions, formulas and several steps for each thing](docs/tasks.md#conditions-formulas-and-several-steps-for-each-thing).
 - **In Romanian, a step that goes through a list is no longer named in English** in the line that says how much it changes, such as on
   **Waiting for you** and in the email with a routine's result.
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
