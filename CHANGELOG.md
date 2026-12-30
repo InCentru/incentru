@@ -13,6 +13,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   system the id came from.
 - **A required question of a job is always asked.** When the action had a default of its own, a run without an answer used
   that default. For a search it could mean everything, and the next step then changed everything it found.
+- **A job your AI tool sends with a bracket missing** is refused with the place where it breaks.
 - **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
   what comes next.
 - **Enrolled servers start sending local system names to their organisation on update.** To stop, run

@@ -655,3 +655,15 @@ func TestAJobPassesAHiddenNumberOn(t *testing.T) {
 		}
 	}
 }
+
+func TestAJobSentAsBrokenTextSaysWhereItBreaks(t *testing.T) {
+	for text, want := range map[string]string{
+		`{"steps":[{"key":"set","input":{"dn":{"always":"x"},"system":"site"}],"version":2}`: `"system\":\"site\"}": invalid character ']'`,
+		`{"steps":[{"key":"set"}]`: "a } or ] is missing at its end",
+	} {
+		var job map[string]any
+		if got := brokenJob(text, json.NewDecoder(strings.NewReader(text)).Decode(&job)); !strings.Contains(got, want) {
+			t.Errorf("%s:\n%s\nwant %s", text, got, want)
+		}
+	}
+}

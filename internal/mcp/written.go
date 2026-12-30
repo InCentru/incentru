@@ -319,7 +319,10 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if text, isText := args["job"].(string); isText {
 		dec := json.NewDecoder(strings.NewReader(text))
 		dec.UseNumber()
-		ok = dec.Decode(&job) == nil
+		err := dec.Decode(&job)
+		if ok = err == nil; !ok && strings.HasPrefix(strings.TrimSpace(text), "{") {
+			return nil, nil, invalid("%s", brokenJob(text, err))
+		}
 	}
 	if !ok {
 		return nil, nil, invalid("job is an object: `tasks` with `write` explains it")
@@ -979,4 +982,15 @@ func (s *server) noteRun(d tasks.Def) {
 			w.Days = append(w.Days, day)
 		}
 	})
+}
+
+// brokenJob says where a job sent as text stops being JSON.
+func brokenJob(text string, err error) string {
+	var at *json.SyntaxError
+	if !errors.As(err, &at) || at.Offset < 1 || at.Offset > int64(len(text)) {
+		return "job is not complete JSON: a } or ] is missing at its end. Send it as an object, not as text"
+	}
+	before := []rune(strings.ToValidUTF8(text[:at.Offset-1], ""))
+	return fmt.Sprintf("job is not valid JSON after %q: %v. A } or ] may be missing there. Send it as an object, not as text",
+		string(before[max(0, len(before)-40):]), at)
 }
