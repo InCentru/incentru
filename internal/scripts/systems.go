@@ -70,125 +70,61 @@ type match struct {
 	key       string
 	sign      marketplace.IndexScriptSign
 	lines     []int
-	host      string
+	hosts     []string
 	commands  []int
 	ambiguous map[string]bool
 	fields    map[string]string
 }
 
-// A path can follow an interpolated name or be appended as a string.
-var variablePath = regexp.MustCompile(`(\$?\{\w+\}|\$\w+|%\w+%)(/[^\s'"]*)`)
-var joinedPath = regexp.MustCompile(`\b(\w+)[ \t]*\+[ \t]*["'](/[^\s'"]*)`)
-
-// A client takes the server as its first argument. A command may have
-// subcommands before a server switch, as in "config credentials --server".
-var serverArgument = regexp.MustCompile(`(?i)^(?:\.\w+)*` +
-	`(?:[ \t]*\(\s*(?:(?:url|server|base_url|address)\s*=\s*)?|` +
-	`(?:[ \t]+[\w-]+){0,6}[ \t]+--?(?:url|server|host|address|base-url)(?:[ \t]+|=)|[ \t]+)` +
-	`["']?([\w$%{}]+)`)
-
-type addressMatch struct {
-	owner              *match
-	rank, length, line int
-}
-
-const (
-	byScheme = iota + 1
-	bySuffix
-	byHost
-	byCommand
-	byPath
-)
-
-func (a *addressMatch) prefer(m *match, rank, length, line int) {
-	if rank > a.rank || rank == a.rank && length > a.length {
-		*a = addressMatch{m, rank, length, line}
+func (m *match) at(host string) {
+	if host != "" && !slices.Contains(m.hosts, host) {
+		m.hosts = append(m.hosts, host)
 	}
 }
 
-func (a *addressMatch) path(signs []*match, path string, line int) {
-	path = strings.ToLower(path)
-	for _, m := range signs {
-		for _, v := range m.sign.Paths {
-			if strings.Contains(path, strings.ToLower(v)) {
-				a.prefer(m, byPath, len(v), line)
-			}
+// unclaimed is the system of an address that fits no sign: the one with a connection there, or any web API.
+func (s *search) unclaimed(a *address, signs []*match, rest *match, extra *[]*match) *match {
+	for _, x := range *extra {
+		if slices.Contains(x.hosts, a.host) {
+			return x
 		}
 	}
-}
-
-// Link uses of a base address to its definition. A name with several
-// definitions does not identify a single server.
-func (s *search) addressUses(signs []*match, addresses, paths [][]int) (map[int]addressMatch, bool) {
-	uses := map[int]addressMatch{}
-	for _, a := range addresses {
-		uses[a[0]] = addressMatch{}
-	}
-	matchedPath := false
-	definition := func(name string) int {
-		defs := s.vars[strings.ToLower(strings.Trim(name, "$%{}"))]
-		if len(defs) != 1 {
-			return -1
-		}
-		start := defs[0].start
-		if _, ok := uses[start]; !ok {
-			return -1
-		}
-		return start
-	}
-	for _, v := range paths {
-		start := definition(s.text[v[2]:v[3]])
-		a := uses[start]
-		a.path(signs, s.text[v[4]:v[5]], s.line(v[0]))
-		if start >= 0 {
-			uses[start] = a
-		} else if a.owner != nil {
-			// Even when the server is supplied at run time, the path can identify the system.
-			a.owner.lines = append(a.owner.lines, a.line)
-			matchedPath = true
-		}
-	}
-	for _, m := range signs {
-		if m.sign.Given {
-			continue
-		}
-		for _, pos := range m.commands {
-			end := pos + len(commandRE.FindString(s.text[pos:]))
-			arg := serverArgument.FindStringSubmatchIndex(s.text[end:])
-			if arg == nil {
-				continue
-			}
-			start, stop := end+arg[2], end+arg[3]
-			if !strings.HasPrefix(s.text[stop:], "://") {
-				start = definition(s.text[start:stop])
-				if start < 0 {
-					continue
+	found := &match{}
+	for _, c := range s.Connections {
+		if at(c, a.host) {
+			for _, m := range signs {
+				if m.key == c.Connector && len(m.lines) > 0 && !m.sign.Given {
+					return m
 				}
 			}
-			a := uses[start]
-			a.prefer(m, byCommand, 0, s.line(pos))
-			uses[start] = a
+			found.key = c.Connector
+			found.sign.Is = c.Name
+			break
 		}
 	}
-	return uses, matchedPath
+	if found.key == "" && rest != nil && (a.scheme == "http://" || a.scheme == "https://") {
+		found.key = rest.key
+		found.sign = rest.sign
+	}
+	if found.sign.Is == "" {
+		found.sign.Is = "Unknown system"
+	}
+	*extra = append(*extra, found)
+	return found
 }
 
 func (s *search) systems(p *Preview, choose map[string]string) {
 	var signs []*match
 	var rest *match
-	addresses := addressRE.FindAllStringSubmatchIndex(s.text, -1)
-	paths := append(variablePath.FindAllStringSubmatchIndex(s.text, -1), joinedPath.FindAllStringSubmatchIndex(s.text, -1)...)
-	// A word in a URL is not a command or module name.
+	literal, joined, names := s.addresses()
+	// A word in a web address is not a command or module name.
 	inURL := make([]bool, len(s.text))
-	for _, spans := range [][][]int{addresses, paths} {
-		for _, v := range spans {
-			for i := v[0]; i < v[1]; i++ {
-				inURL[i] = true
-			}
+	for _, a := range slices.Concat(literal, joined) {
+		for i := a.start; i < a.end; i++ {
+			inURL[i] = true
 		}
 	}
-	words := commandRE.FindAllStringIndex(s.text, -1)
-	words = slices.DeleteFunc(words, func(w []int) bool { return inURL[w[0]] })
+	words := slices.DeleteFunc(commandRE.FindAllStringIndex(s.text, -1), func(w []int) bool { return inURL[w[0]] })
 	for _, key := range slices.Sorted(maps.Keys(s.Signs)) {
 		for _, sign := range s.Signs[key] {
 			m := &match{key: key, sign: sign, fields: map[string]string{}}
@@ -207,62 +143,29 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 			signs = append(signs, m)
 		}
 	}
-	uses, matchedPath := s.addressUses(signs, addresses, paths)
-	var extra []*match
-	for _, a := range addresses {
-		scheme, host := strings.ToLower(s.text[a[2]:a[3]]), strings.ToLower(s.text[a[4]:a[5]])
-		best := uses[a[0]]
-		for _, m := range signs {
-			for _, v := range m.sign.Addresses {
-				v = strings.ToLower(v)
-				switch {
-				case v == host:
-					best.prefer(m, byHost, len(v), 0)
-				case strings.HasPrefix(v, "*.") && strings.HasSuffix(host, v[1:]):
-					best.prefer(m, bySuffix, len(v), 0)
-				case v == scheme:
-					best.prefer(m, byScheme, len(v), 0)
-				}
+	s.claimed(signs, literal, joined, names)
+	matchedPath := false
+	for _, a := range joined {
+		if a.owner != nil {
+			matchedPath = true
+			a.owner.lines = append(a.owner.lines, s.line(a.start))
+			if len(a.bases) == 0 {
+				a.owner.at(a.host)
 			}
 		}
-		if a[6] >= 0 {
-			best.path(signs, s.text[a[6]:a[7]], 0)
-		}
-		found := best.owner
-		if best.line != 0 {
-			found.lines = append(found.lines, best.line)
-		}
-		s.markHost(span{a[4], a[5]})
-		if found == nil {
-			for _, x := range extra {
-				if x.host == host {
-					found = x
-					break
-				}
-			}
-			if found == nil {
-				found = &match{host: host}
-				for _, c := range s.Connections {
-					if at(c, host) {
-						found.key = c.Connector
-						found.sign.Is = c.Name
-						break
-					}
-				}
-				if found.key == "" && rest != nil && (scheme == "http://" || scheme == "https://") {
-					found.key = rest.key
-					found.sign = rest.sign
-				}
-				if found.sign.Is == "" {
-					found.sign.Is = "Unknown system"
-				}
-				extra = append(extra, found)
-			}
-		}
-		found.host = host
-		found.lines = append(found.lines, s.line(a[0]))
 	}
-	if rest != nil && len(addresses) == 0 && len(rest.lines) > 0 && !matchedPath {
+	var extra []*match
+	for _, a := range literal {
+		s.markHost(a.written)
+		if len(a.owners) == 0 {
+			a.owners = []*match{s.unclaimed(a, signs, rest, &extra)}
+		}
+		for _, m := range a.owners {
+			m.at(a.host)
+			m.lines = append(m.lines, s.line(a.start))
+		}
+	}
+	if rest != nil && len(literal) == 0 && len(rest.lines) > 0 && !matchedPath {
 		signs = append(signs, rest)
 	}
 	s.connectionFields(signs)
@@ -277,13 +180,12 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 			sys.State = "given"
 		} else {
 			var exact []Choice
-			label, _, _ := strings.Cut(m.host, ".")
 			for _, c := range s.Connections {
 				choice := Choice{c.ID, c.Name}
-				if strings.EqualFold(c.Name, label) {
+				if slices.ContainsFunc(m.hosts, func(h string) bool { label, _, _ := strings.Cut(h, "."); return strings.EqualFold(c.Name, label) }) {
 					sys.Suggest = c.Name
 				}
-				if c.Connector == m.key && at(c, m.host) {
+				if c.Connector == m.key && slices.ContainsFunc(m.hosts, func(h string) bool { return at(c, h) }) {
 					exact = append(exact, choice)
 				}
 				if c.Connector == m.key || m.sign.Rest || m.key == "" {
@@ -393,7 +295,7 @@ func (s *search) connectionFields(signs []*match) {
 				switch field {
 				case "host", "uri", "address", "base_url":
 					s.markHost(d)
-					owner.host = hostOf(x)
+					owner.at(hostOf(x))
 				case "user", "username", "bind_dn":
 					s.mark(d.start, d.end, "login", true, true)
 				case "base_dn":

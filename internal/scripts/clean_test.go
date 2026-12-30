@@ -268,12 +268,12 @@ func TestScriptAddressOwnership(t *testing.T) {
 		sign.Is = key
 		r.Signs[key] = []marketplace.IndexScriptSign{{ScriptSign: sign}}
 	}
+	add("gitlab", contract.ScriptSign{Words: []string{"gitlab"}, Paths: []string{"/api/v4/"}})
 	add("mattermost", contract.ScriptSign{Paths: []string{"/api/v4/posts"}})
 	add("wordpress", contract.ScriptSign{Paths: []string{"/wp-json/wp/v2/"}})
 	add("confluence", contract.ScriptSign{Paths: []string{"/wiki/rest/api/"}})
 	add("jira", contract.ScriptSign{Addresses: []string{"*.atlassian.net"}, Words: []string{"Set-JiraConfigServer"}})
 	add("wiki", contract.ScriptSign{Words: []string{"wiki"}, Paths: []string{"/rest/api/"}})
-	add("gitlab", contract.ScriptSign{Words: []string{"gitlab"}})
 	add("keycloak", contract.ScriptSign{Words: []string{"kcadm"}})
 	add("redmine", contract.ScriptSign{Words: []string{"Redmine"}})
 	add("snipe", contract.ScriptSign{Words: []string{"Connect-SnipeitPS"}})
@@ -292,6 +292,19 @@ func TestScriptAddressOwnership(t *testing.T) {
 		{"assets.ps1", "snipe", `Connect-SnipeitPS -URL https://assets.example.org`},
 		{"pages.sh", "confluence", `curl https://example.atlassian.net/wiki/rest/api/content`},
 		{"pages.sh", "confluence", "base=https://example.atlassian.net\ncurl \"${base}/wiki/rest/api/content\""},
+		{"posts.py", "mattermost", "self.base = 'https://chat.example.org'\nrequests.get(f'{self.base}/api/v4/posts')"},
+		{"posts.py", "mattermost", "base = 'https://chat.example.org/api/v4'\nrequests.get(f'{base}/posts')"},
+		{"posts.py", "mattermost", "base = 'https://chat.example.org'\nrequests.get('{}/api/v4/posts'.format(base))"},
+		{"posts.py", "mattermost", "base = 'https://chat.example.org'\nrequests.get(urljoin(base, '/api/v4/posts'))"},
+		{"posts.py", "mattermost", "base = 'https://chat.example.org'\nrequests.get(base + '/api/v4/users/me')\nrequests.get(base + '/api/v4/posts')"},
+		{"users.sh", "wordpress", "SITE=\"${SITE:-https://site.example.org}\"\ncurl \"${SITE%/}/wp-json/wp/v2/users\""},
+		{"users.sh", "wordpress", "SITE=https://site.example.org\ncurl https://site.example.org/health\ncurl \"$SITE/wp-json/wp/v2/users\""},
+		{"users.ps1", "wordpress", "$site = 'https://site.example.org'\nInvoke-RestMethod -Uri \"$($site)/wp-json/wp/v2/users\""},
+		{"users.bat", "wordpress", "set SITE=https://site.example.org\ncurl \"%SITE%/wp-json/wp/v2/users\""},
+		{"projects.py", "gitlab", `gitlab.Gitlab(private_token=token, url="https://git.example.org")`},
+		{"projects.py", "gitlab", "URL = os.environ.get('URL', 'https://git.example.org')\ngitlab.Gitlab(URL)"},
+		{"projects.sh", "gitlab", `GITLAB=https://git.example.org`},
+		{"assets.ps1", "snipe", "Connect-SnipeitPS -ApiKey 'abcdefgh12345678' `\n  -URL https://assets.example.org"},
 	} {
 		p, err := r.Clean(Source{Name: tc.file, Raw: []byte(tc.script)})
 		if err != nil || len(p.Systems) != 1 || p.Systems[0].Key != tc.key || !slices.Contains(p.Systems[0].Lines, strings.Count(tc.script, "\n")+1) {
@@ -343,6 +356,37 @@ func TestScriptAddressSpecificity(t *testing.T) {
 		p, err := r.Clean(Source{Raw: []byte("curl https://" + host)})
 		if err != nil || len(p.Systems) != 1 || p.Systems[0].Key != key {
 			t.Errorf("%s: got %v, %v", host, p.Systems, err)
+		}
+	}
+}
+
+func TestScriptAddressesOfSeveralSystems(t *testing.T) {
+	r := reader(t)
+	add := func(key string, sign contract.ScriptSign) {
+		sign.Is = key
+		r.Signs[key] = []marketplace.IndexScriptSign{{ScriptSign: sign}}
+	}
+	add("directory", contract.ScriptSign{Addresses: []string{"api.example.com"}})
+	add("chat", contract.ScriptSign{Paths: []string{"/v1/teams"}})
+	add("tracker", contract.ScriptSign{Words: []string{"tracker"}, Paths: []string{"/issues.json"}})
+	for _, tc := range []struct{ file, script, want string }{
+		// One address can serve two systems.
+		{"a.py", "api = 'https://api.example.com'\nget(f'{api}/v1/users')\nget(f'{api}/v1/teams')", "chat directory"},
+		{"a.py", "get('https://api.example.com/v1/users')\nget('https://api.example.com/v1/teams')", "chat directory"},
+		// Another port is another server.
+		{"a.sh", "curl http://10.0.0.5:8065/v1/teams\ncurl http://10.0.0.5:9090/metrics", "chat http"},
+		// The next statement is not part of the command.
+		{"a.py", "tracker('https://tracker.example.org'); get(url='https://people.example.org')", "tracker http"},
+		// A folder is not a server.
+		{"a.sh", "OUT=/var/backups\ncp a.json \"$OUT/issues.json\"", ""},
+	} {
+		p, err := r.Clean(Source{Name: tc.file, Raw: []byte(tc.script)})
+		var got []string
+		for _, x := range p.Systems {
+			got = append(got, x.Key)
+		}
+		if err != nil || strings.Join(got, " ") != tc.want {
+			t.Errorf("%s: got %v, want %s, %v", tc.script, got, tc.want, err)
 		}
 	}
 }
