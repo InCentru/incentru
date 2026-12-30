@@ -93,6 +93,15 @@ type Finding struct {
 	Minutes int  `json:"minutes,omitempty"`
 }
 
+// Checked records a successful check with no findings, so its answer can be read in any language.
+type Checked struct {
+	Conn  string `json:"conn,omitempty"`
+	Key   string `json:"key"`
+	Topic string `json:"topic,omitempty"`
+	Title string `json:"title"`
+	Count int    `json:"count"`
+}
+
 // Run is one run of a routine. It holds sentences, counts and stand-ins: never values read
 // from a system as they are.
 type Run struct {
@@ -103,11 +112,12 @@ type Run struct {
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitzero"`
 	// Due is when a scheduled run was meant to start; Late says it started well after.
-	Due   time.Time  `json:"due,omitzero"`
-	Late  bool       `json:"late,omitempty"`
-	Note  *i18n.Msg  `json:"note,omitempty"`
-	Found []Finding  `json:"found,omitempty"`
-	Did   []i18n.Msg `json:"did,omitempty"`
+	Due     time.Time  `json:"due,omitzero"`
+	Late    bool       `json:"late,omitempty"`
+	Note    *i18n.Msg  `json:"note,omitempty"`
+	Checked []Checked  `json:"checked,omitempty"`
+	Found   []Finding  `json:"found,omitempty"`
+	Did     []i18n.Msg `json:"did,omitempty"`
 	// TaskRun is the task run it started; ApprovalID the change waiting for the person's OK.
 	TaskRun    string `json:"task_run,omitempty"`
 	ApprovalID string `json:"approval_id,omitempty"`

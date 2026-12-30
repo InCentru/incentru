@@ -20,8 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
-// NewAdmins is the watch incentru has of its own on every indexed system: people who became
-// admins.
+// NewAdmins watches for people who became administrators on systems that list people.
 const NewAdmins = "new_admins"
 
 // WatchInfo is a watch a routine can use.
@@ -64,11 +63,15 @@ var newAdmins = contract.Watch{Key: NewAdmins, Title: "New admins", Topic: "new_
 func (e *Engine) Watches(ctx context.Context) []WatchInfo {
 	var out []WatchInfo
 	for _, w := range e.allWatches(ctx) {
-		out = append(out, WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
-			Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0,
-			Lasts: w.lasts(), Fix: w.w.Fix})
+		out = append(out, w.info())
 	}
 	return out
+}
+
+func (w watch) info() WatchInfo {
+	return WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
+		Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0,
+		Lasts: w.lasts(), Fix: w.w.Fix}
 }
 
 func (e *Engine) conns(ctx context.Context) []Conn {
@@ -82,13 +85,13 @@ func (e *Engine) conns(ctx context.Context) []Conn {
 func (e *Engine) allWatches(ctx context.Context) []watch {
 	var out []watch
 	var own []string
-	indexed := false
+	people := false
 	for _, c := range e.conns(ctx) {
 		m := c.Module()
 		if m == nil {
 			continue
 		}
-		indexed = indexed || m.Index != nil
+		people = people || ownNewAdmins(c)
 		for _, w := range m.Watches {
 			out = append(out, watch{conn: c, w: w})
 			if w.Topic == newAdmins.Topic {
@@ -96,7 +99,7 @@ func (e *Engine) allWatches(ctx context.Context) []watch {
 			}
 		}
 	}
-	if indexed {
+	if people {
 		out = append(out, watch{w: newAdmins, except: own})
 	}
 	if e.knowsWhoLeft(ctx) {
@@ -113,11 +116,17 @@ func (e *Engine) resolve(ctx context.Context, refs []string) []watch {
 	var all []watch
 	for _, w := range e.allWatches(ctx) {
 		if w.conn.ID == "" && w.w.Key == NewAdmins {
+			enabled := false
 			w.except = slices.Clone(w.except)
 			for _, c := range e.conns(ctx) {
 				if slices.Contains(c.WatchOff, NewAdmins) {
 					w.except = append(w.except, c.ID)
+				} else if ownNewAdmins(c) {
+					enabled = true
 				}
+			}
+			if !enabled {
+				continue
 			}
 		}
 		if !slices.Contains(w.conn.WatchOff, w.w.Key) {

@@ -4,6 +4,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { app, go } from "../src/lib/store.svelte";
+import Brief from "../src/parts/Brief.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
 import { forget } from "../src/places/first/state.svelte";
 
@@ -24,7 +25,7 @@ const base: Record<string, unknown> = {
   "GET /api/integrations": { entries: [] },
   "GET /api/mcp": { tools: [{ id: "editor", name: "An editor", installed: true, can_write: true }] },
   "GET /api/overview": { connections: 1, first_run_closed: true },
-  "GET /api/routines/ready": [{ key: "site_down", name: "Tell me when the website is down", description: "And when it is back", when: "every 5 minutes", available: true, on: false }],
+  "GET /api/routines/ready": [{ key: "site_down", checks: ["Website down"], name: "Tell me when the website is down", description: "And when it is back", when: "every 5 minutes", available: true, on: false }],
   "GET /api/tasks": [{ id: "task:site:links", title: "Find broken links", systems: ["example.org"], changes: false, report: true, steps: 1 }],
   "POST /api/connections/test": { works: true },
   "POST /api/connections": { name: "example.org" },
@@ -112,7 +113,7 @@ test("a website, a routine and no AI tool: the app opens with what the first loo
   await settle(1000);
 
   expect(location.hash).toBe("#tasks");
-  expect(app.side).toMatchObject({ kind: "routine", id: "site-down", check: { busy: false, says: ["Nothing needs you right now. incentru tells you when something does."] } });
+  expect(app.side).toMatchObject({ kind: "routine", id: "site-down", check: { busy: false, says: ["It answers."] } });
   expect(JSON.parse(sent.find((x) => x.asked === "POST /api/routines")!.body)).toEqual({ ready: "site_down", inputs: {}, ask_first: true });
   expect(writes()).toEqual([
     "POST /api/connections/test", "POST /api/connections", "POST /api/connections/example.org/test",
@@ -122,12 +123,12 @@ test("a website, a routine and no AI tool: the app opens with what the first loo
 });
 
 test("a routine that adding the system turned on is only run", async () => {
-  answers["GET /api/routines/ready"] = [{ key: "site_down", name: "Tell me when the website is down", description: "", when: "", available: true, on: true, id: "site-down" }];
+  answers["GET /api/routines/ready"] = [{ key: "site_down", checks: ["Website down"], name: "Tell me when the website is down", description: "", when: "", available: true, on: true, id: "site-down" }];
   await start();
   await addWebsite();
   for (const words of ["Go on", "Tell me when the website is down", "Start with this", "Not now", "Open incentru"]) await press(words);
   await settle(1000);
-  expect(app.side).toMatchObject({ kind: "routine", id: "site-down", check: { says: ["Nothing needs you right now. incentru tells you when something does."] } });
+  expect(app.side).toMatchObject({ kind: "routine", id: "site-down", check: { says: ["It answers."] } });
   expect(writes()).not.toContain("POST /api/routines");
 });
 
@@ -180,6 +181,7 @@ test("a dropped script brings its systems and sign-in, and its password stays in
   expect(kept()).not.toContain(PASSWORD);
   await press("Go on");
   expect(page().textContent).toContain("What nightly.ps1 does");
+  expect(page().textContent).not.toContain("These fit what you connected.");
   await press("Start with this");
   expect(page().textContent).toContain("passwords taken out");
   expect(kept()).not.toContain(PASSWORD);
@@ -219,4 +221,64 @@ test("looking around opens the invented company", async () => {
   await press("Open it");
   expect(writes()).toEqual(["POST /api/demo/start", "PUT /api/first-run"]);
   expect(location.hash).toBe("#tasks");
+});
+
+test("a fresh window resumes with real systems and Back keeps their names", async () => {
+  answers["GET /api/connections"] = [{ name: "Example Helpdesk", demo: true }, { name: "example.org" }];
+  answers["GET /api/mcp"] = { tools: [] };
+  await start();
+  expect(page().querySelector("h1")?.textContent).toBe("What should it do first?");
+  expect(page().textContent).toContain("Website down");
+  await press("Back");
+  expect(page().textContent).toContain("example.org is connected.");
+  expect(page().textContent).not.toContain("Example Helpdesk");
+  await press("Go on");
+  await press("Nothing yet");
+  await press("Go on");
+  expect(button("An AI tool")).toBeTruthy();
+  expect(button("Another one")).toBeUndefined();
+});
+
+test("only Example Org leaves the first question open", async () => {
+  answers["GET /api/connections"] = [{ name: "Example Directory", demo: true }];
+  await start();
+  expect(button("Go on")).toBeUndefined();
+  expect(button("a website")).toBeTruthy();
+});
+
+test("a system found at an address has one confirmation inside the column", async () => {
+  answers["POST /api/recognise"] = { address: "https://example.org", says: "A website", systems: [
+    { key: "website", name: "Website", here: true, set: { addresses: "https://example.org" } },
+  ] };
+  await start();
+  type("input[type=text]", "example.org");
+  await press("See what is there");
+  expect(page().querySelector(".found .lines.inline")).toBeTruthy();
+  await press("Add it");
+  expect(page().textContent).toContain("example.org is connected.");
+  expect(page().textContent).not.toContain("Added as");
+});
+
+test.each([1, 8])("the pane shows a report with %i rows", async (n) => {
+  answers["GET /api/connections"] = [{ name: "example.org" }];
+  answers["POST /api/tasks/task%3Asite%3Alinks/preview"] = {
+    report: true, summary: "Nothing will change.", results: [
+      { label: "Answer", columns: ["Address", "Code"], rows: Array.from({ length: n }, (_, i) => ["example.org/" + i, "200"]), more: n > 1 ? 2 : 0 },
+    ],
+  };
+  await start();
+  for (const words of ["Find broken links", "Start with this", "Not now", "Open incentru"]) await press(words);
+  await settle(1000);
+  stop();
+  screen = mount(Brief, { target: document.body, props: { side: app.side! } });
+  flushSync();
+  expect(page().textContent).not.toContain("Nothing will change.");
+  expect(page().textContent).toContain("Open the task");
+  if (n === 1) {
+    expect(page().querySelector("dt")?.textContent).toBe("Address");
+    expect(page().querySelector("dd")?.textContent).toBe("example.org/0");
+  } else {
+    expect(page().querySelectorAll("tbody tr")).toHaveLength(5);
+    expect(page().textContent).toContain("And 5 more.");
+  }
 });

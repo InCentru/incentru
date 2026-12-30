@@ -437,8 +437,9 @@ func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, err
 // what it needs and whether one that is theirs, by mine, is on.
 func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine, mine func(routines.Item) bool) ([]client.ReadyRoutine, error) {
 	have := map[string]bool{"accounts": e.HasAccounts(ctx), "systems": e.HasSystems(ctx)}
-	for _, w := range e.Watches(ctx) {
-		have[w.Topic] = true
+	checks := e.EnabledChecks(ctx, lang)
+	for topic := range checks {
+		have[topic] = true
 	}
 	defs, err := te.List(ctx)
 	if err != nil {
@@ -455,7 +456,12 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 	}
 	out := []client.ReadyRoutine{}
 	for _, rr := range contract.ReadyRoutines() {
-		r := client.ReadyRoutine{Key: rr.Key, Name: i18n.T(lang, rr.Name), Description: i18n.T(lang, rr.Description), When: routines.WhenWords(rr.Routine).In(lang, nil)}
+		r := client.ReadyRoutine{Key: rr.Key, Name: i18n.T(lang, rr.Name), Description: i18n.T(lang, rr.Description), When: routines.Cadence(rr.Routine).In(lang, nil)}
+		if f := rr.Routine.When.Found; f != nil {
+			for _, topic := range f.Watches {
+				r.Checks = append(r.Checks, checks[topic]...)
+			}
+		}
 		for _, in := range rr.Inputs {
 			in.Label, in.Help = i18n.T(lang, in.Label), i18n.T(lang, in.Help)
 			r.Inputs = append(r.Inputs, in)
@@ -470,6 +476,11 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 			r.Needs = i18n.T(lang, "None of your systems offers what this needs yet.")
 		}
 		for _, d := range rr.Routine.Do {
+			if d.Check != nil {
+				for _, topic := range d.Check.Watches {
+					r.Checks = append(r.Checks, checks[topic]...)
+				}
+			}
 			if d.Task != nil && r.Task == "" {
 				r.Task = d.Task.ID
 			}

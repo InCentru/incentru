@@ -390,6 +390,13 @@ func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Ru
 			run.Did = append(run.Did, i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name)))
 			continue
 		}
+		if run.Trigger == TriggerByHand && ok[w.ref()] && len(fs) == 0 {
+			n := 1
+			if w.w.Topic == siteDown {
+				n = max(1, len(connector.WebsiteAddresses(w.conn.Config)))
+			}
+			run.Checked = append(run.Checked, Checked{Conn: w.conn.ID, Key: w.w.Key, Title: w.w.Title, Topic: w.w.Topic, Count: n})
+		}
 		run.Worked = true
 		out = append(out, fs...)
 	}

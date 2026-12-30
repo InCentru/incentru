@@ -321,3 +321,38 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 	}
 	speaks("on again, before a check", false, false)
 }
+
+func TestQuietChecksDescribeOnlyWhatRan(t *testing.T) {
+	s := newSites(t)
+	check := func() string {
+		t.Helper()
+		r, err := s.e.RunNow(t.Context(), "site-down")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.e.Headline(t.Context(), i18n.English, r)
+	}
+	s.want("interval", Cadence(contract.ReadyRoutineByKey("site_down").Routine).English(), "every 15 minutes")
+	s.want("several", check(), "2 websites answer. Nothing needs you right now.")
+	s.conns[0].Config["addresses"] = "example.org"
+	s.want("quiet", check(), "It answers. You hear from incentru only when it does not.")
+	s.fails = true
+	if got := check(); strings.Contains(got, "It answers") {
+		t.Fatal(got)
+	}
+}
+
+func TestAdminChecksNeedPeople(t *testing.T) {
+	offers := func(w *world) bool {
+		return len(w.e.EnabledChecks(t.Context(), i18n.English)["new_admin"]) > 0
+	}
+	shop := newWorld(t, time.Now())
+	w, _ := systemWorld(t, time.Now())
+	if offers(shop) || !offers(w) {
+		t.Fatal("only the system that lists people can check for new admins")
+	}
+	r := &Run{State: StateNothing, Checked: []Checked{{Key: NewAdmins, Count: 1}}}
+	if got := w.e.Headline(t.Context(), i18n.English, r); got != "1 check: New admins. Nothing needs you right now." {
+		t.Fatal(got)
+	}
+}

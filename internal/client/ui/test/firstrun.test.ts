@@ -75,7 +75,7 @@ test("the tasks offered answer now, on the systems just added", () => {
 });
 
 test("a routine is offered when it needs no answers and the person did not turn it off", () => {
-  const r = (key: string, more: Partial<ReadyRoutine> = {}): ReadyRoutine => ({ key, name: key, description: "", when: "every day", available: true, on: false, ...more });
+  const r = (key: string, more: Partial<ReadyRoutine> = {}): ReadyRoutine => ({ key, checks: key === "check_up" ? [] : [key], name: key, description: "", when: "every day", available: true, on: false, ...more });
   const ready = [r("morning_check"), r("check_up"), r("site_down", { id: "site-down" }), r("weekly", { id: "weekly", on: true }), r("absent", { available: false }),
     r("asks", { inputs: [{ key: "to", label: "To", type: "emails", required: true }] })];
   const offered = (on: boolean) => jobs(ready.map((x) => (x.key === "site_down" ? { ...x, on } : x)), [task("up", "site")], ["site"]).map((j) => [j.kind, j.id, j.has]);
@@ -88,4 +88,14 @@ test("a system's guide is the one that names its kind", () => {
   expect(guideFor(guides, "microsoft_365", "directory")?.title).toBe("Office");
   expect(guideFor(guides, "desk", "helpdesk")?.title).toBe("Desk");
   expect(guideFor(guides, "ldap", "directory")).toBeUndefined();
+});
+
+test("the first five choices keep direct answers and rank routines by matching checks", () => {
+  const ready = Array.from({ length: 7 }, (_, i) => ({
+    key: String(i), name: "Check", description: "All possible checks", when: "every day", available: true, on: false,
+    checks: Array.from({ length: i }, (_, j) => String(j)),
+  }));
+  const choices = jobs(ready, [task("list", "people")], ["people"]);
+  expect(choices.map((j) => j.id)).toEqual(["6", "5", "4", "3", "list"]);
+  expect(choices[0].line).toBe("0, 1, 2, 3, 4, 5");
 });

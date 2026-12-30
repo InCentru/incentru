@@ -1,4 +1,17 @@
 {
+ "%d websites answer. Nothing needs you right now.": {
+  "one": "%d site răspunde. Nu ai nimic de făcut acum.",
+  "few": "%d site-uri răspund. Nu ai nimic de făcut acum.",
+  "other": "%d de site-uri răspund. Nu ai nimic de făcut acum."
+ },
+ "An AI tool": "Un instrument AI",
+ "every %s": "la fiecare %s",
+ "It answers. You hear from incentru only when it does not.": "Răspunde. incentru te anunță doar când nu răspunde.",
+ "%d checks: %s. Nothing needs you right now.": {
+  "one": "%d verificare: %s. Nu ai nimic de făcut acum.",
+  "few": "%d verificări: %s. Nu ai nimic de făcut acum.",
+  "other": "%d de verificări: %s. Nu ai nimic de făcut acum."
+ },
  "%s %s was withdrawn: %s": "%s %s a fost retrasă: %s",
  "The copy changed. Check it again before handing it over.": "Copia s-a schimbat. Verific-o din nou înainte să o trimiți.",
  "%d changes wait for your approval": {
@@ -4816,7 +4829,6 @@
  "Nothing goes by that name. Type its address, or pick one of these.": "Nimic nu are acest nume. Scrie adresa sau alege una dintre acestea.",
  "Close {tool} and open it again, so it sees incentru.": "Închide {tool} și deschide-o din nou, ca să vadă incentru.",
  "Priya Nair": "Priya Nair",
- "Nothing needs you right now. incentru tells you when something does.": "Nimic nu are nevoie de tine acum. incentru îți spune când apare ceva.",
  "Compare two lists": "Compară două liste",
  "Compares %s": "Compară %s",
  "Rows belong together when they have the same %s": "Rândurile se potrivesc când au același câmp %s",

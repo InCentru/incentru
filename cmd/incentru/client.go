@@ -661,8 +661,10 @@ func (o *nodeOps) Connections(ctx context.Context) ([]client.ConnectionView, err
 	}
 	_, registry, rerr := nodeLocks(o.directory, o.locksFile, o.getenv)
 	out := []client.ConnectionView{}
+	demos := demoNames(data)
 	for _, c := range data.Connections {
 		v := o.viewFor(ctx, c, ic)
+		v.Demo = c.Demo != "" || slices.Contains(demos, c.Name)
 		if rerr == nil {
 			v.Logo = connectorLogo(registry, c.Connector)
 		}

@@ -46,6 +46,7 @@ export interface Overview {
 }
 
 export interface Connection {
+  demo?: boolean;
   name: string;
   connector: string;
   logo?: string;
@@ -1218,6 +1219,7 @@ export interface ReachView extends ReachSettings {
 }
 
 export interface ReadyRoutine {
+  checks?: string[];
   key: string;
   name: string;
   description: string;

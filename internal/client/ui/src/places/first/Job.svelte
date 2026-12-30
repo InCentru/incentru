@@ -45,7 +45,7 @@
 
 <div class="words">
   <h1 id="title" tabindex="-1">{t("What should it do first?")}</h1>
-  <p>{all.length ? t("These fit what you connected. Each one says what it would do before it does anything.") : t("You can choose a task any time in Tasks. Each one says what it would do before it does anything.")}</p>
+  <p>{fits.length ? t("These fit what you connected. Each one says what it would do before it does anything.") : t("You can choose a task any time in Tasks. Each one says what it would do before it does anything.")}</p>
 </div>
 <input hidden type="file" bind:this={picker} onchange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
 <div role="radiogroup" aria-label={t("What should it do first?")} aria-busy={loading}>

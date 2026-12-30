@@ -6,6 +6,7 @@ package routines
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,20 @@ var (
 		"alerts_firing":      i18n.F("When monitoring alerts fire"),
 	}
 )
+
+// Cadence gives the interval for a recurring check and the schedule for other routines.
+func Cadence(r contract.Routine) i18n.Msg {
+	if f := r.When.Found; f != nil {
+		d, err := every(f.Every)
+		if err == nil && d%time.Minute == 0 {
+			if d%time.Hour == 0 {
+				return i18n.F("every %s", i18n.P(int(d/time.Hour), "%d hour", "%d hours"))
+			}
+			return i18n.F("every %s", i18n.P(int(d/time.Minute), "%d minute", "%d minutes"))
+		}
+	}
+	return WhenWords(r)
+}
 
 // WhenWords says when a routine runs, such as "Every day at 08:00".
 func WhenWords(r contract.Routine) i18n.Msg {
@@ -132,6 +147,33 @@ func (e *Engine) Headline(ctx context.Context, lang string, run *Run) string {
 		}
 		return s
 	}
+	if len(run.Checked) > 0 && len(run.Did) == 0 && (run.State == StateDone || run.State == StateNothing) {
+		n, sites := 0, 0
+		for _, w := range run.Checked {
+			n += w.Count
+			if w.Topic == siteDown {
+				sites += w.Count
+			}
+		}
+		if n == sites {
+			if n == 1 {
+				return i18n.T(lang, "It answers. You hear from incentru only when it does not.")
+			}
+			return i18n.N(lang, n, "%d website answers. Nothing needs you right now.", "%d websites answer. Nothing needs you right now.", n)
+		}
+		modules := map[string]*contract.Module{}
+		for _, c := range e.conns(ctx) {
+			modules[c.ID] = c.Module()
+		}
+		var titles []string
+		for _, w := range run.Checked {
+			title := watchTitle(lang, WatchInfo{Key: w.Key, Title: w.Title}, modules[w.Conn])
+			if !slices.Contains(titles, title) {
+				titles = append(titles, title)
+			}
+		}
+		return i18n.N(lang, n, "%d check: %s. Nothing needs you right now.", "%d checks: %s. Nothing needs you right now.", n, strings.Join(titles, ", "))
+	}
 	return StateWords(run.State).In(lang, nil)
 }
 
@@ -181,19 +223,42 @@ func (e *Engine) Says(ctx context.Context, lang string, f Finding) string {
 	return e.says(ctx, lang, f)
 }
 
+// EnabledChecks names each check a ready-made routine can run, once per topic and title.
+func (e *Engine) EnabledChecks(ctx context.Context, lang string) map[string][]string {
+	checks := map[string][]string{}
+	for _, w := range e.resolve(ctx, contract.WatchTopics) {
+		var m *contract.Module
+		if w.conn.ID != "" {
+			m = w.conn.Module()
+		}
+		title := watchTitle(lang, w.info(), m)
+		if !slices.Contains(checks[w.w.Topic], title) {
+			checks[w.w.Topic] = append(checks[w.w.Topic], title)
+		}
+	}
+	return checks
+}
+
 // WatchTitle is a watch's title in the language.
 func (e *Engine) WatchTitle(ctx context.Context, lang string, w WatchInfo) string {
+	for _, c := range e.conns(ctx) {
+		if c.ID == w.Conn {
+			return watchTitle(lang, w, c.Module())
+		}
+	}
+	return watchTitle(lang, w, nil)
+}
+
+func watchTitle(lang string, w WatchInfo, m *contract.Module) string {
 	if w.Key == NewAdmins {
 		return newAdminsTitle.In(lang, nil)
 	}
 	if w.Key == LeftAccess {
 		return leftAccessTitle.In(lang, nil)
 	}
-	for _, c := range e.conns(ctx) {
-		if m := c.Module(); m != nil && c.ID == w.Conn {
-			if tr := m.Translations[lang][w.Title]; tr != "" {
-				return tr
-			}
+	if m != nil {
+		if tr := m.Translations[lang][w.Title]; tr != "" {
+			return tr
 		}
 	}
 	return w.Title
