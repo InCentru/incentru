@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/extras"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/offers"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -328,7 +329,7 @@ func (o *nodeOps) printOffer(stdout, stderr io.Writer, said []string, out string
 		}
 	}
 	if out != "" {
-		if err := os.WriteFile(out, []byte(made.File), 0o600); err != nil {
+		if err := named.WriteFile(out, []byte(made.File), 0o600); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		fmt.Fprintf(stdout, "\nWritten to %s.\n", out)
