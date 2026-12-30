@@ -196,9 +196,10 @@ const onConnection = "%s (%s)"
 
 // Hidden is p with hide applied to every value in it: those its sentences name, its target, each
 // row's value now and after, and a value a row's field names, such as the group of "Member of
-// Sales". The words around the values are not data and stay as written: the sentences', the
-// fields', how to undo the change and the connection's name. A sentence or a row's value kept
-// without the form that tells its values from its words is searched as a whole. p is not changed.
+// Sales". The words around the values are not data and stay as written: the sentences', how to
+// undo the change and the connection's name. A module's text in a row is searched as a whole,
+// since it can be worked out from data, and so is any text kept without the form that tells its
+// values from its words. p is not changed.
 func Hidden(p approval.Preview, hide func(string) string) approval.Preview {
 	sentence := func(text string, m *i18n.Msg) (string, *i18n.Msg) {
 		if m == nil || m.Plain() || m.English() != text {
@@ -212,7 +213,6 @@ func Hidden(p approval.Preview, hide func(string) string) approval.Preview {
 		}
 		return x.English(), &x
 	}
-	// A module's text in a row can be a value that was read, so it is searched too.
 	cell := func(text string, m *i18n.Msg) (string, *i18n.Msg) {
 		if m == nil || m.Plain() || m.English() != text {
 			return hide(text), nil
@@ -226,7 +226,7 @@ func Hidden(p approval.Preview, hide func(string) string) approval.Preview {
 	out.Target = hide(p.Target)
 	out.Rows = nil
 	for _, r := range p.Rows {
-		r.Field, r.FieldMsg = field(r.Field, r.FieldMsg, hide)
+		r.Field, r.FieldMsg = cell(r.Field, r.FieldMsg)
 		r.Before, r.BeforeMsg = cell(r.Before, r.BeforeMsg)
 		r.After, r.AfterMsg = cell(r.After, r.AfterMsg)
 		out.Rows = append(out.Rows, r)
@@ -234,13 +234,14 @@ func Hidden(p approval.Preview, hide func(string) string) approval.Preview {
 	return out
 }
 
-// field is a row's field with f applied to the values m, its other form, names. Without one it is a
-// fixed label.
+// field is a row's field with f applied to the texts of m, its other form, that may hold data. A
+// module can work a field out from data, such as a person's name, so its texts are searched too.
+// Without another form it is the name of a field.
 func field(text string, m *i18n.Msg, f func(string) string) (string, *i18n.Msg) {
 	if m == nil || m.Plain() || cut(m.English()) != text {
 		return text, nil
 	}
-	x := MapValues(*m, f)
+	x := m.Map(f)
 	if whole := x.English(); cut(whole) != whole {
 		return cut(whole), nil
 	}

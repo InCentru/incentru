@@ -4,10 +4,13 @@
 package preview
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 )
 
@@ -33,10 +36,31 @@ func TestHiddenTouchesValuesAndNotTheWordsAroundThem(t *testing.T) {
 		t.Errorf("row %+v", r)
 	}
 	// Without a form that keeps the values apart, the whole text is searched.
-	if r := got.Rows[1]; r.Field != "Sales" || r.Before != "[name 1]" || r.After != "lap[value 2]" {
+	if r := got.Rows[1]; r.Field != "[value 1]" || r.Before != "[name 1]" || r.After != "lap[value 2]" {
 		t.Errorf("row without forms %+v", r)
 	}
 	if got := Hidden(approval.Preview{Summary: "Remove Sam Reed"}, hide); got.Summary != "Remove [name 1]" {
 		t.Errorf("summary without a form %q", got.Summary)
+	}
+}
+
+// A module can name a row after a value it read, such as a person.
+func TestARowNamedAfterAValueIsHidden(t *testing.T) {
+	hide := strings.NewReplacer("Sam Reed", "[name 1]").Replace
+	name, long := i18n.M("Sam Reed"), i18n.M("Sam Reed "+strings.Repeat("x", 5000))
+	plan := For(Change{Title: "Turn off"})
+	plan.PreviewPlan = &connector.PreviewPlan{Build: func(map[string]any) (string, []connector.PreviewRow, error) {
+		return "", []connector.PreviewRow{connector.Row(name, i18n.M("off")), connector.Row(long, i18n.M("off"))}, nil
+	}}
+	direct := plan.Make(nil, false, time.Now(), hide)
+	later := Hidden(*plan.Make(nil, false, time.Now(), nil), hide)
+	for _, p := range []approval.Preview{*direct, later} {
+		b, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "Sam Reed") || len(p.Rows) != 2 || p.Rows[0].Field != "[name 1]" {
+			t.Errorf("kept: %.300s", b)
+		}
 	}
 }
