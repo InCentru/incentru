@@ -397,12 +397,26 @@ func personOf(v any, s *index.Searcher) *index.Person {
 	}
 	switch x := v.(type) {
 	case map[string]any:
-		id, _ := x["person"].(string)
-		return s.People.ByID[id]
+		if id, _ := x["person"].(string); id != "" || x["kind"] != index.KindPerson {
+			return s.People.ByID[id]
+		}
+		return holderOf(x, s)
 	case string:
 		return personBy(s, strings.TrimSpace(x))
 	}
 	return nil
+}
+
+// holderOf is whose account a thing of the index is, such as one a routine noticed a change of: it
+// names the account by its id and its system.
+func holderOf(account map[string]any, s *index.Searcher) *index.Person {
+	id, _ := account["id"].(string)
+	system, _ := account["system"].(string)
+	i := slices.IndexFunc(s.Snaps, func(sn *index.Snapshot) bool { return sn.ConnName == system })
+	if id == "" || i < 0 {
+		return nil
+	}
+	return s.People.Of(s.Snaps[i].Conn, id)
 }
 
 // accountsMeant are the keys of the accounts in c's system that a picked person was given with.
@@ -429,7 +443,11 @@ func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[str
 	given := ""
 	switch x := v.(type) {
 	case map[string]any:
-		given, _ = x["person"].(string)
+		for _, k := range []string{"person", "email", "login"} {
+			if given, _ = x[k].(string); given != "" {
+				break
+			}
+		}
 	case string:
 		given = strings.TrimSpace(x)
 	}

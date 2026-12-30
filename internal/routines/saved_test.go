@@ -44,6 +44,20 @@ const officeModule = `{"contract":1,"key":"shop","name":"Example Shop","kind":"b
   {"key":"leaving","title":"Leaving","topic":"person_leaving","index":{"kind":"person","changes":["turned_off"]},"says":"{count} people are leaving"},
   {"key":"paid","title":"Paid orders","topic":"paid_order","index":{"kind":"order","changes":["added"]},"says":"{count} new paid orders"}]}`
 
+// leaves notices, at at, that Priya Nair's account was turned off.
+func (w *world) leaves(at time.Time) {
+	w.t.Helper()
+	if err := w.idx.Save(&index.Snapshot{Conn: "c1", ConnName: "Example Shop", Connector: "shop", At: at, LastFull: at,
+		Entries:  []index.SnapshotEntry{{Kind: index.KindPerson, Label: "People"}, {Kind: "order", Label: "Orders"}},
+		Accounts: []index.Account{{ID: "p1", Name: "Priya Nair", Email: "priya.nair@example.org"}, {ID: "p2", Name: "Jonas Berg", Email: "jonas.berg@example.org"}}}); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.idx.Record([]index.Event{{ID: "e1", Time: at, Conn: "c1", ConnName: "Example Shop", Kind: index.TurnedOff,
+		Item: index.EventItem{Kind: index.KindPerson, ID: "p1", Title: "Priya Nair", Email: "priya.nair@example.org"}}}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
 func saveState(t *testing.T, dir string) {
 	t.Helper()
 	w := newWorldIn(t, savedAt, officeModule, dir, savedKey)
@@ -63,15 +77,7 @@ func saveState(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	at := savedAt.Add(time.Second)
-	if err := w.idx.Save(&index.Snapshot{Conn: "c1", ConnName: "Example Shop", Connector: "shop", At: at, LastFull: at,
-		Entries:  []index.SnapshotEntry{{Kind: index.KindPerson, Label: "People"}, {Kind: "order", Label: "Orders"}},
-		Accounts: []index.Account{{ID: "p1", Name: "Priya Nair", Email: "priya.nair@example.org"}, {ID: "p2", Name: "Jonas Berg", Email: "jonas.berg@example.org"}}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.idx.Record([]index.Event{{ID: "e1", Time: at, Conn: "c1", ConnName: "Example Shop", Kind: index.TurnedOff,
-		Item: index.EventItem{Kind: index.KindPerson, ID: "p1", Title: "Priya Nair", Email: "priya.nair@example.org"}}}); err != nil {
-		t.Fatal(err)
-	}
+	w.leaves(at)
 	w.set(at.Add(time.Second))
 	w.tick()
 	p, err := w.tasks.Plan(ctx, "recipe:someone_leaving", tasks.Request{Inputs: map[string]any{"person": "jonas.berg@example.org"}}, nil)
@@ -205,5 +211,28 @@ func TestASavedStateGoesOn(t *testing.T) {
 	if len(did) != 5 || !strings.HasPrefix(did[0], "disable ") || !strings.HasPrefix(did[1], "enable ") ||
 		did[2] != `post {"text":"Order Order 1051, 740.00 EUR"}` || did[3] != `post {"text":"The office is closed on Monday."}` || !strings.HasPrefix(did[4], "send ") {
 		t.Fatalf("did %d things: %.600s", len(did), strings.Join(did, "\n"))
+	}
+}
+
+func TestWhenSomeoneLeavesPreparesTheirTask(t *testing.T) {
+	w := newWorldIn(t, savedAt, officeModule, t.TempDir(), savedKey)
+	if _, err := w.e.FromReady(t.Context(), "someone_leaving", nil); err != nil {
+		t.Fatal(err)
+	}
+	at := savedAt.Add(time.Second)
+	w.leaves(at)
+	w.set(at.Add(time.Second))
+	w.tick()
+	runs := w.e.Runs("someone-leaving")
+	if len(runs) != 1 || runs[0].State != StateWaiting {
+		t.Fatalf("runs: %+v", runs)
+	}
+	if _, err := w.ap.Decide(runs[0].ApprovalID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	w.tasks.WaitAll(t.Context())
+	if got := strings.Join(w.changes(), "; "); got != `disable {"id":"p1"}` {
+		t.Fatalf("did: %s", got)
 	}
 }
