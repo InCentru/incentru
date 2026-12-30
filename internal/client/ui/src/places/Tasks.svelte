@@ -384,6 +384,7 @@
   tbody tr:hover td{background:var(--hov)}
   tbody tr.on td{background:var(--sel)}
   .task{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  @media (pointer:coarse){.task{min-height:44px}}
   .stack-of{display:flex;flex-direction:column-reverse;align-items:center;flex:none;width:24px}
   .stack-of :global(.slab + .slab){margin-bottom:-10.5px;transition:margin .2s cubic-bezier(.3,1.5,.5,1)}
   tr:hover .stack-of :global(.slab + .slab){margin-bottom:-9px}

@@ -100,8 +100,8 @@ back that way.
 
 ### A routine: the weekly tidy-up
 
-1. Open **Tasks**, then **Runs by itself**.
-2. If **Weekly tidy-up** is in the list with its switch on, it is already on. If not,
+1. Open **Tasks**, then **By themselves**.
+2. If **Weekly tidy-up** is in the list and its row doesn't say **Off**, it is already on. If not,
    find it under **Ready-made routines**, click **Turn on**, then **Turn it on**.
 
 ![Turning on the Weekly tidy-up](../images/guide-office-routine.png)

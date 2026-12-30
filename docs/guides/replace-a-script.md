@@ -79,7 +79,7 @@ When they agree a few times in a row, the task can take over. See
 
 ## Run it every morning
 
-1. Go to **Tasks → Runs by itself**, choose **New routine** and give it a name.
+1. Go to **Tasks**, choose **New task**, then **A routine that runs by itself**, and give it a name.
 2. Under **When**, keep **On a schedule** and **Every day**, and set a time, such as 08:00.
 3. Under **Do**, choose **Run a task**, then **Turn off unused accounts**.
 4. Under **When it is too much**, keep the suggested number or write your own. Over it, the task changes nothing and asks you.
