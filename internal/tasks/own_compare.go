@@ -329,17 +329,6 @@ func (sc scope) partOf(step, path string) bool {
 	})
 }
 
-// setApartFrom is how many rows the comparisons the list came from set apart.
-func (sc scope) setApartFrom(step, path string) int {
-	n := 0
-	for _, key := range sc.madeFrom().behind(step, path) {
-		if s := sc.source(key); s != nil {
-			n += s.Apart
-		}
-	}
-	return n
-}
-
 // choose keeps only what a person chose, when they chose some by name.
 func (c *comparison) choose() error {
 	for _, side := range c.sides {

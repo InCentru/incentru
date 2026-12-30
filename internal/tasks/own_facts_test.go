@@ -4,6 +4,8 @@
 package tasks
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,5 +63,34 @@ func TestNoConditionHoldsOnAFactThatIsNotKnown(t *testing.T) {
 	}
 	if len(k.out) != 1 || k.out[0].Count != 1 {
 		t.Errorf("counted %v", k.out)
+	}
+}
+
+func TestUnknownFactsStopALookupBeforeRemoval(t *testing.T) {
+	w := newTeams()
+	w.groups["a1"], w.groups["a2"] = &team{name: "ana"}, &team{name: "bo"}
+	w.people = []any{
+		map[string]any{"login": "ana", "active": true},
+		map[string]any{"login": "bo", "active": nil},
+	}
+	doc := tableTask(usersTable, `{"key":"people","system":"dir","action":"by_cursor","input":{"facts":{"always":["active"]}}},
+		{"key":"active","list":{"step":"people","list":"people","do":"filter","where":[{"field":"active","is":"is","value":true}]}},
+		{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":{"step":"active","list":"items","by":"login"}}},
+		{"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}},`+
+		strings.Replace(dropOld, `"step":"diff","list":"only_second"`, `"step":"gone","list":"items"`, 1))
+	e, _ := w.tables(t, withStop(strings.TrimSuffix(doc, "}")+"STOP}", stopRemoved))
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"users": {Text: "uid,cn,seats\nana,,\nbo,,\n"}}})
+	if got := p.source("active").NotKnown; len(got) != 1 || got[0].Count != 1 {
+		t.Fatalf("unknown facts: %v", got)
+	}
+	if r, err := e.Start(context.Background(), p.ID, By{}, time.Time{}); err == nil {
+		wait(t, e, r.ID)
+		t.Error("the task started")
+	}
+	if got := w.names(); got != "ana=, bo=" {
+		t.Errorf("the task left %s", got)
+	}
+	if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "would seem to be missing") {
+		t.Errorf("lookup blocked: %v", b)
 	}
 }
