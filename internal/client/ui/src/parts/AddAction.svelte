@@ -6,10 +6,11 @@
   import { tick } from "svelte";
   import { api, post } from "../lib/api";
   import { decide } from "../lib/approvals";
-  import { copyText } from "../lib/copies";
+  import { copyText, saveFile } from "../lib/copies";
   import { t, tn } from "../lib/i18n";
   import { yours } from "../lib/own";
   import { blank, type Check, type Draft, type Filled, type Missing, type OwnActions, type Plain, type Problem, request, sending } from "../lib/ownactions";
+  import type { CopyFile } from "../lib/types";
   import { to } from "../lib/router";
   import { toast } from "../lib/store.svelte";
   import { sure } from "../lib/sure.svelte";
@@ -25,7 +26,7 @@
    */
   let { system, own, changed }: { system: string; own: OwnActions; /** Reads everything again. */ changed: () => void } = $props();
 
-  type Step = "closed" | "ask" | "form" | "summary";
+  type Step = "closed" | "ask" | "form" | "summary" | "save";
   let step = $state<Step>("closed");
   let need = $state("");
   let missing = $state("");
@@ -112,6 +113,23 @@
     stop();
     step = "closed";
     changed();
+  });
+
+  // Saving the added actions as an integration of their own.
+  let title = $state("");
+  let left = $state<string[]>([]);
+  function beginSave() {
+    title ||= system;
+    left = [];
+    saved = "";
+    void go("save");
+  }
+  let saved = $state("");
+  const picked = $derived(own.actions.filter((a) => !left.includes(a.key)).map((a) => a.key));
+  const save = () => doing("save", async () => {
+    const f = await post<CopyFile>("/api/own-actions/save", { system, name: title, actions: picked });
+    saveFile(f);
+    saved = f.name;
   });
 
   function start(what: string) {
@@ -227,7 +245,8 @@
 
   {#if step === "closed"}
     {#if added}<p role="status">{t("{name} is added.", { name: added.title })} <a href={to("task", added.id)}>{t("Use it")}</a></p>{/if}
-    <div class="buttons"><Button onclick={() => begin()}>{t("Something missing? Add it")}</Button></div>
+    <div class="buttons"><Button onclick={() => begin()}>{t("Something missing? Add it")}</Button>
+      {#if own.can_save && own.actions.length}<Button kind="quiet" onclick={beginSave}>{t("Save as an integration")}</Button>{/if}</div>
   {:else}
     <div class="card panel">
       {#if step === "ask"}
@@ -247,6 +266,23 @@
           <Button kind="primary" disabled={!!busy} onclick={see}>{busy ? t("Working…") : t("See what it does")}</Button>
           <Button onclick={() => go("ask")}>{t("Back")}</Button>
           <Button kind="quiet" onclick={() => (step = "closed")}>{t("Not now")}</Button>
+        </div>
+      {:else if step === "save"}
+        <h3 tabindex="-1">{t("Save as an integration")}</h3>
+        <p class="note">{t("You get a .zip with an integration for this system, to use on another computer or to share. It asks for the address and the sign-in, so nothing of {system} is in it.", { system })}
+          {#if own.key_header}{t("Only the name of its API key header is.")}{/if}</p>
+        <label class="name"><span>{t("Name of the integration")}</span><input class="in" maxlength="60" bind:value={title} /></label>
+        <fieldset>
+          <legend>{t("Actions to save")}</legend>
+          {#each own.actions as a (a.key)}
+            <label class="tick"><input type="checkbox" checked={!left.includes(a.key)} onchange={(e) => (left = e.currentTarget.checked ? left.filter((k) => k !== a.key) : [...left, a.key])} />{a.plain.title}</label>
+          {/each}
+        </fieldset>
+        {#if failed.save}<ErrorBox text={failed.save} />{/if}
+        {#if saved}<p role="status">{t("{name} is in your downloads. Unpack it, then install the folder with:", { name: saved })} <code>{`incentru integrations install --dev ${saved.replace(/\.zip$/, "")}`}</code></p>{/if}
+        <div class="buttons">
+          <Button kind="primary" disabled={!!busy || !picked.length || !title.trim()} onclick={save}>{busy ? t("Working…") : t("Save the .zip")}</Button>
+          <Button kind="quiet" onclick={() => (step = "closed")}>{saved ? t("Close") : t("Not now")}</Button>
         </div>
       {:else if check?.plain && form}
         <h3 tabindex="-1">{check.plain.title}</h3>
@@ -275,6 +311,10 @@
   dt{color:var(--t3)}
   dd{margin:0;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
   code{font-family:var(--mono)}
+  .name{display:flex;flex-direction:column;gap:5px;max-width:360px}
+  fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column}
+  legend{padding:0;margin-bottom:4px}
+  .tick{display:flex;align-items:center;gap:9px;min-height:32px;overflow-wrap:anywhere}
   .attempt{padding:12px 0;border-block:1px solid var(--ln)}
   .what{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
   .note{font-size:var(--f-2);color:var(--t2)}

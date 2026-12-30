@@ -69,7 +69,7 @@ var routeNeeds = map[string]string{
 	"GET /api/overview": forPerson, "GET /api/connections": forPerson, "GET /api/connections/{name}": forPerson,
 	"POST /api/connections/{name}/test": forPerson, "POST /api/connections/{name}/sample": forPerson,
 	"POST /api/connections": forManager, "PUT /api/connections/{name}": forManager, "DELETE /api/connections/{name}": forManager,
-	"GET /api/own-actions": forManager, "POST /api/own-actions": forManager, "POST /api/own-actions/check": forManager,
+	"GET /api/own-actions": forManager, "POST /api/own-actions": forManager, "POST /api/own-actions/check": forManager, "POST /api/own-actions/save": forManager,
 	"DELETE /api/own-actions/{integration}/{key}": forManager, "DELETE /api/own-actions/missing/{id}": forManager,
 	"POST /api/own-actions/try": forManager, "POST /api/own-actions/try/{id}/preview": forManager,
 	"POST /api/own-actions/try/{id}/run": forManager,
