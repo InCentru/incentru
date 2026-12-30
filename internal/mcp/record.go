@@ -16,6 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -228,6 +229,8 @@ func (s *server) does(t tool, args map[string]any, dry bool, answer string, st *
 		return sessions.AskedToSee
 	case toolShow:
 		return sessions.Shown
+	case toolFiles:
+		return s.readFile(args, answer, st)
 	case ToolAddAction:
 		if args["action"] == nil { // it read how to write one
 			return sessions.Prep
@@ -285,6 +288,29 @@ func (s *server) does(t tool, args map[string]any, dry bool, answer string, st *
 		return sessions.Tried
 	}
 	return sessions.Changed
+}
+
+// filesTitle is the title of a step that read a file the user gave. The file's name can be a detail of
+// somebody, so it is not in the record.
+var filesTitle = i18n.F("Read a list you gave").English()
+
+// readFile is does for a call of the files tool.
+func (s *server) readFile(args map[string]any, answer string, st *sessions.Step) string {
+	if args["file"] == nil && args["path"] == nil { // it read which files there are
+		return sessions.Prep
+	}
+	st.Title = filesTitle
+	if m, _ := args["match"].(map[string]any); m != nil {
+		if conn, err := s.find(map[string]any{"connection": m["connection"]}); err == nil && conn != nil {
+			st.System, st.Integration = conn.Name, conn.Connector
+		}
+	}
+	for _, k := range []string{"where", "fields", "rows", "after", "count_by"} {
+		if args[k] != nil && args["save_as"] == nil {
+			st.Found = found(answer)
+		}
+	}
+	return sessions.Read
 }
 
 // inputsOf are the inputs a call of an action gives.

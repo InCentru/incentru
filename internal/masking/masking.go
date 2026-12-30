@@ -43,6 +43,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -556,6 +557,18 @@ func (t *Table) addPerson(tok string, v any) {
 func NewTable() *Table {
 	return &Table{soft: map[string]bool{}, named: map[string]bool{}, m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
 		from: map[string][]string{}, parts: map[string]string{}, partCount: map[string]int{}}
+}
+
+// Fork returns a copy of t to mask with and throw away. It hides what t hides, and what it learns
+// stays out of t.
+func (t *Table) Fork() *Table {
+	f := &Table{m: maps.Clone(t.m), byVal: maps.Clone(t.byVal), counts: maps.Clone(t.counts),
+		from: make(map[string][]string, len(t.from)), parts: maps.Clone(t.parts), partCount: maps.Clone(t.partCount),
+		known: t.known, soft: maps.Clone(t.soft), people: slices.Clone(t.people), named: maps.Clone(t.named)}
+	for tok, conns := range t.from {
+		f.from[tok] = slices.Clone(conns)
+	}
+	return f
 }
 
 // ParseTable reads a table as JSON; empty input gives an empty table. Numbers stay json.Number.

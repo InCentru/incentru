@@ -128,6 +128,9 @@ func checkOwnEach(s OwnStep, before map[string]OwnStep) error {
 	return nil
 }
 
+// Check says what is wrong with the condition, or nil.
+func (w OwnWhere) Check() error { return checkOwnWhere(w) }
+
 func checkOwnWhere(w OwnWhere) error {
 	if err := CheckOwnPath(w.Field); err != nil {
 		return fmt.Errorf("the field: %w", err)

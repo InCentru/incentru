@@ -619,7 +619,7 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = 256 << 10 // a form with all its rows
 	case "/api/scripts/read", "/api/scripts":
 		limit = 1 << 20
-	case "/api/copies/open":
+	case "/api/copies/open", "/api/files":
 		limit = maxCopyFile // a file to open
 	case "/api/lists/read", "/api/tables/read", "/api/sites/read":
 		limit = maxListBody // a spreadsheet

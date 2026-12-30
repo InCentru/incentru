@@ -949,8 +949,10 @@ approval lists the change of every step. See [AI tools](ai-tools.md#tasks).
 
 An AI tool can also write a job as steps, in the same format as your own tasks, and have incentru run it in
 one call. That is for a job no task does, above all one that goes through a list or comes back every week. A job can
-have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give. An AI
-tool can try such a task with up to 20 rows it makes up, which only checks and never changes anything.
+have [tables](#tables), read from your systems. When the
+rows of a table are yours to give, an AI tool can run the task over a [file you gave it](files.md#run-a-task-over-a-file),
+with placeholders for what is hidden from it. Without a file it can only try the task with up to 20 rows it makes up, which
+checks and never changes anything.
 
 - **A job that changes something always waits for you**, also when you turned approvals off. The approval
   shows the whole job in words, then every change it makes now. A job that only reads runs at once.

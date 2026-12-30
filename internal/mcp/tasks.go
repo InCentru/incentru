@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -77,7 +78,7 @@ func (s *server) taskTools() []tool {
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"systems": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "run only on these of its systems"},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
-				"rows":    map[string]any{"description": "with dry_run: up to 20 rows to try, as objects by column. For several tables, {table: rows}"},
+				"rows":    map[string]any{"description": "{table: {file, where, columns: {table's column: file's}}} runs over a list from `files`. With dry_run: up to 20 made-up rows, as objects by column, or {table: rows}"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}}})
 	}
@@ -432,7 +433,18 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return refuse(sessions.WhyInput, handedBack), nil
 	}
 	var rowsFor map[string]tasks.TableGiven
-	if args["rows"] != nil {
+	// running says the run may ask from outside a call what the AI tool may see.
+	running := &atomic.Bool{}
+	ofFile := args["rows"] != nil && s.cfg.Files != nil && fromFiles(d, args["rows"])
+	if ofFile {
+		given, ids, refusal, err := s.fileRowsFor(ctx, d, args["rows"], running)
+		if refusal != nil || err != nil {
+			return refusal, err
+		}
+		rowsFor = given
+		args = maps.Clone(args)
+		args["file_ids"] = ids
+	} else if args["rows"] != nil {
 		if dry, _ := args["dry_run"].(bool); !dry {
 			return nil, invalid("rows only tries a task: give dry_run too. The user runs it for all rows, in the incentru app")
 		}
@@ -454,10 +466,23 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	if given := d.GivenTables(); len(given) > 0 && rowsFor == nil {
 		return refuse(sessions.WhyInput, "Not run: only the user can run this task, because they give the rows of "+strings.Join(given, " and ")+
-			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."), nil
+			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."+
+			map[bool]string{true: " If the user gave you their list (see `files`), name it: rows {table: {file: name}}."}[s.cfg.Files != nil]), nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
+	}
+	if ofFile && args["at"] != nil {
+		return nil, invalid("a run over a file starts now: incentru keeps the file for a short time only")
+	}
+	if ofFile {
+		data, err := s.cfg.Load()
+		if err != nil {
+			return nil, err
+		}
+		if refusal := s.mayUse2(d, data, d.Written == nil); refusal != nil {
+			return refusal, nil
+		}
 	}
 	conns, err := s.usable()
 	if err != nil {
@@ -526,9 +551,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	req := tasks.Request{Only: only, Tables: rowsFor}
-	// running says the run may ask from outside a call what the AI tool may see.
-	running := &atomic.Bool{}
-	if d.Own != nil {
+	if d.Own != nil || ofFile {
 		req.Seen = func(conn string, out any) any {
 			if running.Load() {
 				s.mu.Lock()
@@ -537,11 +560,14 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return s.seen(conn, out)
 		}
 	}
-	if d.Written != nil {
+	if d.Written != nil || ofFile {
 		req.Carry = func(to string, real, seen any) bool {
 			if running.Load() {
 				s.mu.Lock()
 				defer s.mu.Unlock()
+			}
+			if d.Written == nil {
+				return s.carryOfFile(to, real, seen)
 			}
 			return s.carry(to, real, seen)
 		}
@@ -1296,6 +1322,9 @@ func (s *server) listShown(sys *tasks.System, p *tasks.Plan, conns []local.Conne
 // taintedByReads is taintedBy for what a step made from the outputs of earlier ones.
 func (s *server) taintedByReads(p *tasks.Plan, conns []local.Connection, taint **readInfo) {
 	for _, t := range p.Tables {
+		if t.File != "" && *taint == nil {
+			*taint = &readInfo{conn: t.File, outside: true, rep: masking.Report{Written: 1}}
+		}
 		// Its rows are not in the plan: any of them can have a text somebody else wrote.
 		if i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == t.Conn }); i >= 0 {
 			s.taintedBy(&conns[i], masking.Report{Written: 1}, taint)
