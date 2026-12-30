@@ -229,7 +229,7 @@ func (b *ownBuild) details2(st Stage) *i18n.Msg {
 	always := map[string]any{}
 	for _, in := range d.Inputs {
 		if v, ok := st.Input[in.Key]; (!ok || v.Always != nil && empty(v.Always)) && in.Required && empty(in.Default) {
-			if problem := b.trouble(st.Key, inputPart(in.Key), note(i18n.F("Fill in %s.", i18n.M(in.Label)))); problem != nil {
+			if problem := b.troubleOf(st.Key, inputPart(in.Key), MissingValue, note(i18n.F("Fill in %s.", i18n.M(in.Label)))); problem != nil {
 				return problem
 			}
 		}

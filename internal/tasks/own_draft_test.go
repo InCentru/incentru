@@ -106,6 +106,38 @@ func TestExamplesOfAFormula(t *testing.T) {
 	}
 }
 
+func TestExamplesDistinguishUnreadAndEmptyLists(t *testing.T) {
+	e, f := ownEngine(t, nil, nil)
+	f.outs["list"] = peopleRows()
+	file := own2("", plainList)
+	file = strings.Replace(file, `"steps":`, `"tables":[`+givenTable+`],"steps":`, 1)
+	got, err := e.Examples(context.Background(), unfinished(t, file), ExampleOf{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, counted := got.Counts["staff"]; counted || got.Unread["staff"] == nil {
+		t.Fatalf("the table needs rows: counts %v, unread %v", got.Counts, got.Unread)
+	}
+	if n, counted := got.Counts["find"]["orders"]; !counted || n != 0 || got.Unread["find"] != nil {
+		t.Fatalf("the empty list was read: counts %v, unread %v", got.Counts, got.Unread)
+	}
+}
+
+func TestADraftTellsWhatIsMissingFromWhatIsWrong(t *testing.T) {
+	e, _ := ownEngine(t, nil, nil)
+	for steps, want := range map[string]DraftProblem{
+		"": {Part: "steps", Missing: MissingStep},
+		`{"key":"note","system":"shop","action":"note"}`:                                                                    {Step: "note", Part: "input.id", Missing: MissingValue},
+		`{"key":"note","system":"shop","action":"note","input":{"id":{}}}`:                                                  {Step: "note", Part: "input.id", Missing: MissingValue},
+		`{"key":"note","system":"shop","action":"note","input":{"id":{"from":{"step":"gone","value":"x","take":"first"}}}}`: {Step: "note", Part: "input.id"},
+	} {
+		got := draftOf(t, e, own2("", steps)).Problems
+		if len(got) != 1 || got[0].Step != want.Step || got[0].Part != want.Part || got[0].Missing != want.Missing {
+			t.Errorf("%s: %+v", steps, got)
+		}
+	}
+}
+
 func TestADraftSaysPlainlyWhatIsNotFilledIn(t *testing.T) {
 	e, _ := ownEngine(t, nil, nil)
 	for steps, want := range map[string]string{

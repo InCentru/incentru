@@ -344,6 +344,7 @@
           },
           "rows": {
             "type": "array",
+            "title": "Entries as a table",
             "description": "each match flattened: dn, one key per fact asked for and one key per attribute",
             "items": {
               "type": "object",
