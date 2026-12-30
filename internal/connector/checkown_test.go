@@ -139,6 +139,29 @@ func TestCheckActionKeepsHiddenValuesOutOfShownFields(t *testing.T) {
 			t.Errorf("%s: %v", output, p)
 		}
 	}
+	for output, ok := range map[string]bool{
+		`{'ok': r.q.body.state == 'open'}`:                                               true,
+		`{'ok': r.q.status in [200, 204]}`:                                               true,
+		`{'who': get(r.q.body, 'requester', '') == '' ? 'nobody' : r.q.body.requester}`:  true,
+		`{'rows': r.q.body.rows.filter(t, t.state != 'closed').map(t, {'who': t.name})}`: true,
+		`{'count': size(r.q.body.rows.filter(t, t.state == 'open'))}`:                    true,
+		`{'ok': r.q.body.rows.exists_one(t, t.state == 'open')}`:                         true,
+		`{'ok': r.q.body.rows[0].state == 'open'}`:                                       true,
+		`{'ok': r.q.body.requester == 'Priya'}`:                                          false,
+		`{'ok': input.ticket == 'Priya'}`:                                                false,
+		`{'who': r.q.body.requester.startsWith('P') ? 'a' : 'b'}`:                        false,
+		`{'rows': r.q.body.rows.filter(t, t.name == 'Priya')}`:                           false,
+		`{'count': size(r.q.body.rows.filter(t, t.name.contains('P')))}`:                 false,
+		`{'ok': 'Priya' in r.q.body.people}`:                                             false,
+		`{'ok': present(regexReplace(r.q.body.requester, 'Priya', ''))}`:                 false,
+		`{'ok': regexReplace(r.q.body.requester, 'Priya', '') == ''}`:                    false,
+		`{'who': {'Priya': 'a'}[r.q.body.requester]}`:                                    false,
+	} {
+		raw, _ := json.Marshal(output)
+		if p := CheckAction(m, "reopen", withPart(t, `{"output":`+string(raw)+`}`), nil); Failed(p) == ok {
+			t.Errorf("%s: %v", output, p)
+		}
+	}
 	for change, ok := range map[string]bool{
 		`{"vars":[{"name":"state","expr":"r.q.body.requester"}],"output":"{'state': v.state}"}`:    false,
 		`{"vars":[{"name":"x","expr":"{'state': input.ticket}"}],"output":"{'state': v.x.state}"}`: true,

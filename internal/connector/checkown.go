@@ -79,7 +79,7 @@ func CheckAction(m *Module, key string, a *contract.Action, others map[string]*c
 		c.errorf("undo", "say what takes the change back: {\"action\": key, \"input\": {field: expression}} with an action of this integration, or false when nothing does")
 	}
 	for _, f := range slices.Sorted(maps.Keys(a.Classes)) {
-		if a.Classes[f] == contract.ClassOrganisational && !(shownFields{m.FieldClasses()}).shown(f) {
+		if a.Classes[f] == contract.ClassOrganisational && !(shownFields{classes: m.FieldClasses()}).shown(f) {
 			c.warnf("classes", "%q is hidden from AI tools like a personal value, whatever its class here says: only the integration itself or the user can say a field identifies nobody", f)
 		}
 	}
