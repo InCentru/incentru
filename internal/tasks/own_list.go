@@ -361,6 +361,9 @@ func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf)
 // lookUp puts, into each thing, the first thing of the other list with the same value.
 func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 	l := *s.List
+	if sc.p.changing && sc.partOf(l.In.Step, l.In.List) {
+		return whyNot(i18n.F("%s has only a part of its things in this run, so the others would seem to be missing from it.", sc.listName(l.In.Step, l.In.Table)))
+	}
 	in, err := sc.things(l.In.Step, l.In.Table, l.In.List)
 	if err != nil {
 		return err

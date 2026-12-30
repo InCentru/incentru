@@ -439,6 +439,9 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
 - **`list`** works on the list an earlier step gave: `filter` (`where`), `sort` (`by`, `down`), `keep` (`fields`),
   `unique` (`by`), `group` (`by`), `total` (`by`, `add`) and `lookup` (`by`, `in`, `as`), which finds each thing in another
   list. It gives `items` and `count`. `compare` puts two lists side by side: see [Compare two lists](#compare-two-lists).
+  The list a `lookup` looks in has to be whole, or the rest would seem to be missing: a task that changes something stops
+  when that list comes from an `each` step that goes through only some of its things in this run, such as with
+  `"only": "changed"`. An `each` step that only reads goes through everything for it, also with `--first` or `--only`.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 

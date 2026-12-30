@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
+  chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
+  The list it looks in is now read whole, or the task stops before it changes anything.
 - **Give a task its rows in the app.** A task that works through a table asks for it: choose a file or paste rows, and say which column
   is which when the names differ. Try it with one row, then do the rest, or take only what didn't work last time. See
   [Give a task its rows](docs/tasks.md#give-a-task-its-rows).
