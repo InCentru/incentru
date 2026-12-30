@@ -497,7 +497,7 @@ file, what was given for it and your privacy settings, before it reads anything:
 | What the job does with a hidden value | When an AI tool starts it |
 |---|---|
 | Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
-| Finds equal ones in one list: `unique` and `group` | It runs. Equal values have the same placeholder already |
+| Finds equal ones in one list: `unique`, `group` and the `by` of `total` | It runs. Two hidden values that are equal have the same placeholder already. A hidden value is never the same as one the AI tool can read, so a value that is there both ways stays twice |
 | Matches rows by it with `lookup` or `compare`, or includes it in the `fields` of `compare` | It runs when the field is hidden in both lists, and any formula it is matched by follows the rule below. When the AI tool can read the field in one of them, or made up its rows, only you can run it |
 | Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
 | Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
@@ -516,6 +516,16 @@ file, what was given for it and your privacy settings, before it reads anything:
   One limit: when one list has the same value twice, hidden in one row and readable in another, the two rows are not
   recognised as the same. If the other list has the value hidden, the readable row can seem to be in one list only. Look
   for such rows before you approve a removal.
+- **The same holds inside one list**, when a field the AI tool can read hides a value in some rows only:
+  - `sort` puts the hidden ones last, in the order they came, and says so. The order would show where a hidden name falls.
+  - A detail or a text that takes one value stops when it finds the value both hidden and readable, as it does with two
+    different values.
+  - Steps that run for each thing do two equal things once, but never say that a thing with a hidden value is the same as
+    one with a readable value. When the two could be the same, because everything else about them is, the one with the
+    hidden value can't be done and the others run. That is so whether they are the same or not, and only when the
+    list was put together from several lists, has rows that were given for the run, or a detail is made from several
+    values. A list or a table read from one system shows a value in the same way everywhere. Run the task yourself to do
+    them all.
 - **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
   a list. What incentru can't trace counts as hidden.
 - **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.
@@ -709,6 +719,8 @@ Each claim and the test that checks it:
   [`internal/mcp/written_test.go`](../internal/mcp/written_test.go).
 - A comparison or a lookup gives the same answer for a right and a wrong guess at a hidden value in a field the AI tool can
   read, and removes nothing because of it: [`internal/mcp/compare_guess_test.go`](../internal/mcp/compare_guess_test.go).
+  So do the steps that work on one list and those that run for each thing in it:
+  [`internal/mcp/one_list_guess_test.go`](../internal/mcp/one_list_guess_test.go).
 - A comparison with a script and the saved task reach an AI tool without a hidden value:
   [`internal/mcp/beside_test.go`](../internal/mcp/beside_test.go).
 - A change is held, answered without values or placeholders, and reaches no system:

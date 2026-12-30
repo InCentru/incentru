@@ -113,8 +113,9 @@ func (s *server) whereTells(thing *tasks.Shape, where []contract.OwnWhere) bool 
 }
 
 // listTells says a list step sorts, picks or adds up by a hidden field, or finds the same value in
-// two lists when the AI tool can read only one of them. Finding equal ones in one list is allowed:
-// equal values have the same placeholder already.
+// two lists when the AI tool can read only one of them. Finding equal ones in one list is allowed: two
+// hidden values that are equal have the same placeholder already, and the list step never takes a
+// hidden value for the same as one the AI tool can read.
 func (s *server) listTells(st tasks.Stage, asked map[string]bool) bool {
 	l := st.List
 	thing := st.ListThing(l.Step, l.Table, l.List)

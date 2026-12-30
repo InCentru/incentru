@@ -301,15 +301,15 @@ func severalMsg(path []string) i18n.Msg {
 	return i18n.F("There are several values of %s, and only one can be used here.", i18n.V(preview.Humanize(path[len(path)-1])))
 }
 
-// one is the only value at the path: a second one that is not the same is a problem. It is empty
-// when there is none.
+// one is the only value at the path: a second one that is not the same is a problem. One the AI tool
+// sees only as a placeholder is never the same as one it can read. It is empty when there is none.
 func one(x both, path, name []string) (both, error) {
 	var found *both
 	for _, v := range bothAt(x, path) {
 		if empty(v.real) {
 			continue
 		}
-		if found != nil && !reflect.DeepEqual(found.real, v.real) {
+		if found != nil && !(reflect.DeepEqual(found.real, v.real) && reflect.DeepEqual(found.view(), v.view())) {
 			return both{}, whyNot(severalMsg(name))
 		}
 		if found == nil {
@@ -672,7 +672,8 @@ func formulaWhy(err error) i18n.Msg {
 	return i18n.F("something in it is missing or is not of the kind it needs")
 }
 
-// taken is what a detail takes from an earlier step or from the thing in hand.
+// taken is what a detail takes from an earlier step or from the thing in hand. A value the AI tool
+// sees only as a placeholder and one it can read count as two, also when they are equal.
 func (sc scope) taken(e *Engine, g Given, in contract.TaskInput, part Part, s *System) (both, error) {
 	path, take := sourcePath(g.OwnValue), ""
 	if g.From != nil {
@@ -684,6 +685,7 @@ func (sc scope) taken(e *Engine, g Given, in contract.TaskInput, part Part, s *S
 	}
 	elsewhere := g.Conn != s.Conn
 	var all []both
+	var hides []bool // of each in all, before it is written the way the detail takes it
 	for _, v := range bothAt(x, rest) {
 		if empty(v.real) || !scalar(v.real) {
 			continue
@@ -691,11 +693,16 @@ func (sc scope) taken(e *Engine, g Given, in contract.TaskInput, part Part, s *S
 		if elsewhere && in.Type == index.KindPerson && !strings.Contains(plainText(v.real), "@") {
 			return both{}, whyNot(i18n.F("%s is not an email address, and only an address names a person in another system.", i18n.V(plainText(v.real))))
 		}
+		hid := v.hides()
 		if v.real = as(v.real, in, part); v.seen != any(hidden{}) && scalar(v.seen) {
 			v.seen = as(v.seen, in, part)
 		}
-		if !slices.ContainsFunc(all, func(y both) bool { return reflect.DeepEqual(y.real, v.real) }) {
-			all = append(all, v)
+		twice := false
+		for i, y := range all {
+			twice = twice || hides[i] == hid && reflect.DeepEqual(y.real, v.real)
+		}
+		if !twice {
+			all, hides = append(all, v), append(hides, hid)
 		}
 	}
 	switch {
@@ -733,6 +740,7 @@ func sourcePath(v contract.OwnValue) []string {
 // them waits for a step that has not run yet. The step is blocked when one cannot be worked out,
 // and left out when an earlier step has nothing for a detail it needs.
 func (s *System) worksOut(ctx context.Context, e *Engine, sc scope, form []contract.TaskInput, known map[string]any, part Part) (later bool, err error) {
+	s.handed = nil
 	for _, g := range s.Given {
 		in, _ := inputBy(form, g.Key)
 		var v both
@@ -757,12 +765,14 @@ func (s *System) worksOut(ctx context.Context, e *Engine, sc scope, form []contr
 			s.Blocked = msgOf(err)
 			return false, nil
 		}
+		handed := sc.handedOf(e, g, v, s) // before v is written the way the detail takes it
 		if g.Text != "" || g.Formula != "" {
 			v.real = asDetail(v.real, in, part)
 		}
 		switch {
 		case !empty(v.real):
 			known[g.Key] = v.real
+			s.handed = append(s.handed, handed)
 		case !in.Required:
 		case g.From != nil:
 			s.LeftOut = note(i18n.F("Nothing came from %s.", i18n.M(g.Title)))
