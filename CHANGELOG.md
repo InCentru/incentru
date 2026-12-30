@@ -23,6 +23,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Compare two lists for one person or everyone.** Choose **Only for one** and enter a login or the value the lists
   match on. The app shows the counts and lists in the run and when you open a change for approval.
   [Try it on Example Org](examples/scripts/#compare-two-lists) with group members, Sales accounts or a read-only report.
+- **The check of a task says right that all its changes can be undone** when one of its lists has nothing to do. It said that some
+  could not.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
