@@ -67,6 +67,17 @@ func TestTasksCheckAndRunAFile(t *testing.T) {
 	if code, out, _ := invoke(t, env, in("tasks", "list")...); code != 0 || !strings.Contains(out, "own:twice") {
 		t.Fatalf("list: %d %s", code, out)
 	}
+	for id, want := range map[string]string{"own:twice": `"action": "echo"`, "recipe:announcement": `"every": "announcement"`, "announcement": `"every": "announcement"`} {
+		code, out, errOut := invoke(t, env, in("tasks", "file", id)...)
+		if _, err := contract.ParseOwnTask([]byte(out)); code != 0 || err != nil || !strings.Contains(out, want) {
+			t.Fatalf("the file of %s: %d %v %s%s", id, code, err, out, errOut)
+		}
+	}
+	for _, id := range []string{"recipe:administrators", "task:demo:x", "own:none"} {
+		if code, out, errOut := invoke(t, env, in("tasks", "file", id)...); code != 1 || out != "" || errOut == "" {
+			t.Fatalf("%s has no file: %d %s%s", id, code, out, errOut)
+		}
+	}
 	if code, out, _ := invoke(t, env, in("tasks", "show", "own:twice")...); code != 0 || !strings.Contains(out, "asks for what") || !strings.Contains(out, `always "hello"`) {
 		t.Fatalf("show: %d %s", code, out)
 	}

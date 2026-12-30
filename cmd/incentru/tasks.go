@@ -88,6 +88,8 @@ Commands:
                              have changed. The task changes nothing
   beside again <task>        compare the script's file once more, with the task as it is now
   beside delete <task>       delete what the comparisons read; it goes by itself after 7 days
+  file <task>                print the file of a ready-made task, or of one of your own as it is kept
+                             here: change it and put it in tasks.d, or save one from it in the app
   check <file>               say whether a task you wrote as a file is right, for the systems here
 
 Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
@@ -256,6 +258,12 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			return 2
 		}
 		return tasksShow(ctx, e, id, stdout, stderr)
+	case "file":
+		id, ok := need("task")
+		if !ok {
+			return 2
+		}
+		return tasksFile(e, id, stdout, stderr)
 	case "run":
 		id, ok := need("task")
 		if !ok {
@@ -1090,4 +1098,33 @@ func printJSON(stdout, stderr io.Writer, v any) int {
 		return complain(stderr, 1, "%v", err)
 	}
 	return 0
+}
+
+// tasksFile prints the file of a ready-made task or of a person's own.
+func tasksFile(e *tasks.Engine, id string, stdout, stderr io.Writer) int {
+	if own, ok := strings.CutPrefix(id, tasks.PrefixOwn); ok {
+		f, err := e.Own().Get(own)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if f.Problem != "" {
+			return complain(stderr, 1, "%s: %s", id, f.Problem)
+		}
+		f.Task.ID = ""
+		raw, err := json.MarshalIndent(f.Task, "", "  ")
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintln(stdout, string(raw))
+		return 0
+	}
+	key := strings.TrimPrefix(id, tasks.PrefixRecipe)
+	if t := e.Ready().Task(key); t != nil {
+		fmt.Fprint(stdout, string(t.Raw))
+		return 0
+	}
+	if title := e.Ready().Title(key); title != "" {
+		return complain(stderr, 1, "%s has no file: it does what a task's file cannot say", title)
+	}
+	return complain(stderr, 1, "%s has no file: only the ready-made tasks and your own do, such as recipe:announcement", id)
 }

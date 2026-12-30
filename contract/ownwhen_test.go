@@ -11,7 +11,7 @@ import (
 const everyFile = `{"version":2,"name":"Book a room","inputs":[{"key":"room","label":"Room","type":"text","help":"As it is on the door"}],
 "steps":[{"key":"book","every":"book_room","work":["rooms"],"input":{"room":{"ask":"room"}}}],
 "when":[{"key":"monday_room","name":"Book the Monday room","on":{"schedule":{"every":"week","days":["mon"],"at":"08:00"}},
-"asks":[{"key":"room","label":"Room","type":"text"}],"input":{"room":"input.room"},"then":[{"tell":{"message":"Booked"}}]}]}`
+"asks":[{"key":"room","label":"Room","type":"text"}],"input":{"room":"input.room"},"then":[{"tell":{"here":true}}]}]}`
 
 func TestAFileRunsAWordAndSuggestsWhen(t *testing.T) {
 	task, err := ParseOwnTask([]byte(everyFile))
@@ -23,7 +23,6 @@ func TestAFileRunsAWordAndSuggestsWhen(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	for want, change := range map[string][2]string{
-		`every needs "version": 2`:         {`"version":2`, `"version":1`},
 		"every: \"Book\" is not a word":    {`"every":"book_room"`, `"every":"Book"`},
 		"someone_joining cannot be a step": {`"every":"book_room"`, `"every":"someone_joining"`},
 		"so name the systems":              {`"every":"book_room"`, `"every":"set_password"`},
@@ -34,7 +33,7 @@ func TestAFileRunsAWordAndSuggestsWhen(t *testing.T) {
 		"exactly one of schedule":          {`"on":{"schedule":{"every":"week","days":["mon"],"at":"08:00"}}`, `"on":{}`},
 		`does not ask for "desk"`:          {`"input":{"room":"input.room"}`, `"input":{"desk":"input.room"}`},
 		"nothing uses the answer":          {`"input":{"room":"input.room"}`, `"input":{"room":"'A1'"}`},
-		"then: give exactly one":           {`{"tell":{"message":"Booked"}}`, `{"task":{"id":"recipe:report"}}`},
+		"then: give exactly one":           {`{"tell":{"here":true}}`, `{"task":{"id":"recipe:report"}}`},
 		"the type is number":               {`"label":"Room","type":"text"}],"input"`, `"label":"Room","type":"password"}],"input"`},
 	} {
 		raw := strings.Replace(everyFile, change[0], change[1], 1)
@@ -46,10 +45,11 @@ func TestAFileRunsAWordAndSuggestsWhen(t *testing.T) {
 		}
 	}
 	for want, part := range map[string]string{
+		`every needs "version": 2`:                  `"steps":[{"key":"a","every":"announcement"}]`,
 		`the help of a question needs "version": 2`: `"inputs":[{"key":"room","label":"Room","type":"text","help":"As it is"}],"steps":[{"key":"a","recipe":"announcement"}]`,
 		`when needs "version": 2`:                   `"steps":[{"key":"a","recipe":"announcement"}],"when":[{"key":"w","name":"W","on":{}}]`,
 	} {
-		if _, err := ParseOwnTask([]byte(`{"version":1,"name":"A",` + part + `}`)); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := ParseOwnTask([]byte(`{"name":"A",` + part + `}`)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}
