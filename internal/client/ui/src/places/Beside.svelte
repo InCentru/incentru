@@ -355,7 +355,7 @@
         {#if b.task_only?.length}<p class="quiet">{t("Only the task has: {columns}.", { columns: b.task_only.join(", ") })}</p>{/if}
         {#if b.groups.length}
           <table class="t differs">
-            <thead><tr><th scope="col" style="width:30%">{t("What differs")}</th><th scope="col" style="width:22%">{t("The script")}</th><th scope="col" style="width:22%">{t("The task")}</th><th scope="col"><span class="sr">{t("What to do about these differences")}</span></th></tr></thead>
+            <thead><tr><th scope="col">{t("What differs")}</th><th scope="col">{t("The script")}</th><th scope="col">{t("The task")}</th><th scope="col"><span class="sr">{t("What to do about these differences")}</span></th></tr></thead>
             {#each b.groups as g (`${b.id} ${b.finished} ${g.n}`)}<BesideGroup of={b} group={g} {busy} onchoose={(c) => select(b, g.n, c)} />{/each}
           </table>
         {/if}
@@ -437,6 +437,8 @@
   .when strong{font-weight:500}
   .off{color:var(--wa)}
   .differs,.past{table-layout:auto}
+  .differs thead th:first-child{width:30%}
+  .differs thead th:nth-child(2),.differs thead th:nth-child(3){width:22%}
   @media (max-width:640px){.differs{display:block}.differs thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.past th:nth-child(2),.past td:nth-child(2){display:none}.page{padding-inline:0}}
   .sides{display:flex;flex-direction:column;gap:4px;margin:0}
   .sides > div{display:flex;flex-wrap:wrap;gap:0 10px}

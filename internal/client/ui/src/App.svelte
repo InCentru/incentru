@@ -6,10 +6,8 @@
   import { onMount, untrack } from "svelte";
   import { t } from "./lib/i18n";
   import { loadAhead, pageOf, partOf, partsFor, type Part } from "./lib/parts.svelte";
-  import { holdScript } from "./lib/draft";
   import { SCREENS } from "./lib/router";
-  import { isScript, source } from "./lib/script";
-  import { app, loadPage, refreshOverview, search, toast, waitingNow, whileOpen } from "./lib/store.svelte";
+  import { app, loadPage, refreshOverview, search, waitingNow, whileOpen } from "./lib/store.svelte";
   import { approvalsOnly, mayOpen, onServer, serverApprovesOnly, viewing } from "./lib/target.svelte";
   import Dialog from "./parts/Dialog.svelte";
   import Gate from "./parts/Gate.svelte";
@@ -67,10 +65,7 @@
     if (!takes(e)) return;
     e.preventDefault(); // or the browser opens the file in place of the app
     const file = e.dataTransfer?.files[0];
-    if (!file || !isScript(file.name)) return;
-    if (file.size > 131072) return toast(t("Choose a script no larger than 128 KB."));
-    holdScript(source(file.name, new Uint8Array(await file.arrayBuffer())), "");
-    location.hash = "#script";
+    if (file) await (await import("./lib/drop")).startFrom(file);
   }
   // The skip link moves the focus without changing the address, which picks the screen.
   function skip(e: MouseEvent) {

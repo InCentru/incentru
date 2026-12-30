@@ -1,0 +1,1 @@
+import{Ir as e,c as t,ur as n}from"./app.js";import{o as r,r as i}from"./script.js?build=166a60144752c3bf";async function a(a){if(i(a.name)){if(a.size>131072)return n(e(`Choose a script no larger than 128 KB.`));t(r(a.name,new Uint8Array(await a.arrayBuffer())),``),location.hash=`#script`}}export{a as startFrom};
