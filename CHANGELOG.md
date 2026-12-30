@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
 - **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
   but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.
 - **A connector's task can show the signs of a spam sign-up in its table.** The new function
