@@ -8,6 +8,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
   the connection's password. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
+- **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
+  directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
 - **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
   stays. The tables of a session have no gaps between values, start each row on one line, and name their fields on a phone.
 - **"By AI tools" no longer says that nothing was asked while a change waits for you.** It links to what waits.
