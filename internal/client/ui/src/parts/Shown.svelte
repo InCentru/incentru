@@ -6,16 +6,18 @@
   import { t, tn } from "../lib/i18n";
   import type { TaskShown } from "../lib/types";
   import { local } from "../lib/when";
+  import Facts from "./Facts.svelte";
   import Shown from "./Shown.svelte";
 
   /**
    * What a step found: one value, or a table, with the lists it holds under it. Dates are written
    * the way the person's language writes them, and a row's first words lead to its own page.
    */
-  let { shown, named = true }: {
+  let { shown, named = true, compact = false }: {
     shown: TaskShown;
     /** Shows what it is called; leave it out where the page's title says the same. */
     named?: boolean;
+    compact?: boolean;
   } = $props();
   /** A thing's own fields: each row is a name and its value, under no heading. */
   const fields = $derived(!!shown.columns?.length && shown.columns.every((c) => !c));
@@ -23,9 +25,12 @@
 </script>
 
 <div class="shown">
-  {#if named}<h3>{shown.label}</h3>{/if}
+  {#if named && !(compact && shown.columns?.[0] === shown.label)}<h3>{shown.label}</h3>{/if}
   {#if shown.columns?.length}
-    {#if shown.rows?.length}
+    {#if compact && !fields && shown.rows?.length === 1 && !shown.more && !shown.cut}
+      {@const row = shown.rows[0]}
+      <Facts facts={shown.columns.map((label, i) => ({ label, value: local(row[i] || "") }))} />
+    {:else if shown.rows?.length}
       <div class="scroll">
         <table class={["t", "small", fields ? "fields" : "stack"]}>
           {#if !fields}<thead><tr>{#each shown.columns as c, i (i)}<th scope="col">{c}</th>{/each}</tr></thead>{/if}
@@ -52,7 +57,7 @@
   {:else if shown.value || !shown.parts?.length}
     <p class="value">{shown.value ? local(shown.value) : t("Nothing found.")}</p>
   {/if}
-  {#each shown.parts || [] as part, i (i)}<Shown shown={part} />{/each}
+  {#each shown.parts || [] as part, i (i)}<Shown shown={part} {compact} />{/each}
 </div>
 
 <style>

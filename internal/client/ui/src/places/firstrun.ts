@@ -8,7 +8,6 @@ import { countText } from "../lib/counts";
 import { N_, t } from "../lib/i18n";
 import type { Count } from "../lib/systemtypes";
 import type { ReadyRoutine, TaskSummary } from "../lib/types";
-import { CHECK_UP } from "./checkup";
 import type { Pick } from "./systems";
 import { overPeriod } from "./tasks";
 
@@ -76,7 +75,7 @@ export interface Job {
   has?: string;
 }
 
-const ROUTINES = 5;
+const MAX_JOBS = 5;
 
 /** SITE_DOWN is the ready routine that adding a website turns on. It only tells. */
 const SITE_DOWN = "site_down";
@@ -85,15 +84,15 @@ const SITE_DOWN = "site_down";
  * jobs are the first tasks that fit what is connected: ready-made routines that need no answers,
  * then tasks that answer at once. Of the routines the person has already, only the one that adding
  * a website turned on is offered: another one may be set not to ask before a change, and the first
- * look changes nothing. The check-up is left out, because it reads whole websites and the first
- * look should answer soon.
+ * look changes nothing. Keep room for direct answers even when many routines fit.
  */
 export function jobs(ready: ReadyRoutine[], tasks: TaskSummary[], added: string[]): Job[] {
-  const routines = ready.filter((r) => r.available && (!r.id || (r.on && r.key === SITE_DOWN)) && r.key !== CHECK_UP && !(r.inputs || []).some((i) => i.required));
-  routines.sort((a, b) => Number(b.on) - Number(a.on));
+  const routines = ready.filter((r) => r.available && (!r.id || (r.on && r.key === SITE_DOWN)) && r.checks?.length && !(r.inputs || []).some((i) => i.required));
+  routines.sort((a, b) => Number(b.on) - Number(a.on) || b.checks!.length - a.checks!.length);
+  const direct = nextTasks(tasks, added);
   return [
-    ...routines.slice(0, ROUTINES).map((r): Job => ({ kind: "routine", id: r.key, title: r.name, line: r.description, when: r.when, has: r.on ? r.id : undefined })),
-    ...nextTasks(tasks, added).map((k): Job => ({ kind: "task", id: k.id, title: k.title, line: k.description || (k.systems || []).join(", ") })),
+    ...routines.slice(0, MAX_JOBS - direct.length).map((r): Job => ({ kind: "routine", id: r.key, title: r.name, line: r.checks!.join(", "), when: r.when, has: r.on ? r.id : undefined })),
+    ...direct.map((k): Job => ({ kind: "task", id: k.id, title: k.title, line: k.description || (k.systems || []).join(", ") })),
   ];
 }
 
@@ -134,11 +133,12 @@ export interface AIOption {
 
 /** aiOptions are the answers to "Do you use an AI tool?": the tools found here, any other one, and none. */
 export function aiOptions(tools: Tool[]): AIOption[] {
+  const found = tools.filter((x) => x.installed && x.can_write);
   return [
-    ...tools.filter((x) => x.installed && x.can_write).map((x) => ({
+    ...found.map((x) => ({
       id: x.id, name: x.name, hint: x.configured ? t("already set up") : t("found on this computer"),
     })),
-    { id: OTHER_AI, name: t("Another one"), hint: t("incentru shows you what to paste") },
+    { id: OTHER_AI, name: found.length ? t("Another one") : t("An AI tool"), hint: t("incentru shows you what to paste") },
     { id: NO_AI, name: t("Not now"), hint: t("you can add one later") },
   ];
 }

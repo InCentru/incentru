@@ -1145,6 +1145,7 @@ type Task struct {
 
 // ConnectionView is a local connection; a secret field's value is "(secret)".
 type ConnectionView struct {
+	Demo      bool           `json:"demo,omitempty"`
 	Name      string         `json:"name"`
 	Connector string         `json:"connector"`
 	ID        string         `json:"id"`

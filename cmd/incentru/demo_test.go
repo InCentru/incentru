@@ -567,6 +567,16 @@ func TestDemoNamesAreReadableAndMarked(t *testing.T) {
 	if own := data.Connections[data.Find("helpdesk")]; own.Demo != "" {
 		t.Fatalf("the person's helpdesk was taken over: %+v", own)
 	}
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	connections, err := ops.Connections(ctx)
+	if err != nil || len(connections) != len(data.Connections) {
+		t.Fatalf("listed %d systems: %v", len(connections), err)
+	}
+	for _, c := range connections {
+		if c.Demo != (c.Name != "helpdesk") {
+			t.Errorf("unexpected demo flag for %s: %v", c.Name, c.Demo)
+		}
+	}
 	start()
 	if code, out, errOut := invoke(t, env, "demo", "--remove"); code != 0 {
 		t.Fatalf("remove: %s%s", out, errOut)
