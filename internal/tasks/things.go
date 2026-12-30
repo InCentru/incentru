@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"slices"
 	"strings"
@@ -67,6 +68,9 @@ type Things struct {
 type Thing struct {
 	N    int    `json:"n"`
 	Name string `json:"name"`
+	// Shared says several things have its name in the copy of whoever asked for the plan. It goes by
+	// that copy alone, because the id beside a name would otherwise confirm a guess at a hidden one.
+	Shared bool `json:"shared,omitempty"`
 	// Row is the number of its row in the table it comes from, when that is another one.
 	Row   int    `json:"row,omitempty"`
 	State string `json:"state"`
@@ -326,6 +330,40 @@ func (p *Plan) spend(n int) bool {
 	return p.budget.Add(int64(n)) <= contract.MaxOwnRun
 }
 
+// rowName is what a person calls a row whose table has the id column at the path id: its name, login
+// or address, or else its id. Other fields, such as a job title, are often the same in several rows.
+func rowName(v any, id string) string {
+	ref := idIn(v, id)
+	if ref == "" {
+		return thingName(v)
+	}
+	row := v
+	if i := strings.LastIndex(id, "."); i >= 0 {
+		row = firstAt(v, id[:i]) // a comparison puts the row inside a pair
+	}
+	m, _ := row.(map[string]any)
+	return cmp.Or(namedBy(m, ownNames), ref)
+}
+
+// idIn is what the row has in the id column of its table.
+func idIn(v any, id string) string {
+	if id == "" {
+		return ""
+	}
+	if x := firstAt(v, id); scalar(x) && !empty(x) {
+		return cutText(plainText(x), 80)
+	}
+	return ""
+}
+
+// withRowID is the name of a row with its id beside it, for a name that several rows have.
+func withRowID(name, ref string) string {
+	if ref == "" || ref == name {
+		return name
+	}
+	return name + " (" + ref + ")"
+}
+
 // thingName is what a person calls a thing of a list.
 func thingName(v any) string {
 	m, ok := v.(map[string]any)
@@ -355,8 +393,11 @@ func thingName(v any) string {
 	return namedBy(m, sortedKeys(m))
 }
 
+// ownNames are the fields that hold a name, a login or an address, the best one first.
+var ownNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail"}
+
 // thingNames are the fields that name a thing, the best one first.
-var thingNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail", "title", "id"}
+var thingNames = append(slices.Clone(ownNames), "title", "id")
 
 // namedBy is the first of the fields that has a plain value.
 func namedBy(m map[string]any, keys []string) string {

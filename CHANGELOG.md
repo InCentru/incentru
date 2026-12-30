@@ -7,6 +7,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
   becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
   differs in a table. A script file dropped anywhere in the window starts from it.
+- **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
+  others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
   directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
 - **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
@@ -220,8 +222,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - An integration says which of its actions take something away (`removes`, `turns_off`), with `"language": 25`.
 
 - **Start from a script** in Tasks. Drop a file or paste text, check what was hidden and choose the
-  connections it uses. Hand the copy to any AI tool. Review the steps, questions and anything left
-  out before saving the task. [Try it on Example Org](docs/guides/replace-a-script.md).
+  connections it uses. It names a system also when the script keeps the address in a variable. Hand the
+  copy to any AI tool. Review the steps, questions and anything left out before saving the task.
+  [Try it on Example Org](docs/guides/replace-a-script.md).
 
 - **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
   dark and a light theme.
