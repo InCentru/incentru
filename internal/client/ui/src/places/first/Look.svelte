@@ -11,7 +11,7 @@
   import { t } from "../../lib/i18n";
   import { at, type System } from "../../lib/script";
   import { canSignIn } from "../../lib/signin";
-  import { tryCompany } from "../../lib/store.svelte";
+  import { app, tryCompany } from "../../lib/store.svelte";
   import type { ConnectorInfo, Integrations, TestResult } from "../../lib/systemtypes";
   import type { Connection } from "../../lib/types";
   import Button from "../../parts/Button.svelte";
@@ -48,7 +48,13 @@
     // Everything works without the guides and the marketplace.
     get<Guide[] | null>("/api/guides").then((l) => (guides = l || []), () => {});
     get<Integrations>("/api/integrations").then((m) => (offers = m.entries || []), () => {});
-    get<Connection[] | null>("/api/connections").then((l) => (have = l || []), () => {});
+    const saved = first.saved;
+    get<Connection[] | null>("/api/connections").then((l) => {
+      have = l || [];
+      if (saved !== first.saved || saved.step || added.length || saved.job || saved.ai || !empty || first.busy) return;
+      saved.added = have.filter((c) => !c.demo).map(({ name }) => ({ name, holds: "" }));
+      if (saved.added.length && app.route.arg !== "quick") onnext();
+    }, () => {});
     await known().catch((e: Error) => (problem = e.message));
   });
   const known = async () => void (connectors = (await get<ConnectorInfo[] | null>("/api/connectors")) || []);

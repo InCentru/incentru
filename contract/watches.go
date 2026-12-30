@@ -33,6 +33,23 @@ type Watch struct {
 	Says string `json:"says"`
 	// Fix is the key of a task of the module, or of a recipe, that deals with what was found.
 	Fix string `json:"fix,omitempty"`
+	// Quiet is what a person reads when they run the watch and it finds nothing. Without it,
+	// incentru says it in general words. Language 26.
+	Quiet *WatchQuiet `json:"quiet,omitempty"`
+}
+
+// QuietLanguage is the declarative language version a module needs for Watch.Quiet.
+const QuietLanguage = 26
+
+// WatchQuiet says that all is well with what a watch looked at.
+type WatchQuiet struct {
+	// Count is a CEL whole number over out: how many things the watch looked at. Only for a watch
+	// that reads; one that uses the index counts the records of its kind.
+	Count string `json:"count,omitempty"`
+	// One is the sentence when it looked at one thing, and Many the one for several, where {count}
+	// stands for how many and {system} for the connection's name.
+	One  string `json:"one"`
+	Many string `json:"many"`
 }
 
 // WatchRead finds a watch's items with a read-only action. Every value is a CEL expression;
@@ -101,6 +118,9 @@ func (w Watch) Exprs() map[string]string {
 	if w.Index != nil {
 		add("index.if", w.Index.If)
 	}
+	if w.Quiet != nil {
+		add("quiet.count", w.Quiet.Count)
+	}
 	return out
 }
 
@@ -144,6 +164,27 @@ func checkWatches(m Module) error {
 		for _, p := range watchPlaceholder.FindAllString(w.Says, -1) {
 			if p != "{count}" && p != TaskPlaceholder {
 				return fmt.Errorf("watch %q: says may use only {count} and {system}, not %s", w.Key, p)
+			}
+		}
+		if q := w.Quiet; q != nil {
+			if q.Count == "" && w.Read != nil {
+				return fmt.Errorf("watch %q: quiet has no count", w.Key)
+			}
+			if q.Count != "" && w.Read == nil {
+				return fmt.Errorf("watch %q: quiet has a count, and only a watch that reads may have one", w.Key)
+			}
+			for _, says := range []string{q.One, q.Many} {
+				if says == "" {
+					return fmt.Errorf("watch %q: quiet needs one and many", w.Key)
+				}
+				if utf8.RuneCountInString(says) > MaxWatchSays {
+					return fmt.Errorf("watch %q: quiet is longer than %d characters", w.Key, MaxWatchSays)
+				}
+				for _, p := range watchPlaceholder.FindAllString(says, -1) {
+					if p != "{count}" && p != TaskPlaceholder {
+						return fmt.Errorf("watch %q: quiet may use only {count} and {system}, not %s", w.Key, p)
+					}
+				}
 			}
 		}
 		if r := w.Read; r != nil {
