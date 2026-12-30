@@ -913,8 +913,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 2. Create a dedicated account for incentru in the directory, and note its full name (bind DN) for the sign-in account.
 3. To search only, give the account read access to the entries it should see.
 4. To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.
-5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime).
-   On 389 Directory Server and FreeIPA, enable and disable need read access to `nsUniqueId` and write access to `nsAccountLock`.
+5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock.
 
 **Connection fields**
 

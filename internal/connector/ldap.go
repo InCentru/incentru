@@ -729,51 +729,105 @@ func (l LDAP) setEnabled(ctx context.Context, conn, in map[string]any, enabled b
 		return nil, err
 	}
 	defer c.Close()
-	ad := isAD(conn)
-	marker := dsMark
-	if ad {
-		marker = "userAccountControl"
+	if isAD(conn) {
+		err = setEnabledAD(c, dn, enabled)
+	} else {
+		err = setEnabledByLock(c, dn, enabled)
 	}
-	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
-		1, 0, false, "(objectClass=*)", []string{marker}, nil))
 	if err != nil {
-		return nil, ldapError("read "+marker, err)
+		return nil, err
+	}
+	return map[string]any{"dn": dn, "enabled": enabled}, nil
+}
+
+func setEnabledAD(c *ldap.Conn, dn string, enabled bool) error {
+	e, err := readOne(c, dn, "userAccountControl")
+	if err != nil {
+		return err
+	}
+	current, _ := strconv.Atoi(e.GetAttributeValue("userAccountControl"))
+	next := current | uacAccountDisable
+	if enabled {
+		next = current &^ uacAccountDisable
+	}
+	req := ldap.NewModifyRequest(dn, nil)
+	req.Replace("userAccountControl", []string{strconv.Itoa(next)})
+	if err := c.Modify(req); err != nil {
+		return ldapError(enableOrDisable(enabled), err)
+	}
+	return nil
+}
+
+// setEnabledByLock turns an account on or off by a lock on its entry: nsAccountLock on 389
+// Directory Server and FreeIPA, pwdAccountLockedTime elsewhere.
+func setEnabledByLock(c *ldap.Conn, dn string, enabled bool) error {
+	e, err := readOne(c, dn, dsMark)
+	if err != nil {
+		return err
+	}
+	ds := e.GetEqualFoldAttributeValue(dsMark) != "" || saysIs389(c)
+	attr, off := "pwdAccountLockedTime", ppolicyLocked
+	if ds {
+		attr, off = "nsAccountLock", "true"
+	}
+	req := ldap.NewModifyRequest(dn, nil)
+	if enabled {
+		req.Delete(attr, nil)
+	} else {
+		req.Replace(attr, []string{off})
+	}
+	err = c.Modify(req)
+	if enabled && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
+		err = nil // not locked
+	}
+	switch {
+	case err != nil && !ds && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType):
+		return Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this directory does not "+
+			"support the standard account-lock attribute 'pwdAccountLockedTime': load slapd's "+
+			"ppolicy overlay, or disable accounts another way")
+	case err != nil:
+		return ldapError(enableOrDisable(enabled), err)
+	case !ds || !enabled:
+		return nil
+	}
+	// A role, or the part of the directory the entry is in, can also give it the lock. That one is
+	// not on the entry, so it is still there now.
+	if e, err = readOne(c, dn, attr); err != nil {
+		return err
+	}
+	if strings.EqualFold(e.GetEqualFoldAttributeValue(attr), "true") {
+		return Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "the account is still turned off: a role "+
+			"or the place it is in turns it off, not the account's own 'nsAccountLock'. Change its "+
+			"roles or move it")
+	}
+	return nil
+}
+
+func enableOrDisable(enabled bool) string {
+	if enabled {
+		return "enable"
+	}
+	return "disable"
+}
+
+// saysIs389 says whether the directory calls itself 389 Directory Server, as FreeIPA's also does.
+// It is for an account that may not read dsMark.
+func saysIs389(c *ldap.Conn) bool {
+	e := readEntry(c, "", "vendorName")
+	return e != nil && strings.EqualFold(e.GetEqualFoldAttributeValue("vendorName"), "389 Project")
+}
+
+// readOne reads one attribute of the entry dn, and says why when it can't.
+func readOne(c *ldap.Conn, dn, attr string) (*ldap.Entry, error) {
+	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
+		1, 0, false, "(objectClass=*)", []string{attr}, nil))
+	if err != nil {
+		return nil, ldapError("read "+attr, err)
 	}
 	if len(res.Entries) == 0 {
 		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
 	}
-
-	req := ldap.NewModifyRequest(dn, nil)
-	lockAttr, lockValue := "pwdAccountLockedTime", ppolicyLocked
-	if ad {
-		current, _ := strconv.Atoi(res.Entries[0].GetAttributeValue("userAccountControl"))
-		next := current | uacAccountDisable
-		if enabled {
-			next = current &^ uacAccountDisable
-		}
-		req.Replace("userAccountControl", []string{strconv.Itoa(next)})
-	} else {
-		if res.Entries[0].GetEqualFoldAttributeValue(dsMark) != "" {
-			lockAttr, lockValue = "nsAccountLock", "true"
-		}
-		if enabled {
-			req.Delete(lockAttr, nil)
-		} else {
-			req.Replace(lockAttr, []string{lockValue})
-		}
-	}
-	if err := c.Modify(req); err != nil {
-		if enabled && !ad && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
-			return map[string]any{"dn": dn, "enabled": true}, nil // not locked
-		}
-		if !ad && lockAttr == "pwdAccountLockedTime" && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType) {
-			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this directory does not "+
-				"support the standard account-lock attribute 'pwdAccountLockedTime': load slapd's "+
-				"ppolicy overlay, or disable accounts another way")
-		}
-		return nil, ldapError(map[bool]string{true: "enable", false: "disable"}[enabled], err)
-	}
-	return map[string]any{"dn": dn, "enabled": enabled}, nil
+	return res.Entries[0], nil
 }
 
 func (l LDAP) groupChange(ctx context.Context, conn, in map[string]any, add bool) (map[string]any, error) {
