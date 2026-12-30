@@ -848,8 +848,11 @@ func (e *Engine) lastRun(task, block string) (*Run, *Things, error) {
 	return last, things, nil
 }
 
-// tableOf is the kept table with the task's key.
+// tableOf finds the kept table in the task's outermost plan.
 func (p *Plan) tableOf(key string) (*keptTable, *PlanTable, error) {
+	for p.in != nil {
+		p = p.in.outer.p
+	}
 	i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == key })
 	if i < 0 || p.open == nil {
 		return nil, nil, whyNot(i18n.F("The task changed since it was planned."))

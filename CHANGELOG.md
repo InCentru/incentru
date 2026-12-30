@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Nested task blocks can check and run through lists made from a table**, including lists sorted before the outer block and filtered inside it.
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
