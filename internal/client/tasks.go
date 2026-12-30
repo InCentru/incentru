@@ -410,6 +410,7 @@ type TaskItemView struct {
 
 // TaskShown is what a step that reads shows: one value, or a table.
 type TaskShown struct {
+	Says    []string   `json:"says,omitempty"`
 	Label   string     `json:"label"`
 	Value   string     `json:"value,omitempty"`
 	Columns []string   `json:"columns,omitempty"`

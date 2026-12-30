@@ -207,6 +207,30 @@ func TestAnswersOfSeveralSystemsAreOneTable(t *testing.T) {
 	}
 }
 
+func TestSentencesOfSeveralSystemsStayAboveTheirTable(t *testing.T) {
+	step := func(sh *Shown) []*Step { return []*Step{{Key: "look", Items: []*Item{{Shown: sh}}}} }
+	table := func(says string) *Shown {
+		return &Shown{Label: "Orders", Says: []string{says}, Columns: []string{"Orders"}, Rows: [][]string{{"3"}}}
+	}
+	p := &Plan{Systems: []*System{
+		{Conn: "shop-1", Steps: step(table("Shop-1 has three orders."))},
+		{Conn: "shop-2", Steps: step(table("All orders shipped."))},
+	}}
+	says := []string{"Shop-1 has three orders.", "shop-2: All orders shipped."}
+	if got := p.Together(); len(got) != 1 || !slices.Equal(got[0].Says, says) || len(got[0].Rows) != 2 {
+		t.Fatalf("together: %+v", got)
+	}
+	for _, s := range p.Systems {
+		s.Steps[0].Items[0].Shown.Columns, s.Steps[0].Items[0].Shown.Rows = nil, nil
+	}
+	if got := p.Together(); len(got) != 1 || !slices.Equal(got[0].Says, says) || got[0].Columns != nil || got[0].Rows != nil {
+		t.Fatalf("only sentences: %+v", got)
+	}
+	if got := sections(p); len(got) != 2 || len(got[0].Says) != 1 || got[0].Figures != nil {
+		t.Fatalf("report: %+v", got[0])
+	}
+}
+
 func TestAReportOfSomeSystemsLeavesOutThePeopleOfTheOthers(t *testing.T) {
 	at := time.Date(2026, 2, 3, 10, 0, 0, 0, time.Local)
 	added := func(conn, name string, at time.Time) index.Event {
