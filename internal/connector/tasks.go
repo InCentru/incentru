@@ -43,7 +43,11 @@ func CheckTasks(m *Module) []Problem {
 			where := fmt.Sprintf("tasks.%s.steps.%s", t.Key, s.Key)
 			exprs := s.Exprs()
 			for _, at := range slices.Sorted(maps.Keys(exprs)) {
-				if _, err := program(exprs[at]); err != nil {
+				compile := program
+				if strings.HasPrefix(at, "show.columns[") {
+					compile = columnProgram
+				}
+				if _, err := compile(exprs[at]); err != nil {
 					c.errorf(where+"."+at, "%q does not compile: %v", exprs[at], err)
 				}
 			}

@@ -65,7 +65,9 @@ type Figure struct {
 	Value  string `json:"value"`
 	Was    string `json:"was,omitempty"`
 	Change string `json:"change,omitempty"`
-	key    string
+	// Signs says the value is the signs of a spam sign-up, which are for the person only.
+	Signs bool `json:"-"`
+	key   string
 }
 
 // List is a short list of a report.
@@ -83,6 +85,8 @@ type List struct {
 	// Fields is the field of the system each column shows, "" when it is worked out in another
 	// way. Nil means none is known.
 	Fields []string `json:"-"`
+	// Signs says which columns show the signs of a spam sign-up. They are for the person only.
+	Signs []bool `json:"-"`
 }
 
 // moreWords says what the list leaves out, or "" when it is whole.
@@ -279,15 +283,16 @@ func sections(p *Plan) []*Section {
 				case sh.Columns == nil:
 					sec.Figures = append(sec.Figures, &Figure{Label: sh.Label, Value: sh.Value, key: base})
 				case len(sh.Rows) == 1 && sh.More == 0 && oneObject(s.Spec, st.Key):
+					signs := signColumns(s.Spec, st.Key)
 					for j, c := range sh.Columns {
 						v := ""
 						if j < len(sh.Rows[0]) {
 							v = sh.Rows[0][j]
 						}
-						sec.Figures = append(sec.Figures, &Figure{Group: sh.Label, Label: c, Value: v, key: base + "\x00" + c})
+						sec.Figures = append(sec.Figures, &Figure{Group: sh.Label, Label: c, Value: v, Signs: j < len(signs) && signs[j], key: base + "\x00" + c})
 					}
 				default:
-					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Cut: sh.Cut, Fields: sourceFields(s.Spec, st.Key)}
+					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Cut: sh.Cut, Fields: sourceFields(s.Spec, st.Key), Signs: signColumns(s.Spec, st.Key)}
 					l.Rows = sh.Rows
 					if len(l.Rows) > ReportRows {
 						l.More += len(l.Rows) - ReportRows
@@ -312,6 +317,20 @@ func sourceFields(t contract.Task, step string) []string {
 			out := make([]string, len(cs.Show.Columns))
 			for i, c := range cs.Show.Columns {
 				out[i] = sourceField(c.Value)
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// signColumns says which columns of the step's show call signs, one per column.
+func signColumns(t contract.Task, step string) []bool {
+	for _, cs := range t.Steps {
+		if cs.Key == step && cs.Show != nil {
+			out := make([]bool, len(cs.Show.Columns))
+			for i, c := range cs.Show.Columns {
+				out[i] = contract.ReadsSigns(c.Value)
 			}
 			return out
 		}
@@ -655,6 +674,7 @@ func (r *Report) Clone() *Report {
 		for j, l := range s.Lists {
 			lc := *l
 			lc.Fields = slices.Clone(l.Fields)
+			lc.Signs = slices.Clone(l.Signs)
 			lc.Rows, lc.Was = cloneRows(l.Rows), cloneRows(l.Was)
 			sc.Lists[j] = &lc
 		}

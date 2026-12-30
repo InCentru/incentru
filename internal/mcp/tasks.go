@@ -1087,6 +1087,8 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				fv["group"] = f.Group
 			}
 			switch {
+			case f.Signs:
+				fv["value"] = signsNotShown
 			case tasks.IsNumber(f.Value) && (f.Was == "" || tasks.IsNumber(f.Was)):
 				// A count, a share or an amount: a figure of a whole period names nobody.
 				if f.Was != "" {
@@ -1126,6 +1128,11 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				record := map[string]any{}
 				at := map[int]int{}
 				for i := range min(len(cols), len(row)) {
+					if i < len(l.Signs) && l.Signs[i] {
+						// Not masked, because even an empty value would say there are no signs.
+						out[cols[i]] = signsNotShown
+						continue
+					}
 					v := typed(row[i])
 					if _, number := v.(float64); number && counts[i] {
 						out[cols[i]] = v
@@ -1164,6 +1171,10 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 	}
 	return map[string]any{"title": r.Title, "period": r.Period, "before": r.Before, "sections": sections}
 }
+
+// signsNotShown stands for the signs of a spam sign-up in a report. The AI tool gets signs only
+// with the field itself, when the person chose hints for it.
+const signsNotShown = "not shown: the user can see it in the incentru app"
 
 var notField = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 
