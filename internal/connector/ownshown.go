@@ -263,3 +263,11 @@ func (s shownFields) field(name string, on ast.Expr, path string) bool {
 func plainName(s string) string {
 	return strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(s))
 }
+
+// ShownFrom says whether AI tools read a field called name as it is on m's connections, and whether an
+// added action may take it from the system's field at path, as CheckAction sees it.
+func ShownFrom(m *Module, name, path string) (shown, fits bool) {
+	s := shownFields{classes: m.Official().FieldClasses(), free: true}
+	x, err := parsed("r")
+	return s.shown(name), err == nil && s.field(name, x, path)
+}
