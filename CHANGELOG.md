@@ -9,6 +9,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A list says who was not found.** When you do a job for a list, a row whose person or thing is not in the system says so,
   instead of "already so". A row that no condition fits says that.
 - **A job that does several steps for each thing** can run for a list too.
+- **A job can pass on an id that is a number** and hidden from your AI tool. It was refused with "may not be used", also in the
+  system the id came from.
 - **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
   what comes next.
 - **Enrolled servers start sending local system names to their organisation on update.** To stop, run
