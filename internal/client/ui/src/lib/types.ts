@@ -524,6 +524,8 @@ export interface TaskForm extends TaskSummary {
   tables?: TaskTable[];
   /** It goes through a list, so it can take only some of it. */
   through?: boolean;
+  /** One row can be chosen by the value that names it. */
+  pick_one?: boolean;
   /** How many things of its lists did not work the last time. */
   failed_last?: number;
 }

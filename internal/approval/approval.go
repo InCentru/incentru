@@ -132,6 +132,9 @@ type Change struct {
 	Stopped *i18n.Msg `json:"stopped,omitempty"`
 	// Things are the lists the task goes through, one change or more for each thing in them.
 	Things []Things `json:"things,omitempty"`
+	// Comparisons are the counts and lists that led to the changes. Only the counts are
+	// kept when real values are hidden.
+	Comparisons []*Shown `json:"comparisons,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
 	// Tell says Reason is an answer to the AI tool rather than why the person said no: the change
@@ -215,6 +218,25 @@ func (c Change) may(set *rules.Set, person string) []int {
 		}
 	}
 	return out
+}
+
+// Shown is what a task step shows, including any lists under its main table.
+type Shown struct {
+	Says    []string   `json:"says,omitempty"`
+	Label   string     `json:"label"`
+	Value   string     `json:"value,omitempty"`
+	Columns []string   `json:"columns,omitempty"`
+	Rows    [][]string `json:"rows,omitempty"`
+	// More is how many rows were read and are not in Rows.
+	More int `json:"more,omitempty"`
+	// Cut says the system has more than was read: Rows are the first of them, and nobody
+	// counted the rest.
+	Cut bool `json:"cut,omitempty"`
+	// Links are the rows' people and things in the index, one per row: "person/<id>",
+	// "thing/<ref>", or "" for a row it has nothing about.
+	Links []string `json:"links,omitempty"`
+	// Parts are the lists a thing holds, each a table of its own, such as an order's items.
+	Parts []*Shown `json:"parts,omitempty"`
 }
 
 // Things is a list a task goes through: how many things it has and what will become of them. The

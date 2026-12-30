@@ -23,14 +23,17 @@ use. Example Org's directory is an LDAP directory, and the tasks do the same wor
 | [7-delete-empty-groups](7-delete-empty-groups/) | Delete empty directory groups named `tmp-*`. | Bash | Password in the text, commented-out filter and immediate deletes. | Works. Review the list closely because deleting directory groups cannot be undone. |
 | [8-look-up-addresses](8-look-up-addresses/) | Report which of the pasted addresses exist in the directory, chat and website. | Python | Password in the text, no error handling and a result that is only printed. | Paste the addresses in the app, or use `--rows` and `--save`. It changes nothing. |
 | [9-nightly-sync](9-nightly-sync/) | Read Sales staff from a database each night, add or update directory accounts, and turn off accounts missing from the table. | Python | Password in the text, no error handling and no limit on how many accounts can be turned off. | Works, and stops when it would turn off more than two accounts or 30% of them. `routine.json` runs it every night and emails what it did. |
+| [10-group-from-a-file](10-group-from-a-file/) | Keep Engineering membership in line with a spreadsheet of logins. | PowerShell | Fixed path and no limit on removals. | Adds and removes members. Stops before removing more than one. Can be undone. |
+| [11-compare-people](11-compare-people/) | Compare the people in the directory and on the website by email. | Python | Password in the text and only the first page of users. | Shows both lists of unmatched addresses and those in both. Changes nothing. |
 
 Where the last column says "The task needs", incentru can't do that yet, and the folder has no
 `task.json`. The nightly sync needs a database of yours besides Example Org: make the table in `staff.sql`
 there and add the database as a system.
 
 Each `expected.json` says what the task must do to Example Org: what to change first (`start`), what
-to give the task (`run`), what the file it saves holds (`saved`), and what the systems show
-afterwards (`after`). `go test ./cmd/incentru -run TestScriptExamples` runs every task there is and
+to give the task (`run`), what it shows without changing anything (`report`), what it saves to a file
+(`saved`) and what the systems show afterwards (`after`).
+`go test ./cmd/incentru -run TestScriptExamples` runs every task there is and
 compares. For the example without a task, the results were worked out by hand. The nightly sync
 runs only where `INCENTRU_TEST_SQL` names a PostgreSQL server; otherwise its task is only checked.
 
@@ -56,6 +59,40 @@ incentru tasks run own:website-roles --rows examples/scripts/1-change-from-a-fil
 Read the check shown before the changes, confirm the run and open the saved CSV. Compare its
 **What happened** column with `saved` in `expected.json`. The guide [Replace a script](../../docs/guides/replace-a-script.md)
 goes through the second example in the app.
+
+## Compare two lists
+
+To try these tasks, copy their `task.json` files as above or open each file in **Tasks → Open a task
+from a file**. Each uses one [comparison](../../docs/tasks.md#compare-two-lists). To have a connected
+AI tool write the task from scratch, give it just the sentence for that example on a fresh demo.
+
+### [Engineering members](10-group-from-a-file/)
+
+> Make a task that keeps the Engineering group in the directory in line with a spreadsheet of logins I choose at each run: add missing members, remove extra ones, and stop before removing more than one.
+
+Choose [members.csv](10-group-from-a-file/members.csv) for the spreadsheet. Amara Okafor joins,
+Jonas Berg leaves and the other four stay. To check just Amara, choose **Only for one** and enter
+`amara.okafor`. On the command line use `--rows examples/scripts/10-group-from-a-file/members.csv`
+and add `--only amara.okafor` for that check.
+
+### [Sales accounts](9-nightly-sync/)
+
+> Make a task that keeps the Sales accounts in the directory in line with the staff table in staff-db, matched by uid: add missing accounts, update changed titles, turn off accounts missing from the table, and stop before turning off more than two or 30% of them.
+
+Use [staff.sql](9-nightly-sync/staff.sql) in an empty test database and connect it as `staff-db`.
+An AI tool can write this task only once values from the database may go to the directory:
+`incentru connection set staff-db --allow-flow staff-directory`.
+Ida Larsen gets an account, Amara Okafor becomes Sales Lead and Daniel Mensah's account is turned
+off. A second run with the same table changes nothing. [The routine](9-nightly-sync/routine.json)
+runs `own:nightly-sync` at night and emails a CSV. Save the task as `tasks.d/nightly-sync.json`,
+set up email and check the recipient before trying the routine.
+
+### [People in two systems](11-compare-people/)
+
+> Make a task that compares the people in the directory and on the website by email address and shows who is only in each and who is in both, without changing anything.
+
+The directory comes first. Eight addresses are only there, eight are only on the website and four
+are in both. Look for `viktor.olsen@example.org` in the website list.
 
 ## Try it with an AI tool
 

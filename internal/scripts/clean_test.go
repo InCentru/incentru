@@ -74,10 +74,15 @@ func TestPasswords(t *testing.T) {
 func TestExamples(t *testing.T) {
 	r := reader(t)
 	files, _ := filepath.Glob("../../examples/scripts/*/script.*")
-	if len(files) != 9 {
+	systems := map[string]string{
+		"1": "website", "2": "Active", "3": "LDAP chat", "4": "Active", "5": "Active", "6": "Active",
+		"7": "LDAP", "8": "LDAP chat website", "9": "LDAP PostgreSQL", "10": "Active", "11": "LDAP API",
+	}
+	if len(files) != len(systems) {
 		t.Fatal(len(files))
 	}
-	for i, f := range files {
+	for _, f := range files {
+		number, _, _ := strings.Cut(filepath.Base(filepath.Dir(f)), "-")
 		b, _ := os.ReadFile(f)
 		x, err := r.Clean(Source{Name: f, Raw: b})
 		if err != nil {
@@ -90,12 +95,12 @@ func TestExamples(t *testing.T) {
 		for _, sys := range x.Systems {
 			names = append(names, sys.Is+" "+sys.Suggest)
 		}
-		for _, name := range strings.Fields([]string{"website", "Active", "LDAP chat", "Active", "Active", "Active", "LDAP", "LDAP chat website", "LDAP PostgreSQL"}[i]) {
+		for _, name := range strings.Fields(systems[number]) {
 			if !strings.Contains(strings.Join(names, " "), name) {
 				t.Errorf("%s: %v", f, names)
 			}
 		}
-		path := fmt.Sprintf("testdata/%d.txt", i+1)
+		path := fmt.Sprintf("testdata/%s.txt", number)
 		if os.Getenv("UPDATE_SCRIPT_COPIES") == "1" {
 			if err = os.WriteFile(path, []byte(x.Text), 0644); err != nil {
 				t.Fatal(err)

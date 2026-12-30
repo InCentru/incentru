@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "name": "Compare the people in the directory and on the website",
+  "systems": {
+    "dir": {"integration": "ldap"},
+    "site": {"integration": "wordpress"}
+  },
+  "tables": [
+    {
+      "key": "directory",
+      "label": "Directory",
+      "id": "mail",
+      "columns": [{"key": "mail", "label": "Email"}],
+      "from": {
+        "system": "dir",
+        "action": "search",
+        "list": "rows",
+        "input": {
+          "filter": {"always": "(objectClass=inetOrgPerson)"},
+          "attributes": {"always": ["mail"]}
+        }
+      }
+    },
+    {
+      "key": "website",
+      "label": "Website",
+      "id": "email",
+      "columns": [{"key": "email", "label": "Email"}],
+      "from": {"system": "site", "action": "find_users", "list": "users"}
+    }
+  ],
+  "steps": [
+    {
+      "key": "diff",
+      "list": {
+        "do": "compare",
+        "first": {"table": "directory", "by": "mail"},
+        "second": {"table": "website", "by": "email"}
+      }
+    }
+  ]
+}

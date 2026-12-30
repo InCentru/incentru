@@ -197,8 +197,9 @@ form asks for it by name:
   column, such as a list of addresses, write one on each line.
 - incentru matches the columns by their names. When the file calls one something else, choose which column it is, and check it
   against the examples from your file. It is remembered for the next time.
-- **Which ones?** Do all of them, try it with one first, or take only those that didn't work the last time. After a try,
-  **Now check all of them** goes on with the rest.
+- **Which ones?** Do all of them, try the first one, or take only those that didn't work the last time.
+  **Only for one** lets you enter the value that names a row, such as a login. After a try,
+  **Now check all of them** checks the full list again.
 - A table that is read from a system says where. **Use a file this time** takes a file in its place, once.
 
 The check lists each thing the task goes through, with a tick. Untick one to leave it as it is, or use **Leave all out** and tick the

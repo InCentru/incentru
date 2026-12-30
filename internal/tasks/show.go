@@ -83,9 +83,9 @@ func autoShow(label string, out any, order []string) *Shown {
 	case nil:
 		sh.Columns = []string{"", ""}
 	case []any:
-		sh.table(x, "", order)
+		showTable(sh, x, "", order)
 	case map[string]any:
-		sh.object(x, "", order)
+		showObject(sh, x, "", order)
 	default:
 		sh.Value = preview.Words(out)
 	}
@@ -98,11 +98,11 @@ type part struct {
 	list []any
 }
 
-// object shows m, whose fields are at prefix in order.
-func (sh *Shown) object(m map[string]any, prefix string, order []string) {
+// showObject shows m, whose fields are at prefix in order.
+func showObject(sh *Shown, m map[string]any, prefix string, order []string) {
 	// A thing on its own under one key, such as {"order": {...}}, is shown as itself.
 	if inner, key := onlyThing(m); inner != nil {
-		sh.object(inner, prefix+key+".", order)
+		showObject(sh, inner, prefix+key+".", order)
 		return
 	}
 	facts, parts := split(m, prefix, order)
@@ -119,7 +119,7 @@ func (sh *Shown) object(m map[string]any, prefix string, order []string) {
 		}
 	}
 	if len(parts) == 1 && len(flat) == 0 {
-		sh.table(parts[0].list, parts[0].path+".", order)
+		showTable(sh, parts[0].list, parts[0].path+".", order)
 		return
 	}
 	sh.Columns = []string{"", ""}
@@ -131,7 +131,7 @@ func (sh *Shown) object(m map[string]any, prefix string, order []string) {
 	for _, p := range parts {
 		key := p.path[strings.LastIndex(p.path, ".")+1:]
 		t := &Shown{Label: preview.Humanize(key)}
-		t.table(p.list, p.path+".", order)
+		showTable(t, p.list, p.path+".", order)
 		sh.Parts = append(sh.Parts, t)
 	}
 }
@@ -216,8 +216,8 @@ func listsThings(path string, order []string) bool {
 	return slices.ContainsFunc(order, func(p string) bool { return strings.HasPrefix(p, path+".") })
 }
 
-// table shows list as a table of at most maxShownColumns columns of plain values.
-func (sh *Shown) table(list []any, prefix string, order []string) {
+// showTable shows list as a table of at most maxShownColumns columns of plain values.
+func showTable(sh *Shown, list []any, prefix string, order []string) {
 	all := map[string]any{}
 	flat := make([]map[string]any, len(list))
 	for i, r := range list {

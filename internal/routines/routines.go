@@ -206,6 +206,8 @@ type Config struct {
 	Rules *rules.Source
 	// AskAlways says the owner's locks ask for an OK on every change.
 	AskAlways func() bool
+	// NoReveal keeps real values out of the lists shown for approval.
+	NoReveal func() bool
 	// Notify, when set, shows the person a notification on this computer.
 	Notify func(Notice)
 	// Reach is how the person wants to be reached: on this computer only when nil.

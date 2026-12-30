@@ -716,6 +716,8 @@ type ApprovalDetail struct {
 	// like Preview.
 	Task  string             `json:"task,omitempty"`
 	Steps []approval.Preview `json:"steps,omitempty"`
+	// Comparisons show how many rows matched, with the rows when real values may be shown.
+	Comparisons []TaskShown `json:"comparisons,omitempty"`
 	// Lists are the lists the task goes through. Their things are at
 	// /api/approvals/{id}/things/{list}, when the values are kept.
 	Lists []ApprovalList `json:"lists,omitempty"`

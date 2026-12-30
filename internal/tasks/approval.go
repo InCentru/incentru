@@ -6,6 +6,7 @@ package tasks
 import (
 	"slices"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 )
 
@@ -16,8 +17,31 @@ func (p *Plan) Own() bool {
 	})
 }
 
+// Comparisons keeps just the comparisons that were read when the plan was made.
+// A comparison inside a block is shown with the thing it ran for.
+func (p *Plan) Comparisons(noReveal bool) []*Shown {
+	var out []*Shown
+	for _, sys := range p.Systems {
+		if sys.Off || sys.LeftOut != nil || sys.List == nil || sys.List.Do != contract.ListCompare || len(sys.Steps) == 0 {
+			continue
+		}
+		// A list step has one item once it has run.
+		items := sys.Steps[0].Items
+		if len(items) == 0 || items[0].Shown == nil {
+			continue
+		}
+		sh := *items[0].Shown
+		if noReveal {
+			sh.Parts = nil
+		}
+		out = append(out, &sh)
+	}
+	return out
+}
+
 // Describe puts what the plan changes on c, step by step, for the person who decides on it.
-func (p *Plan) Describe(c *approval.Change) {
+func (p *Plan) Describe(c *approval.Change, noReveal bool) {
+	c.Comparisons = p.Comparisons(noReveal)
 	c.Own = p.Own()
 	if m := p.AtMsg(); m != nil {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})

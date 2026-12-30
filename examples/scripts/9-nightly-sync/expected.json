@@ -1,5 +1,13 @@
 {
   "needs": "sql",
+  "saved": {
+    "columns": ["Login", "What happened"],
+    "rows": [
+      ["ida.larsen", "Made"],
+      ["amara.okafor", "Changed"],
+      ["daniel.mensah", "Changed"]
+    ]
+  },
   "after": [
     {
       "system": "staff-directory",
