@@ -6,6 +6,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
   but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.
+- **Undo directory changes made from a list.** Undo puts back the fields and group members a task changed
+  and deletes entries it created. If an entry has changed since, incentru leaves it alone and names the fields
+  that differ. Passwords cannot be restored. See [Groups from a list](docs/tasks.md#conditions-formulas-and-several-steps-for-each-thing).
 - **A connector's task can show the signs of a spam sign-up in its table.** The new function
   [`signs`](docs/connector-language.md#signs-of-a-spam-sign-up) (language 27) says when a login has a promotional word, and can
   compare it with the display name. It never says which word it found, and your AI tool does not get the column.

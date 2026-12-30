@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-ldap/ldap/v3"
+
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -192,4 +194,88 @@ func statusOf(err error) int {
 		return -1
 	}
 	return 0
+}
+
+func TestUndoGroupsFromAList(t *testing.T) {
+	r := newBesideRig(t)
+	cmd := func(args ...string) string {
+		t.Helper()
+		code, out, errOut := invoke(t, r.env, args...)
+		if code != 0 {
+			t.Fatalf("%v: %d %s%s", args, code, out, errOut)
+		}
+		return out
+	}
+	// Run the example as printed, including the spreadsheet and the two branches.
+	doc, err := os.ReadFile("../../docs/tasks.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var example string
+	for _, block := range strings.Split(string(doc), "```") {
+		if task, ok := strings.CutPrefix(block, "json\n"); ok && strings.Contains(task, `"Groups from a list"`) {
+			example = task
+		}
+	}
+	r.task(example)
+	csv := "name,about,owner\n"
+	for _, name := range []string{"engineering", "events", "training"} {
+		csv += name + ",New description,\"uid=omar.haddad,ou=people,dc=example,dc=org\"\n"
+	}
+	r.file("groups.csv", csv)
+	cmd("connection", "add", "spreadsheet", "--name", "groups-file", "--set", "path="+r.files)
+	const groups = "ou=groups,dc=example,dc=org"
+	check := func(engineering string, events, training bool) {
+		t.Helper()
+		res, err := r.ldap.Search(ldap.NewSearchRequest(groups, ldap.ScopeSingleLevel, ldap.NeverDerefAliases,
+			0, 0, false, "(objectClass=groupOfNames)", []string{"cn", "description"}, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := map[string]string{}
+		for _, e := range res.Entries {
+			found[e.GetAttributeValue("cn")] = e.GetAttributeValue("description")
+		}
+		desc, kept := found["engineering"]
+		_, hasEvents := found["events"]
+		_, hasTraining := found["training"]
+		if !kept || desc != engineering || hasEvents != events || hasTraining != training {
+			t.Fatalf("groups after undo: %v", found)
+		}
+	}
+	run := func() string {
+		t.Helper()
+		out := cmd("tasks", "run", "own:try", "--yes")
+		m := regexp.MustCompile(`Run ([0-9a-f]+): done`).FindStringSubmatch(out)
+		if m == nil || !strings.Contains(out, "Made: 2, Changed: 1") || strings.Contains(out, "can't be undone") {
+			t.Fatal(out)
+		}
+		check("New description", true, true)
+		return m[1]
+	}
+	id := run()
+	if out := cmd("tasks", "undo", id); !strings.Contains(out, "Undone: 3") {
+		t.Fatal(out)
+	}
+	check("", false, false)
+	id = run()
+	if out := cmd("tasks", "undo", id, "--outcome", "changed"); !strings.Contains(out, "Made: 2, Undone: 1") {
+		t.Fatal(out)
+	}
+	check("", true, true)
+	if out := cmd("tasks", "undo", id, "--thing", "groups/2"); !strings.Contains(out, "Made: 1, Undone: 2") {
+		t.Fatal(out)
+	}
+	check("", false, true)
+	// A later edit to an unrelated attribute protects the whole entry.
+	change := ldap.NewModifyRequest("cn=training,"+groups, nil)
+	change.Add("member", []string{"uid=ann.lee,ou=people,dc=example,dc=org"})
+	if err := r.ldap.Modify(change); err != nil {
+		t.Fatal(err)
+	}
+	out := cmd("tasks", "undo", id)
+	if !strings.Contains(out, "member") || !strings.Contains(out, "Made: 1, Undone: 2") {
+		t.Fatal(out)
+	}
+	check("", false, true)
 }

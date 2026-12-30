@@ -5,6 +5,7 @@ package preview
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,11 +57,31 @@ func TestLDAPModifyShowsEachAttributeBeforeAndAfter(t *testing.T) {
 		}
 	}
 	got := p.Make(entry(map[string]any{"title": []any{"Analyst"}}), false, time.Now(), nil)
+	if got.Undo != "yes" || !strings.Contains(got.UndoHow, "Passwords cannot be restored") {
+		t.Fatalf("undo: %s %s", got.Undo, got.UndoHow)
+	}
 	if r := got.Rows[0]; r.Field != "title" || r.Before != "Analyst" || r.After != "Engineer" {
 		t.Fatalf("title: %+v", r)
 	}
 	if r := got.Rows[1]; r.After != "a new value" || r.Before != "" || r.HasBefore {
 		t.Fatalf("password: %+v", r)
+	}
+}
+
+func TestLDAPPasswordAloneCannotBeUndone(t *testing.T) {
+	p := ldapChange("modify", map[string]any{"dn": priya, "changes": map[string]any{
+		"unicodePwd": map[string]any{"op": "replace", "values": []any{"private"}},
+	}})
+	if p.Undo != "no" || !strings.Contains(p.UndoHow, "Passwords cannot be restored") {
+		t.Fatalf("undo: %s %s", p.Undo, p.UndoHow)
+	}
+}
+
+func TestLDAPRestoreShowsAnAttributeComingOff(t *testing.T) {
+	p := ldapChange("restore", map[string]any{"dn": priya, "before": map[string]any{"title": []any{}}})
+	got := p.Make(entry(map[string]any{"title": []any{"Engineer"}}), false, time.Now(), nil)
+	if r := got.Rows[0]; r.Field != "title" || r.Before != "Engineer" || r.After != "nothing" {
+		t.Fatalf("title: %+v", r)
 	}
 }
 

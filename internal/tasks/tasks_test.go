@@ -523,3 +523,24 @@ func TestStepsReadTheTime(t *testing.T) {
 		t.Fatal("a plan made the next day has the same binding")
 	}
 }
+
+func TestLDAPUndoNeedsTheEntryAfterTheWrite(t *testing.T) {
+	e, _ := newEngine(t, nil)
+	s := &System{Connector: "ldap", conn: Conn{C: connector.NewLDAP()}}
+	cs := contract.Step{Key: "set", Action: "modify", Input: map[string]string{
+		"dn": "'cn=Ann,dc=example,dc=org'", "changes": "{'userPassword': {'op': 'replace', 'values': ['example-password']}}",
+	}}
+	p := &Plan{Systems: []*System{s}}
+	e.planSystem(t.Context(), p, s, contract.Task{Steps: []contract.Step{cs}}, Request{}, &previews{})
+	if p.UndoWord() != "no" {
+		t.Fatalf("password-only plan: %s", p.UndoWord())
+	}
+	// A write can succeed even when the directory refuses the read afterwards.
+	for _, action := range []string{"add", "modify"} {
+		out := map[string]any{"dn": "cn=Ann,dc=example,dc=org", "before": map[string]any{"title": []any{"Manager"}}}
+		got, in := undoFor(s, contract.Step{Action: action}, &Item{Out: out})
+		if got != "" {
+			t.Errorf("%s without a readable entry would run %s with %v", action, got, in)
+		}
+	}
+}

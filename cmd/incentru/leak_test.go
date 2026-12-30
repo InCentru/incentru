@@ -671,6 +671,7 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	}
 
 	// Directory changes.
+	ai.change(ldap("restore"), restoreGroupInput(t))
 	person := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
 	ai.change(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
 		"description":     map[string]any{"op": "replace", "values": []string{"Reviewed with " + bCN}},
