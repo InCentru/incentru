@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **See what each AI session did, step by step.** Activity, By AI tools, has one row for each session and day: what it was for, in the
+  AI's own words, and what came of it. The session opens on its steps: what the AI tool looked up and how many it found, what was
+  refused and why, what it asked to change, who said yes, what changed and what was taken back. The steps hold no real details
+  and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
+  **In detail** shows them. The activity log and its export name the session of each entry. See
+  [Session records](docs/client.md#session-records).
+- **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
+  signs a setting for some groups that says why, who can look and for how long. The app then says so on every page, and the AI tool is
+  asked to say it before anything else. The records leave encrypted for the organisation, with placeholders instead of names, and
+  only for sessions that began after the setting arrived. Each session shows exactly what was sent. The names can be opened only
+  with a reason, and you see who did, when and why. See
+  [When an organisation collects AI session records](docs/oversight.md).
+
 ## 0.5.0 — 2026-12-30
 
 incentru can now take the place of many old scripts. Show it a script, and your AI tool writes a task from it, which you

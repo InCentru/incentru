@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -201,7 +202,7 @@ func (s *server) refuseID(warning string, read bool, conn, action string, args m
 		s.warnedReads[key] = true
 		warning += " If you mean the numeric id, repeat this read exactly and use the placeholder it returns."
 	}
-	return refuse(warning)
+	return refuse(sessions.WhyInput, warning)
 }
 
 // checkTaskIDs is checkActionIDs for a task. The fixed values of a job are checked while it is

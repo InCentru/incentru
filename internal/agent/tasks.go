@@ -196,6 +196,11 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		if !a.orgKeys().holds(k.View.GetSealed()) {
 			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
+	case *agentv2.Task_OpenSession:
+		// Never with sealed run data, for the reason a View has.
+		if t.GetSealRunData() || t.GetScope() != nil {
+			return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
+		}
 	case *agentv2.Task_Intake:
 		// Never with sealed run data: the result holds markers whose blobs are already sealed.
 		if t.GetSealRunData() || t.GetScope() != nil {
@@ -313,6 +318,8 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		output, err = a.runFingerprint(k.Fingerprint)
 	case *agentv2.Task_View:
 		output, err = a.runView(task.GetTaskId(), k.View)
+	case *agentv2.Task_OpenSession:
+		output, err = a.runOpenSession(task.GetTaskId(), k.OpenSession)
 	case *agentv2.Task_Intake:
 		output, sealedOut, err = a.runIntake(task.GetTaskId(), k.Intake)
 	case *agentv2.Task_Reseal:

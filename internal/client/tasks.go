@@ -449,7 +449,9 @@ type TaskRun struct {
 	// By is who started it: the Client, or an AI tool's name.
 	By string `json:"by"`
 	// ByKind is who started it in one word: "you", "ai" (an AI tool) or "routine".
-	ByKind   string           `json:"by_kind"`
+	ByKind string `json:"by_kind"`
+	// Session is the AI session that started it, when one did.
+	Session  string           `json:"session,omitempty"`
 	At       time.Time        `json:"at,omitzero"`
 	Started  time.Time        `json:"started,omitzero"`
 	Finished time.Time        `json:"finished,omitzero"`

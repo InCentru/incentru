@@ -147,6 +147,7 @@ var routeNeeds = map[string]string{
 	"GET /api/sessions": forHere, "DELETE /api/sessions": forHere, "GET /api/sessions/{id}": forHere,
 	"GET /api/sessions/{id}/fields": forHere, "GET /api/sessions/{id}/chat": forHere, "POST /api/sessions/{id}/text": forHere,
 	"DELETE /api/sessions/{id}": forHere, "GET /api/ai-job-offer": forHere, "PUT /api/ai-job-offer": forHere,
+	"GET /api/oversight": forHere, "POST /api/oversight/shown": forHere,
 	"GET /api/ai-usage": forOwner, "GET /api/activity": forPerson, "POST /api/activity/new": forManager,
 	"PUT /api/reveal": forManager, "PUT /api/reveal/chats": forManager,
 	"GET /api/mcp": forOwner, "POST /api/mcp/setup": forManager,

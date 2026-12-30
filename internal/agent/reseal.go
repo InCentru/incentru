@@ -35,6 +35,8 @@ func resealKeyID(it *agentv2.ResealItem) string {
 		return k.PollEvent.GetKeyId()
 	case *agentv2.ResealItem_Chat:
 		return k.Chat.GetBlob().GetKeyId()
+	case *agentv2.ResealItem_Session:
+		return k.Session.GetBlob().GetKeyId()
 	case *agentv2.ResealItem_SecretRef:
 		id, _ := secrets.RefKeyID(k.SecretRef)
 		return id
@@ -131,6 +133,13 @@ func checkResealItem(it *agentv2.ResealItem) error {
 		if !viewBlobID.MatchString(c.GetChatId()) || !viewBlobID.MatchString(c.GetUserId()) {
 			return invalid("a chat item's chat_id and user_id must be 1 to 64 characters of [A-Za-z0-9_-]")
 		}
+	case *agentv2.ResealItem_Session:
+		if k.Session.GetBlob() == nil {
+			return invalid("the item %s has no blob", it.GetId())
+		}
+		if !viewBlobID.MatchString(k.Session.GetSessionId()) || k.Session.GetPerson() == "" {
+			return invalid("a session item names its session and its person")
+		}
 	case *agentv2.ResealItem_SecretRef:
 	default:
 		return invalid("the item %s has no kind", it.GetId())
@@ -193,6 +202,21 @@ func resealItem(it *agentv2.ResealItem, keys *keyring, cur *orgKey, orgID string
 			return chatContext(c.GetKind(), keyID, orgID, c.GetChatId(), c.GetUserId())
 		}
 		plain, err := keys.openAs(ctx, c.GetBlob())
+		if err != nil {
+			return notOpen()
+		}
+		if blob, err = rundata.SealAs(cur.run, ctx(cur.id()), plain); err != nil {
+			return nil, errResealSeal
+		}
+	}
+	if k, ok := it.GetKind().(*agentv2.ResealItem_Session); ok {
+		if orgID == "" {
+			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "this node is not enrolled in an organisation")
+		}
+		ctx := func(keyID string) string {
+			return sessionContext(keyID, orgID, k.Session.GetPerson(), k.Session.GetSessionId())
+		}
+		plain, err := keys.openAs(ctx, k.Session.GetBlob())
 		if err != nil {
 			return notOpen()
 		}

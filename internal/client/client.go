@@ -24,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/suggest"
 )
 
@@ -123,8 +124,13 @@ type Ops interface {
 	// RevealText fills a text from the AI tool in with a session's values, and records that in
 	// the activity log.
 	RevealText(ctx context.Context, id, text string) (RevealedText, error)
-	// ClearSessions deletes one kept session, or all of them when id is "".
-	ClearSessions(ctx context.Context, id string) error
+	// ClearSessions deletes one kept session, or all of them when id is "". Of a session whose record
+	// the organisation collects and doesn't have yet, only the values go.
+	ClearSessions(ctx context.Context, id string) (ClearedSessions, error)
+	// Oversight is what the organisation collects of the AI sessions of this computer's person, and
+	// OversightShown keeps that the app showed them the terms with this digest.
+	Oversight(ctx context.Context) (OversightView, error)
+	OversightShown(ctx context.Context, terms string) error
 	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
 	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
 	// SessionChat is one AI session as the chat it was, read from the AI tool's own chat files
@@ -887,6 +893,129 @@ type SessionSummary struct {
 	Calls   int       `json:"calls"`
 	// Connections are the connections the session used, in the order it first used them.
 	Connections []string `json:"connections"`
+	// Ended is when the AI tool closed the session, when it did.
+	Ended time.Time `json:"ended,omitzero"`
+	// Purposes are what the AI tool said the session is for, in its own words, oldest first.
+	Purposes []SessionPurpose `json:"purposes,omitempty"`
+	// Recorded says there is a record of the session: its steps, in names and counts. The counts and
+	// Days come from it. Values says its calls are still kept with the real values.
+	Recorded bool `json:"recorded"`
+	Values   bool `json:"values"`
+	SessionCounts
+	// Days are the days it did something, oldest first.
+	Days []SessionDay `json:"days,omitempty"`
+	// More is how many steps came after those the record tells one by one.
+	More int `json:"more,omitempty"`
+}
+
+// SessionPurpose is what an AI tool said it was doing, in its own words, and since when.
+type SessionPurpose struct {
+	Text string    `json:"text"`
+	At   time.Time `json:"at"`
+}
+
+// SessionCounts is what came of a session.
+type SessionCounts struct {
+	// Reads are the lookups and reads, and Found how many things they found together.
+	Reads   int `json:"reads"`
+	Found   int `json:"found"`
+	Changes int `json:"changes"`
+	Undone  int `json:"undone"`
+	Refused int `json:"refused"`
+	Failed  int `json:"failed"`
+	// Waiting are the changes that wait for somebody's yes now.
+	Waiting int `json:"waiting"`
+}
+
+// Add adds what d counts.
+func (c *SessionCounts) Add(d SessionCounts) {
+	c.Reads += d.Reads
+	c.Found += d.Found
+	c.Changes += d.Changes
+	c.Undone += d.Undone
+	c.Refused += d.Refused
+	c.Failed += d.Failed
+	c.Waiting += d.Waiting
+}
+
+// SessionDay is what a session did on one day of this computer's clock, such as 2026-07-01.
+type SessionDay struct {
+	Day     string    `json:"day"`
+	First   time.Time `json:"first"`
+	Last    time.Time `json:"last"`
+	Systems []string  `json:"systems,omitempty"`
+	SessionCounts
+}
+
+// SessionStep is one step of a session's record.
+type SessionStep struct {
+	sessions.Step
+	// Title is the step's action or task in the request's language.
+	Title string `json:"title,omitempty"`
+	// About are the placeholders the AI tool gave, with their values while those are kept.
+	About []SessionValue `json:"about"`
+	// Expired says the change was not decided in time.
+	Expired bool `json:"expired,omitempty"`
+	// Untold says, in what was sent, that the organisation wasn't told about the step's system.
+	Untold bool `json:"untold,omitempty"`
+}
+
+// ClearedSessions is what became of the sessions somebody deleted.
+type ClearedSessions struct {
+	Cleared bool `json:"cleared"`
+	// Stay is how many records stay until the organisation Org has them; their values are gone.
+	Stay int    `json:"stay,omitempty"`
+	Org  string `json:"org,omitempty"`
+}
+
+// OversightView says that an organisation collects the records of this person's AI sessions.
+type OversightView struct {
+	On     bool      `json:"on"`
+	Org    string    `json:"org,omitempty"`
+	Since  time.Time `json:"since,omitzero"`
+	Reason string    `json:"reason,omitempty"`
+	// Look names who may look at the records.
+	Look          []string `json:"look,omitempty"`
+	KeepDays      int      `json:"keep_days,omitempty"`
+	LongerBecause string   `json:"longer_because,omitempty"`
+	// Terms identifies the terms, and Shown is when the app first showed them.
+	Terms string    `json:"terms,omitempty"`
+	Shown time.Time `json:"shown,omitzero"`
+}
+
+// What an organisation has of a session (SessionOrg.State).
+const (
+	OrgHas   = "has"   // the record as it was sent
+	OrgWaits = "waits" // nothing yet: the record goes there soon
+	OrgNot   = "not"   // nothing, and it stays so: the AI tool did not get the notice of the terms in force
+)
+
+// SessionOrg is what an organisation that collects records has of a session.
+type SessionOrg struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+	// Sent is when it was last sent. Purposes, Steps, More and Cut are what was sent, exactly.
+	Sent     time.Time        `json:"sent,omitzero"`
+	Purposes []SessionPurpose `json:"purposes,omitempty"`
+	Steps    []SessionStep    `json:"steps,omitempty"`
+	More     int              `json:"more,omitempty"`
+	Cut      int              `json:"cut,omitempty"`
+	// Looks are the times somebody opened the names of the session, oldest first.
+	Looks []SessionLook `json:"looks"`
+}
+
+// SessionLook is somebody of the organisation who opened the names of a session.
+type SessionLook struct {
+	Name   string    `json:"name"`
+	Why    string    `json:"why"`
+	At     time.Time `json:"at"`
+	Values int       `json:"values"`
+}
+
+// SessionValue is a placeholder and what it stands for, when that is still kept.
+type SessionValue struct {
+	Token string `json:"token"`
+	Value string `json:"value,omitempty"`
 }
 
 // SessionFields is what one AI session got of the fields it read, by system.
@@ -951,9 +1080,14 @@ type FieldCorrection struct {
 // SessionDetail is one AI session with the real values filled in.
 type SessionDetail struct {
 	SessionSummary
-	// Values is how many distinct values the calls show.
-	Values int            `json:"values"`
-	Lines  []RevealedCall `json:"lines"`
+	// Steps are the steps of the session's record, oldest first.
+	Steps []SessionStep `json:"steps,omitempty"`
+	// Org is what an organisation that collects records has of the session; nil without one.
+	Org *SessionOrg `json:"org,omitempty"`
+	// Shown is how many distinct values the calls show.
+	Shown int `json:"shown"`
+	// Lines are the calls with the real values, empty once those are no longer kept.
+	Lines []RevealedCall `json:"lines"`
 	// Text is set when less text reached the AI tool than its calls read from the systems.
 	Text *SessionText `json:"text,omitempty"`
 }
