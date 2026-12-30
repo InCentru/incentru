@@ -26,7 +26,8 @@
   import { looksLikeEmail } from "./email";
   import { looksLikeAddress } from "./recognise";
   import { looksLikeAddresses } from "./sites";
-  import { families, freeName, pickable, picks, WEBSITE, type Pick } from "./systems";
+  import { families, pickable, picks, type Pick } from "./picker";
+  import { freeName, WEBSITE } from "./systems";
 
   let connectors = $state<ConnectorInfo[]>([]);
   let market = $state<Integrations | null>(null);

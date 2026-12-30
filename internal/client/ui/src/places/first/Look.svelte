@@ -23,7 +23,7 @@
   import Slab from "../../parts/Slab.svelte";
   import { fitting, guideFor, holds, names, WORDS, type Guide } from "../firstrun";
   import { looksLikeAddress } from "../recognise";
-  import { pickable, picks, type Offer } from "../systems";
+  import { pickable, picks, type Offer } from "../picker";
   import Row from "./Row.svelte";
   import { first, read, removeScript, take } from "./state.svelte";
 

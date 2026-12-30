@@ -5,7 +5,7 @@ import { globSync, readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { useLanguage } from "../src/lib/i18n";
 import { local } from "../src/lib/palette";
-import { pickable, picks, type Offer } from "../src/places/systems";
+import { pickable, picks, type Offer } from "../src/places/picker";
 import marketplace from "./marketplace.json";
 
 // marketplace.json holds the search fields of additional connector.json files
