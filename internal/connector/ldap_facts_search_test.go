@@ -152,3 +152,44 @@ func TestDiscoverSaysWhichFactsADirectoryKeeps(t *testing.T) {
 		}
 	}
 }
+
+func TestLDAPAccountLockUsesTheDirectoryAttribute(t *testing.T) {
+	for _, tt := range []struct {
+		name, marker, value, attribute, locked string
+	}{
+		{"389 Directory Server", "nsuniqueid", "a-b", "nsAccountLock", "true"},
+		{"FreeIPA", "nsUniqueId", "a-b", "nsAccountLock", "true"},
+		{"OpenLDAP", "pwdChangedTime", "20260101080000Z", "pwdAccountLockedTime", "000001010000Z"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dn := "uid=ann," + base
+			_, conn := serve(t, func(d *demo.Directory) {
+				class := "person"
+				if tt.name == "FreeIPA" {
+					class = "ipaObject"
+				}
+				d.Add(dn, "objectClass", class, "uid", "ann", tt.marker, tt.value)
+			})
+			for _, action := range []string{"disable", "enable", "enable", "disable"} {
+				out, err := connector.NewLDAP().Invoke(t.Context(), connector.Call{
+					Action: action, Connection: conn, Input: map[string]any{"dn": dn},
+				})
+				enabled := action == "enable"
+				if err != nil || out["enabled"] != enabled {
+					t.Fatalf("%s: %v, %v", action, out, err)
+				}
+				got := row(search(t, conn, map[string]any{
+					"filter": "(uid=ann)", "facts": []any{"turned_off"},
+					"attributes": []any{"nsAccountLock", "pwdAccountLockedTime"},
+				}), 0)
+				var lock any
+				if !enabled {
+					lock = tt.locked
+				}
+				if got["turned_off"] != !enabled || got[tt.attribute] != lock {
+					t.Fatalf("%s: %v", action, got)
+				}
+			}
+		})
+	}
+}
