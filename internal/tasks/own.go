@@ -358,6 +358,33 @@ func (d Def) Alone() bool {
 		slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword })
 }
 
+// PersonPicksFrom is the one system whose steps use this answer, or empty when the
+// answer can be used across systems.
+func (d Def) PersonPicksFrom(key string) string {
+	systems := d.Systems()
+	if d.Own != nil {
+		systems = nil
+		for _, st := range d.AllStages() {
+			if !slices.Contains((contract.OwnStep{Input: st.Input, If: st.If, List: st.List}).Asks(), key) {
+				continue
+			}
+			conns := st.Def.Systems()
+			if len(conns) == 0 {
+				return ""
+			}
+			for _, name := range conns {
+				if !slices.Contains(systems, name) {
+					systems = append(systems, name)
+				}
+			}
+		}
+	}
+	if len(systems) == 1 {
+		return systems[0]
+	}
+	return ""
+}
+
 // PicksFrom is the one connection the own task's input picks a thing from, or "" when it can
 // be from any: a person is the same in all of them.
 func (d Def) PicksFrom(key string) string {

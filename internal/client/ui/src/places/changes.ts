@@ -42,7 +42,8 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
         const p = item.preview;
         rows.push({
           system: sys.system, does: p?.does || p?.summary || step.title, rows: p?.rows || [], note: step.own ? yours() : undefined,
-          undoHow: item.same ? undefined : p?.undo_how, problem, same: item.same || undefined,
+          undoHow: item.same ? undefined : p?.undo_how || (step.undo === "yes" ? t("can be taken back") : undefined),
+          problem, same: item.same || undefined,
         });
       }
     }

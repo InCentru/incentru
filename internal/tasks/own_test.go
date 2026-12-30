@@ -487,3 +487,24 @@ func TestARequiredQuestionIsNotAnsweredByTheActionsDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestPersonPickerUsesTheSystemsOfStepsThatUseTheAnswer(t *testing.T) {
+	action := func(system, ask string) Stage {
+		return Stage{
+			Def:   Def{Parts: []Part{{Conn: Conn{Name: system}}}},
+			Input: map[string]contract.OwnValue{"who": {Ask: ask}},
+		}
+	}
+	d := Def{Own: &contract.OwnTask{}, Stages: []Stage{
+		action("helpdesk", "person"),
+		action("shop", "other"),
+		action("helpdesk", "person"),
+	}}
+	if got := d.PersonPicksFrom("person"); got != "helpdesk" {
+		t.Errorf("picker system = %q, want helpdesk", got)
+	}
+	d.Stages = append(d.Stages, Stage{Block: []Stage{action("shop", "person")}})
+	if got := d.PersonPicksFrom("person"); got != "" {
+		t.Errorf("picker system = %q, want any system", got)
+	}
+}

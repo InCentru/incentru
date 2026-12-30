@@ -15,6 +15,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
   invented values. See [Share what you built](docs/guides/share-what-you-built.md).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
+- **A task offers people with accounts in the system that uses the answer.** When no changes are needed, Check says why and offers
+  Back. For changes incentru can take back, Check says so beside the change.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
