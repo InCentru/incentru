@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,8 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
-// NewAdmins is the watch incentru has of its own on every indexed system: people who became
-// admins.
+// NewAdmins watches for people who became administrators on systems that list people.
 const NewAdmins = "new_admins"
 
 // WatchInfo is a watch a routine can use.
@@ -64,11 +64,15 @@ var newAdmins = contract.Watch{Key: NewAdmins, Title: "New admins", Topic: "new_
 func (e *Engine) Watches(ctx context.Context) []WatchInfo {
 	var out []WatchInfo
 	for _, w := range e.allWatches(ctx) {
-		out = append(out, WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
-			Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0,
-			Lasts: w.lasts(), Fix: w.w.Fix})
+		out = append(out, w.info())
 	}
 	return out
+}
+
+func (w watch) info() WatchInfo {
+	return WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
+		Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0,
+		Lasts: w.lasts(), Fix: w.w.Fix}
 }
 
 func (e *Engine) conns(ctx context.Context) []Conn {
@@ -82,13 +86,13 @@ func (e *Engine) conns(ctx context.Context) []Conn {
 func (e *Engine) allWatches(ctx context.Context) []watch {
 	var out []watch
 	var own []string
-	indexed := false
+	people := false
 	for _, c := range e.conns(ctx) {
 		m := c.Module()
 		if m == nil {
 			continue
 		}
-		indexed = indexed || m.Index != nil
+		people = people || ownNewAdmins(c)
 		for _, w := range m.Watches {
 			out = append(out, watch{conn: c, w: w})
 			if w.Topic == newAdmins.Topic {
@@ -96,7 +100,7 @@ func (e *Engine) allWatches(ctx context.Context) []watch {
 			}
 		}
 	}
-	if indexed {
+	if people {
 		out = append(out, watch{w: newAdmins, except: own})
 	}
 	if e.knowsWhoLeft(ctx) {
@@ -113,11 +117,17 @@ func (e *Engine) resolve(ctx context.Context, refs []string) []watch {
 	var all []watch
 	for _, w := range e.allWatches(ctx) {
 		if w.conn.ID == "" && w.w.Key == NewAdmins {
+			enabled := false
 			w.except = slices.Clone(w.except)
 			for _, c := range e.conns(ctx) {
 				if slices.Contains(c.WatchOff, NewAdmins) {
 					w.except = append(w.except, c.ID)
+				} else if ownNewAdmins(c) {
+					enabled = true
 				}
+			}
+			if !enabled {
+				continue
 			}
 		}
 		if !slices.Contains(w.conn.WatchOff, w.w.Key) {
@@ -297,20 +307,28 @@ func withScope(vars map[string]any) map[string]any {
 	return out
 }
 
-// run runs a watch: with its read action, or in the index (changes since the view's start,
+// runWatch runs a watch: with its read action, or in the index (changes since the view's start,
 // or what is there now). It gives one finding per system. Its expressions see now, the time it
-// runs as RFC 3339 text.
-func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.By) ([]found, error) {
+// runs as RFC 3339 text. It also says what the watch looked at.
+func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.By) ([]found, []looked, error) {
 	now := e.cfg.Now().Format(time.RFC3339)
 	switch {
 	case w.ref() == LeftAccess:
-		return e.whoLeft(ctx, w, v)
-	case w.w.Read != nil:
-		f, err := e.readWatch(ctx, w, now, by)
-		if err != nil || f == nil {
-			return nil, err
+		fs, err := e.whoLeft(ctx, w, v)
+		var at []looked
+		if v.st != nil {
+			for _, s := range e.peopleSystems(ctx, v.st) {
+				at = append(at, v.lookedAt(s.ID, s.Name, index.KindPerson)...)
+			}
 		}
-		return []found{*f}, nil
+		return fs, at, err
+	case w.w.Read != nil:
+		f, n, err := e.readWatch(ctx, w, now, by)
+		at := []looked{{conn: w.conn.ID, system: w.conn.Name, count: n}}
+		if err != nil || f == nil {
+			return nil, at, err
+		}
+		return []found{*f}, at, nil
 	case len(w.w.Index.Changes) > 0:
 		per := map[string]*found{}
 		var order []string
@@ -332,11 +350,12 @@ func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.B
 		for _, c := range order {
 			out = append(out, e.finish(w, *per[c]))
 		}
-		return out, nil
+		return out, e.changesLookedAt(ctx, w, v), nil
 	default:
+		at := v.lookedAt(w.conn.ID, w.conn.Name, w.w.Index.Kind)
 		s := v.snap(w.conn.ID)
 		if s == nil {
-			return nil, nil
+			return nil, at, nil
 		}
 		f := found{Finding: Finding{System: w.conn.Name, Conn: w.conn.ID}}
 		for _, r := range s.Records {
@@ -347,35 +366,43 @@ func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.B
 			}
 		}
 		if len(f.items) == 0 {
-			return nil, nil
+			return nil, at, nil
 		}
-		return []found{e.finish(w, f)}, nil
+		return []found{e.finish(w, f)}, at, nil
 	}
 }
 
-func (e *Engine) readWatch(ctx context.Context, w watch, now string, by tasks.By) (*found, error) {
+// readWatch runs a watch's read action. It also says how many things the watch looked at, or -1
+// when the module doesn't say.
+func (e *Engine) readWatch(ctx context.Context, w watch, now string, by tasks.By) (*found, int, error) {
 	r := w.w.Read
 	vars := withScope(map[string]any{"conn": tasks.Settings(w.conn), "now": now})
 	input := map[string]any{}
 	for _, k := range sortedKeys(r.Input) {
 		x, err := connector.EvalTask(r.Input[k], vars)
 		if err != nil {
-			return nil, fmt.Errorf("%s: input %s: %w", w.w.Key, k, err)
+			return nil, -1, fmt.Errorf("%s: input %s: %w", w.w.Key, k, err)
 		}
 		input[k] = x
 	}
 	out, err := e.cfg.Tasks.Read(ctx, w.conn.ID, r.Action, input, by)
 	if err != nil {
-		return nil, err
+		return nil, -1, err
 	}
 	vars["out"] = out
+	n := -1
+	if q := w.w.Quiet; q != nil {
+		if x, err := connector.EvalTask(q.Count, vars); err == nil {
+			n = wholeNumber(x)
+		}
+	}
 	itemsExpr := r.Items
 	if itemsExpr == "" {
 		itemsExpr = "has(out.items) ? out.items : []"
 	}
 	raw, err := connector.EvalTask(itemsExpr, vars)
 	if err != nil {
-		return nil, fmt.Errorf("%s: items: %w", w.w.Key, err)
+		return nil, -1, fmt.Errorf("%s: items: %w", w.w.Key, err)
 	}
 	list, _ := raw.([]any)
 	vars["items"] = list
@@ -384,7 +411,7 @@ func (e *Engine) readWatch(ctx context.Context, w watch, now string, by tasks.By
 		when = "size(items) > 0"
 	}
 	if !holds(when, vars) {
-		return nil, nil
+		return nil, n, nil
 	}
 	f := found{Finding: Finding{System: w.conn.Name, Conn: w.conn.ID}}
 	for _, x := range list {
@@ -399,7 +426,86 @@ func (e *Engine) readWatch(ctx context.Context, w watch, now string, by tasks.By
 		f.keys = append(f.keys, "found")
 	}
 	res := e.finish(w, f)
-	return &res, nil
+	return &res, n, nil
+}
+
+// wholeNumber is x as a count, or -1 when it is not one.
+func wholeNumber(x any) int {
+	switch n := x.(type) {
+	case int64:
+		return max(int(n), -1)
+	case uint64:
+		return int(min(n, math.MaxInt32))
+	case float64:
+		if n >= 0 && n <= math.MaxInt32 && n == math.Trunc(n) {
+			return int(n)
+		}
+	}
+	return -1
+}
+
+// looked is one system a watch looked at: how many things of what kind, -1 when that is unknown.
+type looked struct {
+	conn, system, label string
+	count               int
+	unread              bool
+}
+
+// lookedAt counts the things of the kind the index has of the connection. It is empty when the
+// person may not see them.
+func (v *indexView) lookedAt(conn, system, kind string) []looked {
+	if v.sees != nil {
+		if kinds, ok := v.sees(conn); !ok || !kinds.Has(kind) {
+			return nil
+		}
+	}
+	at := looked{conn: conn, system: system}
+	s := v.snap(conn)
+	if s == nil {
+		at.unread, at.count = true, -1
+		return []looked{at}
+	}
+	at.label = s.Labels[kind]
+	switch kind {
+	case index.KindPerson:
+		at.count = len(s.Accounts)
+	case index.KindGroup:
+		at.count = len(s.Groups)
+	default:
+		for _, r := range s.Records {
+			if r.Kind == kind {
+				at.count++
+			}
+		}
+	}
+	return []looked{at}
+}
+
+// changesLookedAt are the systems whose changes the watch goes through.
+func (e *Engine) changesLookedAt(ctx context.Context, w watch, v *indexView) []looked {
+	if w.conn.ID != "" {
+		return v.lookedAt(w.conn.ID, w.conn.Name, w.w.Index.Kind)
+	}
+	var out []looked
+	for _, c := range e.conns(ctx) {
+		if ownNewAdmins(c) && !slices.Contains(w.except, c.ID) {
+			out = append(out, v.lookedAt(c.ID, c.Name, w.w.Index.Kind)...)
+		}
+	}
+	return out
+}
+
+// quiet is what a run keeps of a watch that found nothing.
+func (w watch) quiet(at []looked) []Quiet {
+	var out []Quiet
+	for _, l := range at {
+		q := Quiet{Watch: w.ref(), Title: w.w.Title, Conn: l.conn, System: l.system, Label: l.label, Count: l.count, Unread: l.unread}
+		if w.w.Quiet != nil && !l.unread {
+			q.One, q.Many = w.w.Quiet.One, w.w.Quiet.Many
+		}
+		out = append(out, q)
+	}
+	return out
 }
 
 // finish fills in a finding's words and the stand-ins of a few of its items' titles.

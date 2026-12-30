@@ -16,16 +16,19 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
-const siteModule = `{"contract":1,"key":"site","name":"Example site","kind":"builtin","version":"1","language":7,
+const siteModule = `{"contract":1,"key":"site","name":"Example site","kind":"builtin","version":"1","language":26,
 "actions":{"watch_down":{"read_only":true},"restart":{}},
 "tasks":[{"key":"restart","title":"Restart","steps":[{"key":"restart","title":"Restart","action":"restart"}]}],
 "watches":[{"key":"down","title":"Website down","topic":"site_down","read":{"action":"watch_down","when":"out.found"},
-  "says":"Websites on {system} that don't answer: {count}"}]}`
+  "says":"Websites on {system} that don't answer: {count}",
+  "quiet":{"count":"out.checked","one":"{system} answers.","many":"All {count} on {system} answer."}}],
+"translations":{"ro":{"{system} answers.":"{system} răspunde."}}}`
 
 // sites is a world with a website system whose sites go down and come back.
 type sites struct {
@@ -35,12 +38,14 @@ type sites struct {
 	conns  []tasks.Conn
 	shown  int
 	checks int
+	// checked is how many websites the check says it looked at.
+	checked int
 }
 
 func newSites(t *testing.T) *sites {
 	t.Helper()
 	w := newWorldWith(t, time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local), siteModule)
-	s := &sites{world: w}
+	s := &sites{world: w, checked: 2}
 	m, err := contract.Parse([]byte(siteModule))
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +71,7 @@ func newSites(t *testing.T) *sites {
 			for _, d := range s.down {
 				items = append(items, map[string]any{"address": d})
 			}
-			raw, _ := json.Marshal(map[string]any{"found": len(items) > 0, "items": items})
+			raw, _ := json.Marshal(map[string]any{"found": len(items) > 0, "items": items, "checked": s.checked})
 			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
 		}})
 	w.e.cfg.Tasks = w.tasks
@@ -320,4 +325,86 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	speaks("on again, before a check", false, false)
+}
+
+func TestAQuietCheckSaysWhatItLookedAt(t *testing.T) {
+	s := newSites(t)
+	s.want("interval", Cadence(contract.ReadyRoutineByKey("site_down").Routine).English(), "every 15 minutes")
+	check := func(lang string) string {
+		t.Helper()
+		r, err := s.e.RunNow(t.Context(), "site-down")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.e.Headline(t.Context(), lang, r)
+	}
+	s.want("several", check(i18n.English), "All 2 on Website answer.")
+	s.checked = 1
+	s.want("one", check(i18n.English), "Website answers.")
+	s.want("in Romanian", check("ro"), "Website răspunde.")
+	s.checked = 0
+	s.want("no number", check(i18n.English), "Website down: nothing found on Website. Nothing there needs you.")
+	s.fails = true
+	if got := check(i18n.English); strings.Contains(got, "answers") || strings.Contains(got, "needs you") {
+		t.Fatal(got)
+	}
+}
+
+func TestQuietChecksCountWhatTheIndexHolds(t *testing.T) {
+	w, _ := systemWorld(t, time.Now())
+	want := func(what, got, want string) {
+		t.Helper()
+		if got != want {
+			t.Fatalf("%s: %q, want %q", what, got, want)
+		}
+	}
+	says := func(q ...Quiet) (string, []string) {
+		r := &Run{State: StateNothing, Quiet: q}
+		return w.e.Headline(t.Context(), i18n.English, r), w.e.QuietLines(t.Context(), i18n.English, r)
+	}
+	people := Quiet{Watch: NewAdmins, Title: "New admins", Conn: "c1", System: "Example Shop", Label: "People", Count: 14}
+	unread := Quiet{Watch: NewAdmins, Title: "New admins", Conn: "c2", System: "Example Directory", Count: -1, Unread: true}
+
+	head, lines := says(people)
+	want("one", head, "New admins: nothing found. Looked at People on Example Shop: 14. Nothing there needs you.")
+	if len(lines) != 0 {
+		t.Fatalf("the headline says it already: %v", lines)
+	}
+	head, lines = says(unread)
+	want("not read", head, "New admins: incentru has not read Example Directory yet. Check again in a few minutes.")
+	head, lines = says(people, unread)
+	want("both", head, "1 check found nothing that needs you.")
+	want("lines", strings.Join(lines, "|"), "New admins: nothing found. Looked at People on Example Shop: 14.|"+
+		"New admins: incentru has not read Example Directory yet. Check again in a few minutes.")
+	site := Quiet{Watch: "c3/down", Title: "Website down", Conn: "c3", System: "Example Site", Count: 1, One: "It answers.", Many: "All {count} answer."}
+	if _, lines = says(site, people); lines[0] != "Example Site: It answers." {
+		t.Fatalf("a line names its system: %v", lines)
+	}
+	head, _ = says(unread, unread)
+	want("none read", head, "incentru has not read your systems yet. Check again in a few minutes.")
+
+	v := &indexView{st: &index.Store{}, snaps: map[string]*index.Snapshot{"c1": {Labels: map[string]string{"order": "Orders"},
+		Accounts: make([]index.Account, 3), Records: []index.Record{{Kind: "order"}, {Kind: "product"}, {Kind: "order"}}}}}
+	if a, b := v.lookedAt("c1", "Shop", index.KindPerson)[0], v.lookedAt("c1", "Shop", "order")[0]; a.count != 3 || b.count != 2 || b.label != "Orders" {
+		t.Fatalf("counted %+v and %+v", a, b)
+	}
+	v.sees = func(string) (index.Kinds, bool) { return nil, false }
+	if at := v.lookedAt("c1", "Shop", "order"); len(at) != 0 {
+		t.Fatalf("a system the person may not see is not named: %+v", at)
+	}
+}
+
+func TestOnlyChecksThatWorkWithASystemAreOffered(t *testing.T) {
+	offers := func(w *world, topic string, without ...string) bool {
+		return len(w.e.EnabledChecks(t.Context(), i18n.English, without)[topic]) > 0
+	}
+	shop := newWorld(t, time.Now())
+	w, _ := systemWorld(t, time.Now())
+	if offers(shop, "new_admin") || !offers(w, "new_admin") {
+		t.Fatal("only the system that lists people can check for new admins")
+	}
+	conns, _ := w.tasks.Conns(t.Context())
+	if name := conns[0].Name; offers(w, "new_admin", name) || offers(w, "orders_not_shipped", name) || !offers(w, "orders_not_shipped") {
+		t.Fatal("a system that is left out offers no checks")
+	}
 }

@@ -443,6 +443,9 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   The list a `lookup` looks in has to be whole, or the rest would seem to be missing: a task that changes something stops
   when that list comes from an `each` step that goes through only some of its things in this run, such as with
   `"only": "changed"`. An `each` step that only reads goes through everything for it, also with `--first` or `--only`.
+  Such a task also stops when a `filter` or the `where` of an `each` left something out of that list because a
+  [fact](#everyday-facts-of-an-account) is not known, or when a comparison set rows apart. To go on without those, leave
+  them out with a condition on another field.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
@@ -489,6 +492,8 @@ With only the first step, the task tells you what differs and changes nothing.
 - **`by`** is the field that says two rows are about the same person or thing. Give it once when it has the same name in
   both lists, or on each side. Spaces around it and capitals don't count. In place of `by`, a side can have a `formula` over
   `item`, such as `"'uid=' + item.login + ',ou=people,dc=example,dc=org'"` to find people among the members of a group.
+  When an AI tool runs the task and the field is hidden from it, both sides can only add
+  [the same fixed text](security-model.md#jobs-that-work-with-a-hidden-value). You can run any formula yourself.
 - **`fields`** are what has to be the same, by name or as `{"first": ..., "second": ...}`. Capitals count here. Nothing is
   the same as nothing, a number is the same as its text, and several values can be in any order. Without `fields`, nothing
   is ever different.

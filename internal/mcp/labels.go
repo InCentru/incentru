@@ -96,7 +96,7 @@ func (s *server) tellsHidden(d tasks.Def, asked map[string]bool) bool {
 				return true
 			}
 		}
-		if st.List != nil && s.listTells(st) || st.Each != nil && s.whereTells(st.ListThing(st.Each.Step, st.Each.Table, st.Each.List), st.Each.Where) {
+		if st.List != nil && s.listTells(st, asked) || st.Each != nil && s.whereTells(st.ListThing(st.Each.Step, st.Each.Table, st.Each.List), st.Each.Where) {
 			return true
 		}
 		for _, in := range st.Def.Inputs {
@@ -115,7 +115,7 @@ func (s *server) whereTells(thing *tasks.Shape, where []contract.OwnWhere) bool 
 // listTells says a list step sorts, picks or adds up by a hidden field, or finds the same value in
 // two lists when the AI tool can read only one of them. Finding equal ones in one list is allowed:
 // equal values have the same placeholder already.
-func (s *server) listTells(st tasks.Stage) bool {
+func (s *server) listTells(st tasks.Stage, asked map[string]bool) bool {
 	l := st.List
 	thing := st.ListThing(l.Step, l.Table, l.List)
 	switch l.Do {
@@ -126,7 +126,7 @@ func (s *server) listTells(st tasks.Stage) bool {
 	case contract.ListTotal:
 		return slices.ContainsFunc(l.Add, func(f string) bool { return !s.clear(thing.At(f)) })
 	case contract.ListLookup, contract.ListCompare:
-		return s.compareTells(st)
+		return s.compareTells(st, asked)
 	}
 	return false
 }
@@ -134,15 +134,16 @@ func (s *server) listTells(st tasks.Stage) bool {
 // compareTells says a comparison or a lookup tells the AI tool something of a hidden value. Whether
 // two hidden values are the same shows in their placeholders already. Beside a value it can read,
 // the answer would say what the hidden one is.
-func (s *server) compareTells(st tasks.Stage) bool {
+func (s *server) compareTells(st tasks.Stage, asked map[string]bool) bool {
 	l := st.List
-	var match [2]bool // hidden, on each side
+	var hidden [2]bool
+	var formulas [2]*vals.Formula
 	var things [2]*tasks.Shape
 	for i, x := range l.Lists() {
 		things[i] = st.ListThing(x.Step, x.Table, x.List)
 		by, formula := l.MatchOf(x)
 		if formula == "" {
-			match[i] = !s.clear(things[i].At(by))
+			hidden[i] = !s.clear(things[i].At(by))
 			continue
 		}
 		f, err := vals.ParseFormula(formula)
@@ -150,15 +151,18 @@ func (s *server) compareTells(st tasks.Stage) bool {
 			return true
 		}
 		for _, r := range f.Refs {
-			if r.Path[0] == vals.NameItem && !s.clear(things[i].At(strings.Join(r.Path[1:], "."))) {
-				match[i] = true
+			if r.Path[0] != vals.NameItem {
+				if !s.readClear(st, r, asked) {
+					return true
+				}
+			} else if !s.clear(things[i].At(strings.Join(r.Path[1:], "."))) {
+				hidden[i] = true
 			}
 		}
-		if match[i] && !f.Whole {
-			return true
-		}
+		formulas[i] = f
 	}
-	return match[0] != match[1] || slices.ContainsFunc(l.Fields, func(f contract.OwnField) bool {
+	// A guess before one value and after the other would match only when it is right.
+	return hidden[0] != hidden[1] || hidden[0] && !vals.SameMatch(formulas[0], formulas[1]) || slices.ContainsFunc(l.Fields, func(f contract.OwnField) bool {
 		return s.clear(things[0].At(f.First)) != s.clear(things[1].At(f.Second))
 	})
 }

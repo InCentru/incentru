@@ -48,6 +48,7 @@ export interface Overview {
 }
 
 export interface Connection {
+  demo?: boolean;
   name: string;
   connector: string;
   logo?: string;
@@ -1357,6 +1358,8 @@ export interface RoutineRun {
   state: string;
   state_words: string;
   found?: RoutineFinding[];
+  /** What each check looked at without finding anything, when the headline doesn't say it. */
+  quiet?: string[];
   did?: string[];
   task_run?: string;
   approval_id?: string;
@@ -1451,6 +1454,7 @@ export interface ReachView extends ReachSettings {
 }
 
 export interface ReadyRoutine {
+  checks?: string[];
   key: string;
   name: string;
   description: string;

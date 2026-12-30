@@ -1,4 +1,15 @@
 {
+ "%d checks found nothing that needs you.": {
+  "one": "%d verificare nu a găsit nimic de făcut pentru tine.",
+  "few": "%d verificări nu au găsit nimic de făcut pentru tine.",
+  "other": "%d de verificări nu au găsit nimic de făcut pentru tine."
+ },
+ "%s: incentru has not read %s yet. Check again in a few minutes.": "%s: incentru nu a citit încă %s. Verifică din nou peste câteva minute.",
+ "%s: nothing found on %s.": "%s: nu s-a găsit nimic pe %s.",
+ "%s: nothing found. Looked at %s on %s: %d.": "%s: nu s-a găsit nimic. S-a uitat la %s pe %s: %d.",
+ "An AI tool": "Un instrument AI",
+ "Nothing there needs you.": "Nu ai nimic de făcut acolo.",
+ "every %s": "la fiecare %s",
  "%s %s was withdrawn: %s": "%s %s a fost retrasă: %s",
  "The copy changed. Check it again before handing it over.": "Copia s-a schimbat. Verific-o din nou înainte să o trimiți.",
  "%d changes wait for your approval": {
@@ -96,6 +107,7 @@
  "The system has no %s.": "Sistemul nu are %s.",
  "This app may only approve changes on this server.": "Această aplicație poate doar să aprobe modificări pe acest server.",
  "approved from {app}": "aprobată din {app}",
+ "incentru has not read your systems yet. Check again in a few minutes.": "incentru nu ți-a citit încă sistemele. Verifică din nou peste câteva minute.",
  "incentru may not read %s in this system.": "incentru nu are voie să citească %s în acest sistem.",
  "%s are connected.": {
   "one": "%s este conectat.",
@@ -4815,7 +4827,6 @@
  "Nothing goes by that name. Type its address, or pick one of these.": "Nimic nu are acest nume. Scrie adresa sau alege una dintre acestea.",
  "Close {tool} and open it again, so it sees incentru.": "Închide {tool} și deschide-o din nou, ca să vadă incentru.",
  "Priya Nair": "Priya Nair",
- "Nothing needs you right now. incentru tells you when something does.": "Nimic nu are nevoie de tine acum. incentru îți spune când apare ceva.",
  "Compare two lists": "Compară două liste",
  "Compares %s": "Compară %s",
  "Rows belong together when they have the same %s": "Rândurile se potrivesc când au același câmp %s",
@@ -4843,7 +4854,7 @@
  "%s from %s cannot be compared, because nothing is in what the formula reads.": "Nu se pot compara %s din %s, pentru că nu este nimic în ce citește formula.",
  "%s are missing from %s, because an earlier step was not sure of them.": "Lipsesc %s din %s, pentru că un pas dinainte nu a fost sigur de ele.",
  "%s One of them could be what seems to be missing, so nothing is taken away. Fix them, or leave them out with a filter before the comparison.": "%s Unul dintre ele ar putea fi chiar cel care pare să lipsească, așa că nu se elimină nimic. Corectează-le sau lasă-le deoparte cu un filtru înainte de comparație.",
- "A comparison set %s apart, and here they would seem to be missing. Fix them, or leave them out with a filter before the comparison.": "O comparație a pus deoparte %s, iar aici ar părea că lipsesc. Corectează-le sau lasă-le deoparte cu un filtru înainte de comparație.",
+ "%s did not give everything: a step was not sure of %s. What it left out would seem to be missing here. Fix it, or leave it out with a filter before that step.": "%s nu a dat totul: un pas nu a fost sigur de %s. Ce a lăsat deoparte ar părea aici că nu există. Corectează datele sau exclude-le cu un filtru înainte de acel pas.",
  "It changes what a comparison found, so the task needs a rule that stops it when that is too much. Add this to the task, with the number you want: %s": "Modifică ce a găsit o comparație, așa că sarcina are nevoie de o regulă care o oprește când este prea mult. Adaugă asta în sarcină, cu numărul dorit: %s",
  "It takes away everything a comparison found at once, so nothing can count it. Go through the list with each, one at a time.": "Elimină deodată tot ce a găsit o comparație, așa că nimic nu poate număra. Parcurge lista cu each, pe rând.",
  "Version %s, which comes with incentru, is used. Version %s was withdrawn by its maker: %s": "Se folosește versiunea %s, care vine cu incentru. Versiunea %s a fost retrasă de autorul ei: %s",

@@ -26,7 +26,7 @@
   {#if onclick}
     <button type="button" class="line" {role} {disabled} aria-checked={role ? on : undefined} aria-expanded={expands ? on : undefined} {onclick}>
       <span class="picture">{@render picture()}</span>
-      <span class="what"><span class="name">{title}</span>{#if line}<span class="about">{line}</span>{/if}</span>
+      <span class="what"><span class="name">{title}</span>{#if line}<span class="about" title={end ? line : undefined}>{line}</span>{/if}</span>
       <span class="end">{end}</span>
     </button>
   {:else}
@@ -50,6 +50,7 @@
   .what{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
   .name{font-weight:500}
   .about,.end{color:var(--t3)}
+  [role="radio"]:has(.end:not(:empty)) .about{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .end{max-width:250px;text-align:right}
   @media (max-width:640px){.end{max-width:110px}}
 </style>
