@@ -72,6 +72,7 @@ func (s *server) readScript(ctx context.Context, key string) map[string]any {
 	}
 	x := list[0]
 	out["id"], out["name"], out["language"] = x.ID, x.Name, x.Language
+	out["guide"] = x.Guide()
 	if s.scripts.owners == nil {
 		s.scripts = scriptSession{owners: map[string]string{}, numbers: map[string]string{}, blocked: map[string]bool{}, signIn: map[string]bool{}, read: map[string]string{}}
 	}
@@ -93,8 +94,10 @@ func (s *server) readScript(ctx context.Context, key string) map[string]any {
 		}
 		systems = append(systems, fmt.Sprintf("%s: %s (lines %v)", sys.Is, state, sys.Lines))
 	}
-	out["systems"] = systems
-	if x.Ask || s.cfg.Locks.NoReveal {
+	if x.Words == "" {
+		out["systems"] = systems
+	}
+	if x.Words == "" && (x.Ask || s.cfg.Locks.NoReveal) {
 		out["guide"] = scripts.Guide + " Ask for values as inputs. This computer does not keep stand-in values."
 	}
 	// Reserve every original number first, so that assigning a new number
@@ -142,10 +145,15 @@ func (s *server) readScript(ctx context.Context, key string) map[string]any {
 	}
 	if len(pairs) > 0 {
 		x.Text = strings.NewReplacer(pairs...).Replace(x.Text)
+		x.Words = strings.NewReplacer(pairs...).Replace(x.Words)
 		out["notice"] = "Some numbers also occurred in another script. Use the new numbers in this copy only."
 	}
-	out["script"] = x.Numbered()
 	out["stand_ins"] = meanings
+	if x.Words != "" {
+		out["task"], out["change"] = json.RawMessage(x.Text), x.Words
+		return out
+	}
+	out["script"] = x.Numbered()
 	if saved := s.besideScript(ctx, x.ID); saved != nil {
 		out["saved"] = saved
 	}

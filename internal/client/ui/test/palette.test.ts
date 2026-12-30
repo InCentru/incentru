@@ -173,6 +173,35 @@ test("a late answer changes neither the chosen row nor a newer search", async ()
   expect(document.querySelector("dialog")!.textContent).not.toContain("Priya Nair");
 });
 
+test("Enter before the results opens the first one when it comes, unless the person types on", async () => {
+  await open();
+  type("priya");
+  await press("Enter");
+  expect(document.querySelector("dialog")).toBeTruthy();
+  await wait(220);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(app.side).toMatchObject({ kind: "person", id: "p1" });
+
+  app.side = null;
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
+  await wait(20);
+  type("priya");
+  await press("Enter");
+  type("Nobody");
+  await wait(220);
+  expect(document.querySelector("dialog")).toBeTruthy();
+  expect(app.side).toBeNull();
+
+  // Somebody found for the letters before is not opened for the ones typed now.
+  type("priya");
+  await wait(220);
+  type("Mei Chen");
+  await press("Enter", { ctrlKey: true });
+  await wait(220);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(location.hash).toBe("#person/m1");
+});
+
 test("several pasted names are looked for one by one, and lead to what can be done for them", async () => {
   await open();
   const paste = new Event("paste", { bubbles: true, cancelable: true });

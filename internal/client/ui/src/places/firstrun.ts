@@ -8,7 +8,7 @@ import { countText } from "../lib/counts";
 import { N_, t } from "../lib/i18n";
 import type { Count } from "../lib/systemtypes";
 import type { ReadyRoutine, TaskSummary } from "../lib/types";
-import type { Pick } from "./systems";
+import type { Pick } from "./picker";
 import { overPeriod } from "./tasks";
 
 /** Word is one of the kinds under the field, for whoever has no address at hand. */

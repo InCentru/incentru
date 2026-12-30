@@ -21,7 +21,8 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import { newCheckUp } from "./checkup";
-  import { target, WEBSITE, type Offer, type Target } from "./systems";
+  import { target, type Offer, type Target } from "./picker";
+  import { WEBSITE } from "./systems";
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);

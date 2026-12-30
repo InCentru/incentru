@@ -97,22 +97,29 @@ func (st Stage) ListThing(step, table, list string) *Shape {
 func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 	st := Stage{Key: s.Key, Optional: s.Optional || s.Off, Off: s.Off, Each: s.Each, Input: s.Input, If: s.If, List: s.List,
 		sees: sees{steps: maps.Clone(in.steps), item: in.item}, Gives: &Shape{Open: true}}
+	if b.broken(s.Key) && s.Each == nil {
+		return st, nil
+	}
 	if problem := b.conditions2(st); problem != nil {
 		return st, problem
 	}
 	switch {
 	case s.List != nil:
-		return b.listStage(st)
+		st, problem := b.listStage(st)
+		return st, b.trouble(s.Key, "list", problem)
 	case s.Each != nil:
 		return b.blockStage(ctx, st, s)
 	}
 	st, problem := b.target(ctx, st, s)
 	if problem != nil {
-		return st, problem
+		return st, b.trouble(s.Key, "run", problem)
 	}
 	st.facts = st.factsOf(nil)
 	if st.Def.Action {
 		st.Gives = actionShape(st.Def, st.Input)
+		if b.draft != nil {
+			b.e.found.tell(st.Def, st.Input, st.Gives)
+		}
 	}
 	return st, b.details2(st)
 }
@@ -204,14 +211,13 @@ func (b *ownBuild) names(st Stage, v contract.OwnValue) *i18n.Msg {
 }
 
 func (b *ownBuild) conditions2(st Stage) *i18n.Msg {
-	for _, c := range st.If {
-		if problem := b.names(st, c.Source()); problem != nil {
-			return problem
+	for i, c := range st.If {
+		problem := b.names(st, c.Source())
+		if problem == nil && c.Ask != "" {
+			problem = b.askPlain(c.Ask)
 		}
-		if c.Ask != "" {
-			if problem := b.askPlain(c.Ask); problem != nil {
-				return problem
-			}
+		if problem = b.trouble(st.Key, ifPart(i), problem); problem != nil {
+			return problem
 		}
 	}
 	return nil
@@ -223,49 +229,67 @@ func (b *ownBuild) details2(st Stage) *i18n.Msg {
 	always := map[string]any{}
 	for _, in := range d.Inputs {
 		if v, ok := st.Input[in.Key]; (!ok || v.Always != nil && empty(v.Always)) && in.Required && empty(in.Default) {
-			return note(i18n.F("Fill in %s.", i18n.M(in.Label)))
+			if problem := b.trouble(st.Key, inputPart(in.Key), note(i18n.F("Fill in %s.", i18n.M(in.Label)))); problem != nil {
+				return problem
+			}
 		}
 	}
 	for _, k := range sortedOwn(st.Input) {
-		in, ok := inputBy(d.Inputs, k)
-		if !ok {
-			return note(i18n.F("%s does not take %s.", i18n.M(d.Title), i18n.V(k)))
-		}
-		v := st.Input[k]
-		if in.Type == "password" && v.Ask == "" {
-			return note(i18n.F("%s is a password: the task has to ask for it.", i18n.M(in.Label)))
-		}
-		if problem := b.names(st, v); problem != nil {
-			return problem
-		}
-		if problem := queryFits(in, v, queryOf(d, k)); problem != nil {
-			return problem
-		}
-		var problem *i18n.Msg
-		switch {
-		case v.Ask != "":
-			in.Within = st.Input[in.Within].Ask
-			problem = b.ask(v.Ask, in, d.Systems())
-		case v.From != nil && v.From.Take == contract.TakeAll && !in.Many && in.Type != "list":
-			problem = note(i18n.F("%s takes one value, not all of them.", i18n.M(in.Label)))
-		case v.DaysAgo != nil:
-			_, problem = daysAgo(in, *v.DaysAgo, b.e.cfg.Now())
-		case v.Always != nil:
-			always[k] = v.Always
-		default:
-			problem = b.worked(st, in, v)
-		}
-		if problem == nil {
-			problem = b.placed(st, in)
-		}
-		if problem != nil {
+		if problem := b.trouble(st.Key, inputPart(k), b.detail2(st, k, always)); problem != nil {
 			return problem
 		}
 	}
-	if _, _, err := check(givenOnly(d.Inputs, always), always, b.e.cfg.Now()); err != nil {
-		return problemOf(err)
+	form := d.Inputs
+	if b.draft != nil {
+		// What is missing was said already.
+		form = slices.Clone(form)
+		form = slices.DeleteFunc(form, func(in contract.TaskInput) bool { return always[in.Key] == nil })
+	}
+	if _, _, err := check(givenOnly(form, always), always, b.e.cfg.Now()); err != nil {
+		part := ""
+		if x, ok := err.(*InputError); ok && x.Input != "" {
+			part = inputPart(x.Input)
+		}
+		return b.trouble(st.Key, part, problemOf(err))
 	}
 	return nil
+}
+
+// detail2 checks the detail with the key k of a step of version 2, and adds a fixed one to always.
+func (b *ownBuild) detail2(st Stage, k string, always map[string]any) *i18n.Msg {
+	d := st.Def
+	in, ok := inputBy(d.Inputs, k)
+	if !ok {
+		return note(i18n.F("%s does not take %s.", i18n.M(d.Title), i18n.V(k)))
+	}
+	v := st.Input[k]
+	if in.Type == "password" && v.Ask == "" {
+		return note(i18n.F("%s is a password: the task has to ask for it.", i18n.M(in.Label)))
+	}
+	if problem := b.names(st, v); problem != nil {
+		return problem
+	}
+	if problem := queryFits(in, v, queryOf(d, k)); problem != nil {
+		return problem
+	}
+	var problem *i18n.Msg
+	switch {
+	case v.Ask != "":
+		in.Within = st.Input[in.Within].Ask
+		problem = b.ask(v.Ask, in, d.Systems())
+	case v.From != nil && v.From.Take == contract.TakeAll && !in.Many && in.Type != "list":
+		problem = note(i18n.F("%s takes one value, not all of them.", i18n.M(in.Label)))
+	case v.DaysAgo != nil:
+		_, problem = daysAgo(in, *v.DaysAgo, b.e.cfg.Now())
+	case v.Always != nil:
+		always[k] = v.Always
+	default:
+		problem = b.worked(st, in, v)
+	}
+	if problem != nil {
+		return problem
+	}
+	return b.placed(st, in)
 }
 
 // queryOf is the grammar of the action's input with the key (contract.WordQuery), or "".

@@ -34,6 +34,9 @@ const writtenWaits = "a job an AI tool writes always waits until the user approv
 // userSees is what the AI tool reads of a failure whose words could hold a value it is not given.
 const userSees = "the user can see what happened in the incentru app"
 
+// handedBack is the answer for a task the user handed over and the AI tool sent back changed.
+const handedBack = "The user now sees in incentru what this changes, and keeps it or not. Nothing was read or run. To change it once more, send the whole job again."
+
 // noValuesKept is the answer for a job with a placeholder where the owner's no_reveal lock keeps no
 // value behind one: the job would be kept with it.
 const noValuesKept = `Not run: this machine keeps no value behind a placeholder, so a job cannot hold one. Nothing was read or changed. ` +
@@ -371,8 +374,17 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
 		return nil, refusal, nil
 	}
-	if answer, err = s.mayUse(d); answer != nil || err != nil {
-		return nil, answer, err
+	if t.Script != nil && t.Script.ID != "" {
+		if of := s.scriptStore().Find(t.Script.ID); len(of) == 1 && of[0].Words != "" {
+			w.For = t.Script.ID
+		}
+	}
+	// What the user handed over only goes back to them, to keep or not: it is not run here, so what
+	// it takes from one system to another is theirs to decide, as in every task they make.
+	if w.For == "" {
+		if answer, err = s.mayUse(d); answer != nil || err != nil {
+			return nil, answer, err
+		}
 	}
 	tokens := masking.Tokens(compactJSON(job))
 	if answer := s.refuseUnknown(tokens); answer != nil {
@@ -398,23 +410,30 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if d, err = s.cfg.Tasks.OwnDef(ctx, t); err != nil {
 		return nil, nil, err
 	}
-	if problems := wordsOf(d); len(problems) > 0 {
-		for i, p := range problems {
-			problems[i] = s.table.HideKnown(p)
+	if found := wordsOf(d); len(found) > 0 {
+		problems := make([]string, len(found))
+		for i, p := range found {
+			problems[i] = p.Map(s.table.HideKnown).English()
 		}
 		return nil, nil, invalid("the job cannot run as it is. %s", strings.Join(problems, " "))
 	}
 	if w.ID == "" && t.Script != nil && t.Script.ID != "" {
 		for _, prior := range store.List() {
-			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID {
+			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && (prior.For == t.Script.ID || prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID) {
 				w.ID = prior.ID
 				break
 			}
 		}
 	}
+	if w.For != "" {
+		t.Script = nil
+	}
 	w.Task = t
 	if w, err = store.Save(w); err != nil {
 		return nil, nil, err
+	}
+	if w.For != "" {
+		return nil, textResult(handedBack, false), nil
 	}
 	run = map[string]any{"task": tasks.PrefixWritten + w.ID}
 	for _, k := range []string{"inputs", "steps", "dry_run", "at", "rows"} {
@@ -425,15 +444,12 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	return run, nil, nil
 }
 
-func wordsOf(d tasks.Def) []string {
-	var out []string
-	for _, p := range d.Problems {
-		out = append(out, p.English())
+// wordsOf says why d cannot run.
+func wordsOf(d tasks.Def) []i18n.Msg {
+	if len(d.Problems) == 0 && d.Problem != nil {
+		return []i18n.Msg{*d.Problem}
 	}
-	if len(out) == 0 && d.Problem != nil {
-		out = append(out, d.Problem.English())
-	}
-	return out
+	return d.Problems
 }
 
 // resultsOf reads which fields of which steps the AI tool wants back.
@@ -880,6 +896,20 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 			}
 			if problem != "" {
 				m["message"] = problem
+			}
+			if sys.List != nil {
+				// Without them, what a list step is not sure of would look like a plain answer.
+				var warnings []string
+				for _, it := range st.Items {
+					for _, w := range it.Warnings {
+						if !tasks.SaysValue(w) {
+							warnings = append(warnings, w.English())
+						}
+					}
+				}
+				if len(warnings) > 0 {
+					m["warnings"] = warnings
+				}
 			}
 			if wanted && i >= 0 && len(outs) > 0 {
 				var out any = outs

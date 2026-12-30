@@ -710,6 +710,8 @@ export interface Preview {
   /** The summary without the system. */
   does?: string;
   target?: string;
+  /** The connection a step of a task works in. */
+  system?: string;
   rows?: PreviewRow[];
   read_failed?: boolean;
   undo?: string;
@@ -718,6 +720,7 @@ export interface Preview {
 
 /** TaskShown is what a step found: one value, or a table with how many rows were left out. */
 export interface TaskShown {
+  says?: string[];
   label: string;
   value?: string;
   columns?: string[];
@@ -834,7 +837,7 @@ export interface UndoThings {
 export interface OwnTaskFile {
   script?: { name: string; id?: string };
   left_out?: { lines?: string; what: string; why?: string }[];
-  /** 2 for a task with conditions, texts, formulas or steps on lists, which the editor does not take apart. */
+  /** 2 for a task with conditions, texts, formulas or steps on lists. */
   version?: number;
   name: string;
   description?: string;
@@ -930,9 +933,46 @@ export interface OwnTaskFileStep {
   optional?: boolean;
   off?: boolean;
   choices?: Record<string, boolean>;
-  /** The step runs once for each thing in a list, or for those that meet every condition. */
-  each?: { step: string; list?: string; where?: OwnTaskWhere[] };
+  /** The conditions it runs under. */
+  if?: OwnTaskIf[];
+  /** What it does with a list, without a system. */
+  list?: OwnTaskListStep;
+  /** The step runs once for each thing in a list, or for those that meet every condition. With steps, those run in order for each. */
+  each?: { step?: string; table?: string; list?: string; only?: string; where?: OwnTaskWhere[]; steps?: OwnTaskFileStep[] };
   input?: Record<string, OwnTaskValue>;
+}
+
+/** OwnTaskListAt is a list an earlier step gave, or a table of the task. */
+export interface OwnTaskListAt {
+  step?: string;
+  table?: string;
+  list?: string;
+}
+
+/** OwnTaskSide is one of two lists that are compared, and what names a row of it. */
+export interface OwnTaskSide extends OwnTaskListAt {
+  by?: string;
+  formula?: string;
+}
+
+/** OwnTaskListStep is what a step does with a list. */
+export interface OwnTaskListStep extends OwnTaskListAt {
+  do: string;
+  where?: OwnTaskWhere[];
+  by?: string;
+  down?: boolean;
+  fields?: (string | { first: string; second: string })[];
+  add?: string[];
+  in?: OwnTaskListAt & { by: string };
+  as?: string;
+  first?: OwnTaskSide;
+  second?: OwnTaskSide;
+}
+
+/** OwnTaskIf is a condition of a step on a value. */
+export interface OwnTaskIf extends Pick<OwnTaskValue, "ask" | "from" | "item"> {
+  is: string;
+  value?: unknown;
 }
 
 /** OwnTaskWhere is a condition on a field of a thing in the list. */
@@ -964,6 +1004,72 @@ export interface OwnTask {
   problem?: string;
   /** The person's own task that this one, which an AI tool wrote, is a newer version of. */
   over?: { id: string; name: string };
+}
+
+/** OwnTaskDraft is what is wrong with a task on its way, and what each of its steps and tables gives. */
+export interface OwnTaskDraft {
+  problems: OwnTaskProblem[] | null;
+  steps: Record<string, OwnTaskPlace>;
+  tables: Record<string, OwnTaskPlace>;
+  /** The parts AI tools do not get as they are, such as "result.0". */
+  hidden?: string[];
+}
+
+/** OwnTaskProblem is one thing to put right: of the step or table, or of the task itself without step. */
+export interface OwnTaskProblem {
+  step?: string;
+  part?: string;
+  says: string;
+  /** Rules that would put it right. */
+  stops?: StopRule[];
+}
+
+export interface OwnTaskPlace {
+  form?: string;
+  title?: string;
+  system?: string;
+  changes?: boolean;
+  gives?: OwnTaskShape;
+  /** What each thing it goes through has. */
+  item?: OwnTaskShape;
+  /** The parts that hold something AI tools do not get as it is. */
+  hidden?: string[];
+}
+
+export interface OwnTaskShape {
+  fields: OwnTaskField[];
+  lists: { path: string; label: string; item: OwnTaskShape }[];
+  /** There can be more than what is known. */
+  open?: boolean;
+}
+
+export interface OwnTaskField {
+  path: string;
+  label: string;
+  in?: string;
+  number?: boolean;
+  yes_no?: boolean;
+  /** A whole thing looked up in another list: a condition can say it was found. */
+  whole?: boolean;
+  hidden?: boolean;
+}
+
+/** OwnTaskExamples is what a value comes to for the first things of the person's own list. */
+export interface OwnTaskExamples {
+  reads: string[] | null;
+  rows: { name?: string; read: string[] | null; value: string; why?: string }[] | null;
+  of: number;
+  note?: string;
+  /** How many things each list has, by step or table and list. */
+  counts?: Record<string, Record<string, number>>;
+}
+
+/** OwnTaskWords is a task handed to an AI tool with what to change, and the task once it is back. */
+export interface OwnTaskWords {
+  id: string;
+  request: string;
+  written?: string;
+  task?: OwnTaskFile;
 }
 
 /** WrittenTask is a task an AI tool wrote, which the person can save as their own. */
@@ -1074,6 +1180,7 @@ export interface ReportPage {
 
 /** ReportSection is what one system adds to a report. */
 export interface ReportSection {
+  says?: string[];
   title: string;
   connector?: string;
   family?: string;

@@ -11,13 +11,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/testroot"
 )
 
 // Vector is one admission case: Admission admits the node with EncryptionKey against Head at At,
@@ -51,8 +50,7 @@ type rawVector struct {
 // Load returns the valid and the invalid admission vectors.
 func Load(t testing.TB) (valid, invalid []Vector) {
 	t.Helper()
-	_, file, _, _ := runtime.Caller(0)
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "roster", "testdata", "member-trust.json"))
+	raw, err := os.ReadFile(testroot.Path("internal", "roster", "testdata", "member-trust.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

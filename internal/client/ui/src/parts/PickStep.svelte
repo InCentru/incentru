@@ -11,7 +11,12 @@
   import ErrorBox from "./ErrorBox.svelte";
 
   /** Picks what a step runs: a ready-made task, or any one thing a system can do. */
-  let { onpick, onclose }: { onpick: (id: string) => void; onclose?: () => void } = $props();
+  let { onpick, onclose, single = false }: {
+    onpick: (id: string) => void;
+    onclose?: () => void;
+    /** Only the single things a system can do. */
+    single?: boolean;
+  } = $props();
 
   interface Choice { id: string; title: string; line: string; expert: boolean }
   const SOME = 40;
@@ -42,7 +47,7 @@
       out.set(group, [...(out.get(group) || []), c]);
     };
     out.set(t("Several systems"), []);
-    for (const k of tasks) {
+    for (const k of single ? [] : tasks) {
       const c = { id: k.id, title: k.title, line: line(k.description, k.changes), expert: false };
       if (k.systems?.length === 1) add(k.systems[0], c);
       else add(t("Several systems"), c);
@@ -55,7 +60,7 @@
 <div class="picker">
   <label class="sr" for="pick-step">{t("Search what your systems can do")}</label>
   <!-- svelte-ignore a11y_autofocus -->
-  <input class="in" id="pick-step" type="search" autocomplete="off" spellcheck="false" placeholder={t("Search what your systems can do")} bind:value={text} autofocus />
+  <input class="in" id="pick-step" data-focus="" type="search" autocomplete="off" spellcheck="false" placeholder={t("Search what your systems can do")} bind:value={text} autofocus />
   {#if error}<ErrorBox text={error} />{/if}
   {#each groups as g (g.title)}
     <details class="fold" open={!!text.trim() || groups.length === 1}>

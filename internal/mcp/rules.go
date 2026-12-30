@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -58,7 +59,7 @@ func (s *server) ruled(e *activity.Entry, err error) (answer map[string]any, ok 
 	case errors.Is(err, errRuled), s.cfg.Rules.Current() != nil && errors.Is(err, tasks.ErrNotFound):
 		answer = refuse(rules.Refusal)
 	case errors.As(err, &no):
-		answer = refuse("Not run: " + s.table.HideKnown(no.Error()))
+		answer = refuse("Not run: " + preview.MapValues(no.Msg, s.table.HideKnown).English())
 	default:
 		return nil, false
 	}
