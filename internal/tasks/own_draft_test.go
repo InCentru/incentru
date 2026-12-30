@@ -106,6 +106,23 @@ func TestExamplesOfAFormula(t *testing.T) {
 	}
 }
 
+func TestExamplesDistinguishUnreadAndEmptyLists(t *testing.T) {
+	e, f := ownEngine(t, nil, nil)
+	f.outs["list"] = peopleRows()
+	file := own2("", plainList)
+	file = strings.Replace(file, `"steps":`, `"tables":[`+givenTable+`],"steps":`, 1)
+	got, err := e.Examples(context.Background(), unfinished(t, file), ExampleOf{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, counted := got.Counts["staff"]; counted || got.Unread["staff"] == nil {
+		t.Fatalf("the table needs rows: counts %v, unread %v", got.Counts, got.Unread)
+	}
+	if n, counted := got.Counts["find"]["orders"]; !counted || n != 0 || got.Unread["find"] != nil {
+		t.Fatalf("the empty list was read: counts %v, unread %v", got.Counts, got.Unread)
+	}
+}
+
 func TestADraftSaysPlainlyWhatIsNotFilledIn(t *testing.T) {
 	e, _ := ownEngine(t, nil, nil)
 	for steps, want := range map[string]string{

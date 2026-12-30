@@ -267,7 +267,7 @@ For each detail of a step, say where it comes from:
   first things of your own list, and the text of the formula, which is exactly what runs. You can write that text
   yourself too.
 - **A date, counted from the day it runs**: such as 7 days before, so that a weekly task needs no new
-  dates.
+  dates. Details with their own syntax, such as LDAP filters, do not offer this choice.
 
 A value AI tools don't get is marked **hidden from AI tools**, and so is everything made of it.
 

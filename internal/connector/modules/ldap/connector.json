@@ -319,6 +319,7 @@
         "properties": {
           "entries": {
             "type": "array",
+            "title": "Entries with nested attributes",
             "description": "each match with its attributes",
             "items": {
               "type": "object",
@@ -344,6 +345,7 @@
           },
           "rows": {
             "type": "array",
+            "title": "Rows with fields side by side",
             "description": "each match flattened: dn, one key per fact asked for and one key per attribute",
             "items": {
               "type": "object",
@@ -967,6 +969,8 @@
       "Modify an entry": "Modifică o intrare",
       "Move an entry": "Mută o intrare",
       "Search entries": "Caută intrări",
+      "Entries with nested attributes": "Intrări cu atribute grupate",
+      "Rows with fields side by side": "Rânduri cu câmpuri alăturate",
       "Set a password": "Setează o parolă",
       "Filter": "Filtru",
       "an LDAP filter, such as (&(objectClass=person)(sn=Example)), with values escaped": "un filtru LDAP, cum ar fi (&(objectClass=person)(sn=Example)), cu valorile scrise corect",

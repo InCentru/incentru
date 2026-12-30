@@ -61,7 +61,7 @@
         const form = await made.form(f);
         if (form) made.change((task) => void addRun(task, form, made.forms));
       }
-      await made.check();
+      if (start || made.task.steps.length) await made.check();
       saved = id ? now(made.task) : "";
       if (made.task.steps.length || made.task.tables?.length) made.choose("", "name");
       else made.add({});
@@ -83,7 +83,7 @@
   const problems = $derived(e?.problems || []);
   const news = $derived<Change[] | undefined>(answer && e ? changes(answer.was, e) : undefined);
   const cannot = $derived(busy || !!answer || !e?.checked || problems.length > 0);
-  const standing = $derived(readOnly ? "" : !e?.checked ? t("checking…") : problems.length ? tn(problems.length, "{n} thing to put right", "{n} things to put right") : changed ? t("not saved") : id ? t("saved") : "");
+  const standing = $derived(readOnly || (!id && !changed && !e?.checked) ? "" : !e?.checked ? t("checking…") : problems.length ? tn(problems.length, "{n} thing to put right", "{n} things to put right") : changed ? t("not saved") : id ? t("saved") : "");
 
   /** save keeps the task as one of the person's own; place is the id of the one whose place it takes. */
   async function save(place = "") {
@@ -233,7 +233,7 @@
         {/each}
         {#each e.task.tables || [] as x (x.key)}
           {@const says = tableLine(x)}
-          <Row {e} step={x.key} text={says.text} parts={says.parts} first="label" title={x.label} count={rows(x.key)} />
+          <Row {e} step={x.key} text={says.text} parts={says.parts} first="label" title={x.label} count={rows(x.key)} unread={e.unreadAt({ table: x.key })} />
         {/each}
         <Steps {e} steps={e.task.steps} />
         {#if !readOnly && count(e.task) < MOST_STEPS}{@render plus(t("Add a step"), !!e.adding && !Object.keys(e.adding).length, () => e?.add({}))}{/if}

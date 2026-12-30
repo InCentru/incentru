@@ -26,6 +26,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
   the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
   [Making your own](docs/tasks.md#making-your-own).
+- **Start a new task and name it after an action.** The blank editor lets you add a step before it asks you to
+  fix anything. Once there is an action, you can use its name for the task. Lists have shorter names, and a
+  list that could not be read says why. Directory search lists describe how their fields are laid out, and
+  an LDAP filter leaves out the relative date choice.
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
 - **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put

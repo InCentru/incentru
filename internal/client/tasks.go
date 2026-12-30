@@ -236,6 +236,8 @@ type TaskInput struct {
 	Stages []string `json:"stages,omitempty"`
 	// More says the field belongs under "More options".
 	More bool `json:"more,omitempty"`
+	// Query is the grammar of a detail, when it has one of its own.
+	Query string `json:"query,omitempty"`
 }
 
 // TaskOption is one choice of a task input.

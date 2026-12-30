@@ -435,6 +435,7 @@ export interface TaskInput {
   system?: string;
   /** The steps of a person's own task the answer goes to: with all of them left out, it is not needed. */
   stages?: string[];
+  query?: string;
   /** Belongs under "More options". */
   more?: boolean;
 }
@@ -1062,6 +1063,7 @@ export interface OwnTaskExamples {
   note?: string;
   /** How many things each list has, by step or table and list. */
   counts?: Record<string, Record<string, number>>;
+  unread?: Record<string, string>;
 }
 
 /** OwnTaskWords is a task handed to an AI tool with what to change, and the task once it is back. */

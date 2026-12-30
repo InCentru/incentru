@@ -21,6 +21,8 @@ export class Editing {
   draft = $state.raw<OwnTaskDraft>();
   forms = $state.raw<Forms>({});
   counts = $state.raw<Record<string, Record<string, number>>>({});
+  unread = $state.raw<Record<string, string>>({});
+  countError = $state("");
   chosen = $state.raw<Chosen>();
   /** Where a step is being added. */
   adding = $state.raw<Where>();
@@ -96,6 +98,8 @@ export class Editing {
 
   private later(): void {
     this.checked = false;
+    this.round++;
+    clearTimeout(this.counting);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.check(), this.wait);
   }
@@ -138,25 +142,41 @@ export class Editing {
   }
   /** count asks how many things the lists have. It reads them, so only when what is read is another. */
   private count(): void {
-    const of: unknown[] = [this.task.tables];
+    const { tables, steps, systems, inputs } = this.task;
+    let reads = !!tables?.length;
     walk(this.task, (s) => {
-      if (s.list || (!s.each && !this.draft?.steps[s.key]?.changes)) of.push([s.key, s.action, s.input, s.list]);
+      reads ||= !!s.list || (!s.each && !this.draft?.steps[s.key]?.changes);
     });
-    const now = JSON.stringify(of);
-    if (now === this.counted || (!this.task.tables?.length && of.length === 1)) return;
-    if (this.draft?.problems?.some((p) => p.step)) return;
+    const now = JSON.stringify([tables, steps, systems, inputs]);
+    if (now === this.counted) return;
+    this.counts = {};
+    this.unread = {};
+    this.countError = "";
+    this.counted = "";
+    if (!reads || this.draft?.problems?.some((p) => p.step)) return;
     clearTimeout(this.counting);
+    const task = this.task;
+    const round = this.round;
     this.counting = setTimeout(async () => {
-      this.counted = now;
       try {
-        this.counts = (await post<OwnTaskExamples>("/api/own-tasks/examples", { task: tidy(this.task) })).counts || {};
+        const got = await post<OwnTaskExamples>("/api/own-tasks/examples", { task: tidy(task) });
+        if (round !== this.round) return;
+        this.counted = now;
+        this.counts = got.counts || {};
+        this.unread = got.unread || {};
+        this.countError = got.note || "";
         // What was read says what the things in it are called, where the system alone knows that.
-        if (this.checked) await this.check();
-      } catch {
-        this.counts = {}; // the numbers are a help, and the page works without them
+        await this.check();
+      } catch (e) {
+        if (round === this.round) this.countError = (e as Error).message;
       }
     }, this.wait * 4);
   }
+  unreadAt(at: OwnTaskListAt | undefined): string {
+    if (!at?.step && !at?.table) return "";
+    return this.unread[at.table || at.step || ""] || (this.countOf(at) === undefined ? this.countError : "");
+  }
+
   stop(): void {
     this.round++;
     clearTimeout(this.timer);

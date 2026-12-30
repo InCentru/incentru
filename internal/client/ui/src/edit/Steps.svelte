@@ -30,6 +30,11 @@
     }
     if (!runs(s)) return size(s);
     const form = e.forms[e.formOf(s)];
+    const lists = e.draft?.steps[s.key]?.gives?.lists || [];
+    if (!s.each && lists.length === 1) {
+      const n = e.countOf({ step: s.key, list: lists[0].path });
+      if (n !== undefined) return n.toLocaleString();
+    }
     const names = (form?.inputs || []).filter((i) => s.input?.[i.key]).map((i) => i.label);
     const some = names.slice(0, 2).join(", ");
     return names.length > 2 ? t("{names}, {n} more", { names: some, n: names.length - 2 }) : some;
@@ -53,7 +58,7 @@
     {#if s.each && !runs(s)}
       {@const says = eachSentence(e, s)}
       <div class="group">
-        <Row {e} step={s.key} text={says.text} parts={says.parts} before={conditions(s)} count={size(s)} first="each" title={told(e, s)} />
+        <Row {e} step={s.key} text={says.text} parts={says.parts} before={conditions(s)} count={size(s)} unread={e.unreadAt({ step: s.key }) || e.unreadAt(s.each)} first="each" title={told(e, s)} />
         <div class="br">
           <Steps {e} steps={s.each.steps || []} deep={deep + 1} />
           {@render then({ block: s.key }, t("Then do"), t("Then do, for each of {list}", { list: listName(e, s.each) }))}
@@ -63,21 +68,23 @@
       {#if runs(s) && s.each}
         {@const each = eachSentence(e, s)}
         {@const says = sentence(e, s)}
-        <Row {e} step={s.key} text={each.text} parts={each.parts} before={conditions(s)} count={size(s)} first="each" title={told(e, s)} />
+        <Row {e} step={s.key} text={each.text} parts={each.parts} before={conditions(s)} count={size(s)} unread={e.unreadAt({ step: s.key }) || e.unreadAt(s.each)} first="each" title={told(e, s)} />
         <div class="br">
           <Row {e} step={s.key} text={says.text} parts={says.parts} count={count(s)} first="run" title={told(e, s)} />
           {#if s.action}{@render then({ block: s.key }, t("Then do"), t("Then do, for each of {list}", { list: listName(e, s.each) }))}{/if}
         </div>
       {:else}
         {@const says = sentence(e, s)}
-        <Row {e} step={s.key} text={says.text} parts={says.parts} before={conditions(s)} count={count(s)} first={s.list ? (s.list.do === "compare" ? "list.first" : "list.of") : "run"} title={told(e, s)} />
+        <Row {e} step={s.key} text={says.text} parts={says.parts} before={conditions(s)} count={count(s)} unread={s.list || e.draft?.steps[s.key]?.gives?.lists.length ? e.unreadAt({ step: s.key }) : ""} first={s.list ? (s.list.do === "compare" ? "list.first" : "list.of") : "run"} title={told(e, s)} />
       {/if}
       {#if s.list?.do === "compare" && deep < MOST_DEEP}
         {@const there = outcomes(e.task, s.key)}
         {#each OUTCOMES as list (list)}
           {@const block = there.find((x) => x.each?.list === list)}
           {@const n = e.countOf({ step: s.key, list })}
-          {@const name = listName(e, { step: s.key, list })}
+          {@const side = list === "only_first" ? s.list.first : list === "only_second" ? s.list.second : undefined}
+          {@const source = listName(e, side)}
+          {@const name = source ? t("Only in {list}", { list: source }) : listName(e, { step: s.key, list })}
           <div class="br" role="group" aria-label={name}>
             <div class="branch"><span>{name}</span><span class="n">{n === undefined ? "" : n.toLocaleString()}</span></div>
             {#if block}<Steps {e} steps={block.each?.steps || []} deep={deep + 1} />{/if}

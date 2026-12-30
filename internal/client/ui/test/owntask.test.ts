@@ -3,6 +3,7 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
+import { setSteps } from "../src/lib/draft";
 import { PANE } from "../src/lib/editing.svelte";
 import type { OwnTask, OwnTaskDraft, OwnTaskFile, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
 import { app } from "../src/lib/store.svelte";
@@ -174,6 +175,92 @@ const seen: OwnTaskDraft = { problems: [], tables: { people: { gives: { fields: 
   steps: { a: { item: { fields: [{ path: "login", label: "Login", hidden: true }], lists: [] }, hidden: ["input.id"] } } };
 const editable = (more: Record<string, unknown> = {}) => client({ "/api/own-tasks/t1": formulas(), "/api/own-tasks/draft": seen, "/api/tasks/action:Shop:note": FORMS["action:Shop:note"],
   "/api/own-tasks/examples": { reads: ["item.login"], rows: [{ name: "ANA", read: ["ANA"], value: "ana" }], of: 1 }, "/api/own-tasks": formulas(), ...more });
+
+test("a blank task opens without warnings and offers a name once it has an action", async () => {
+  client({ "/api/own-tasks/draft": NOTHING });
+  await edits("new");
+  expect(button("Add a step")).toBeDefined();
+  expect(button("Save")!.disabled).toBe(true);
+  expect(asked.some((x) => x.path === "POST /api/own-tasks/draft")).toBe(false);
+
+  await unmount(page!);
+  page = undefined;
+  client({ "/api/own-tasks/draft": NOTHING, "/api/tasks/action:Shop:list": FORMS["action:Shop:list"] });
+  setSteps(["action:Shop:list"]);
+  await edits("new");
+  const name = pane()!.querySelector<HTMLInputElement>("#name")!;
+  expect(name.value).toBe("");
+  button("Use “List orders”")!.click();
+  await settle();
+  expect(name.value).toBe("List orders");
+  expect(button("Use “List orders”")).toBeUndefined();
+});
+
+test("a directory filter offers text and a relative date is available for plain text", async () => {
+  const task = formulas();
+  task.task.steps[1].input = { filter: { always: "(objectClass=person)" }, id: { always: "1" } };
+  editable({
+    "/api/own-tasks/t1": task,
+    "/api/tasks/action:Shop:note": { ...FORMS["action:Shop:note"], inputs: [input("filter", { query: "ldap" }), input("id")] },
+  });
+  await edits("t1");
+  part("b", "run").click();
+  await settle();
+  const choices = async (field: string) => {
+    [...pane()!.querySelectorAll<HTMLButtonElement>("dd .hole")].find((b) => b.closest("dd")?.previousElementSibling?.textContent === field)!.click();
+    await settle();
+    return [...pane()!.querySelector<HTMLSelectElement>(".kind")!.options].map((x) => x.value);
+  };
+  expect(await choices("filter")).toContain("made");
+  expect(await choices("filter")).not.toContain("date");
+  expect(await choices("id")).toContain("date");
+});
+
+test("the list picker distinguishes search results and names derived lists briefly", async () => {
+  const task = formulas();
+  task.task.steps = [
+    { key: "search", system: "s", action: "search" },
+    { key: "filter", list: { do: "filter", step: "search", list: "rows", where: [{ field: "login", is: "contains", value: "example" }] } },
+    { key: "sort", list: { do: "sort", step: "filter", list: "items", by: "login" } },
+    { key: "each", each: { step: "sort", list: "items", steps: [] } },
+  ];
+  const item = { fields: [{ path: "login", label: "Login" }], lists: [] };
+  const gives = (paths: [string, string][]) => ({ fields: [], lists: paths.map(([path, label]) => ({ path, label, item })) });
+  editable({
+    "/api/own-tasks/t1": task,
+    "/api/own-tasks/draft": { ...NOTHING, steps: {
+      search: { title: "Search entries", gives: gives([["entries", "Entries with nested attributes"], ["rows", "Rows with fields side by side"]]) },
+      filter: { gives: gives([["items", "Items"]]) }, sort: { gives: gives([["items", "Items"]]) },
+    } },
+  });
+  await edits("t1");
+  expect(part("each", "each").textContent).toBe("Sorted list");
+  part("each", "each").click();
+  await settle();
+  const select = pane()!.querySelector<HTMLSelectElement>('select[data-focus="each"]')!;
+  expect([...select.options].map((x) => x.text)).toEqual([
+    "People", "Entries with nested attributes · Step 1", "Rows with fields side by side · Step 1",
+    "Filtered list · Step 2", "Sorted list · Step 3",
+  ]);
+  select.value = "step search entries";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+  expect(part("each", "each").textContent).toBe("Entries with nested attributes");
+});
+
+test("an unread list says why and an empty list shows zero", async () => {
+  const task = formulas();
+  task.task.tables!.push({ key: "empty", label: "Empty", columns: [] });
+  editable({
+    "/api/own-tasks/t1": task,
+    "/api/own-tasks/examples": { counts: { empty: { "": 0 } }, unread: { people: "The directory did not respond." } },
+  });
+  await edits("t1");
+  await vi.waitFor(() => {
+    expect(document.querySelector('[data-step="people"]')!.textContent).toContain("The directory did not respond.");
+    expect(document.querySelector('[data-step="empty"] .count')!.textContent).toBe("0 rows");
+  }, { timeout: 2000 });
+});
 
 test("a changed task is saved as it is shown, and only when nothing is wrong with it", async () => {
   const problems = [{ step: "b", part: "input.id", says: "Say which order." }];

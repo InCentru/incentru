@@ -104,6 +104,7 @@ type OwnTaskExamples struct {
 	Note string `json:"note,omitempty"`
 	// Counts are how many things each step gives, by its key and the path of the list.
 	Counts map[string]map[string]int `json:"counts"`
+	Unread map[string]string         `json:"unread,omitempty"`
 }
 
 // OwnTaskExample is what the value comes to for one thing, or why there is none.

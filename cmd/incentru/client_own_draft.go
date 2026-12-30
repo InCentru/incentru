@@ -243,6 +243,12 @@ func (o *nodeOps) OwnTaskExamples(ctx context.Context, t contract.OwnTask, of cl
 	if x.Counts != nil {
 		out.Counts = x.Counts
 	}
+	if len(x.Unread) > 0 {
+		out.Unread = make(map[string]string, len(x.Unread))
+		for key, problem := range x.Unread {
+			out.Unread[key] = problem.In(lang, nil)
+		}
+	}
 	for _, r := range x.Rows {
 		row := client.OwnTaskExample{Name: r.Name, Read: r.Read, Value: r.Value}
 		if row.Read == nil {
