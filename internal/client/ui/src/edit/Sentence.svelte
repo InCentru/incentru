@@ -19,5 +19,5 @@
   .hole{display:inline;max-width:100%;margin:0;padding:1px 1px 0;border:0;border-bottom:1px solid var(--ln2);background:none;color:inherit;font:inherit;font-weight:500;text-align:left;overflow-wrap:anywhere;cursor:pointer;transition:border-color .12s,background .12s}
   .hole:hover,.hole.on{border-color:var(--ac);background:var(--sel)}
   .wrong{border-color:var(--wa)}
-  @media (pointer:coarse){.hole{padding-block:8px}}
+  @media (pointer:coarse){.hole{padding-block:12px}}
 </style>

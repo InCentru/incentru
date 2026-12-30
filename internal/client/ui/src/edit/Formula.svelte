@@ -105,6 +105,7 @@
   .text label{font-size:var(--f-2)}
   textarea{width:100%;padding:8px 10px;border:0;border-radius:6px;background:var(--btn);color:var(--t2);font-family:var(--mono);font-size:var(--f-2);line-height:1.5;resize:vertical;field-sizing:content;min-height:var(--ctl)}
   textarea:focus{color:var(--t1)}
+  @media (pointer:coarse){textarea{font-size:var(--f-in)}}
   .tries{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
   .tries label{display:flex;flex-direction:column;gap:4px;color:var(--t2);font-size:var(--f-2)}
   .ex{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);gap:0 8px;padding:7px 0;border-top:1px solid var(--ln);overflow-wrap:anywhere}

@@ -218,5 +218,5 @@
   .news strong{font-weight:500}
   .was{color:var(--t3);text-decoration:line-through}
   .say{padding-top:16px;border-top:1px solid var(--ln)}
-  @media (pointer:coarse){.hole{padding-block:8px}}
+  @media (pointer:coarse){dl{row-gap:0}.hole{padding-block:12px}dt,dd{padding-block:12px}}
 </style>

@@ -69,6 +69,7 @@
   .marked{box-shadow:inset 2px 0 var(--ac)}
   .says{line-height:1.6;min-width:0;overflow-wrap:anywhere}
   .count{color:var(--t3);font-size:var(--f-2);font-variant-numeric:tabular-nums;text-align:right}
+  @media (pointer:coarse){.says{line-height:2.2}}
   @media (max-width:560px){.count{grid-column:2;text-align:left}}
   .wrong{grid-column:2 / -1;padding-bottom:3px;color:var(--wa);font-size:var(--f-2)}
 </style>

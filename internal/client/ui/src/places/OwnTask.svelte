@@ -29,7 +29,7 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
+  import Plus from "../edit/Plus.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
 
@@ -202,11 +202,12 @@
 <svelte:window onkeydown={keys} />
 
 {#snippet plus(words: string, on: boolean, act: () => void)}
-  <button type="button" class="add" aria-controls={PANE} aria-expanded={on} data-add onclick={act}><Icon name="plus" />{words}</button>
+  <button type="button" class="add" aria-controls={PANE} aria-expanded={on} data-add onclick={act}><Plus />{words}</button>
 {/snippet}
 
 {#if e}
-  <PageHeader back={id || arg.startsWith("written:") ? { href: id ? to("task", "own:" + id) : to("task", arg), label: t("Tasks") } : undefined} title={e.task.name || (id ? t("Your task") : t("New task"))} status={standing} line={readOnly ? t("This task is written in a file on this computer. Change it there.") : undefined}>
+  <PageHeader back={id || arg.startsWith("written:") ? { href: id ? to("task", "own:" + id) : to("task", arg), label: t("Tasks") } : undefined} title={e.task.name || (id ? t("Your task") : t("New task"))} line={readOnly ? t("This task is written in a file on this computer. Change it there.") : undefined}>
+    {#snippet after()}<span class="standing" role="status">{standing}</span>{/snippet}
     {#if !readOnly}
       <Button kind="quiet" disabled={!e.canUndo || !!answer} onclick={() => e?.undo()}>{t("Undo")}</Button>
       <Button kind="quiet" disabled={!e.canRedo || !!answer} onclick={() => e?.redo()}>{t("Redo")}</Button>
@@ -231,7 +232,8 @@
           <Row {e} step="" text={N_("Ask {question}")} parts={{ question: { part: "ask." + q.key, words: q.label || t("Choose…") } }} first={"ask." + q.key} title={t("The question")} count={q.required ? "" : t("optional")} />
         {/each}
         {#each e.task.tables || [] as x (x.key)}
-          <Row {e} step={x.key} {...tableLine(x)} first="label" title={x.label} count={rows(x.key)} />
+          {@const says = tableLine(x)}
+          <Row {e} step={x.key} text={says.text} parts={says.parts} first="label" title={x.label} count={rows(x.key)} />
         {/each}
         <Steps {e} steps={e.task.steps} />
         {#if !readOnly && count(e.task) < MOST_STEPS}{@render plus(t("Add a step"), !!e.adding && !Object.keys(e.adding).length, () => e?.add({}))}{/if}
@@ -281,6 +283,7 @@
 {/if}
 
 <style>
+  .standing{margin-left:4px;color:var(--t3)}
   .edit{--pane-w:420px;margin-top:calc(-1 * var(--gap))}
   .main{padding-top:18px}
   .main{display:flex;flex-direction:column;gap:20px;min-width:0}

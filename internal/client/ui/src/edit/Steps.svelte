@@ -8,7 +8,7 @@
   import { eachSentence, ifWords, listName, sentence, told, type Word } from "../lib/editwords";
   import { t, tn } from "../lib/i18n";
   import type { OwnTaskFileStep } from "../lib/types";
-  import Icon from "../parts/Icon.svelte";
+  import Plus from "./Plus.svelte";
   import Row from "./Row.svelte";
   import Steps from "./Steps.svelte";
 
@@ -44,15 +44,16 @@
 
 {#snippet then(where: Where, words: string, label: string)}
   {#if !e.readOnly}
-    <button type="button" class="add" aria-label={label} aria-expanded={isAdding(where)} aria-controls={PANE} data-add onclick={() => add(where)}><Icon name="plus" />{words}</button>
+    <button type="button" class="add" aria-label={label} aria-expanded={isAdding(where)} aria-controls={PANE} data-add onclick={() => add(where)}><Plus />{words}</button>
   {/if}
 {/snippet}
 
 {#each steps as s (s.key)}
   {#if !under.has(s.key)}
     {#if s.each && !runs(s)}
+      {@const says = eachSentence(e, s)}
       <div class="group">
-        <Row {e} step={s.key} {...eachSentence(e, s)} before={conditions(s)} count={size(s)} first="each" title={told(e, s)} />
+        <Row {e} step={s.key} text={says.text} parts={says.parts} before={conditions(s)} count={size(s)} first="each" title={told(e, s)} />
         <div class="br">
           <Steps {e} steps={s.each.steps || []} deep={deep + 1} />
           {@render then({ block: s.key }, t("Then do"), t("Then do, for each of {list}", { list: listName(e, s.each) }))}
@@ -61,13 +62,15 @@
     {:else}
       {#if runs(s) && s.each}
         {@const each = eachSentence(e, s)}
+        {@const says = sentence(e, s)}
         <Row {e} step={s.key} text={each.text} parts={each.parts} before={conditions(s)} count={size(s)} first="each" title={told(e, s)} />
         <div class="br">
-          <Row {e} step={s.key} {...sentence(e, s)} count={count(s)} first="run" title={told(e, s)} />
+          <Row {e} step={s.key} text={says.text} parts={says.parts} count={count(s)} first="run" title={told(e, s)} />
           {#if s.action}{@render then({ block: s.key }, t("Then do"), t("Then do, for each of {list}", { list: listName(e, s.each) }))}{/if}
         </div>
       {:else}
-        <Row {e} step={s.key} {...sentence(e, s)} before={conditions(s)} count={count(s)} first={s.list ? (s.list.do === "compare" ? "list.first" : "list.of") : "run"} title={told(e, s)} />
+        {@const says = sentence(e, s)}
+        <Row {e} step={s.key} text={says.text} parts={says.parts} before={conditions(s)} count={count(s)} first={s.list ? (s.list.do === "compare" ? "list.first" : "list.of") : "run"} title={told(e, s)} />
       {/if}
       {#if s.list?.do === "compare" && deep < MOST_DEEP}
         {@const there = outcomes(e.task, s.key)}

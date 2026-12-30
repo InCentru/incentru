@@ -17,10 +17,10 @@
    * screen is for. With key, the title is the sentence the screen is about, and stands under
    * the bar.
    */
-  let { title, status, line, above, picture, back, key = false, counts, children }: {
+  let { title, after, line, above, picture, back, key = false, counts, children }: {
     title: string;
-    /** How the thing the screen is about stands now, in a few words beside the title. */
-    status?: string;
+    /** What stands beside the title, such as whether it is saved. */
+    after?: Snippet;
     line?: string;
     above?: string;
     picture?: Snippet;
@@ -56,7 +56,7 @@
   {#if up}<a class="up" href={up.href}>{up.label}</a>{#if !key}<span class="slash" aria-hidden="true">/</span>{/if}{/if}
   {#if !key}{@render picture?.()}{@render heading()}
   {:else if !up}<span class="place" aria-hidden="true">{t(SCREENS[name].title)}</span>{/if}
-  {#if status !== undefined}<span class="status" role="status">{status}</span>{/if}
+  {@render after?.()}
   {#if tabs.length}
     <nav class="tabs" bind:this={row} aria-label={t(SCREENS[SCREENS[name].place].title)}>
       {#each tabs as part (part.name)}<Chip label={t(part.label)} n={counts?.[part.name]} href={`#${part.name}`} on={part.name === name} />{/each}
@@ -82,7 +82,6 @@
   .up{display:inline-flex;align-items:center;min-height:var(--ctl);color:var(--t2);font-weight:500;text-decoration:none}
   .up:hover{color:var(--t1)}
   .slash{margin:0 3px;color:var(--t3)}
-  .status{margin-left:4px;color:var(--t3)}
   .tabs{display:flex;gap:4px;margin-left:10px;min-width:0}
   .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;min-width:0;margin-left:auto;padding:5px 0}
   .lead{display:flex;flex-direction:column;gap:5px;max-width:760px;animation:ic-in var(--in) var(--ease) both}
