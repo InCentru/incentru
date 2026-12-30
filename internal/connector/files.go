@@ -280,7 +280,7 @@ func (f Files) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 	case "latest_backup":
 		return f.latestBackup(ctx, s, call.Connection, in)
 	case "read_table":
-		return f.readTable(ctx, s, in)
+		return f.readTable(ctx, s, call.Connection, in)
 	case "upload":
 		return f.upload(ctx, s, in)
 	case "watch_backup_old":
@@ -310,7 +310,7 @@ func tableFile(ctx context.Context, s fileStore, in map[string]any) (string, io.
 	return p, r, nil
 }
 
-func (f Files) readTable(ctx context.Context, s fileStore, in map[string]any) (map[string]any, error) {
+func (f Files) readTable(ctx context.Context, s fileStore, conn, in map[string]any) (map[string]any, error) {
 	p, r, err := tableFile(ctx, s, in)
 	if err != nil {
 		return nil, err
@@ -320,7 +320,7 @@ func (f Files) readTable(ctx context.Context, s fileStore, in map[string]any) (m
 	if err != nil {
 		return nil, filesFailure("reading the file", err)
 	}
-	ts, err := readTables(p, b)
+	ts, err := readTables(p, b, headless(conn, p))
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +349,7 @@ func (f Files) Stream(ctx context.Context, call Call, each func(map[string]any) 
 		return true, err
 	}
 	defer r.Close()
-	return true, StreamTable(ctx, p, r, call.Input, func(part map[string]any) error {
+	return true, streamTable(ctx, p, r, call.Input, headless(call.Connection, p), func(part map[string]any) error {
 		part["path"] = p
 		return each(part)
 	})

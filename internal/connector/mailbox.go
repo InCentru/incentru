@@ -370,7 +370,7 @@ func (m Mailbox) Invoke(ctx context.Context, call Call) (map[string]any, error) 
 	case "records":
 		return m.records(s, sel, folder, in)
 	case "attachment_rows":
-		return m.attachmentRows(s, sel, in)
+		return m.attachmentRows(s, sel, call.Connection, in)
 	case "watch_new":
 		return m.watchNew(s, sel, conn, folder)
 	}
@@ -642,7 +642,7 @@ func (m Mailbox) records(s *session, sel *imap.SelectData, folder string, in map
 		"says": []any{fmt.Sprintf("%s read in %s.", plural(len(rows), "message", "messages"), folder)}}, nil
 }
 
-func (m Mailbox) attachmentRows(s *session, sel *imap.SelectData, in map[string]any) (map[string]any, error) {
+func (m Mailbox) attachmentRows(s *session, sel *imap.SelectData, conn, in map[string]any) (map[string]any, error) {
 	uid, err := oneID(in, sel)
 	if err != nil {
 		return nil, err
@@ -666,7 +666,7 @@ func (m Mailbox) attachmentRows(s *session, sel *imap.SelectData, in map[string]
 			}
 			continue
 		}
-		ts, err := readTables(a.Name, a.Body)
+		ts, err := readTables(a.Name, a.Body, headless(conn, a.Name))
 		if err != nil {
 			return nil, err
 		}

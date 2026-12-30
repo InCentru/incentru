@@ -11,6 +11,8 @@ import (
 	"errors"
 	"io"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 // maxDepth is how deep the values of a JSON file may be nested for each to get a column.
@@ -171,7 +173,7 @@ func (j *jsonRows) flat(dec *json.Decoder, path, prefix string, depth int, put f
 		}
 		key, _ := tok.(string)
 		at, name := path+key, prefix+key
-		if isData(key) {
+		if masking.IsValue(key) {
 			name = prefix + "entry"
 		}
 		var raw json.RawMessage
