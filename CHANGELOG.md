@@ -9,6 +9,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   the password or reads it from a file, both stay empty.
 - **A script that names the server asks for less.** Its sign-in shows only the user name and the password, with the lines they were
   on. Everything else is under **More settings**.
+- **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
+  directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
 - **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
   stays. The tables of a session have no gaps between values, start each row on one line, and name their fields on a phone.
 - **"By AI tools" no longer says that nothing was asked while a change waits for you.** It links to what waits.
