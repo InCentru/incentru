@@ -226,7 +226,7 @@ func (e *Engine) visitResult(ctx context.Context, r *Run, block string, say func
 			if err != nil {
 				return nil, err
 			}
-			t.Plan.adopt(&p, sc, b.Stage, t.Thing.both())
+			t.Plan.adopt(&p, sc, b, t.Thing.both())
 			row := ResultRow{State: line.State, What: say(ThingStateMsg(line.State)), Why: line.WhyText(say), Problem: problemRank(line.State) < problemRank(ThingRunning)}
 			row.WhyHidden = line.Text != "" || line.Why != nil && !PlainWhy(*line.Why)
 			inner := t.scope()

@@ -211,12 +211,3 @@ func TestAChangeOfAnyKindCountsForEveryRule(t *testing.T) {
 		}
 	}
 }
-
-func mustModule(t *testing.T) *contract.Module {
-	t.Helper()
-	m, err := contract.Parse([]byte(strings.ReplaceAll(teamsModule, "PEOPLE", peopleOut)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
-}

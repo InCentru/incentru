@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+
+	"github.com/InCentru/incentru/internal/testroot"
 )
 
 var (
@@ -21,8 +23,7 @@ var (
 
 // Root is the directory of this package's fixtures.
 func Root() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "testdata")
+	return testroot.Path("internal", "wasmtest", "testdata")
 }
 
 // Build builds the Go module in dir as WebAssembly, once per test binary, and returns its bytes.

@@ -28,12 +28,15 @@ type Shape struct {
 	Items  *Shape
 	Open   bool
 	Number bool
+	YesNo  bool
 	// Fact is set when the value is a fact, which can be not known.
 	Fact *Fact
 	// Mine says incentru made the value: it says nothing a system holds.
 	Mine bool
 	// SumOf is what a sum adds up: the sum is whoever's those values are.
 	SumOf *Shape
+	// Looked says it is a whole thing looked up in another list, which may not have had it.
+	Looked bool
 	// Given is what a column is called of a table whose rows a person gives, by its key and its label:
 	// nothing else says what it holds.
 	Given string
@@ -65,6 +68,7 @@ func shapeOf(c Conn, p map[string]any, path string) *Shape {
 	more, said := p["additionalProperties"]
 	s.Open = len(props) == 0 && (hasType(p, "object") || p["type"] == nil) || said && more != false
 	s.Number = hasType(p, "integer") || hasType(p, "number")
+	s.YesNo = hasType(p, "boolean")
 	for k, v := range props {
 		child, _ := v.(map[string]any)
 		if s.Fields == nil {
@@ -219,6 +223,14 @@ func listShape(l contract.OwnList, item, in *Shape) *Shape {
 		for k, s := range item.Fields {
 			row.Fields[k] = s
 		}
+		if in != nil {
+			found := *in
+			found.Looked, found.Label = true, i18n.F("What was found")
+			if l.As != "" {
+				found.Label = i18n.V(preview.Humanize(l.As))
+			}
+			in = &found
+		}
 		row.Fields[l.Match()] = in
 		item = &row
 	case contract.ListGroup:
@@ -266,3 +278,6 @@ func entryShape(item *Shape, steps map[string]*Shape) *Shape {
 		contract.BlockSteps: {Fields: steps},
 	}}
 }
+
+// Thing is the shape of each thing in the list it is, or nil when it is none.
+func (s *Shape) Thing() *Shape { return s.thing(nil) }

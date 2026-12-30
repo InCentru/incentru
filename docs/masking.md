@@ -20,11 +20,17 @@ still works. A value also hidden as a personal detail, id, text or by a field ex
 in plain fields, at level `real` and in a system's own messages. For example, an email written
 into a plain field as `[email 1]` comes back as `[email 1]` when read again. In a field, a value of
 one word, such as a given name or a number, is matched as a whole word, so `Ion` does not change `Operations`.
+In a system's own messages, a value made only of letters that names nobody by itself (`[value 1]`) is matched
+as a whole word too, so a hidden `top` does not change `laptop`. Names, logins, addresses and ids are also hidden
+inside longer words there, such as `priya.nair` in `priya.nair-old`. The words of `incentru` and of an
+integration are never searched: only the values put into them are hidden.
 
 New installations start at `layout` (Hide everything). Updates keep the existing choice: an
 installation made with version 0.4.4 or earlier stays at `masked` (Hide people) until you choose
 something else. InCentru Cloud can change the settings, but never past `INCENTRU_MASKING_FLOOR` when
-it is set. Field names (object keys) are never masked, so data used as a key is sent as it is.
+it is set. Field names (object keys) are never masked, so data used as a key is sent as it is. The object
+classes of a directory entry say what kind of entry it is, so they are shown at every level too. A rule for
+`objectClass` hides them.
 
 Masking also makes the copies you save to send to someone, with stricter rules: a copy never
 holds a person's detail as written, whatever an AI tool may see (see

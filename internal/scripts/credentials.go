@@ -13,18 +13,33 @@ import (
 // reads a password, or a string with interpolation, has no value here.
 const (
 	psVariable = `\$\w+`
-	psValue    = `(` + psVariable + `|'[^'\r\n]+'|"[^"$\x60\r\n]+")`
-	psEnd      = `[ \t]*(?:[;#\r\n]|$)`
-	psType     = `(?:System\.Management\.Automation\.)?PSCredential`
+	psText     = `(?:` + psVariable + `|'[^'\r\n]+'|"[^"$\x60\r\n]+")`
+	psGap      = `(?:[ \t]|\x60\r?\n)+`
+	psEnd      = `[ \t]*(?:[;#)}\r\n]|$)`
+
+	// The password stands after the switches, before them, or in front of a pipe.
+	psPlain  = `(?:` + psGap + `-(?:Force|String))*` + psGap + `-AsPlainText(?:` + psGap + `-(?:Force|String))*`
+	psSecure = `(?:ConvertTo-SecureString(?:` +
+		psPlain + psGap + `(` + psText + `)(?:` + psGap + `-Force)?|` +
+		`(?:` + psGap + `-(?:Force|String))*` + psGap + `(` + psText + `)` + psPlain + `)|` +
+		`(` + psText + `)[ \t]*\|\s*ConvertTo-SecureString` + psPlain + `)`
+
+	psType = `["']?(?:System\.Management\.Automation\.)?PSCredential["']?`
+	psPair = `(` + psText + `)\s*,\s*(` + psVariable + `|\(\s*` + psUncaught + `\s*\))`
+	// The same as psSecure, for the inside of another expression.
+	psUncaught = `(?:ConvertTo-SecureString(?:` + psGap + `(?:-(?:Force|String|AsPlainText)|` + psText + `))+|` +
+		psText + `[ \t]*\|\s*ConvertTo-SecureString(?:` + psGap + `-(?:Force|String|AsPlainText))+)`
+	psNew = `(?:New-Object` + psGap + `(?:-TypeName` + psGap + `)?` + psType + `(?:` + psGap + `-Arg(?:umentList|s)?)?|\[` + psType + `\]::new)`
 )
 
 var (
 	psAssignment  = regexp.MustCompile(`(\$\w+)[ \t]*\+?=[ \t]*`)
 	psReference   = regexp.MustCompile(`^` + psVariable + `$`)
-	psString      = regexp.MustCompile(`^` + psValue + psEnd)
-	psSecure      = regexp.MustCompile(`(?i)^ConvertTo-SecureString[ \t]+(?:-String[ \t]+)?` + psValue + `[ \t]+(?:-Force[ \t]+)?-AsPlainText(?:[ \t]+-Force)?` + psEnd)
-	psConstructor = regexp.MustCompile(`(?i)^(?:New-Object[ \t]+(?:-TypeName[ \t]+)?` + psType + `|\[` + psType + `\]::new)\s*\(\s*` + psValue + `\s*,\s*(` + psVariable + `)\s*\)` + psEnd)
-	psCommand     = regexp.MustCompile(`(?i)^\s*(?:\$\w+\s*=\s*)?([a-z]+-[a-z]+)\s`)
+	psString      = regexp.MustCompile(`^(` + psText + `)` + psEnd)
+	psPassword    = regexp.MustCompile(`(?i)^\s*` + psSecure + psEnd)
+	psPasswords   = regexp.MustCompile(`(?i)` + psSecure + psEnd)
+	psConstructor = regexp.MustCompile(`(?i)^\s*` + psNew + `(?:\s*@?\(\s*` + psPair + `\s*\)|` + psGap + psPair + `)` + psEnd)
+	psCommand     = regexp.MustCompile(`(?i)^\s*(?:(?:(?:\[[\w.\[\]]+\]\s*)?\$[\w:.]+\s*\+?=|\$\w+\s+in\s|return\s)\s*)?(?:\w+\\)?([a-z]+-[a-z]+)\s`)
 )
 
 type psDefinitions struct {
@@ -52,16 +67,13 @@ func (s *search) powerShellDefinitions() psDefinitions {
 			d.starts[name] = a[1]
 		}
 	}
-	for _, a := range assignments {
-		i := a[1]
-		if _, inside := s.region(a[0]); inside {
+	for _, m := range psPasswords.FindAllStringSubmatchIndex(s.text, -1) {
+		if r, inside := s.region(m[0]); inside && r.start < m[0] {
 			continue
 		}
-		if m := psSecure.FindStringSubmatchIndex(s.text[i:]); m != nil {
-			if v, ok := d.literal(span{i + m[2], i + m[3]}); ok {
-				d.passwords[v] = true
-				s.mark(v.start, v.end, "password", true, true)
-			}
+		if v, ok := d.literal(groups(m, 0)[0]); ok {
+			d.passwords[v] = true
+			s.mark(v.start, v.end, "password", true, true)
 		}
 	}
 	return d
@@ -88,11 +100,30 @@ func (d psDefinitions) definition(v span, pattern *regexp.Regexp) []span {
 	if m == nil {
 		return nil
 	}
-	var args []span
+	return groups(m, i)
+}
+
+// groups are the parts a pattern took, in a text that starts at i.
+func groups(m []int, i int) []span {
+	var out []span
 	for j := 2; j < len(m); j += 2 {
-		args = append(args, span{i + m[j], i + m[j+1]})
+		if m[j] >= 0 {
+			out = append(out, span{i + m[j], i + m[j+1]})
+		}
 	}
-	return args
+	return out
+}
+
+// expression is what v holds: written out in brackets, or behind a variable.
+func (d psDefinitions) expression(v span, pattern *regexp.Regexp) []span {
+	if d.s.text[v.start] != '(' {
+		return d.definition(v, pattern)
+	}
+	m := pattern.FindStringSubmatchIndex(d.s.text[v.start+1:])
+	if m == nil {
+		return nil
+	}
+	return groups(m, v.start+1)
 }
 
 func (d psDefinitions) literal(v span) (span, bool) {
@@ -112,15 +143,15 @@ func (d psDefinitions) literal(v span) (span, bool) {
 type credential struct{ user, password string }
 
 func (d psDefinitions) credential(v span) credential {
-	if d.s.quoted(v) {
+	if v.start >= v.end || d.s.quoted(v) {
 		return credential{}
 	}
-	args := d.definition(v, psConstructor)
+	args := d.expression(v, psConstructor)
 	if args == nil {
 		return credential{}
 	}
 	user, ok := d.literal(args[0])
-	secure := d.definition(args[1], psSecure)
+	secure := d.expression(args[1], psPassword)
 	if !ok || secure == nil {
 		return credential{}
 	}
@@ -132,21 +163,44 @@ func (d psDefinitions) credential(v span) credential {
 	return credential{d.s.text[user.start:user.end], d.s.text[password.start:password.end]}
 }
 
+// statement is the text before pos that belongs to the same command: back to the end of the line
+// before, a pipe, or the bracket the command stands in. Strings and blocks are stepped over.
+func (s *search) statement(pos int) string {
+	depth := 0
+	for i := pos - 1; i >= max(0, pos-longest); i-- {
+		if r, inside := s.region(i); inside {
+			if s.text[r.start] == '#' && depth == 0 {
+				return s.text[r.end:pos]
+			}
+			i = r.start
+			continue
+		}
+		switch s.text[i] {
+		case ')', ']', '}':
+			depth++
+		case '(', '[', '{':
+			if depth--; depth < 0 {
+				return s.text[i+1 : pos]
+			}
+		case '\n', ';', '|':
+			if depth == 0 && !strings.HasSuffix(strings.TrimSuffix(s.text[:i], "\r"), "`") {
+				return s.text[i+1 : pos]
+			}
+		}
+	}
+	if pos > longest {
+		return ""
+	}
+	return s.text[:pos]
+}
+
 // A credential belongs to the cmdlet on this statement. Other commands
 // can use the same switch, even when only one system was recognized.
 func (s *search) credentialOwner(signs []*match, pos int) *match {
 	if _, inside := s.region(pos); inside {
 		return nil
 	}
-	start := pos
-	for start > 0 {
-		start = strings.LastIndexAny(s.text[:start], "\n;|") + 1
-		if start == 0 || s.text[start-1] != '\n' || !strings.HasSuffix(strings.TrimSuffix(s.text[:start-1], "\r"), "`") {
-			break
-		}
-		start--
-	}
-	parts := psCommand.FindStringSubmatch(s.text[start:pos])
+	parts := psCommand.FindStringSubmatch(s.statement(pos))
 	if parts == nil {
 		return nil
 	}

@@ -34,6 +34,9 @@ const writtenWaits = "a job an AI tool writes always waits until the user approv
 // userSees is what the AI tool reads of a failure whose words could hold a value it is not given.
 const userSees = "the user can see what happened in the incentru app"
 
+// handedBack is the answer for a task the user handed over and the AI tool sent back changed.
+const handedBack = "The user now sees in incentru what this changes, and keeps it or not. Nothing was read or run. To change it once more, send the whole job again."
+
 // noValuesKept is the answer for a job with a placeholder where the owner's no_reveal lock keeps no
 // value behind one: the job would be kept with it.
 const noValuesKept = `Not run: this machine keeps no value behind a placeholder, so a job cannot hold one. Nothing was read or changed. ` +
@@ -64,20 +67,20 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
 - each runs the step once for each thing in a list an earlier step gave, at most 200. where: all conditions must hold, a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address). A fact (a field of input facts) that is null is not known: only empty fits.
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all. Without it you get the last step's.
-With "version":2 a job can decide and work things out:
+With "version":2 a job can decide and compute:
 ` + writeExample + `
-- if: the step runs only when all conditions hold. Each has from, item or ask, with is and value as in where.
+- if: the step runs when all conditions hold. Each has from, item or ask, with is and value as in where.
 - {"text":"Hello {item.name}"}, a text with values: {item.field}, {steps.key.field}, {ask.key}, {today}. In an LDAP filter or dn they are escaped.
 - {"formula":"plain(lower(item.first + '.' + ask.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accent), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
-- each.steps: several steps for each thing in a list, at most 10,000. It gives {"item", "ended", "steps"} for each; ended is made, changed, already, read, left_out, failed or check. One that fails does not stop the others. A step in it can go through a list of the thing: {"step":"groups","list":"item.members"}.
+- each.steps: several steps for each thing in a list, at most 10,000. It gives {"item", "ended", "steps"} for each; ended is made, changed, already, read, left_out, failed or check. A failure does not stop the others. A step in it can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step can work on a list, with no action: {"key":"sales","list":{"step":"find","list":"users","do":"filter","where":[{"field":"title","is":"is","value":"Sales"}]}}. do: filter (where, fixed values), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
 - {"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"list","list":"users","by":"uid"},"fields":["title"]}: compare (by or formula, fields) gives only_first, only_second, different, same (each {first, second}) and counts. To act on only_second, set stop_if.
 - tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (several values, split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
 - "stop_if":[{"more_than":20,"of":"removed"},{"more_than_percent":10}] asks the user before the job changes more; of is made, changed, turned_off or removed.
-- from without take needs exactly one value: a search that finds two changes neither.
-- A hidden field may go whole into a text or detail. An order, sum or formula that looks into it, or matching it with a plain field, leaves the job to the user.
+- from without take needs one value: a search that finds two changes neither.
+- A hidden field may go whole into a text or detail. An order, sum or formula that looks into it, or matching it with a plain field or by more than fixed text, leaves the job to the user.
 - Answer "checking": make the same call again.
-Reads run at once. A job that changes something waits for the user's one approval. dry_run shows how many things it picks. With rows it tries up to 20 made-up ones: "rows":[{"name":"Sales","members":"ana;ion"}]. The user can keep the job, so write it for next time too: days_ago, not a date; conditions, not ids.`
+Reads run at once. A job that changes something waits for the user's one approval. dry_run shows how many things it picks. With rows it tries up to 20 made-up ones: "rows":[{"name":"Sales","members":"ana;ion"}]. The user can keep the job: write it for next time too: days_ago, not a date; conditions, not ids.`
 
 // maxWrite is the most actions one call asks the format for.
 const maxWrite = 12
@@ -371,8 +374,17 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
 		return nil, refusal, nil
 	}
-	if answer, err = s.mayUse(d); answer != nil || err != nil {
-		return nil, answer, err
+	if t.Script != nil && t.Script.ID != "" {
+		if of := s.scriptStore().Find(t.Script.ID); len(of) == 1 && of[0].Words != "" {
+			w.For = t.Script.ID
+		}
+	}
+	// What the user handed over only goes back to them, to keep or not: it is not run here, so what
+	// it takes from one system to another is theirs to decide, as in every task they make.
+	if w.For == "" {
+		if answer, err = s.mayUse(d); answer != nil || err != nil {
+			return nil, answer, err
+		}
 	}
 	tokens := masking.Tokens(compactJSON(job))
 	if answer := s.refuseUnknown(tokens); answer != nil {
@@ -398,23 +410,30 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if d, err = s.cfg.Tasks.OwnDef(ctx, t); err != nil {
 		return nil, nil, err
 	}
-	if problems := wordsOf(d); len(problems) > 0 {
-		for i, p := range problems {
-			problems[i] = s.table.HideKnown(p)
+	if found := wordsOf(d); len(found) > 0 {
+		problems := make([]string, len(found))
+		for i, p := range found {
+			problems[i] = p.Map(s.table.HideKnown).English()
 		}
 		return nil, nil, invalid("the job cannot run as it is. %s", strings.Join(problems, " "))
 	}
 	if w.ID == "" && t.Script != nil && t.Script.ID != "" {
 		for _, prior := range store.List() {
-			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID {
+			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && (prior.For == t.Script.ID || prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID) {
 				w.ID = prior.ID
 				break
 			}
 		}
 	}
+	if w.For != "" {
+		t.Script = nil
+	}
 	w.Task = t
 	if w, err = store.Save(w); err != nil {
 		return nil, nil, err
+	}
+	if w.For != "" {
+		return nil, textResult(handedBack, false), nil
 	}
 	run = map[string]any{"task": tasks.PrefixWritten + w.ID}
 	for _, k := range []string{"inputs", "steps", "dry_run", "at", "rows"} {
@@ -425,15 +444,12 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	return run, nil, nil
 }
 
-func wordsOf(d tasks.Def) []string {
-	var out []string
-	for _, p := range d.Problems {
-		out = append(out, p.English())
+// wordsOf says why d cannot run.
+func wordsOf(d tasks.Def) []i18n.Msg {
+	if len(d.Problems) == 0 && d.Problem != nil {
+		return []i18n.Msg{*d.Problem}
 	}
-	if len(out) == 0 && d.Problem != nil {
-		out = append(out, d.Problem.English())
-	}
-	return out
+	return d.Problems
 }
 
 // resultsOf reads which fields of which steps the AI tool wants back.
@@ -880,6 +896,20 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 			}
 			if problem != "" {
 				m["message"] = problem
+			}
+			if sys.List != nil {
+				// Without them, what a list step is not sure of would look like a plain answer.
+				var warnings []string
+				for _, it := range st.Items {
+					for _, w := range it.Warnings {
+						if !tasks.SaysValue(w) {
+							warnings = append(warnings, w.English())
+						}
+					}
+				}
+				if len(warnings) > 0 {
+					m["warnings"] = warnings
+				}
 			}
 			if wanted && i >= 0 && len(outs) > 0 {
 				var out any = outs

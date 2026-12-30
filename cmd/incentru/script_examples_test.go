@@ -66,14 +66,55 @@ type scriptExpected struct {
 // TestScriptExamples runs the task of each example in examples/scripts on the demo's systems. The scripts
 // are only read, never run.
 func TestScriptExamples(t *testing.T) {
-	testScriptExamples(t, false)
+	testScriptExamples(t, "")
 }
 
 func TestScriptHandoffExamples(t *testing.T) {
-	testScriptExamples(t, true)
+	testScriptExamples(t, "hand")
 }
 
-func testScriptExamples(t *testing.T, hand bool) {
+// TestEditedExamples runs the examples as the editor keeps them: in version 2 of the file, whichever they
+// were written in.
+func TestEditedExamples(t *testing.T) {
+	testScriptExamples(t, "edit")
+}
+
+// asEdited is the task as the editor keeps it, after it found nothing wrong with it.
+func asEdited(t *testing.T, r *demoRig, spec []byte) []byte {
+	t.Helper()
+	task, err := contract.ParseOwnTask(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task.Version != contract.OwnTaskVersion {
+		task.Version = contract.OwnTaskVersion
+		for _, st := range task.Steps {
+			for k, v := range st.Input {
+				if v.From != nil && v.From.Take == "" {
+					v.From.Take = contract.TakeFirst
+					st.Input[k] = v
+				}
+			}
+		}
+	}
+	draft, err := r.ops.DraftOwnTask(context.Background(), task)
+	if err != nil || len(draft.Problems) > 0 {
+		t.Fatalf("the editor finds something wrong: %v %+v", err, draft.Problems)
+	}
+	task.Walk(func(st contract.OwnStep, _ int) {
+		if p, ok := draft.Steps[st.Key]; !ok || st.Action != "" && (p.Form == "" || p.System == "") || st.Each != nil && p.Item == nil {
+			t.Errorf("the editor knows too little of step %q: %+v", st.Key, p)
+		}
+	})
+	raw, err := json.Marshal(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func testScriptExamples(t *testing.T, how string) {
+	hand := how == "hand"
 	root := filepath.Join("..", "..", "examples", "scripts")
 	readme := string(readScriptExampleFile(t, filepath.Join(root, "README.md")))
 	dirs, err := filepath.Glob(filepath.Join(root, "[1-9]-*"))
@@ -145,6 +186,9 @@ func testScriptExamples(t *testing.T, hand bool) {
 			r := exampleOrg(t)
 			if want.Needs == "sql" && !staffDatabase(t, r, dir) {
 				t.Skip("INCENTRU_TEST_SQL is not set, so only the file of the task was checked")
+			}
+			if how == "edit" {
+				spec = asEdited(t, r, spec)
 			}
 			taskID := "own:example"
 			if hand {

@@ -29,6 +29,7 @@ var (
 	apartTwice   = i18n.F("Set apart: more than one row with the same value")
 	apartUnread  = i18n.F("Set apart: could not be read")
 	apartFact    = i18n.F("Set apart: a value to compare is not known")
+	apartHidden  = i18n.F("Set apart: hidden from the AI tool in only one of the lists")
 	apartOther   = i18n.F("Set apart: the row of the other list was set apart")
 )
 
@@ -41,6 +42,9 @@ type comparison struct {
 	sides [2]*comparedSide
 	// want are the match values a person chose, or nil for all.
 	want map[string]bool
+	// alike says both sides match by one value with the same fixed text around it. Only then does
+	// a match say no more of a hidden value than that two values are equal.
+	alike bool
 	// big says the lists it makes are kept tables.
 	big   bool
 	lists map[string]*comparedList
@@ -67,13 +71,17 @@ type comparedSide struct {
 	f    *values.Formula
 	// keys are the match values of each row, at is the row of each match value, and bad are the match
 	// values that cannot be compared.
-	keys [][]string
-	at   map[string]int
-	bad  map[string]bool
+	keys [][]matchKey
+	at   map[matchKey]int
+	bad  map[matchKey]bool
 	why  map[int]apartWhy
 	// lack is how many rows have no match value.
 	lack int
-	n    int // the rows that count: all, or those a person chose
+	// lost is what may be missing from the list because of the steps before.
+	lost lost
+	// unseen is how many rows have a hidden match value that could be one the other list has readable.
+	unseen int
+	n      int // the rows that count: all, or those a person chose
 }
 
 type apartWhy struct {
@@ -94,7 +102,7 @@ func (s *System) compare(e *Engine, sc scope) (both, error) {
 	s.warn, s.differs = nil, 0
 	c := &comparison{s: s, sc: sc, lists: map[string]*comparedList{}, reasons: map[string]*apartGroup{}}
 	for i, x := range s.List.Lists() {
-		side := &comparedSide{OwnSide: x, word: sideWords[i], name: sc.listName(x.Step, x.Table), at: map[string]int{}, bad: map[string]bool{}, why: map[int]apartWhy{}}
+		side := &comparedSide{OwnSide: x, word: sideWords[i], name: sc.listName(x.Step, x.Table), at: map[matchKey]int{}, bad: map[matchKey]bool{}, why: map[int]apartWhy{}}
 		var err error
 		if side.rows, err = sc.things(x.Step, x.Table, x.List); err != nil {
 			return both{}, err
@@ -119,18 +127,21 @@ func (s *System) compare(e *Engine, sc scope) (both, error) {
 		c.sides[i] = side
 	}
 	first, second := c.sides[0], c.sides[1]
+	c.alike = values.SameMatch(first.f, second.f)
 	if first.rows.Len() == 0 && second.rows.Len() > 0 && sc.p.changing {
 		// An empty answer is more often a broken one, and here it would make everything look too much.
 		return both{}, whyNot(i18n.F("%s gave nothing to compare with, so everything in %s would seem to be too much.", first.name, second.name))
 	}
 	for _, side := range c.sides {
-		if sc.p.changing && sc.partOf(side.Step, side.List) {
-			return both{}, whyNot(i18n.F("%s has only a part of its things in this run, so the others would seem to be missing from it.", side.name))
+		var err error
+		if side.lost, err = sc.wholeFor(side.Step, side.Table, side.List); err != nil {
+			return both{}, err
 		}
 		if err := c.index(e, side); err != nil {
 			return both{}, err
 		}
 	}
+	c.unseen()
 	c.holes()
 	if err := c.choose(); err != nil {
 		return both{}, err
@@ -173,7 +184,7 @@ func (sc scope) listName(step, table string) i18n.Msg {
 // index finds what each row of the side is matched by, and sets apart those that cannot be matched
 // for sure.
 func (c *comparison) index(e *Engine, side *comparedSide) error {
-	side.keys = make([][]string, side.rows.Len())
+	side.keys = make([][]matchKey, side.rows.Len())
 	return eachRow(side.rows, func(i int, x rowOf) error {
 		keys, failed, err := c.matchOf(e, side, x.both)
 		if err != nil {
@@ -215,26 +226,29 @@ func (c *comparison) index(e *Engine, side *comparedSide) error {
 }
 
 // matchOf are the different values the row is matched by, as they are compared. failed says why a
-// formula gave none.
-func (c *comparison) matchOf(e *Engine, side *comparedSide, x both) (keys []string, failed *i18n.Msg, err error) {
-	add := func(v any) {
-		if k := foldKey(v); k != "" && !slices.Contains(keys, k) {
+// formula gave none. What a formula gives is hidden when anything it read is.
+func (c *comparison) matchOf(e *Engine, side *comparedSide, x both) (keys []matchKey, failed *i18n.Msg, err error) {
+	add := func(k matchKey) {
+		if k.text != "" && !slices.Contains(keys, k) {
 			keys = append(keys, k)
 		}
 	}
 	if side.f == nil {
 		for _, v := range bothAt(x, side.by) {
-			add(v.real)
+			add(keyOf(v))
 		}
 		return keys, nil, nil
 	}
+	hidden := false
 	for _, r := range side.f.Refs {
 		if r.Path[0] != values.NameItem || r.Size {
 			continue
 		}
 		found := bothAt(x, r.Path[1:])
-		if slices.ContainsFunc(found, both.hides) && !side.f.Whole {
-			return nil, nil, whyNot(apartMsg())
+		if slices.ContainsFunc(found, both.hides) {
+			if hidden = true; !c.alike {
+				return nil, nil, whyNot(apartMsg())
+			}
 		}
 		if !slices.ContainsFunc(found, func(v both) bool { return !empty(v.real) }) {
 			// "uid=" alone would match every other row that has none.
@@ -243,18 +257,56 @@ func (c *comparison) matchOf(e *Engine, side *comparedSide, x both) (keys []stri
 	}
 	in := c.sc
 	in.item = &x
-	out, _, err := in.work(context.Background(), e, side.f, c.s)
+	out, read, err := in.work(context.Background(), e, side.f, c.s)
 	if err != nil {
 		return nil, msgOf(err), nil
 	}
-	if list, ok := out.([]any); ok {
-		for _, v := range list {
-			add(v)
+	if slices.ContainsFunc(read, both.hides) {
+		if hidden = true; !c.alike {
+			return nil, nil, whyNot(apartMsg())
 		}
-	} else {
-		add(out)
+	}
+	list, ok := out.([]any)
+	if !ok {
+		list = []any{out}
+	}
+	for _, v := range list {
+		add(matchKey{foldKey(v), hidden})
 	}
 	return keys, nil, nil
+}
+
+// unseen sets apart the rows matched by a value the AI tool sees only as a placeholder, when they
+// have no partner and the other list has rows without one that it can read: they could belong
+// together. Whether two of them really do is not looked at, because the answer would tell it.
+func (c *comparison) unseen() {
+	alone := func(i int, k matchKey) bool {
+		_, there := c.sides[1-i].at[k]
+		return !there
+	}
+	var hidden, plain [2]bool
+	for i, side := range c.sides {
+		for k := range side.at {
+			if alone(i, k) {
+				hidden[i], plain[i] = hidden[i] || k.hidden, plain[i] || !k.hidden
+			}
+		}
+	}
+	for i, side := range c.sides {
+		if !hidden[i] || !plain[1-i] {
+			continue
+		}
+		for j, keys := range side.keys {
+			if !slices.ContainsFunc(keys, func(k matchKey) bool { return k.hidden && alone(i, k) }) {
+				continue
+			}
+			// A row that is set apart for another reason could be the partner just as well.
+			side.unseen++
+			if _, set := side.why[j]; !set {
+				side.why[j] = apartWhy{apartHidden, apartHidden}
+			}
+		}
+	}
 }
 
 // holes notes why something can be missing from each list without anyone knowing what: then it is
@@ -268,13 +320,20 @@ func (c *comparison) holes() {
 			}
 		}
 		var hole *i18n.Msg
-		switch missing := c.sc.missingFrom(side.Step, side.List); {
+		missing, things := side.lost.count()
+		switch {
 		case side.lack > 0 && side.f != nil:
 			hole = note(i18n.F("%s from %s cannot be compared, because nothing is in what the formula reads.", i18n.P(side.lack, "%d row", "%d rows"), side.name))
 		case side.lack > 0:
 			hole = note(i18n.F("%s from %s cannot be compared, because nothing is in %s.", i18n.P(side.lack, "%d row", "%d rows"), side.name, i18n.V(preview.Humanize(side.by[len(side.by)-1]))))
+		case side.unseen > 0:
+			hole = note(i18n.F("%s from %s cannot be compared, because the AI tool cannot see what they are matched by.", i18n.P(side.unseen, "%d row", "%d rows"), side.name))
 		case missing > 0:
 			hole = note(i18n.F("%s are missing from %s, because an earlier step was not sure of them.", i18n.P(missing, "%d row", "%d rows"), side.name))
+		case things > 0:
+			hole = note(i18n.F("%s is not whole, because %s in it could not be worked out.", side.name, i18n.P(things, "%d thing", "%d things")))
+		case side.lost.left != nil:
+			hole = note(i18n.F("%s is not whole, because %s was left out: %s", side.name, i18n.M(side.lost.left.title), side.lost.left.why))
 		}
 		if hole != nil {
 			if c.s.Holes == nil {
@@ -283,8 +342,8 @@ func (c *comparison) holes() {
 			c.s.Holes[side.word] = *hole
 			c.s.warn = append(c.s.warn, *hole)
 		}
-		if src := c.sc.source(side.Step); src != nil && src.CutAt > 0 {
-			c.s.warn = append(c.s.warn, cutMsg(src.Spec.Title, src.CutAt))
+		if side.lost.cut != nil {
+			c.s.warn = append(c.s.warn, *side.lost.cut)
 		}
 	}
 	if c.sides[1].rows.Len() == 0 && c.sides[0].rows.Len() > 0 {
@@ -306,19 +365,18 @@ func (sc scope) madeFrom() madeFrom {
 	}
 }
 
-// missingFrom is how many things the steps the list came from left out because they were not sure of
-// them.
-func (sc scope) missingFrom(step, path string) int {
-	n := 0
-	for _, key := range sc.madeFrom().behind(step, path) {
-		if s := sc.source(key); s != nil {
-			for _, k := range s.NotKnown {
-				n += k.Count
-			}
-			n += s.Apart
-		}
+// wholeFor is what may be missing from the list, in which a step is going to look for things. A task
+// that changes something stops when the list is known to be only a part.
+func (sc scope) wholeFor(step, table, path string) (lost, error) {
+	gone, err := sc.lostFrom(step, path)
+	switch {
+	case err != nil || !sc.p.changing:
+	case gone.part || sc.partOf(step, path):
+		err = whyNot(i18n.F("%s has only a part of its things in this run, so the others would seem to be missing from it.", sc.listName(step, table)))
+	case gone.cut != nil:
+		err = whyNot(*gone.cut)
 	}
-	return n
+	return gone, err
 }
 
 // partOf says the list came from a block that went through only a part of its things.
@@ -327,17 +385,6 @@ func (sc scope) partOf(step, path string) bool {
 		s := sc.source(key)
 		return s != nil && s.Part
 	})
-}
-
-// setApartFrom is how many rows the comparisons the list came from set apart.
-func (sc scope) setApartFrom(step, path string) int {
-	n := 0
-	for _, key := range sc.madeFrom().behind(step, path) {
-		if s := sc.source(key); s != nil {
-			n += s.Apart
-		}
-	}
-	return n
 }
 
 // choose keeps only what a person chose, when they chose some by name.
@@ -371,8 +418,8 @@ func (c *comparison) choose() error {
 	return nil
 }
 
-func (c *comparison) wanted(keys []string) bool {
-	return c.want == nil || slices.ContainsFunc(keys, func(k string) bool { return c.want[k] })
+func (c *comparison) wanted(keys []matchKey) bool {
+	return c.want == nil || slices.ContainsFunc(keys, func(k matchKey) bool { return c.want[k.text] })
 }
 
 // sort puts every row into the list it belongs to.
@@ -445,9 +492,14 @@ func (c *comparison) sort() error {
 	})
 }
 
-// pair compares two rows that belong together.
+// pair compares two rows that belong together. It sets both apart when it is not sure that a field
+// is the same or different.
 func (c *comparison) pair(x, y rowOf) error {
 	real, seen := []any{}, []any{}
+	apart := func(why apartWhy) {
+		c.setApart(c.sides[0], x.both, why)
+		c.setApart(c.sides[1], y.both, why)
+	}
 	for _, f := range c.s.List.Fields {
 		for i, side := range []struct {
 			field string
@@ -455,17 +507,19 @@ func (c *comparison) pair(x, y rowOf) error {
 		}{{f.First, x.both}, {f.Second, y.both}} {
 			fact, ok := c.s.Facts[sideWords[i]+"."+side.field]
 			if ok && unknownAt(contract.OwnWhere{Is: contract.WhereIsNot}, side.row.real, splitPath(side.field)) {
-				why := apartWhy{apartFact, i18n.F("%s is not known.", fact.Label)}
-				c.setApart(c.sides[0], x.both, why)
-				c.setApart(c.sides[1], y.both, why)
+				apart(apartWhy{apartFact, i18n.F("%s is not known.", fact.Label)})
 				return nil
 			}
 		}
 		a, b := splitPath(f.First), splitPath(f.Second)
-		if sameValues(realAt(x.both, a), realAt(y.both, b)) {
+		same, sure := sameSeen(bothAt(x.both, a), bothAt(y.both, b))
+		if !sure {
+			apart(apartWhy{apartHidden, apartHidden})
+			return nil
+		}
+		if same {
 			continue
 		}
-		c.s.differs++
 		real = append(real, map[string]any{contract.DiffField: f.First, contract.SideFirst: allAt(x.real, a), contract.SideSecond: allAt(y.real, b)})
 		seen = append(seen, map[string]any{contract.DiffField: f.First, contract.SideFirst: allAt(x.seen, a), contract.SideSecond: allAt(y.seen, b)})
 	}
@@ -473,6 +527,7 @@ func (c *comparison) pair(x, y rowOf) error {
 	if len(real) == 0 {
 		return c.put(contract.ListSame, out)
 	}
+	c.s.differs += len(real)
 	return c.put(contract.ListDifferent, both{withField(out.real, contract.DiffFields, real), withField(out.seen, contract.DiffFields, seen)})
 }
 
@@ -546,15 +601,6 @@ func (c *comparison) out() both {
 	return both{real, seen}
 }
 
-func realAt(x both, path []string) []any {
-	found := bothAt(x, path)
-	out := make([]any, len(found))
-	for i, v := range found {
-		out[i] = v.real
-	}
-	return out
-}
-
 // tableAt is the id of the kept table with the step's list at the path, or "".
 func (s *System) tableAt(path string) string {
 	if s.Table != "" && path == listItems {
@@ -566,6 +612,46 @@ func (s *System) tableAt(path string) string {
 // sameValues says two fields hold the same: the same values in any order. Capitals count, and the
 // spaces around a text do not. A number is the same as its text.
 func sameValues(a, b []any) bool {
+	x, y := fieldKeys(a, b)
+	return !lacks(x, y) && !lacks(y, x)
+}
+
+// sameSeen says two fields hold the same, as sameValues does, without comparing a value the AI tool
+// sees only as a placeholder with one it can read. sure is false when each field has a value the
+// other lacks, one hidden and one readable: those could be the same, and saying so would tell it.
+func sameSeen(a, b []both) (same, sure bool) {
+	split := func(list []both) (plain, hidden []any) {
+		for _, v := range list {
+			if v.hides() {
+				hidden = append(hidden, v.real)
+			} else {
+				plain = append(plain, v.real)
+			}
+		}
+		return plain, hidden
+	}
+	plainA, hiddenA := split(a)
+	plainB, hiddenB := split(b)
+	pa, pb := fieldKeys(plainA, plainB)
+	ha, hb := fieldKeys(hiddenA, hiddenB)
+	if lacks(ha, hb) && lacks(pb, pa) || lacks(hb, ha) && lacks(pa, pb) {
+		return false, false
+	}
+	return !lacks(pa, pb) && !lacks(pb, pa) && !lacks(ha, hb) && !lacks(hb, ha), true
+}
+
+// lacks says a has a value that b does not have.
+func lacks(a, b map[string]bool) bool {
+	for k := range a {
+		if !b[k] {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldKeys are the values of two fields as they are compared with each other.
+func fieldKeys(a, b []any) (x, y map[string]bool) {
 	numbers, bools := false, false
 	for _, v := range slices.Concat(a, b) {
 		switch v.(type) {
@@ -587,16 +673,7 @@ func sameValues(a, b []any) bool {
 		}
 		return out
 	}
-	x, y := keys(a), keys(b)
-	if len(x) != len(y) {
-		return false
-	}
-	for k := range x {
-		if !y[k] {
-			return false
-		}
-	}
-	return true
+	return keys(a), keys(b)
 }
 
 func sameAs(v any, numbers, bools bool) string {

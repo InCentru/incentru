@@ -5,6 +5,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { app, go } from "../src/lib/store.svelte";
 import Brief from "../src/parts/Brief.svelte";
+import Gate from "../src/parts/Gate.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
 import { forget } from "../src/places/first/state.svelte";
 
@@ -207,6 +208,34 @@ test("a dropped script brings its systems and sign-in, and its password stays in
   expect(page().textContent).not.toContain("nightly.ps1");
 });
 
+test("a script that says the server leaves only the user name and the password to ask for", async () => {
+  const ldap = { key: "ldap", name: "LDAP", category: "directory", verified: true, version: "1", capabilities: [], fields: [field("uri"), field("bind_dn"), field("bind_password", true), { ...field("base_dn"), required: false }], actions: [] };
+  const website = (base["GET /api/connectors"] as object[])[0];
+  answers["GET /api/connectors"] = [website, ldap];
+  const settings = { uri: "dc01.example.org", bind_dn: "svc-sync", bind_password: PASSWORD };
+  const mark = (Token: string, Kind: string, Value: string, line: number) => ({ Token, Kind, Value, Sure: true, SignIn: Kind !== "server", Lines: [line] });
+  const Marks = [mark("[server 1]", "server", settings.uri, 1), mark("[login 1]", "login", settings.bind_dn, 2), mark("[password 1]", "password", PASSWORD, 3)];
+  answers["POST /api/scripts/read"] = { ...view, Marks, Settings: { 0: settings } };
+  await start();
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(drop, { dataTransfer: { files: [new File([script], "nightly.ps1")] } });
+  window.dispatchEvent(drop);
+  await settle(60);
+  expect(page().textContent).toContain("dc01.example.org, on line 1");
+  await press("Active Directory");
+  expect([...page().querySelectorAll<HTMLInputElement>(".pair input")].map((i) => [i.type, i.value])).toEqual([["text", "svc-sync"], ["password", PASSWORD]]);
+  expect(page().textContent).toContain("Both were in the script, on lines 2 and 3. incentru locks them away.");
+  const more = [...page().querySelectorAll("details")].find((d) => d.textContent?.includes("More settings"))!;
+  expect(more.open).toBe(false);
+  expect(more.textContent).toContain("From line 1 of your script");
+  answers["POST /api/connections/test"] = { works: false, message: "No answer" };
+  await press("Connect");
+  const tried = JSON.parse(sent.find((s) => s.asked === "POST /api/connections/test")!.body);
+  expect(tried.set).toEqual({ uri: "dc01.example.org", bind_dn: "svc-sync" });
+  expect(tried.secrets).toEqual({ bind_password: PASSWORD });
+  expect(button("Add it anyway")).toBeTruthy();
+});
+
 test("a script that is chosen last opens with its text", async () => {
   await start();
   const drop = new Event("drop", { cancelable: true });
@@ -269,11 +298,37 @@ test("a system found at an address has one confirmation inside the column", asyn
   expect(page().textContent).not.toContain("Added as");
 });
 
+test("unmatched addresses get a hint only after a second of quiet", async () => {
+  await start();
+  vi.useFakeTimers();
+  try {
+    const hint = "Type the whole address, such as example.org";
+    for (const word of ["help", "example", "example."]) {
+      type("input[type=text]", word);
+      vi.advanceTimersByTime(999);
+      flushSync();
+      expect(page().textContent).not.toContain(hint);
+      expect(page().textContent).not.toContain("Nothing goes by");
+      vi.advanceTimersByTime(1);
+      flushSync();
+      expect(page().textContent).toContain(hint);
+    }
+    type("input[type=text]", "example.org");
+    vi.advanceTimersByTime(1000);
+    flushSync();
+    expect(page().textContent).not.toContain(hint);
+    expect(button("See what is there")).toBeTruthy();
+    expect(writes()).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test.each([1, 8])("the pane shows a report with %i rows", async (n) => {
   answers["GET /api/connections"] = [{ name: "example.org" }];
   answers["POST /api/tasks/task%3Asite%3Alinks/preview"] = {
     report: true, summary: "Nothing will change.", results: [
-      { label: "Answer", columns: ["Address", "Code"], rows: Array.from({ length: n }, (_, i) => ["example.org/" + i, "200"]), more: n > 1 ? 2 : 0 },
+      { label: "Answer", says: n === 1 ? ["Pagina răspunde."] : undefined, columns: ["Address", "Code"], rows: Array.from({ length: n }, (_, i) => ["example.org/" + i, "200"]), more: n > 1 ? 2 : 0 },
     ],
   };
   await start();
@@ -285,10 +340,24 @@ test.each([1, 8])("the pane shows a report with %i rows", async (n) => {
   expect(page().textContent).not.toContain("Nothing will change.");
   expect(page().textContent).toContain("Open the task");
   if (n === 1) {
+    expect(page().textContent).toContain("Pagina răspunde.");
     expect(page().querySelector("dt")?.textContent).toBe("Address");
     expect(page().querySelector("dd")?.textContent).toBe("example.org/0");
   } else {
     expect(page().querySelectorAll("tbody tr")).toHaveLength(5);
     expect(page().textContent).toContain("And 5 more.");
+  }
+});
+
+test("the used link message formats the command and keeps the rest as text", () => {
+  app.gateError = "Linkul a expirat. Rulează `incentru` pentru unul nou.";
+  try {
+    screen = mount(Gate, { target: document.body });
+    flushSync();
+    const alert = page().querySelector('[role="alert"]');
+    expect(alert?.querySelector(".mono")?.textContent).toBe("incentru");
+    expect(alert?.textContent).toBe("Linkul a expirat. Rulează incentru pentru unul nou.");
+  } finally {
+    app.gateError = "";
   }
 });

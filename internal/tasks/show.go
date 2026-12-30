@@ -30,6 +30,50 @@ var (
 	nameFields = []string{"name", "title", "subject", "display_name", "full_name"}
 )
 
+// sentences prefers the action's account of the whole result. When only individual
+// records speak, keep their order and the same row limit as the table.
+func sentences(a *contract.Action, out any) []string {
+	if a == nil {
+		return nil
+	}
+	declares := func(schema map[string]any) bool {
+		props, _ := schema["properties"].(map[string]any)
+		field, _ := props["says"].(map[string]any)
+		items, _ := field["items"].(map[string]any)
+		return field["type"] == "array" && items["type"] == "string"
+	}
+	var lines []string
+	read := func(value any) {
+		m, _ := value.(map[string]any)
+		values, _ := m["says"].([]any)
+		for _, v := range values {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				lines = append(lines, s)
+			}
+		}
+	}
+	if declares(a.OutputSchema) {
+		read(out)
+		if len(lines) > 0 {
+			return lines
+		}
+	}
+	m, _ := out.(map[string]any)
+	fields, _ := a.OutputSchema["properties"].(map[string]any)
+	for _, key := range arranged(fields, "", a.OutputOrder) {
+		field, _ := fields[key].(map[string]any)
+		items, _ := field["items"].(map[string]any)
+		if field["type"] != "array" || !declares(items) {
+			continue
+		}
+		rows, _ := m[key].([]any)
+		for _, row := range rows[:min(len(rows), MaxShownRows)] {
+			read(row)
+		}
+	}
+	return lines
+}
+
 // autoShow shows the output of a read action that says nothing about how: a list as a table, a
 // thing as its fields, and a thing that holds lists as its fields and then each list. Fields
 // come in the order of the action's output schema (order), names first and ids last.
@@ -141,7 +185,7 @@ func split(m map[string]any, prefix string, order []string) (map[string]any, []p
 		delete(facts, "found") // what was found is there to see
 	}
 	if len(m) > 1 {
-		delete(facts, "says") // the same in a sentence, for an AI tool
+		delete(facts, "says")
 	}
 	if len(parts) > 0 {
 		for _, k := range listNotes {

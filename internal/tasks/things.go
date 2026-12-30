@@ -270,10 +270,13 @@ func allStages(stages []Stage) []Stage {
 // inside is what the plan of one thing knows of where it is.
 type inside struct {
 	outer scope
-	// key is the key of the block, and folder that of its things.
+	// key is the key of the block and each the list it goes through, and folder that of its things.
 	key    string
+	each   *contract.OwnEach
 	folder string
-	item   both
+	// n is the number of the thing, once it has one.
+	n    int
+	item both
 }
 
 // scopeWith is what a step of the plan can work with, step being the plan's own steps.
@@ -294,20 +297,20 @@ func (p *Plan) scopeWith(step func(key string) *System) scope {
 	}}
 }
 
-// inner is the plan of one thing of a block of p, still without steps.
-func (p *Plan) inner(sc scope, key string, item both) *Plan {
+// inner is the plan of one thing of the block s of p, still without steps.
+func (p *Plan) inner(sc scope, s *System, item both) *Plan {
 	t := &Plan{ID: p.ID, Task: p.Task, Title: p.Title, Created: p.Created, Expires: p.Expires, Version2: true, BySeen: p.BySeen, ByCarry: p.ByCarry}
-	t.adopt(p, sc, key, item)
+	t.adopt(p, sc, s, item)
 	return t
 }
 
-// adopt gives the plan of a thing what is not kept with it.
-func (p *Plan) adopt(from *Plan, sc scope, key string, item both) {
+// adopt gives the plan of a thing of the block s what is not kept with it.
+func (p *Plan) adopt(from *Plan, sc scope, s *System, item both) {
 	p.BySeen, p.ByCarry = from.BySeen, from.ByCarry
 	p.Inputs, p.Kinds, p.by, p.req, p.prepare = from.Inputs, from.Kinds, from.by, from.req, from.prepare
 	p.seen, p.carry, p.worked, p.form, p.budget, p.store = from.seen, from.carry, from.worked, from.form, from.budget, from.store
 	p.open, p.changing = from.open, from.changing
-	p.in = &inside{outer: sc, key: key, item: item}
+	p.in = &inside{outer: sc, key: s.Stage, each: &s.Each.OwnEach, item: item}
 }
 
 // spend counts n more things of the run, and reports whether they are within its limit.

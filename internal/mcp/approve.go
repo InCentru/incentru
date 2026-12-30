@@ -270,9 +270,9 @@ func previewText(p *approval.Preview) string {
 	if p == nil {
 		return ""
 	}
-	parts := []string{p.Summary, p.Does, p.Target}
+	parts := []string{p.Summary, p.Does, p.Target, p.UndoHow}
 	for _, r := range p.Rows {
-		parts = append(parts, r.Before, r.After)
+		parts = append(parts, r.Field, r.Before, r.After)
 	}
 	return " " + strings.Join(parts, " ")
 }

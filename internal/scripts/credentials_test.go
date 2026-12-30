@@ -52,6 +52,30 @@ func TestPowerShellCredential(t *testing.T) {
 	}
 }
 
+func TestPowerShellCredentialForms(t *testing.T) {
+	r := reader(t)
+	const user, secret, use = "$user = 'svc'\n", "$pass = ConvertTo-SecureString 'Example-1' -AsPlainText -Force\n", "Get-ADUser -Credential $cred"
+	for _, src := range []string{
+		user + secret + "$cred = New-Object PSCredential $user, $pass\n" + use,
+		user + secret + "$cred = New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList $user, $pass\n" + use,
+		user + secret + "$cred = New-Object 'System.Management.Automation.PSCredential' -ArgumentList @($user, $pass)\n" + use,
+		user + secret + "$cred = New-Object PSCredential `\n  -ArgumentList ($user, $pass)\n" + use,
+		user + secret + "[pscredential]$cred = [System.Management.Automation.PSCredential]::new($user, $pass)\n" + use,
+		user + "$cred = [PSCredential]::new($user, (ConvertTo-SecureString 'Example-1' -AsPlainText -Force))\n" + use,
+		user + secret + "Get-ADUser -Credential ([PSCredential]::new($user, $pass)) -Filter *",
+		user + "$pass = ConvertTo-SecureString -AsPlainText -Force -String 'Example-1'\n$cred = [PSCredential]::new($user, $pass)\n" + use,
+		user + "$pass = 'Example-1' | ConvertTo-SecureString -AsPlainText -Force\n$cred = [PSCredential]::new($user, $pass)\n" + use,
+		user + secret + "$cred = [PSCredential]::new($user, $pass)\nif (Get-ADUser -LDAPFilter '(|(cn=a)(cn=b))' -Credential $cred) { }",
+		user + secret + "$cred = [PSCredential]::new($user, $pass)\nforeach ($u in Get-ADUser -Filter { Name -like 'a;b' } -Credential $cred) { }",
+		user + secret + "$cred = [PSCredential]::new($user, $pass)\n$all = 1 # one\nGet-ADUser -Filter * `\n  -Credential $cred",
+	} {
+		p, err := r.Clean(Source{Name: "lookup.ps1", Raw: []byte(src)})
+		if err != nil || len(p.Systems) != 1 || p.Settings["0"]["bind_dn"] != "svc" || p.Settings["0"]["bind_password"] != "Example-1" || strings.Contains(p.Text, "Example-1") {
+			t.Errorf("not filled in, or not hidden:\n%s", src)
+		}
+	}
+}
+
 func TestPowerShellCredentialUncertain(t *testing.T) {
 	r := reader(t)
 	const use = "Get-ADUser -Server $server -Credential $cred\n"
@@ -64,6 +88,9 @@ func TestPowerShellCredentialUncertain(t *testing.T) {
 		"different user":     psLogin + use + "$other = [PSCredential]::new('other', $pass)\nGet-ADGroup -Credential $other",
 		"different password": psLogin + use + "$key = ConvertTo-SecureString 'second' -AsPlainText -Force\n$other = [PSCredential]::new($user, $key)\nGet-ADGroup -Credential $other\n" + use,
 		"unknown second":     psLogin + use + "Get-ADGroup -Credential $unknown",
+		"in a condition":     psLogin + "$other = [PSCredential]::new('other', $pass)\nif (Get-ADUser -Credential $other) { }\n" + use,
+		"inline encrypted":   psLogin + "$other = [PSCredential]::new('other', (ConvertTo-SecureString $text))\nGet-ADGroup -Credential $other\n" + use,
+		"asked for inline":   psLogin + use + "Get-ADGroup -Credential (Get-Credential)",
 		"other command":      psLogin + "Get-ADUser -Server $server\nGet-Item -Credential $cred",
 	} {
 		p, err := r.Clean(Source{Name: "lookup.ps1", Raw: []byte(src)})

@@ -157,5 +157,5 @@ func (s Store) Find(name string) []Script {
 			done[x.ID] = true
 		}
 	}
-	return slices.DeleteFunc(list, func(x Script) bool { return done[x.ID] })
+	return slices.DeleteFunc(list, func(x Script) bool { return done[x.ID] || x.Words != "" })
 }
