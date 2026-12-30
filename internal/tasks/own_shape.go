@@ -35,6 +35,8 @@ type Shape struct {
 	Mine bool
 	// SumOf is what a sum adds up: the sum is whoever's those values are.
 	SumOf *Shape
+	// Looked says it is a whole thing looked up in another list, which may not have had it.
+	Looked bool
 	// Given is what a column is called of a table whose rows a person gives, by its key and its label:
 	// nothing else says what it holds.
 	Given string
@@ -220,6 +222,14 @@ func listShape(l contract.OwnList, item, in *Shape) *Shape {
 		row.Fields = map[string]*Shape{}
 		for k, s := range item.Fields {
 			row.Fields[k] = s
+		}
+		if in != nil {
+			found := *in
+			found.Looked, found.Label = true, i18n.F("What was found")
+			if l.As != "" {
+				found.Label = i18n.V(preview.Humanize(l.As))
+			}
+			in = &found
 		}
 		row.Fields[l.Match()] = in
 		item = &row

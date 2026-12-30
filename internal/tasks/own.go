@@ -695,6 +695,9 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			}
 			if look != nil {
 				look.saw(s)
+				if out, state := s.output(); state == StateDone {
+					e.found.learn(st.Def, st.Input, out)
+				}
 			}
 			if p.req.beside.asides() && s.LeftOut != nil && s.unmet && st.Def.Changes() {
 				aside := p.stageSystem(d, st, part, done, changed, off)

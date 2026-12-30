@@ -140,7 +140,7 @@
   <dd><button type="button" class={["hole", at?.part === part && "on", wrong && "wrong"]} aria-pressed={at?.part === part} onclick={() => e.choose(step!.key, part)}>{words}</button>{#if e.hidden(step!.key, part)}<span class="quiet">{" · "}{t("hidden from AI tools")}</span>{/if}</dd>
 {/snippet}
 {#snippet rows(all: TaskInput[])}
-  {#each all as i (i.key)}{@const part = "input." + i.key}{@render hole(part, i.label, detailWords(e, step!.key, step!.input?.[i.key]), e.problemsOf(step!.key, part).length > 0)}{/each}
+  {#each all as i (i.key)}{@const part = "input." + i.key}{@render hole(part, i.label, detailWords(e, step!.key, step!.input?.[i.key], i), e.problemsOf(step!.key, part).length > 0)}{/each}
 {/snippet}
 
 {#snippet say()}{#if !e.readOnly}<Words {e} {id} about={step || table ? [title, line || (step && stepName(e, step.key))].filter(Boolean).join(", ") : ""} {onback} />{/if}{/snippet}

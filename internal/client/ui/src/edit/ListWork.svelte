@@ -25,6 +25,7 @@
 
   /** fieldsOf are the fields of a list as values of a thing. */
   const fieldsOf = (shape: OwnTaskShape | undefined, prefix = ""): Source[] => (shape?.fields || []).map((f) => ({ path: prefix + f.path, label: f.in ? `${f.in} · ${f.label}` : f.label, from: "", field: f }));
+  const plain = (s: Source) => !s.field.whole;
   const item = $derived(itemOfList(e, l));
   const sides = $derived({ first: itemOfList(e, l.first), second: itemOfList(e, l.second) });
   const asks = $derived<Source[]>((e.task.inputs || []).map((q) => ({ path: "ask." + q.key, label: q.label, from: "?", field: { path: q.key, label: q.label } })));
@@ -71,7 +72,7 @@
   <label class="field"><span>{label}</span>
     <select class="in" data-focus={part} {value} onchange={(ev) => onpick(ev.currentTarget.value)}>
       {#if !value || (value !== "=" && !shape?.fields.some((f) => f.path === value))}<option {value}>{fieldName(shape, value) || t("Choose…")}</option>{/if}
-      {#each groupsOf(fieldsOf(shape)).flatMap((g) => g.list) as f (f.path)}<option value={f.path}>{f.label}</option>{/each}
+      {#each groupsOf(fieldsOf(shape).filter(plain)).flatMap((g) => g.list) as f (f.path)}<option value={f.path}>{f.label}</option>{/each}
       {#if formula}<option value="=">{t("Put together from pieces")}</option>{/if}
     </select>
   </label>
@@ -102,7 +103,7 @@
         {#each ["first", "second"] as const as side (side)}
           <select class="in" aria-label={t("Field in {list}", { list: listName(e, l[side]) })} value={p[side]} onchange={(ev) => { const v = ev.currentTarget.value; setPairs(pairs.map((x, i) => (i !== n ? x : side === "first" && (!x.second || x.second === x.first) && sides.second?.fields.some((f) => f.path === v) ? { first: v, second: v } : { ...x, [side]: v }))); }}>
             {#if !sides[side]?.fields.some((f) => f.path === p[side])}<option value={p[side]}>{fieldName(sides[side], p[side]) || t("Choose…")}</option>{/if}
-            {#each groupsOf(fieldsOf(sides[side])).flatMap((g) => g.list) as f (f.path)}<option value={f.path}>{f.label}</option>{/each}
+            {#each groupsOf(fieldsOf(sides[side]).filter(plain)).flatMap((g) => g.list) as f (f.path)}<option value={f.path}>{f.label}</option>{/each}
           </select>
         {/each}
         <Button kind="quiet" size="small" label={t("Take out {field}", { field: fieldName(sides.first, p.first) })} onclick={() => setPairs(pairs.filter((_, i) => i !== n))}>{t("Take out")}</Button>

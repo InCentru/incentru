@@ -203,6 +203,9 @@ func (v draftView) shape(s *tasks.Shape, deep int) *client.OwnTaskShape {
 			if path != "" {
 				in = v.label(s.Label)
 			}
+			if s.Looked && path != "" {
+				out.Fields = append(out.Fields, client.OwnTaskField{Path: path, Label: in, Whole: true})
+			}
 			for _, k := range slices.Sorted(maps.Keys(s.Fields)) {
 				walk(s.Fields[k], strings.TrimPrefix(path+"."+k, "."), in, deep+1)
 			}

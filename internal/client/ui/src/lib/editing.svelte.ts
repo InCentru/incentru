@@ -150,6 +150,8 @@ export class Editing {
       this.counted = now;
       try {
         this.counts = (await post<OwnTaskExamples>("/api/own-tasks/examples", { task: tidy(this.task) })).counts || {};
+        // What was read says what the things in it are called, where the system alone knows that.
+        if (this.checked) await this.check();
       } catch {
         this.counts = {}; // the numbers are a help, and the page works without them
       }

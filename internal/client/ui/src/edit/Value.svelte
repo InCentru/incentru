@@ -5,6 +5,7 @@
 <script lang="ts">
   import { formOf, pathOf, question, suiting, valueAt, type Source } from "../lib/edit";
   import type { Editing } from "../lib/editing.svelte";
+  import { usual } from "../lib/editwords";
   import { takesAll, takesDate, toField, toValue } from "../lib/fields";
   import { t } from "../lib/i18n";
   import { sent } from "../lib/picked";
@@ -91,7 +92,7 @@
 
 <div class="value">
   <select class="in kind" aria-label={t("Where {detail} comes from", { detail: input.label })} value={kind} onchange={(ev) => choose(ev.currentTarget.value)}>
-    {#if !input.required || !kind}<option value="">{input.required ? t("Choose…") : t("Leave it empty")}</option>{/if}
+    {#if !input.required || !kind || usual(input)}<option value="">{usual(input) ? t("The usual: {value}", { value: usual(input) }) : input.required ? t("Choose…") : t("Leave it empty")}</option>{/if}
     {#if input.type !== "password"}<option value="always">{t("Always this")}</option>{/if}
     <option value="ask">{t("Ask me")}</option>
     {#if input.type !== "password"}

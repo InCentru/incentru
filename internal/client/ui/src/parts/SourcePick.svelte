@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { get, post } from "../lib/api";
+  import { plainName } from "../lib/editwords";
   import { t, tn } from "../lib/i18n";
   import { keyOf } from "../lib/edit";
   import { toField, toValue } from "../lib/fields";
@@ -16,8 +17,9 @@
   import Input from "./Input.svelte";
 
   /** Where a table of a task is read each time: something a system lists, and which column is which. */
-  let { table, words, system = "", onuse }: {
+  let { table, legend, words, system = "", onuse }: {
     table: OwnTable;
+    legend: string;
     /** Where it is read now, in words; without it the person gives the rows. */
     words?: string;
     /** The name of the system it is read from now. */
@@ -101,7 +103,7 @@
     const columns: OwnTable["columns"] = [];
     if (fresh) for (const c of list!.columns.filter((x) => ticked[x]).slice(0, 40)) {
       const key = keyOf(c, columns.map((x) => x.key));
-      columns.push({ key, label: c, ...(key !== c ? { name: c } : {}) });
+      columns.push({ key, label: plainName(c), ...(key !== c ? { name: c } : {}) });
     }
     onuse({ name: action!.system, integration: action!.connector, action: action!.key, input, list: path }, Object.fromEntries(Object.entries(names).filter(([, v]) => v)), action!.title, columns);
     open = false;
@@ -114,7 +116,7 @@
 </script>
 
 <fieldset disabled={busy}>
-  <legend>{table.label}</legend>
+  <legend>{legend}</legend>
   {#if error}<ErrorBox text={error} />{/if}
   {#if !open}
     <p class="quiet">{words || t("You give its rows")}</p>

@@ -73,6 +73,8 @@ type OwnTaskField struct {
 	In     string `json:"in,omitempty"`
 	Number bool   `json:"number,omitempty"`
 	YesNo  bool   `json:"yes_no,omitempty"`
+	// Whole says it is a whole thing looked up in another list: a condition can say it was found.
+	Whole bool `json:"whole,omitempty"`
 	// Hidden says AI tools do not get it as it is.
 	Hidden bool `json:"hidden,omitempty"`
 }

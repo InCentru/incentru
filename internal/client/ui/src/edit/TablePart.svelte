@@ -21,6 +21,9 @@
     if (x) f(x);
   }, what);
   const system = $derived(e.task.systems?.[table.from?.system || ""]?.name || "");
+  const action = $derived(table.from?.action ? `action:${system}:${table.from.action}` : "");
+  // What its details are called.
+  $effect(() => void (system && action && !(action in e.forms) && e.form(action)));
   const words = $derived(table.from?.result ? t("What a task did the last time it ran") : table.from ? t("{action} in {system}", { action: e.draft?.tables[table.key]?.title || table.from.action || "", system: system || e.draft?.tables[table.key]?.system || "" }) : undefined);
 
   function use(place: Place, names: Record<string, string>, _title: string, columns: OwnTable["columns"]) {
@@ -34,10 +37,10 @@
 
 <label class="field"><span>{t("What the list is called")}</span><input class="in" maxlength="80" autocomplete="off" data-focus="label" value={table.label} oninput={(ev) => { const v = ev.currentTarget.value; edit((x) => (x.label = v), "label"); }} /></label>
 
-{#key table.key}<SourcePick table={{ ...table, label: t("Where it is read") }} {words} {system} onuse={use} />{/key}
+{#key table.key}<SourcePick {table} legend={t("Where it is read")} {words} {system} onuse={use} />{/key}
 {#if table.from}
   {#each Object.entries(table.from.input || {}) as [key, v] (key)}
-    <p class="read"><span class="quiet">{e.forms[`action:${system}:${table.from.action}`]?.inputs.find((i) => i.key === key)?.label || key}</span> <code>{v.formula || v.text || detailWords(e, "", v)}</code></p>
+    <p class="read"><span class="quiet">{e.forms[action]?.inputs.find((i) => i.key === key)?.label || key}</span> <code>{v.formula || v.text || detailWords(e, "", v)}</code></p>
     {#each e.problemsOf(table.key, "input." + key) as p, i (i)}<p class="wrong">{p.says}</p>{/each}
   {/each}
   <div><Button kind="quiet" size="small" onclick={() => edit((x) => { delete x.from; for (const c of x.columns) delete c.name; })}>{t("I give its rows instead")}</Button></div>

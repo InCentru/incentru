@@ -1045,6 +1045,8 @@ export interface OwnTaskField {
   in?: string;
   number?: boolean;
   yes_no?: boolean;
+  /** A whole thing looked up in another list: a condition can say it was found. */
+  whole?: boolean;
   hidden?: boolean;
 }
 

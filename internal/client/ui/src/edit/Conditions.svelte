@@ -25,6 +25,7 @@
   const field = (c: Condition) => all.find((s) => s.path === c.path)?.field;
   const kinds = (c: Condition) => {
     const f = field(c);
+    if (f?.whole) return CONDITIONS.filter(([is]) => is === "empty" || is === "not_empty");
     if (!f?.yes_no && !f?.number) return CONDITIONS;
     const only = f.yes_no ? ["is", "is_not", "empty", "not_empty"] : ["is", "is_not", "more_than", "less_than", "empty", "not_empty"];
     return CONDITIONS.filter(([is]) => only.includes(is) || is === c.is);
@@ -46,7 +47,7 @@
 
 {#each list as c, n (n)}
   <div class="condition" role="group" aria-label={t("Condition {n}", { n: n + 1 })}>
-    <Sources {e} {all} label={t("Which value")} value={c.path} onpick={(path) => replace(n, { ...c, path })} />
+    <Sources {e} {all} whole label={t("Which value")} value={c.path} onpick={(path) => replace(n, all.find((s) => s.path === path)?.field.whole ? { path, is: c.is === "empty" ? "empty" : "not_empty" } : { ...c, path })} />
     <select class="in" aria-label={t("How it is compared")} value={c.is} onchange={(ev) => kind(n, c, ev.currentTarget.value)}>
       {#each kinds(c) as [is, words] (is)}<option value={is}>{t(words)}</option>{/each}
     </select>

@@ -43,7 +43,8 @@
     return what === "date" ? [{ do: "date", as: "%d.%m.%Y" }, ...left] : [...left, what === "first" ? { do: "first", n: 1 } : { do: what } as Op];
   }
   const piece = (n: number, p: Piece) => node.is === "join" && set({ ...node, parts: node.parts.map((x, i) => (i === n ? p : x)) });
-  const put = (p: Piece) => node.is === "join" && set({ ...node, parts: [...node.parts, p] });
+  // Words nobody wrote add nothing, so the next piece takes their place.
+  const put = (p: Piece) => node.is === "join" && set({ ...node, parts: [...node.parts.filter((x) => x.is !== "words" || x.words), p] });
   function swap(n: number, by: number) {
     if (node.is !== "join") return;
     const parts = [...node.parts];
@@ -135,6 +136,7 @@
   .one > :global(:is(select,input)){flex:1 1 auto;width:auto;min-width:0}
   .one > :global(button){flex:none}
   .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  ol:not(:empty) + .chips{margin-top:3px}
   .chips > :global(select){width:auto;max-width:200px}
   .chips > .more{max-width:130px;height:var(--ctl-s);min-height:var(--ctl-s);padding-block:2px;color:var(--t2)}
   .kind{width:auto;max-width:240px;align-self:flex-start}

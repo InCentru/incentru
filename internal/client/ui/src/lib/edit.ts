@@ -222,7 +222,7 @@ export function addRun(task: OwnTaskFile, form: TaskForm, forms: Forms, where: W
   for (const i of form.inputs) {
     if (!i.required || filled(i.default)) continue;
     const last = (f: OwnTaskField) => f.path.slice(f.path.lastIndexOf(".") + 1);
-    const f = over.length ? item?.fields.find((x) => x.path === i.key) || item?.fields.find((x) => last(x) === i.key) : undefined;
+    const f = over.length ? item?.fields.find((x) => x.path === i.key) || item?.fields.find((x) => last(x) === i.key && !x.whole) : undefined;
     if (f && i.type !== "password") (step.input ??= {})[i.key] = { item: f.path };
     if (over.length) continue;
     const again = i.pick === "person" ? suiting(task, { ...forms, [form.id]: form }, key, i)[0]?.key : undefined;

@@ -8,7 +8,7 @@ import { atKey, formOf, itemOf, lines, lists, pathOf, runs, stepOf, valueOf, wal
 import type { Editing } from "./editing.svelte";
 import { parse, parseText, type Node } from "./formula";
 import { N_, t, tn } from "./i18n";
-import type { OwnTable, OwnTaskFile, OwnTaskFileStep, OwnTaskIf, OwnTaskListAt, OwnTaskShape, OwnTaskValue, OwnTaskWhere } from "./types";
+import type { OwnTable, OwnTaskFile, OwnTaskFileStep, OwnTaskIf, OwnTaskListAt, OwnTaskShape, OwnTaskValue, OwnTaskWhere, TaskInput } from "./types";
 
 /** Seen is a task with what is known about it. */
 export type Seen = Pick<Editing, "task" | "draft" | "forms">;
@@ -47,7 +47,10 @@ export const LIST_WORK: [string, string, string][] = [
 ];
 
 /** plainName is a field's name when nothing gives it a label. */
-const plainName = (path: string): string => path.slice(path.lastIndexOf(".") + 1).replaceAll("_", " ");
+export const plainName = (path: string): string => {
+  const name = path.slice(path.lastIndexOf(".") + 1).replaceAll("_", " ").trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
 
 export function fieldName(shape: OwnTaskShape | undefined, path: string): string {
   if (!path) return "";
@@ -93,7 +96,10 @@ export function listName(e: Seen, at: OwnTaskListAt | undefined, deep = 0): stri
   const item = itemOfList(e, l);
   if (l.do === "filter") return t("{list} where {condition}", { list: of(l), condition: (l.where || []).map((w) => whereWords(item, w)).join(t(" and ")) });
   if (l.do === "group" || l.do === "total") return l.by ? t("{list} by {field}", { list: of(l), field: fieldName(item, l.by) }) : of(l);
-  return of(l);
+  if (l.do === "lookup") return t("{list} with {other}", { list: of(l), other: of(l.in) });
+  if (l.do === "sort") return t("{list}, sorted", { list: of(l) });
+  if (l.do === "unique") return t("{list}, each once", { list: of(l) });
+  return t("{list}, some fields", { list: of(l) });
 }
 
 /** itemOfList is what each thing in a list has. */
@@ -150,9 +156,16 @@ const shown = (v: unknown): string => {
   return v === true ? t("Yes") : v === false ? t("No") : lines(v);
 };
 
+/** usual is what a detail gets when it is left out, in words, or "". */
+export const usual = (i: TaskInput | undefined): string => {
+  const v = i?.default;
+  if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "";
+  return i?.options?.find((o) => o.value === String(v))?.label || shown(v);
+};
+
 /** detailWords is where a detail comes from, in a few words. */
-export function detailWords(e: Seen, key: string, v: OwnTaskValue | undefined): string {
-  if (!v) return t("Leave empty");
+export function detailWords(e: Seen, key: string, v: OwnTaskValue | undefined, i?: TaskInput): string {
+  if (!v) return usual(i) || (i?.required ? t("Choose…") : t("Leave empty"));
   if (v.always !== undefined) return shown(v.always);
   if (v.ask) return t("Your answer to “{question}”", { question: valueName(e, key, "ask." + v.ask) });
   if (v.item) return t("{value} from the list", { value: valueName(e, key, "item." + v.item) });

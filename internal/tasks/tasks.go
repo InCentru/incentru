@@ -123,6 +123,8 @@ type Engine struct {
 	lists  lists
 	// looks are what the systems answered for examples a moment ago.
 	looks recentReads
+	// found are the names of the values that steps gave when examples were worked out.
+	found foundNames
 	// tables are the rows read for a task's tables that no plan was made with yet.
 	tables tableDrafts
 	// making are the passwords of the runs in hand here, by run and connection, so that every

@@ -9,9 +9,11 @@
   import { t } from "../lib/i18n";
 
   /** A choice of the values a step can use, by where they are from. */
-  let { e, all, value, label, id, empty, extra, onpick }: {
+  let { e, all: given, whole = false, value, label, id, empty, extra, onpick }: {
     e: Editing;
     all: Source[];
+    /** Also whole things that were looked up, not only their fields. */
+    whole?: boolean;
     value: string;
     label: string;
     id?: string;
@@ -22,6 +24,7 @@
     onpick: (path: string) => void;
   } = $props();
 
+  const all = $derived(whole ? given : given.filter((s) => !s.field.whole));
   const gone = $derived(!!value && !all.some((s) => s.path === value) && !extra?.some((x) => x.value === value));
 </script>
 

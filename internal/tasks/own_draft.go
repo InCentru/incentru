@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -39,7 +40,10 @@ func (b *ownBuild) trouble(step, part string, problem *i18n.Msg) *i18n.Msg {
 	if problem == nil || b.draft == nil {
 		return problem
 	}
-	b.draft.found = append(b.draft.found, DraftProblem{Step: step, Part: part, Msg: *problem})
+	// One thing to put right at a time for a value: what is missing comes before what it leads to.
+	if !strings.HasPrefix(part, "input.") || !slices.ContainsFunc(b.draft.found, func(p DraftProblem) bool { return p.Step == step && p.Part == part }) {
+		b.draft.found = append(b.draft.found, DraftProblem{Step: step, Part: part, Msg: *problem})
+	}
 	return nil
 }
 
@@ -56,7 +60,7 @@ func (e *Engine) Draft(ctx context.Context, t contract.OwnTask) (Draft, error) {
 	checked := contract.CheckOwnDraft(t)
 	b := &draftBuild{broken: checked.Broken}
 	for _, p := range checked.Problems {
-		b.found = append(b.found, DraftProblem{Step: p.Step, Part: p.Part, Msg: draftMsg(p)})
+		b.found = append(b.found, DraftProblem{Step: p.Step, Part: p.Part, Msg: draftMsg(t, p)})
 	}
 	d := e.buildOwn(ctx, Def{}, checked.Task, cs, b)
 	if len(b.found) == 0 {
@@ -71,7 +75,7 @@ func (e *Engine) Draft(ctx context.Context, t contract.OwnTask) (Draft, error) {
 	return Draft{Def: d, Problems: b.found}, nil
 }
 
-func draftMsg(p contract.OwnProblem) i18n.Msg {
+func draftMsg(t contract.OwnTask, p contract.OwnProblem) i18n.Msg {
 	switch p.Why {
 	case contract.DraftNoStep:
 		return i18n.F("Add a step.")
@@ -81,6 +85,9 @@ func draftMsg(p contract.OwnProblem) i18n.Msg {
 		return i18n.F("No step uses the thing in hand yet: put one of its fields into a step.")
 	case contract.DraftTooLarge:
 		return i18n.F("The task is too large.")
+	}
+	if m := unsaid(t, p); m != nil {
+		return *m
 	}
 	return i18n.V(p.Err.Error())
 }

@@ -117,6 +117,9 @@ func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Sta
 	st.facts = st.factsOf(nil)
 	if st.Def.Action {
 		st.Gives = actionShape(st.Def, st.Input)
+		if b.draft != nil {
+			b.e.found.tell(st.Def, st.Input, st.Gives)
+		}
 	}
 	return st, b.details2(st)
 }
