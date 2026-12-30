@@ -456,6 +456,8 @@ export interface ActionSummary {
   /** Asks for something only a specialist knows, such as a query. */
   expert?: boolean;
   always_approve?: boolean;
+  /** The user added it. */
+  own?: boolean;
   /** It changes something, and this computer may only look. */
   blocked?: boolean;
   /** The inputs that take a person or a thing. */
@@ -465,6 +467,8 @@ export interface ActionSummary {
 export interface TaskFormStep {
   id: string;
   title: string;
+  /** The user added its action. */
+  own?: boolean;
   optional: boolean;
   on: boolean;
   changes: boolean;
@@ -718,6 +722,8 @@ export interface Preview {
   read_failed?: boolean;
   undo?: string;
   undo_how?: string;
+  /** The user added the action. */
+  own?: boolean;
 }
 
 /** TaskShown is what a step found: one value, or a table with how many rows were left out. */
@@ -754,6 +760,8 @@ export interface TaskItemView {
 export interface TaskStepView {
   id: string;
   title: string;
+  /** The user added its action. */
+  own?: boolean;
   state?: string;
   changes: boolean;
   optional: boolean;
@@ -1435,6 +1443,8 @@ export interface MySetup {
 export interface CopiedSetup {
   systems_added: string[] | null;
   systems_kept: string[] | null;
+  actions_added?: string[] | null;
+  actions_left?: string[] | null;
   tasks_added: string[] | null;
   routines_added: ImportedRoutine[] | null;
   routines_kept: string[] | null;

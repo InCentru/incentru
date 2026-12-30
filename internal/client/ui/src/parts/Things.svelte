@@ -9,7 +9,8 @@
   import { t, tn, locale } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
   import type { CopyFile, Thing, ThingDetail, ThingsSum, ThingsView, TaskPlan, UndoThings } from "../lib/types";
-  import { changes, thingDot } from "../places/tasks";
+  import { changes } from "../places/changes";
+  import { thingDot } from "../places/tasks";
   import Button from "./Button.svelte";
   import ChangeLines from "./ChangeLines.svelte";
   import Chip from "./Chip.svelte";

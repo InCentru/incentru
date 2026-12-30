@@ -176,6 +176,9 @@ func (s *server) actionHelp(tools []tool, args map[string]any) (any, error) {
 				a["always_approve"] = true
 			}
 		}
+		if t.action.Own {
+			a["note"] = ownAction
+		}
 		if len(want) > 0 {
 			if does != "" && t.half != halfChange { // its read half has said it
 				a["description"] = does

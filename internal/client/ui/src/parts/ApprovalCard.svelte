@@ -6,11 +6,12 @@
   // One change that waits for a person's OK: what it does, the values now and after, why it was
   // asked for, and Approve or Decline. Compact, it shows one line and a Review button.
   import { approvalsOnly } from "../lib/target.svelte";
+  import { kept, yours } from "../lib/own";
   import { onMount } from "svelte";
   import { get } from "../lib/api";
   import { decide, forWhom, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { t, tn, locale } from "../lib/i18n";
-  import { split } from "../places/tasks";
+  import { split } from "../places/changes";
   import Dot from "./Dot.svelte";
   import Button from "./Button.svelte";
   import ChangeFields from "./ChangeFields.svelte";
@@ -54,6 +55,7 @@
         if (choice === "approve")
           result = change.routine
             ? t("Approved. The routine goes ahead now.")
+            : change.tool === "add_action" ? kept()
             : t("Approved. {tool} can make this change once, in the next 10 minutes.", { tool: name });
         else result = change.routine ? t("Declined. Nothing changed.") : t("Declined. {tool} was told no; nothing changed.", { tool: name });
         ondone?.();
@@ -76,6 +78,7 @@
   </div>
   <h2 id={"ap-" + change.id}>{change.stopped || sentence(shown)}</h2>
   {#if forWhom(change)}<p class="whom">{forWhom(change)}</p>{/if}
+  {#if change.own}<p class="quiet">{yours()}</p>{/if}
 
   {#if change.stopped}
     <div class="buttons"><Button href={"#approvals/" + encodeURIComponent(change.id)}>{t("Review")}</Button></div>

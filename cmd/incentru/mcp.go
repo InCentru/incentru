@@ -180,8 +180,14 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		})
 	}
 	links := appLinks{dir: directory, startClient: startClient}
-	cfg.Refresh = refreshMasking(directory, store, a, log)
+	refreshPrivacy := refreshMasking(directory, store, a, log)
+	refreshActions := refreshOwnActions(directory, *l.locksFile, getenv, registry, log)
+	cfg.Refresh = func() (masking.Settings, bool) {
+		refreshActions()
+		return refreshPrivacy()
+	}
 	if !enrolled(directory) {
+		cfg.AddActions = addActions(directory, store, inForce, log)
 		suggestions := suggest.Store{Dir: directory}
 		if !inForce.NoReveal {
 			suggestions.Key, _ = store.Key()

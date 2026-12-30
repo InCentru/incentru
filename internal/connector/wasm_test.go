@@ -253,7 +253,7 @@ func TestWasmScrubsSignIn(t *testing.T) {
 		r.Header.Set("Date", "Mon, 07 Dec 2026 10:00:00 GMT")
 		return nil
 	}
-	h.learnSignIn()
+	h.learnSignIn(h.run)
 	got := h.scrubText("token session-token-1, cookie cookie-value-2, on Mon, 07 Dec 2026 10:00:00 GMT")
 	if got != "token [sign-in], cookie [sign-in], on Mon, 07 Dec 2026 10:00:00 GMT" {
 		t.Fatal(got)

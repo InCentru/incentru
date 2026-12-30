@@ -117,8 +117,15 @@ func (d *Declarative) Reaches(conn map[string]any) []string { return d.reaches(c
 // action. A var that needs what the call sends or what a request answers is unknown; when the base
 // URL or sign-in reads the vars and one is unknown, the hosts are too (nil). An action the module
 // does not have answers as Reaches.
+//
+// An action the user added runs on the address and sign-in of a connection as they are without any
+// action's vars, so it answers as Reaches too.
 func (d *Declarative) ReachesAction(conn map[string]any, action string) []string {
-	return d.reaches(conn, d.m.Actions[action])
+	op := d.m.Actions[action]
+	if op != nil && op.Own {
+		op = nil
+	}
+	return d.reaches(conn, op)
 }
 
 // reaches works out the hosts with op's vars, or with none when op is nil.

@@ -283,7 +283,7 @@ func (o *nodeOps) Actions(ctx context.Context, system string) ([]client.ActionSu
 		t := texts{lang: i18n.From(ctx), module: a.Conn.Module()}
 		v := client.ActionSummary{ID: a.ID, Key: a.Key, Title: t.of(a.Title), Description: t.of(a.Description),
 			System: a.Conn.Name, Connector: a.Conn.Connector, About: actionAbout(ctx, t, a.About), Changes: a.Changes,
-			Expert: a.Expert, AlwaysApprove: a.AlwaysApprove, Blocked: a.Blocked}
+			Expert: a.Expert, AlwaysApprove: a.AlwaysApprove, Blocked: a.Blocked, Own: a.Own}
 		for _, p := range a.Picks {
 			v.Picks = append(v.Picks, client.ActionPick{Key: p.Key, Kinds: p.Kinds, List: t.of(p.List)})
 		}
@@ -466,7 +466,7 @@ func formSteps(lang string, parts []tasks.Part, stage string, inputs []contract.
 		for _, s := range p.Task.Steps {
 			a := m.Actions[s.Action]
 			step := client.TaskFormStep{ID: p.Conn.Name + stage + "/" + s.Key, Title: mt.of(s.Title), Optional: s.Optional || s.Off,
-				On: !s.Off, Admin: s.Admin, Changes: a == nil || !a.ReadOnly, WaitDays: s.WaitDays, Needs: needs(s.When, inputs)}
+				On: !s.Off, Admin: s.Admin, Changes: a == nil || !a.ReadOnly, Own: a != nil && a.Own, WaitDays: s.WaitDays, Needs: needs(s.When, inputs)}
 			if a != nil && !a.ReadOnly {
 				switch {
 				case s.Undo != nil || a.Undo.Action != "":
@@ -669,7 +669,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 		}
 		for _, st := range s.Steps {
 			step := client.TaskStepView{ID: st.ID, Title: t.of(st.Title), State: st.State, Changes: st.Changes,
-				Optional: st.Optional, On: st.On, Later: st.Later, Skipped: st.Skipped, Undo: st.Undo,
+				Optional: st.Optional, On: st.On, Later: st.Later, Skipped: st.Skipped, Undo: st.Undo, Own: st.Own,
 				WaitDays: st.WaitDays, Items: []client.TaskItemView{}}
 			step.Names = st.Names
 			for _, m := range st.Does {

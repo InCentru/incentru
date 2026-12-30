@@ -27,7 +27,7 @@ import (
 
 // taskRunner runs a task's calls on this machine through an agent built as `incentru mcp`
 // builds one, under the owner's locks as they are now: it builds the agent again when it is
-// more than half a minute old.
+// more than half a minute old, or when an action was added to an integration or removed since.
 type taskRunner struct {
 	directory, locksFile string
 	getenv               func(string) string
@@ -37,12 +37,14 @@ type taskRunner struct {
 	a       *agent.Agent
 	inForce locks.Locks
 	built   time.Time
+	own     string // the added actions the agent was built with
 }
 
 func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.a != nil && time.Since(r.built) < 30*time.Second {
+	own := ownActionsNow(r.directory)
+	if r.a != nil && own == r.own && time.Since(r.built) < 30*time.Second {
 		return r.a, r.inForce, nil
 	}
 	store, err := local.Open(r.directory)
@@ -71,7 +73,7 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 	a := agent.New(cfg)
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
-	r.a, r.inForce, r.built = a, inForce, time.Now()
+	r.a, r.inForce, r.built, r.own = a, inForce, time.Now(), own
 	return a, inForce, nil
 }
 
