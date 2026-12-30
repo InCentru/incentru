@@ -73,6 +73,7 @@
   });
   onDestroy(() => {
     e?.stop();
+    said.text = "";
     unsavedTask = () => false;
   });
 

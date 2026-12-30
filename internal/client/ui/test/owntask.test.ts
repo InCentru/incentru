@@ -3,8 +3,8 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { addStep, askFacts, blank, goThrough, items, lists, missing, move, remove, sources, suiting, toModel, toTask } from "../src/lib/owntask";
-import type { OwnTask, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
+import { PANE } from "../src/lib/editing.svelte";
+import type { OwnTask, OwnTaskDraft, OwnTaskFile, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
 import { app } from "../src/lib/store.svelte";
 import OpenTask from "../src/places/OpenTask.svelte";
 import OwnTaskPage from "../src/places/OwnTask.svelte";
@@ -32,116 +32,10 @@ const FORMS: Record<string, TaskForm> = {
   }),
 };
 
-test("a task goes through the editor unchanged", () => {
-  const own: OwnTask = {
-    id: "a", forms: ["action:Shop:list", "action:Shop:note", "action:Desk:off", "task:Desk:tidy", "action:Gone:x"],
-    task: {
-      name: "Friday", systems: { shop: { integration: "shop", id: "1", name: "Shop" }, desk: { integration: "desk", name: "Desk" }, gone: { integration: "gone", id: "9" } },
-      inputs: [{ key: "status", label: "Which?", type: "text", required: true, default: "open" }, { key: "x", label: "X", type: "text" }],
-      steps: [
-        { key: "find", system: "shop", action: "list", input: { status: { ask: "status" } } },
-        { key: "note", system: "shop", action: "note", optional: true, input: { id: { from: { step: "find", value: "orders.id" } }, count: { always: 3 }, to: { always: ["a", "b"] } } },
-        { key: "off", system: "desk", action: "off", input: { who: { always: { person: "mei@example.org", title: "Mei Chen", accounts: ["5"] } } } },
-        { key: "tidy", system: "desk", task: "tidy", off: true, choices: { "desk/tell": false } },
-        { key: "old", system: "gone", action: "x", input: { y: { ask: "x" } } },
-      ],
-    },
-  };
-  const m = toModel(own, FORMS);
-  expect(m.steps[1].details.to).toEqual({ kind: "always", value: "a\nb" });
-  expect(m.steps[2].details.who).toMatchObject({ kind: "always", value: { kind: "person", id: "mei@example.org", title: "Mei Chen" } });
-  const back = toTask(m);
-  expect({ ...back, systems: undefined }).toEqual({ ...own.task, systems: undefined });
-  expect(back.systems).toEqual({ shop: { integration: "shop", name: "Shop" }, desk: { integration: "desk", name: "Desk" }, gone: { integration: "gone", id: "9" } });
-  expect(missing(m)).toEqual({ what: "gone", step: 5 });
-});
-
-test("a new step asks for what it must have, and for the same person once", () => {
-  const m = blank();
-  addStep(m, FORMS["action:Shop:off"]);
-  addStep(m, FORMS["action:Desk:off"]);
-  m.name = "Bye";
-  expect(m.questions).toHaveLength(1);
-  expect(missing(m)).toBeUndefined();
-  expect(toTask(m)).toMatchObject({
-    systems: { s1: { name: "Shop" }, s2: { name: "Desk" } }, inputs: [{ key: "q1", type: "person", required: true }],
-    steps: [{ system: "s1", action: "off", input: { who: { ask: "q1" } } }, { system: "s2", action: "off", input: { who: { ask: "q1" } } }],
-  });
-  expect(suiting(m, 1, who).map((q) => q.key)).toEqual(["q1"]);
-  remove(m, 0);
-  remove(m, 0);
-  expect(missing(m)).toEqual({ what: "steps" });
-});
-
-test("only a person's email address goes from one system to another", () => {
-  const m = blank();
-  addStep(m, FORMS["action:Shop:list"]);
-  addStep(m, FORMS["action:Desk:off"]);
-  addStep(m, FORMS["action:Shop:off"]);
-  expect(sources(m, 1, who).map((s) => s.output.path)).toEqual(["orders.email"]);
-  expect(sources(m, 2, who).map((s) => s.output.path)).toEqual(["orders.id", "orders.email"]);
-  expect(sources(m, 1, input("id")).map((s) => s.output.path)).toEqual(["orders.id", "orders.email"]);
-  expect(sources(m, 1, input("when", { type: "period" }))).toEqual([]);
-});
-
-test("a step moved before the one it takes a value from has to be told again", () => {
-  const m = blank();
-  m.name = "x";
-  addStep(m, FORMS["action:Shop:list"]);
-  addStep(m, FORMS["action:Shop:note"]);
-  m.steps[1].details.id = { kind: "from", step: "s1", value: "orders.id", all: false };
-  expect(missing(m)).toBeUndefined();
-  expect(move(m, 1, -1)).toEqual([{ step: "Add a note", label: "id" }]);
-  expect(m.steps[0].details.id).toEqual({ kind: "from", step: "", value: "", all: false });
-  expect(missing(m)).toEqual({ what: "detail", step: 1, label: "id" });
-  expect(move(m, 0, -1)).toEqual([]);
-});
-
 const LIST = form("action:Shop:list", "Shop", [input("since")], { title: "List orders", changes: false, outputs: [
   { path: "total", label: "Total" },
   { path: "orders.id", label: "Orders · Number", many: true, list: "orders", list_label: "Orders", field: "id" },
   { path: "orders.state", label: "Orders · State", many: true, list: "orders", list_label: "Orders", field: "state" }] });
-
-test("a step for each thing in a list goes through the editor unchanged", () => {
-  const own: OwnTask = {
-    id: "a", forms: ["action:Shop:list", "action:Shop:note"],
-    task: { name: "Old orders", systems: { s: { integration: "shop", name: "Shop" } }, steps: [
-      { key: "find", system: "s", action: "list", input: { since: { days_ago: 30 } } },
-      { key: "note", system: "s", action: "note", input: { id: { item: "id" } }, each: { step: "find", list: "orders", where: [
-        { field: "state", is: "is", value: ["open", "held"] }, { field: "state", is: "not_empty" }, { field: "id", is: "more_than", value: 1.5 }, { field: "id", is: "is", value: 7 }] } },
-    ] },
-  };
-  const m = toModel(own, { ...FORMS, "action:Shop:list": LIST });
-  expect(m.steps[1].each!.where.map((w) => w.values)).toEqual(["open\nheld", "", "1.5", "7"]);
-  expect(toTask(m)).toEqual(own.task);
-  expect(missing(m)).toBeUndefined();
-  // What the person types is kept as text, or as the number the condition asks for.
-  Object.assign(m.steps[1].each!.where[0], { values: "closed\n" });
-  Object.assign(m.steps[1].each!.where[2], { values: "2,5" });
-  expect(toTask(m).steps[1].each!.where!.slice(0, 3).map((w) => w.value)).toEqual(["closed", undefined, 2.5]);
-  m.steps[1].each!.where[2].values = "many";
-  expect(missing(m)).toEqual({ what: "where", step: 2 });
-});
-
-test("a step is made to go through a list, and told again when the list moves", () => {
-  const m = blank();
-  m.name = "x";
-  addStep(m, LIST);
-  addStep(m, FORMS["action:Shop:note"]);
-  addStep(m, FORMS["action:Shop:off"]);
-  expect(lists(m, 1).map((l) => [l.step, l.label, l.fields.map((f) => f.label)])).toEqual([["s1", "Orders", ["Number", "State"]]]);
-  goThrough(m, 1, lists(m, 1)[0]);
-  expect(missing(m)).toEqual({ what: "item", step: 2 });
-  expect(items(m, 1, input("id")).map((f) => f.field)).toEqual(["id", "state"]);
-  m.steps[1].details.id = { kind: "item", field: "id" };
-  expect(missing(m)).toBeUndefined();
-  expect(lists(m, 2).map((l) => l.step)).toEqual(["s1"]); // a step that goes through a list gives none
-  expect(move(m, 0, 1)).toEqual([{ step: "Add a note", label: "" }]);
-  expect(missing(m)).toEqual({ what: "each", step: 1 });
-  goThrough(m, 0);
-  expect(m.steps[0].each).toBeUndefined();
-  expect(m.steps[0].details.id).toBeUndefined();
-});
 
 test("a person's own tasks come first, and their steps are chosen one by one", () => {
   const g = groups([{ ...FORMS["action:Shop:off"], family: "shop" }, { ...FORMS["action:Shop:list"], id: "own:a", own: true, problem: "Step 1: gone." }]);
@@ -176,6 +70,7 @@ afterEach(() => {
   page = undefined;
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
 
@@ -249,32 +144,133 @@ test("a task that asks something can be added without trying it", async () => {
   expect(button("Add this task")).toBeDefined();
 });
 
-test("a task that works things out keeps its steps when its name changes", async () => {
-  const task = { ...worksOut.task, steps: [{ key: "a", system: "s", action: "x", input: { y: { text: "Hello {today}" } } }] } as OwnTask["task"];
-  client({ "/api/own-tasks/t1": { id: "t1", task, forms: ["action:South:x"], look: worksOut }, "/api/own-tasks": { id: "t1", task, forms: [] } });
-  app.route = { name: "own-task", arg: "t1", hash: "#own-task/t1" };
+const NOTHING: OwnTaskDraft = { problems: [], steps: {}, tables: {} };
+const type = (e: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+  e.value = value;
+  e.dispatchEvent(new Event("input", { bubbles: true }));
+};
+const key = (e: Element, name: string, more: KeyboardEventInit = {}) => e.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more }));
+/** checked waits until the page has asked what is wrong with the task as it is now. */
+const checked = async () => {
+  await new Promise((r) => setTimeout(r, 300));
+  await settle();
+};
+const edits = async (arg: string) => {
+  app.route = { name: "own-task", arg, hash: "#own-task/" + arg };
   page = mount(OwnTaskPage, { target: document.body });
   await settle();
-  expect(document.body.textContent).toContain("Hello «Login»");
-  expect(button("Add a step")).toBeUndefined();
+};
+const part = (step: string, name: string) => document.querySelector<HTMLButtonElement>(`[data-step="${step}"] [data-part="${name}"]`)!;
+const pane = () => document.querySelector<HTMLElement>("#" + PANE);
+const order = () => [...document.querySelectorAll<HTMLElement>("[data-step]")].map((r) => r.dataset.step).filter(Boolean);
+
+const formulas = (): OwnTask => ({ id: "t1", forms: ["action:Shop:note"], task: { version: 2, name: "Greet", systems: { s: { integration: "shop", name: "Shop" } },
+  tables: [{ key: "people", label: "People", columns: [{ key: "login", label: "Login" }] }],
+  steps: [
+    { key: "a", system: "s", action: "note", each: { table: "people" }, input: { id: { formula: "lower(item.login)" } } },
+    { key: "b", system: "s", action: "note", input: { id: { always: "1" } } },
+  ] } });
+const seen: OwnTaskDraft = { problems: [], tables: { people: { gives: { fields: [], lists: [{ path: "", label: "People", item: { fields: [{ path: "login", label: "Login" }], lists: [] } }] } } },
+  steps: { a: { item: { fields: [{ path: "login", label: "Login", hidden: true }], lists: [] }, hidden: ["input.id"] } } };
+const editable = (more: Record<string, unknown> = {}) => client({ "/api/own-tasks/t1": formulas(), "/api/own-tasks/draft": seen, "/api/tasks/action:Shop:note": FORMS["action:Shop:note"],
+  "/api/own-tasks/examples": { reads: ["item.login"], rows: [{ name: "ANA", read: ["ANA"], value: "ana" }], of: 1 }, "/api/own-tasks": formulas(), ...more });
+
+test("a changed task is saved as it is shown, and only when nothing is wrong with it", async () => {
+  const problems = [{ step: "b", part: "input.id", says: "Say which order." }];
+  editable({ "/api/own-tasks/draft": { ...seen, problems } });
+  await edits("t1");
+  type(document.querySelector<HTMLInputElement>('[data-focus="name"]')!, "Greet all");
+  await checked();
   expect(button("Save")!.disabled).toBe(true);
-  const name = document.querySelector<HTMLInputElement>("#name")!;
-  name.value = "Greet all";
-  name.dispatchEvent(new Event("input", { bubbles: true }));
+  part("b", "run").click();
   await settle();
+  // The reason stands beside the part it is about.
+  expect(pane()!.textContent).toContain("Say which order.");
+  expect(pane()!.querySelector(".hole.wrong")).not.toBeNull();
+  editable();
+  button("Check now")!.click();
+  await settle();
+  expect(button("Save")!.disabled).toBe(false);
   button("Save")!.click();
   await settle();
-  expect(asked.at(-1)!.body).toMatchObject({ id: "t1", task: { ...task, name: "Greet all" } });
+  expect(asked.at(-1)).toMatchObject({ path: "POST /api/own-tasks", body: { id: "t1", task: { ...formulas().task, name: "Greet all" } } });
+});
+
+test("a formula over a hidden value says so, and shows what it comes to", async () => {
+  editable();
+  await edits("t1");
+  part("a", "run").click();
+  await settle();
+  [...pane()!.querySelectorAll<HTMLButtonElement>(".hole")].find((b) => b.previousElementSibling === null && b.closest("dd")?.previousElementSibling?.textContent === "id")!.click();
+  await checked();
+  await checked();
+  const text = pane()!.textContent!;
+  for (const s of ["AI tools see this as hidden", "hidden from AI tools", "ANA", "ana"]) expect(text).toContain(s);
+  expect([...pane()!.querySelectorAll("textarea,input")].map((x) => (x as HTMLInputElement).value)).toContain("lower(item.login)");
+});
+
+test("steps are moved, taken out and brought back with the keyboard", async () => {
+  editable();
+  await edits("t1");
+  expect(new Set(order())).toEqual(new Set(["people", "a", "b"]));
+  key(part("b", "run"), "ArrowUp", { altKey: true });
+  await settle();
+  expect(order().indexOf("b")).toBeLessThan(order().indexOf("a"));
+  expect(document.activeElement?.closest<HTMLElement>("[data-step]")?.dataset.step).toBe("b");
+  key(part("b", "run"), "Delete");
+  await settle();
+  expect(order()).not.toContain("b");
+  key(document.body, "z", { ctrlKey: true });
+  key(document.body, "z", { ctrlKey: true });
+  await settle();
+  expect(order().at(-1)).toBe("b");
+  expect(button("Undo")!.disabled).toBe(true);
+  key(document.body, "z", { ctrlKey: true, shiftKey: true });
+  await settle();
+  expect(order().indexOf("b")).toBeLessThan(order().indexOf("a"));
+});
+
+test("what an AI tool made of a request is shown before it is kept", async () => {
+  const theirs = structuredClone(formulas().task) as OwnTaskFile;
+  theirs.steps[0].input!.id = { formula: "upper(item.login)" };
+  for (const kept of [true, false]) {
+    editable({ "/api/own-tasks/words": { id: "w", request: "Change it" }, "/api/own-tasks/words/w": { id: "w", request: "Change it", written: "w9", task: theirs }, "/api/written-tasks/w9": {} });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const wait = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      flushSync();
+    };
+    app.route = { name: "own-task", arg: "t1", hash: "#own-task/t1" };
+    page = mount(OwnTaskPage, { target: document.body });
+    await wait(500);
+    type(pane()!.querySelector<HTMLInputElement>(".words input")!, "in capitals");
+    flushSync();
+    button("Ask your AI tool")!.click();
+    await wait(4000);
+    const text = pane()!.textContent!;
+    for (const s of ["lower(item.login)", "upper(item.login)"]) expect(text).toContain(s);
+    expect(button("Save")!.disabled).toBe(true);
+    expect(asked.map((a) => a.path)).not.toContain("POST /api/own-tasks");
+    button(kept ? "Keep it" : "Discard")!.click();
+    await wait(500);
+    expect(asked.some((a) => a.path === "DELETE /api/written-tasks/w9")).toBe(!kept);
+    expect(button("Save")!.disabled).toBe(!kept);
+    vi.useRealTimers();
+    unmount(page);
+    page = undefined;
+  }
 });
 
 test("saving to a file shows what it holds and what became a question", async () => {
   Element.prototype.scrollIntoView = () => {}; // jsdom has none
   const own: OwnTask = { id: "t1", forms: ["action:Shop:off"], task: { name: "Bye", systems: { s: { integration: "shop", name: "Shop" } },
     steps: [{ key: "a", system: "s", action: "off", input: { who: { always: { person: "mei@example.org", title: "Mei Chen" } } } }] } };
-  client({ "/api/own-tasks/t1": own, "/api/tasks/action:Shop:off": FORMS["action:Shop:off"],
+  client({ "/api/own-tasks/draft": NOTHING, "/api/own-tasks/t1": own, "/api/tasks/action:Shop:off": FORMS["action:Shop:off"],
     "/api/own-tasks/t1/share": { name: "bye.json", text: "{}", look, asked: ["Who"] } });
   app.route = { name: "own-task", arg: "t1", hash: "#own-task/t1" };
   page = mount(OwnTaskPage, { target: document.body });
+  await settle();
+  part("a", "run").click();
   await settle();
   expect(document.body.textContent).toContain("Mei Chen");
   expect(button("Save")!.disabled).toBe(true);
@@ -288,7 +284,7 @@ test("a job an AI tool wrote can be saved from the list, or turned down", async 
   const own: OwnTask = { id: "", forms: ["action:Shop:list"], task: { name: "Orders this week", systems: { s: { integration: "shop", name: "Shop" } }, steps: [{ key: "a", system: "s", action: "list" }] } };
   const listed = { id: "written:w1", title: "Orders this week", systems: ["Shop"], changes: false, report: true, steps: 1, written: true, ai_tool: "Example AI", time: "2026-05-01T10:00:00Z" };
   client({ "/api/written-tasks": [listed, { ...listed, id: "written:w2", title: "Another" }], "/api/tasks": [], "/api/written-tasks/w2": {},
-    "/api/written-tasks/w1": own, "/api/tasks/action:Shop:list": LIST, "/api/own-tasks": { ...own, id: "t9" } });
+    "/api/own-tasks/draft": NOTHING, "/api/written-tasks/w1": own, "/api/tasks/action:Shop:list": LIST, "/api/own-tasks": { ...own, id: "t9" } });
   app.route = { name: "tasks", arg: null, hash: "#tasks" };
   page = mount(TasksPage, { target: document.body });
   await settle();
@@ -316,29 +312,4 @@ test("the approval of a job shows all of it", async () => {
   await settle();
   expect(document.body.textContent).toContain("Only when State is “open”");
   expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
-});
-
-test("using a fact makes the step that gives it ask for it", () => {
-  const search: TaskForm = {
-    ...form("action:dir:search", "dir", [input("facts", { type: "list", options: [{ value: "last_sign_in", label: "Last sign-in" }, { value: "turned_off", label: "Turned off" }] })]),
-    outputs: [
-      { path: "rows.last_sign_in", label: "Rows · Last sign-in", many: true, list: "rows", list_label: "Rows", field: "last_sign_in", fact: "facts" },
-      { path: "rows.turned_off", label: "Rows · Turned off", many: true, list: "rows", list_label: "Rows", field: "turned_off", fact: "facts", yes_no: true },
-      { path: "rows.dn", label: "Rows · Dn", many: true, list: "rows", list_label: "Rows", field: "dn" },
-    ],
-  };
-  const m = blank();
-  addStep(m, search);
-  addStep(m, form("action:dir:disable", "dir", [input("dn", { required: true })]));
-  const list = lists(m, 1)[0];
-  expect(list.fields.map((f) => [f.label, !!f.yesNo])).toEqual([["Last sign-in", false], ["Turned off", true], ["Dn", false]]);
-  goThrough(m, 1, list);
-  m.steps[1].details.dn = { kind: "item", field: "dn" };
-  askFacts(m);
-  expect(m.steps[0].details.facts).toBeUndefined();
-  m.steps[1].each!.where = [{ field: "last_sign_in", is: "older_than_days", values: "180" }, { field: "turned_off", is: "is", values: "no" }];
-  askFacts(m);
-  askFacts(m);
-  expect(m.steps[0].details.facts).toEqual({ kind: "always", value: ["last_sign_in", "turned_off"] });
-  expect(toTask({ ...m, name: "Unused" }).steps[0].input).toEqual({ facts: { always: ["last_sign_in", "turned_off"] } });
 });

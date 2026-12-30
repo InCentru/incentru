@@ -8,6 +8,7 @@ import { atKey, formOf, itemOf, lines, lists, pathOf, runs, stepOf, valueOf, wal
 import type { Editing } from "./editing.svelte";
 import { parse, parseText, type Node } from "./formula";
 import { N_, t, tn } from "./i18n";
+import { filled } from "./picked";
 import type { OwnTable, OwnTaskFile, OwnTaskFileStep, OwnTaskIf, OwnTaskListAt, OwnTaskShape, OwnTaskValue, OwnTaskWhere, TaskInput } from "./types";
 
 /** Seen is a task with what is known about it. */
@@ -238,54 +239,107 @@ export function told(e: Seen, s: OwnTaskFileStep): string {
   return s.if?.length ? t("Only if {condition}", { condition: s.if.map((c) => ifWords(e, s.key, c)).join(t(" and ")) }) + ": " + line : line;
 }
 
-/** changes are what two versions of a task do not share, told as a person reads them. */
+/** differs are the parts of two things that are not the same, as they stand in the file. */
+function differs(a: object | undefined, b: object | undefined, keys?: string[]): [string | undefined, string | undefined] {
+  const [x, y] = [a, b].map((v) => (v || {}) as Record<string, unknown>);
+  const all = (keys || [...new Set([...Object.keys(x), ...Object.keys(y)])]).filter((k) => !same(x[k], y[k]));
+  const text = (v: Record<string, unknown>) => all.filter((k) => v[k] !== undefined).map((k) => `${k}: ${raw(v[k])}`).join(", ") || undefined;
+  return [text(x), text(y)];
+}
+/** raw is a value as the file has it, without what says nothing: the order of its parts, and those that are off or empty. */
+function raw(v: unknown): string | undefined {
+  return JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x)
+    ? Object.fromEntries(Object.entries(x).filter(([k, y]) => ["always", "default", "value"].includes(k) || (y !== false && !(Array.isArray(y) && !y.length))).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : x));
+}
+const same = (a: unknown, b: unknown): boolean => raw(a) === raw(b);
+
+/**
+ * changes are what two versions of a task do not share, told as a person reads them. The person
+ * decides by this list, so nothing is left out: what the words do not show stands as it is in the file.
+ */
 export function changes(was: Seen, now: Seen): Change[] {
   const out: Change[] = [];
-  const add = (step: string, part: string, a: string | undefined, b: string | undefined) => {
+  const add = (step: string, part: string, a: string | undefined, b: string | undefined): boolean => {
     if (a !== b) out.push({ step, part, ...(a ? { was: a } : {}), ...(b ? { now: b } : {}) });
+    return a !== b;
   };
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const keys = (a: { key: string }[] | undefined, b: { key: string }[] | undefined) => [...new Set([...(a || []), ...(b || [])].map((x) => x.key))];
   add("", t("Name"), was.task.name, now.task.name);
   add("", t("Description"), was.task.description, now.task.description);
+
+  for (const k of keys(was.task.inputs, now.task.inputs)) {
+    const [a, b] = [was, now].map((e) => e.task.inputs?.find((q) => q.key === k));
+    if (same(a, b)) continue;
+    const text = (q: typeof a) => q && [q.label, ...(q.required ? [] : [t("optional")]), ...(filled(q.default) ? [shown(q.default)] : [])].join(", ");
+    if (!add("", t("Question"), text(a), text(b))) add("", t("Question"), ...differs(a, b));
+  }
   const table = (x: OwnTable | undefined) => x && `${x.label}: ${x.columns.map((c) => c.label).join(", ")}`;
-  const keys = (a: { key: string }[] | undefined, b: { key: string }[] | undefined) => [...new Set([...(a || []), ...(b || [])].map((x) => x.key))];
   for (const k of keys(was.task.tables, now.task.tables)) {
     const [a, b] = [was, now].map((e) => e.task.tables?.find((x) => x.key === k));
     if (same(a, b)) continue;
-    const [x, y] = [table(a), table(b)];
-    if (x === y) out.push({ step: k, part: b!.label, now: t("It is read another way") });
-    else add(k, t("List"), x, y);
+    const told = add(k, t("List"), table(a), table(b));
+    if (!a || !b) continue;
+    if (!same(a.from, b.from)) out.push({ step: k, part: b.label, now: t("It is read another way") });
+    else if (!told) add(k, t("List"), ...differs(a, b));
   }
+
   const steps = (task: OwnTaskFile) => {
-    const all = new Map<string, OwnTaskFileStep>();
-    walk(task, (s) => all.set(s.key, s));
+    const all = new Map<string, { step: OwnTaskFileStep; place: string }>();
+    walk(task, (s, over) => all.set(s.key, { step: s, place: over.map((o) => o.key).join(" ") }));
     return all;
   };
   const [before, after] = [steps(was.task), steps(now.task)];
-  for (const [k, s] of after) {
-    const old = before.get(k);
+  for (const [k, { step: s, place }] of after) {
+    const old = before.get(k)?.step;
+    const inputs = () => {
+      const label = (key: string) => now.forms[formOf(now.task, s, now.draft)]?.inputs.find((i) => i.key === key)?.label || key;
+      for (const i of new Set([...Object.keys(old?.input || {}), ...Object.keys(s.input || {})])) {
+        const [a, b] = [old?.input?.[i], s.input?.[i]];
+        if (same(a, b)) continue;
+        const text = (e: Seen, v: OwnTaskValue | undefined) => v?.formula || (v && detailWords(e, k, v));
+        if (!add(k, label(i), text(was, a), text(now, b))) add(k, label(i), raw(a), raw(b));
+      }
+    };
+    const each = (e: Seen, x: OwnTaskFileStep | undefined) => {
+      if (!x?.each || !runs(x)) return undefined;
+      const { text, parts } = eachSentence(e, x);
+      return t(text, Object.fromEntries(Object.entries(parts).map(([key, w]) => [key, w.words])));
+    };
     if (!old) {
       add(k, t("New step"), undefined, told(now, s));
+      add(k, t("Goes through"), undefined, each(now, s));
+      inputs();
       continue;
     }
-    const first = out.length;
-    add(k, t("Step"), told(was, old), told(now, s));
-    const label = (key: string) => now.forms[formOf(now.task, s, now.draft)]?.inputs.find((i) => i.key === key)?.label || key;
-    for (const i of new Set([...Object.keys(old.input || {}), ...Object.keys(s.input || {})])) {
-      const [a, b] = [old.input?.[i], s.input?.[i]];
-      if (same(a, b)) continue;
-      const text = (e: Seen, v: OwnTaskValue | undefined) => v?.formula || (v && detailWords(e, k, v));
-      add(k, label(i), text(was, a), text(now, b));
+    let seen = add(k, t("Step"), told(was, old), told(now, s));
+    seen = add(k, t("Goes through"), each(was, old), each(now, s)) || seen;
+    inputs();
+    const through = (x: OwnTaskFileStep) => ({ ...x.each, steps: undefined });
+    if (!seen) {
+      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "if", "list"]));
+      add(k, t("Goes through"), ...differs(through(old), through(s)));
+    } else {
+      if (s.list?.do === "compare") add(k, t("Step"), ...differs(old.list, s.list));
+      add(k, t("Goes through"), ...differs(old.each, s.each, ["only"]));
     }
-    const { each: _, ...x } = old;
-    const { each: __, ...y } = s;
-    if (out.length === first && !same(x, y)) out.push({ step: k, part: t("Step"), now: told(now, s) });
+    add(k, t("Step"), ...differs(old, s, ["optional", "off", "choices"]));
+    if (before.get(k)!.place !== place) out.push({ step: k, part: t("Moved"), now: told(now, s) });
   }
-  for (const [k, s] of before) if (!after.has(k)) add(k, t("Taken out"), told(was, s), undefined);
+  for (const [k, { step }] of before) if (!after.has(k)) add(k, t("Taken out"), told(was, step), undefined);
+  const order = (all: typeof before, other: typeof before) => [...all.keys()].filter((k) => other.has(k));
+  if (!same(order(before, after), order(after, before)) && !out.some((c) => c.part === t("Moved"))) out.push({ step: "", part: t("Moved"), now: t("The steps run in another order") });
+
   const stops = (e: Seen) => (e.task.stop_if || []).map(ruleWords).join(", ") || undefined;
   add("", t("When it is too much"), stops(was), stops(now));
-  const result = (e: Seen) => e.task.result?.columns.map((c) => c.name).join(", ");
-  if (result(was) === result(now) && !same(was.task.result, now.task.result)) out.push({ step: "", part: t("Result"), now: result(now) });
-  add("", t("Result"), result(was), result(now));
+  const [a, b] = [was.task.result, now.task.result];
+  add("", t("Result"), a?.columns.map((c) => c.name).join(", "), b?.columns.map((c) => c.name).join(", "));
+  if (a && b) {
+    add("", t("Result"), ...differs(a, b, ["of"]));
+    for (const c of b.columns) {
+      const old = a.columns.find((x) => x.name === c.name);
+      if (old && !same(old.value, c.value)) add("", `${t("Result")}, ${c.name}`, raw(old.value), raw(c.value));
+    }
+  }
   return out;
 }
