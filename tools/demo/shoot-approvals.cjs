@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Takes the pictures of changes that wait for approval, for docs/client.md and docs/tasks.md, on
-// `incentru demo`: the list, one change, declining it, and a whole task. It asks for the
-// changes the way an AI tool does, and leaves them waiting.
+// `incentru demo`: requests answered together, one change as the AI tool sees it, and a whole task.
+// It asks for the changes the way an AI tool does, and leaves them waiting.
 //
 // Usage: node shoot-approvals.cjs <client link> <incentru binary> <out dir>
 // Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
@@ -42,25 +42,25 @@ const ask = (...calls) => {
       await page.waitForTimeout(1200); // let the logos load
     };
     const shot = (name) => page.screenshot({ path: `${dir}/${name}.png` });
-    const details = async (text) => {
-      await open("activity/waiting", "article.card");
-      await page.locator("article.card", { hasText: text }).getByRole("link", { name: "See the details" }).click();
-      await page.waitForSelector("dl.facts");
+    const pick = async (text) => {
+      await open("approvals", ".list li");
+      await page.locator(".list li", { hasText: text }).getByRole("link").click();
+      await page.locator(".open h2", { hasText: text }).waitFor();
       await page.waitForTimeout(800);
     };
 
-    ask(["staff-directory__unlock", { input: { dn: person("priya.nair") } }],
+    ask(["find", { query: "Mei Chen" }],
       ["staff-directory__modify", { input: { dn: person("mei.chen"), changes: { title: { op: "replace", values: ["Senior support engineer"] } } } }]);
-    await open("activity/waiting", "article.card");
+    ask(...["priya.nair", "omar.haddad", "jonas.berg"].map((uid) => ["staff-directory__unlock", { input: { dn: person(uid) } }]));
+    await pick("Unlock");
     await shot("approvals-list");
-    await details("Mei Chen");
+    await pick("Mei Chen");
+    await page.locator(".views button").nth(1).click();
+    await page.waitForTimeout(400);
     await shot("approvals-detail");
-    await page.getByRole("button", { name: /^Decline/ }).first().click();
-    await page.locator("#decline-reason").fill("Not this week: ask Mei’s manager to confirm first.");
-    await shot("approvals-reject");
 
     ask(["run_task", { task: "recipe:someone_leaving", inputs: { person: "felix.novak@example.org" } }]);
-    await details("Someone is leaving");
+    await pick("Someone is leaving");
     await page.screenshot({ path: `${dir}/approval-task.png`, fullPage: true });
   } finally {
     await browser.close();

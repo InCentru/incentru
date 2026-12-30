@@ -7,6 +7,7 @@
 import { post } from "./api";
 import { t, tn } from "./i18n";
 import { toast } from "./store.svelte";
+import type { Suggestion } from "./suggest";
 import type { OwnTaskLook, Preview, ThingsSum } from "./types";
 
 /** Approval is one change an AI tool or a routine asked for, as /api/approvals lists it. */
@@ -32,6 +33,23 @@ export interface Approval {
   undo?: string;
   /** Why the AI tool says the change is needed, with the real values, when it said. */
   why?: string;
+  /** The task's or action's name. */
+  title?: string;
+  /** Why the task stopped before it changed anything: it would change more than it may. */
+  stopped?: string;
+  /** Whose change it is, whose OK is missing and who gave theirs, under the rules about who may do what. */
+  for?: string;
+  needs_ok?: string[];
+  ok_by?: string[];
+  /** This person's yes would not count. With may_refuse they can still say no. */
+  not_yours?: boolean;
+  may_refuse?: boolean;
+  /** summary and first say all it does. */
+  simple?: boolean;
+  /** The same for changes that can be answered together. */
+  kind?: string;
+  /** It was answered with words for the AI tool. */
+  tell?: boolean;
 }
 
 export interface ApprovalList {
@@ -47,6 +65,42 @@ export interface ApprovalRead {
   summaries?: number;
   time: string;
   n?: number;
+}
+
+/** Seen is what the AI tool knows of one change, row by row as in its Preview. */
+export interface Seen {
+  target?: string;
+  target_hidden?: boolean;
+  rows?: { before?: string; before_hidden?: boolean; after?: string; after_hidden?: boolean }[];
+}
+
+export interface StoryStep {
+  at: string;
+  kind: "read" | "change" | "failed" | "refused" | "asked";
+  title?: string;
+  connection?: string;
+  times: number;
+  found?: number;
+}
+
+/** Story is what the AI session did before it asked. A step of the kind "asked" is an earlier request. */
+export interface Story {
+  started: string;
+  reads: number;
+  changes: number;
+  earlier?: number;
+  steps: StoryStep[];
+}
+
+/** BrakeRun is one earlier run of a task that stops when it would change too much. */
+export interface BrakeRun {
+  at: string;
+  made: number;
+  changed: number;
+  turned_off: number;
+  removed: number;
+  read: number;
+  released?: boolean;
 }
 
 /** ApprovalDetail is one change in full, with the real values filled in. */
@@ -68,6 +122,15 @@ export interface ApprovalDetail extends Approval {
   reason?: string;
   /** The lists the task goes through. Their things are read only when values_kept. */
   lists?: (ThingsSum & { title: string })[];
+  preview_ai?: Seen;
+  steps_ai?: Seen[];
+  story?: Story;
+  /** What came of it once it was used. ok is missing while that isn't known. */
+  result?: { ok?: boolean; run?: string; undo_until?: string };
+  /** A hidden field the AI session needed. */
+  field?: Suggestion;
+  routine_id?: string;
+  runs?: BrakeRun[];
 }
 
 export interface Decision {
@@ -107,10 +170,32 @@ export function forWhom(c: { tool?: string; names?: string[] }): string {
 export const minutesLeft = (expires: string, now = Date.now()): number =>
   Math.max(0, Math.ceil((new Date(expires).getTime() - now) / 60000));
 
-/** decide approves or declines the changes ids at once, says how it went and returns the results. */
-export async function decide(ids: string[], choice: "approve" | "reject", reason = ""): Promise<Decision[]> {
-  const out = await post<{ results?: Decision[] }>("/api/approvals/decide", { ids, decision: choice, reason });
-  const results = out.results || [];
+/** timeLeft says minutes in words, in hours when there are many. */
+export const timeLeft = (minutes: number): string =>
+  minutes > 90 ? tn(Math.round(minutes / 60), "{n} hour left", "{n} hours left") : tn(minutes, "{n} minute left", "{n} minutes left");
+
+/** AT_ONCE is how many changes one request may answer. */
+const AT_ONCE = 50;
+
+/**
+ * decide approves or declines the changes ids at once, says how it went and returns the results.
+ * With quiet, the page says it. With tell, reason is an answer for the AI tool, which may ask again.
+ */
+export async function decide(ids: string[], choice: "approve" | "reject", reason = "", { quiet = false, tell = false } = {}): Promise<Decision[]> {
+  const results: Decision[] = [];
+  for (let i = 0; i < ids.length; i += AT_ONCE) {
+    const part = ids.slice(i, i + AT_ONCE);
+    try {
+      const out = await post<{ results?: Decision[] }>("/api/approvals/decide", { ids: part, decision: choice, reason, tell: tell || undefined });
+      results.push(...(out.results || []));
+    } catch (e) {
+      // What was sent before is answered, and must be told as such.
+      if (!i) throw e;
+      results.push(...ids.slice(i).map((id) => ({ id, error: (e as Error).message })));
+      break;
+    }
+  }
+  if (quiet) return results;
   const done = results.filter((r) => !r.error).length;
   const failed = results.filter((r) => r.error);
   const byRoutine = results.filter((r) => !r.error).every((r) => r.routine);
