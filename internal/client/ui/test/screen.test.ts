@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "../src/App.svelte";
 import { takeDraft } from "../src/lib/draft";
 import { app, clearCache, finding, go, refreshOverview } from "../src/lib/store.svelte";
+import Activity from "../src/places/Activity.svelte";
 import ApprovalCard from "../src/parts/ApprovalCard.svelte";
 import Find from "../src/places/Find.svelte";
 import Person from "../src/places/Person.svelte";
@@ -534,4 +535,17 @@ test("a privacy link selects the field and the system line follows unsaved edits
   flushSync();
   expect(document.body.textContent).toContain("Nothing but status");
   expect(visibility("site")).toBe("Nothing");
+});
+
+test.each(["ai", "routine", "none"])("Activity checks for pending AI changes before saying nothing was requested (%s)", async (kind) => {
+  const changes = kind === "none" ? [] : [{ ...example().approvals.changes![0], routine: kind === "routine" ? "daily" : undefined }];
+  client({
+    "/api/approvals": { changes }, "/api/runs": [], "/api/routine-runs": [],
+    "/api/activity": { today: { tools: [] } }, "/api/sessions": { keep_hours: 0 }, "/api/noticed": [],
+  });
+  app.route = { name: "activity", arg: "ai", hash: "#activity/ai" };
+  const page = await show(Activity);
+  expect(page.textContent).toContain("Show older");
+  expect(page.textContent!.includes("Your AI tools asked for nothing in this time.")).toBe(kind !== "ai");
+  expect(!!page.querySelector('.empty a[href="#approvals"]')).toBe(kind === "ai");
 });

@@ -14,7 +14,7 @@ const box = (page) => page.keyboard.press("Control+k");
 
 /** dropScript drops an invented script on the window. */
 const dropScript = (page) => page.evaluate(() => {
-  const text = 'Import-Module ActiveDirectory\n$server = "dc01.example.org"\n$user = "svc-sync"\n$password = "Winter2019!"\nGet-ADUser -Server $server -Filter * | Export-Csv "\\\\files01\\lists\\people.csv"\nSend-MailMessage -SmtpServer mail.example.org -To it-team@example.org -Subject "Accounts"\n';
+  const text = 'Import-Module ActiveDirectory\n$server = "dc01.example.org"\n$user = "svc-sync"\n$password = ConvertTo-SecureString "Winter2019!" -AsPlainText -Force\n$cred = New-Object PSCredential($user, $password)\nGet-ADUser -Server $server -Credential $cred -Filter * | Export-Csv "\\\\files01\\lists\\people.csv"\nSend-MailMessage -SmtpServer mail.example.org -To it-team@example.org -Subject "Accounts"\n';
   const files = new DataTransfer();
   files.items.add(new File([text], "nightly-accounts.ps1"));
   window.dispatchEvent(new DragEvent("drop", { dataTransfer: files, bubbles: true, cancelable: true }));
@@ -453,6 +453,12 @@ export function pages(at) {
       await p.waitForTimeout(300);
     }],
     ["start-script", "start/quick", async (p) => { await dropScript(p); await p.waitForTimeout(700); }],
+    ["start-script-sign-in", "start/quick", async (p) => {
+      await dropScript(p);
+      await p.waitForTimeout(700);
+      await p.locator("main button.line").first().click();
+      await p.waitForTimeout(500);
+    }],
     ["start-task", "start/quick", async (p) => {
       await dropScript(p);
       await p.waitForTimeout(700);
