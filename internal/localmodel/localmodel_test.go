@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/InCentru/incentru/internal/masking"
@@ -272,6 +273,34 @@ func TestParse(t *testing.T) {
 	if _, err := Parse(`{"concerns":["x"]}`); err == nil {
 		t.Error("an answer with no intent and no facts was read")
 	}
+}
+
+type slowReply struct{ attempts int }
+
+func (s *slowReply) RoundTrip(r *http.Request) (*http.Response, error) {
+	defer r.Body.Close()
+	s.attempts++
+	if s.attempts == 1 {
+		time.Sleep(15 * time.Second)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(
+			`{"choices":[{"finish_reason":"length","message":{"content":""}}]}`))}, nil
+	}
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
+
+func TestFieldClassificationSharesTimeoutAcrossAttempts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := client(t, "http://127.0.0.1")
+		c.cfg.Timeout = 25 * time.Second
+		reply := &slowReply{}
+		c.http.Transport = reply
+		start := time.Now()
+		_, err := c.ClassifyFields(t.Context(), map[string]string{"badge_code": ""})
+		if !errors.Is(err, context.DeadlineExceeded) || reply.attempts != 2 || time.Since(start) != c.cfg.Timeout {
+			t.Fatalf("after %v and %d attempts: %v", time.Since(start), reply.attempts, err)
+		}
+	})
 }
 
 func TestClassifyFieldsSendsNamesOnly(t *testing.T) {

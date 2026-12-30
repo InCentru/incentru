@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
@@ -157,10 +158,18 @@ func TestFieldsAfterTheBaselineAreNew(t *testing.T) {
 type fieldModel struct {
 	answers map[string]string
 	asked   []map[string]string
+	delay   time.Duration
 }
 
-func (m *fieldModel) ClassifyFields(_ context.Context, fields map[string]string) (map[string]string, error) {
+func (m *fieldModel) ClassifyFields(ctx context.Context, fields map[string]string) (map[string]string, error) {
 	m.asked = append(m.asked, fields)
+	if m.delay > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(m.delay):
+		}
+	}
 	return m.answers, nil
 }
 
@@ -179,10 +188,56 @@ func (listing) FieldClasses(context.Context, map[string]any) (map[string]connect
 		"room": {}, "state": {}, "pin": {Class: "credential"}}, nil
 }
 
+func TestTaskReturnsBeforeFieldClassification(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		model := &fieldModel{delay: 15 * time.Second, answers: map[string]string{"badge_code": "personal"}}
+		a := New(Config{Registry: connector.NewRegistry(listing{}), FieldModel: model})
+		defer a.StopFieldClassification()
+		task := readTask(false)
+		task.GetInvoke().Connector = "listing"
+		start := time.Now()
+		if r := a.RunLocal(t.Context(), task); r.GetSucceeded() == nil {
+			t.Fatalf("task failed: %v", r)
+		}
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Fatalf("task waited %v", elapsed)
+		}
+		s := a.Masking()
+		if c := s.Class("badge_code", "x"); c.Source == masking.SourceModel {
+			t.Fatal("class arrived before the answer")
+		}
+		time.Sleep(model.delay)
+		synctest.Wait()
+		if c := s.Class("badge_code", "x"); c.Source != masking.SourceModel || c.Class != masking.Personal {
+			t.Fatalf("badge_code: %+v", c)
+		}
+	})
+}
+
+func TestFieldQuestionsStopWithAgent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		model := &fieldModel{delay: 2 * time.Hour}
+		a := New(Config{Registry: connector.NewRegistry(listing{}), FieldModel: model})
+		a.classes.learn(t.Context(), "l", "listing", nil)
+		time.Sleep(relearnAfter)
+		a.classes.learn(t.Context(), "l", "listing", nil)
+		synctest.Wait()
+		start := time.Now()
+		a.StopFieldClassification()
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Fatalf("shutdown waited %v", elapsed)
+		}
+		if len(model.asked) != 1 {
+			t.Fatalf("asked %d times", len(model.asked))
+		}
+	})
+}
+
 func TestLocalModelOnlyTightens(t *testing.T) {
 	model := &fieldModel{answers: map[string]string{"badge_code": "personal", "room": "identifier", "state": "organisational", "pin": "organisational"}}
 	a := New(Config{Registry: connector.NewRegistry(listing{}), FieldModel: model})
 	a.classes.learn(context.Background(), "l", "listing", map[string]any{})
+	a.classes.questions.Wait()
 	if len(model.asked) != 1 || model.asked[0]["badge_code"] != "Printed on the access card" {
 		t.Fatalf("asked %+v", model.asked)
 	}
