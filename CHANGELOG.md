@@ -11,6 +11,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   [Making your own](docs/tasks.md#making-your-own).
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
+- **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
+  helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
+- **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
+  example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
+  A task that changes something now stops there and says how many were left out.
 - **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
   needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
   tasks offered are those that work with them.
