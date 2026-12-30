@@ -214,6 +214,48 @@ func TestTaskReturnsBeforeFieldClassification(t *testing.T) {
 	})
 }
 
+func TestFieldQuestionsCoverEveryUnclassifiedField(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		model := &fieldModel{delay: time.Second}
+		a := New(Config{Registry: connector.NewRegistry(listing{}), FieldModel: model})
+		defer a.StopFieldClassification()
+		f := a.classes
+		fields := make(map[string]CatalogueField)
+		for i := range 401 {
+			fields[fmt.Sprintf("field_%03d", i)] = CatalogueField{}
+		}
+		f.mu.Lock()
+		f.conns["l"] = LearnedClasses{Connector: "listing", Fields: fields}
+		f.startQuestion("l")
+		f.mu.Unlock()
+
+		seen := map[string]bool{}
+		for i, size := range []int{200, 200, 1} {
+			synctest.Wait()
+			if len(model.asked) != i+1 {
+				t.Fatalf("got %d questions, want %d", len(model.asked), i+1)
+			}
+			if got := len(f.conns["l"].ModelFor); got != len(seen) {
+				t.Fatalf("marked %d fields read before question %d finished, want %d", got, i+1, len(seen))
+			}
+			if got := len(model.asked[i]); got != size {
+				t.Fatalf("question %d has %d fields, want %d", i+1, got, size)
+			}
+			for name := range model.asked[i] {
+				if _, ok := fields[name]; !ok || seen[name] {
+					t.Fatalf("unexpected or repeated field %q", name)
+				}
+				seen[name] = true
+			}
+			time.Sleep(model.delay)
+		}
+		f.questions.Wait()
+		if pending := f.question("l"); len(pending) != 0 {
+			t.Fatalf("%d fields still pending", len(pending))
+		}
+	})
+}
+
 func TestFieldQuestionsStopWithAgent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		model := &fieldModel{delay: 2 * time.Hour}

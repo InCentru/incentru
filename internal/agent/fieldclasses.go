@@ -22,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/masking"
 )
 
@@ -514,20 +515,33 @@ func (f *fieldClasses) question(id string) map[string]string {
 // schema or module classes, when they changed since it last read them. Its answers only ever
 // make a field stricter (masking.Settings.Class).
 func (f *fieldClasses) ask(ctx context.Context, id string) {
-	ask := f.question(id)
-	if len(ask) == 0 {
-		return
+	fields := f.question(id)
+	for names := range slices.Chunk(slices.Sorted(maps.Keys(fields)), localmodel.MaxFieldsAsked) {
+		if ctx.Err() != nil {
+			return
+		}
+		ask := make(map[string]string, len(names))
+		for _, name := range names {
+			ask[name] = fields[name]
+		}
+		answers, err := f.model.ClassifyFields(ctx, ask)
+		if err != nil {
+			f.log.Debug("the local model could not read the fields", "connection", id, "error", err)
+			return
+		}
+		f.recordAnswers(id, ask, answers)
 	}
-	answers, err := f.model.ClassifyFields(ctx, ask)
-	if err != nil {
-		f.log.Debug("the local model could not read the fields", "connection", id, "error", err)
-		return
-	}
+}
+
+func (f *fieldClasses) recordAnswers(id string, ask, answers map[string]string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	c := f.conns[id]
 	if c.Model == nil {
-		c.Model, c.ModelFor = map[string]connector.FieldClass{}, map[string]string{}
+		c.Model = map[string]connector.FieldClass{}
+	}
+	if c.ModelFor == nil {
+		c.ModelFor = map[string]string{}
 	}
 	for name, description := range ask {
 		c.ModelFor[name] = modelKey(name, description)

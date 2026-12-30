@@ -347,17 +347,17 @@ const fieldsPrompt = `You classify the fields of a business system by what they 
 "organisational" (identifies nobody: a status, a type, a department).
 Leave out a field you cannot tell. Answer with the JSON object only.`
 
-// maxFieldsAsked is the most fields one question to the model carries.
-const maxFieldsAsked = 200
+// MaxFieldsAsked is the most fields one question to the model carries.
+const MaxFieldsAsked = 200
 
 // ClassifyFields asks the model what each field holds, from its name and description alone: no
 // value is sent. fields maps names to descriptions ("" when there is none). The answer keeps only
 // the fields asked about and the classes masking.ClassNames lists.
 func (c *Client) ClassifyFields(ctx context.Context, fields map[string]string) (map[string]string, error) {
-	names := slices.Sorted(maps.Keys(fields))
-	if len(names) > maxFieldsAsked {
-		names = names[:maxFieldsAsked]
+	if len(fields) > MaxFieldsAsked {
+		return nil, fmt.Errorf("a question can contain at most %d fields", MaxFieldsAsked)
 	}
+	names := slices.Sorted(maps.Keys(fields))
 	var b strings.Builder
 	for _, n := range names {
 		b.WriteString("- " + n)

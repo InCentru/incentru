@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Field classification covers large connections.** The local model reads up to 200 unclassified fields at a time
+  until it has seen them all.
+
 - **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
   task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
