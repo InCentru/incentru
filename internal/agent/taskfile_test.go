@@ -208,6 +208,22 @@ func TestTaskFileStream(t *testing.T) {
 	}
 }
 
+func TestTaskFileNamesRowsByTableID(t *testing.T) {
+	file := strings.Replace(blockFile, `"columns":[`, `"id":"uid","columns":[{"key":"dept","label":"Department"},`, 1)
+	s := testFileStream(t, file)
+	s.f.TablesJson = []byte(`{"people":[{"uid":"ana","dept":"Sales"},{"uid":"bo","dept":"Sales"}]}`)
+	for _, op := range []agentv2.TaskFile_Op{agentv2.TaskFile_OP_CHECK, agentv2.TaskFile_OP_START, agentv2.TaskFile_OP_UNDO} {
+		got := s.op(t, op, true)
+		if op == agentv2.TaskFile_OP_CHECK {
+			s.f.Binding = got["binding"].(string)
+		}
+		rows := got["things"].(fileObject)["rows"].([]any)
+		if len(rows) != 2 || rows[0].(fileObject)["name"] != "ana" || rows[1].(fileObject)["name"] != "bo" {
+			t.Fatalf("%s rows: %v", op, rows)
+		}
+	}
+}
+
 func TestTaskFileCancelAndResume(t *testing.T) {
 	for _, file := range []string{plainFile, blockFile} {
 		s := testFileStream(t, file)

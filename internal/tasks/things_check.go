@@ -168,8 +168,10 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 
 // checkThings plans the things in rows and writes the index.
 func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows rowSet, searcher *index.Searcher) error {
+	id := e.idOf(p, st)
 	n := rows.Len()
 	all, sums, handed := make([]Thing, n), make([][sha256.Size]byte, n), make([][]handedValue, n)
+	refs, seenNames := make([]string, n), make([]string, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
 	checked := 0
 	progress := progressOf(ctx)
@@ -228,7 +230,8 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			} else {
 				line = Thing{State: ThingLeftOut, Why: note(besideLeftOut()), Unmet: true}
 			}
-			line.N, line.Name = i+1, thingName(row.real)
+			line.N, line.Name = i+1, rowName(row.real, id)
+			refs[i], seenNames[i] = idIn(row.real, id), rowName(withoutHidden(row.seen), id)
 			if row.n != line.N {
 				line.Row = row.n
 			}
@@ -236,7 +239,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				t = p.inner(sc, s, row.both)
 			}
 			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed()
-			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both)}, line.todo())
+			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
 			all[i] = line
@@ -274,6 +277,18 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	case down():
 		s.Blocked = note(i18n.F("%s could not be read, so the things in the list cannot be checked. Try again when it works.", i18n.V(early[0])))
 		return nil
+	}
+	named, seenNamed := map[string]int{}, map[string]int{}
+	for i, line := range all {
+		named[line.Name]++
+		seenNamed[seenNames[i]]++
+	}
+	for i := range all {
+		line := &all[i]
+		line.Shared = seenNamed[seenNames[i]] > 1
+		if named[line.Name] > 1 {
+			line.Name = withRowID(line.Name, refs[i])
+		}
 	}
 	s.setAside(sc, st, all, handed)
 	first := map[string]int{}
