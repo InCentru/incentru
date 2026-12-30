@@ -85,7 +85,7 @@
     {#if !copied}<textarea class="in" id={box} rows="4" readonly value={sent.request} onfocus={(ev) => ev.currentTarget.select()}></textarea>{/if}
     <div class="buttons"><Button size="small" onclick={async () => { if (sent && (copied = await copyText(sent.request))) toast(t("Request copied.")); }}>{t("Copy the request")}</Button><Button kind="quiet" size="small" onclick={stop}>{t("Stop waiting")}</Button></div>
   {:else}
-    <div class="row"><input class="in" id={box} maxlength="2000" autocomplete="off" placeholder={t("What should be different?")} bind:value={words} /><Button type="submit" disabled={busy || !words.trim()}>{t("Ask {tool}", { tool: tool || t("your AI tool") })}</Button></div>
+    <div class="row"><input class="in" id={box} maxlength="2000" autocomplete="off" placeholder={e.task.steps.length || e.task.tables?.length ? t("What should be different?") : t("What should it do?")} bind:value={words} /><Button type="submit" disabled={busy || !words.trim()}>{t("Ask {tool}", { tool: tool || t("your AI tool") })}</Button></div>
   {/if}
 </form>
 

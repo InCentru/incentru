@@ -37,7 +37,7 @@ const OF: Record<string, Part> = {
   activity: "activity", approvals: "activity", sessions: "activity",
   systems: "systems", connections: "systems", connect: "systems", "add-sites": "systems", clients: "systems", client: "systems",
   find: "people", people: "people", reviews: "people", review: "people",
-  routine: "editors", "own-task": "editors",
+  routine: "editors", "own-task": "script",
   settings: "settings", safety: "settings", notifications: "settings", privacy: "settings", "ai-tools": "settings",
   data: "settings", server: "settings", cloud: "settings", health: "settings",
   checkups: "checkups", checkup: "checkups", script: "script", start: "first",

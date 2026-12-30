@@ -435,6 +435,8 @@ export interface TaskInput {
   system?: string;
   /** The steps of a person's own task the answer goes to: with all of them left out, it is not needed. */
   stages?: string[];
+  /** The grammar of a detail that has one of its own, such as an LDAP filter. */
+  query?: string;
   /** Belongs under "More options". */
   more?: boolean;
 }
@@ -1028,6 +1030,8 @@ export interface OwnTaskProblem {
   step?: string;
   part?: string;
   says: string;
+  /** What is only not there yet: a value of the part, or a step. */
+  missing?: "value" | "step";
   /** Rules that would put it right. */
   stops?: StopRule[];
 }
@@ -1070,6 +1074,8 @@ export interface OwnTaskExamples {
   note?: string;
   /** How many things each list has, by step or table and list. */
   counts?: Record<string, Record<string, number>>;
+  /** Why there is no number, by step or table. */
+  unread?: Record<string, string>;
 }
 
 /** OwnTaskWords is a task handed to an AI tool with what to change, and the task once it is back. */

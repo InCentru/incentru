@@ -5390,7 +5390,6 @@
  " and ": " și ",
  "As a date": "Ca dată",
  "Ask me something new": "Întreabă-mă ceva nou",
- "Ask {question}": "Întreabă {question}",
  "Ask {tool}": "Cere-i lui {tool}",
  "a step that is gone": "un pas care nu mai există",
  "A task has at most {n} steps.": "O sarcină are cel mult {n} pași.",
@@ -5462,7 +5461,6 @@
  "Leave out what is there twice": "Lasă deoparte ce apare de două ori",
  "{list} by {field}": "{list} după {field}",
  "List {n}": "Lista {n}",
- "{list} where {condition}": "{list} unde {condition}",
  "Look in": "Caută în",
  "Look up each of {list} in {other} by {field}": "Caută fiecare din {list} în {other} după {field}",
  "Look up each one in another list": "Caută fiecare în altă listă",
@@ -5743,5 +5741,10 @@
 	"What becomes of the script": "Ce se întâmplă cu scriptul",
 	"{same} of {of}": "{same} din {of}",
 	"incentru can't see it": "incentru nu poate vedea",
-	"Beside {script}": "Alături de {script}"
+	"Beside {script}": "Alături de {script}",
+ "{list}, filtered": "{list}, filtrate",
+ "Ask for: {question}": "Cere: {question}",
+ "give it a name": "dă-i un nume",
+ "What should it do?": "Ce ar trebui să facă?",
+ "{list} · Step {n}": "{list} · Pasul {n}"
 }
