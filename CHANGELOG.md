@@ -6,6 +6,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
+  task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
   becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
   differs in a table. A script file dropped anywhere in the window starts from it.
