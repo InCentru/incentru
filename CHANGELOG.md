@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task that waits for your yes reads as one list.** Each step has one line with what it does, its system, what changes and
+  whether it can be taken back; choose that to read how. Approve and Refuse stay at the bottom edge while the list is longer
+  than the window, on a phone too.
+- **"What your AI tool sees" also changes the title, the steps and the reason.** The choice is left out when your AI tool sees
+  the same as you. A request you answered keeps the name of its person or record in the list on the left.
 - **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
   First start waits a second before offering a hint about an unfinished address. A used link shows the command
   to get another one without the backquotes.

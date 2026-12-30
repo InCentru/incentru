@@ -236,6 +236,48 @@ test("the AI's view hides what the AI doesn't have", async () => {
   expect(main().querySelector("tbody")!.textContent).toContain("Lead");
 });
 
+test("a switch between two views that are alike is left out", async () => {
+  await show(change("a", { preview_ai: { target: "a", rows: [{ before: "Analyst", after: "Lead" }] } }));
+  expect(button("What Example AI sees")).toBeUndefined();
+});
+
+test("the title and the reason change with the switch", async () => {
+  await show(change("a", {
+    summary: "Unlock Priya Nair’s account", summary_parts: [{ text: "Unlock " }, { text: "Priya Nair", seen: "[name 1]" }, { text: "’s account" }],
+    why: "Mei Chen asked", why_parts: [{ text: "Mei Chen", hidden: true }, { text: " asked" }],
+  }));
+  const shown = (e: Element) => { const c = e.cloneNode(true) as Element; c.querySelectorAll("[aria-hidden]").forEach((x) => x.remove()); return c.textContent!.replace(/\s+/g, " ").trim(); };
+  const title = () => shown(main().querySelector(".ask h2")!);
+  expect(title()).toBe("Unlock Priya Nair’s account");
+  await press("What Example AI sees");
+  expect(title()).toBe("Unlock [name 1]’s account");
+  expect(shown(main().querySelector(".ask")!)).toContain("hidden asked");
+});
+
+test("the steps of a task are one list, each with its system and whether it can be taken back", async () => {
+  const step = (does: string, system: string, more: object) => ({ does, summary: `${does} (${system})`, target: "Felix Novak", system, ...more }) as any;
+  await show(change("a", { tool: "run_task", task: "Leaving", preview: undefined, steps: [
+    { summary: "Only the first 200 are included." } as any,
+    step("Turn off Felix Novak’s account", "directory", { undo: "yes", undo_how: "Turn it on again.", rows: [{ field: "Person", after: "Felix Novak" }, { field: "Account", before: "turned on", has_before: true, after: "turned off" }] }),
+    step("Sign out Felix Novak", "devices", { undo: "no", read_failed: true, rows: [{ field: "Sessions", after: "none" }] }),
+  ] }));
+  const lines = [...main().querySelectorAll("li.step")].map((e) => e.textContent!.replace(/\s+/g, " "));
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toContain("Turn off Felix Novak’s account");
+  expect(lines[0]).toContain("directory");
+  expect(lines[0]).toMatch(/Account: turned on →.*turned off/);
+  expect(lines[0]).not.toContain("Person");
+  expect(lines[1]).toContain("cannot be taken back");
+  expect(lines[1]).toContain("couldn’t read the current values");
+  expect(main().textContent).toContain("Only the first 200 are included.");
+  expect(main().textContent).toContain("2 steps");
+  const how = main().querySelector<HTMLElement>("li.step p[id]")!;
+  expect(how.hidden).toBe(true);
+  await press("can be taken back");
+  expect(how.hidden).toBe(false);
+  expect(how.textContent).toBe("Turn it on again.");
+});
+
 test("steps with the same fields stand under each other", async () => {
   const step = (target: string) => ({ target, undo: "yes", rows: [{ field: "Title", before: "Analyst", has_before: true, after: "Lead", change: true }] }) as any;
   await show(change("a", { preview: undefined, steps: [step("Priya Nair"), step("Mara Ionescu")] }));

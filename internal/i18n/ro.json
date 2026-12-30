@@ -5117,6 +5117,9 @@
   "other": "Ai spus da la {n} de modificări."
  },
  "Show it to your AI": "Arată-l AI-ului tău",
+ "can be taken back": "se poate anula",
+ "cannot be taken back": "nu se poate anula",
+ "may not be possible to take back": "s-ar putea să nu se poată anula",
  "hidden": "ascuns",
  "{n} times": {
   "one": "o dată",
