@@ -209,6 +209,7 @@ func (s *Server) routineRoutes(mux *http.ServeMux) {
 			return s.ops.SetSystemWatch(r.Context(), r.PathValue("name"), r.PathValue("key"), in.On)
 		}))
 	})
+	s.taskListRoutes(mux)
 	mux.HandleFunc("GET /api/routines", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]RoutineSummary, error) { return s.ops.Routines(r.Context()) }))
 	})

@@ -3,12 +3,13 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { t, tn } from "../lib/i18n";
-  import type { TaskSystemView, UndoThings } from "../lib/types";
+  import { locale, t, tn } from "../lib/i18n";
+  import type { TaskItemView, TaskStepView, TaskSystemView, UndoThings } from "../lib/types";
   import { local } from "../lib/when";
   import { A_FEW, byPerson, dot, failedFirst, lists, stateWords, systemState } from "../places/tasks";
   import { itemsOf } from "../places/follow.svelte";
   import Button from "./Button.svelte";
+  import ChangeFields from "./ChangeFields.svelte";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
   import Slab from "./Slab.svelte";
@@ -45,6 +46,10 @@
   /** before says a step read what a list later in the run is made from. */
   const before = (sys: TaskSystemView) => lists((systems || []).slice((systems || []).indexOf(sys) + 1)).length > 0;
   const shown = $derived((systems || []).filter((s) => !s.off && !s.left_out));
+  const failed = (item: TaskItemView, step: TaskStepView) => (item.state || step.state) === "failed";
+  /** counted says how many items are in each state: "11 done, 1 failed". */
+  const counted = (states: (string | undefined)[]) =>
+    [...new Set(states)].map((x) => `${states.filter((y) => y === x).length.toLocaleString(locale())} ${stateWords(x).toLocaleLowerCase(locale())}`.trim()).join(", ");
   const label = (sys: TaskSystemView) => [sys.for?.name, sys.stage_title, sys.system].filter(Boolean).join(" · ");
 </script>
 
@@ -102,34 +107,52 @@
 {#snippet rows(sys: TaskSystemView)}
   {#each (sys.steps || []).filter((s) => s.on && !s.skipped) as step (step.id)}
     {@const items = step.items?.length ? step.items : [{ id: step.id, state: step.state, can_undo: false }]}
-    {#each items as item (item.id)}
-      {@const state = item.state || step.state}
-      <li class:go={state === "done" || (!!live && !ahead.has(item.id) && (state === "undone" || state === "read"))}>
-        <Slab state={slab(state)} />
-        <div class="what">
-          {#if live}
-            <span class="note">{label(sys)}</span>
-            {#if step.later}{#each sys.details || [] as detail, i (i)}<span class="note">{detail}</span>{/each}{/if}
-          {/if}
-          {#if item.preview || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.does || item.preview?.summary || step.title}</span>{/if}
-          {#if item.message}<span class="note">{item.message}</span>{/if}
-          {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
-          {#if state === "pending" || state === "waiting"}
-            {#if item.due}<span class="note">{t("Runs {when}", { when: local(item.due) })}</span>
-            {:else if step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
-          {/if}
-          {#if item.shown && before(sys)}
-            <!-- What a list was made from can be long: the list itself comes first. -->
-            <details class="fold"><summary>{t("What it read")}</summary><Shown shown={item.shown} named={false} /></details>
-          {:else if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
-        </div>
-        {#if state && state !== "read"}<span class="state">{stateWords(state)}</span>{/if}
+    {#if !live && step.changes && items.length > A_FEW}
+      <!-- One kind of change, many times: its number first, and what did not work on top. -->
+      {@const states = items.map((i) => i.state || step.state)}
+      {@const worst = states.includes("failed") ? "failed" : states.find((x) => x !== "done") || "done"}
+      <li class:go={worst === "done"}>
+        <Slab state={slab(worst)} />
+        <details class="fold what" open={worst === "failed"}>
+          <summary><span class="kind">{step.title}</span><span class="note">{counted(states)}</span></summary>
+          <ul class="steplist">{#each [...items].sort((x, y) => Number(failed(y, step)) - Number(failed(x, step))) as item (item.id)}{@render one(sys, step, item)}{/each}</ul>
+        </details>
       </li>
-    {/each}
+    {:else}
+      {#each items as item (item.id)}{@render one(sys, step, item)}{/each}
+    {/if}
     {#if onundo && step.can_undo}
       <li class="undo"><Button kind="quiet" onclick={() => onundo(step.id)}>{t("Undo: {step}", { step: step.title })}</Button></li>
     {/if}
   {/each}
+{/snippet}
+
+{#snippet one(sys: TaskSystemView, step: TaskStepView, item: TaskItemView)}
+  {@const state = item.state || step.state}
+  <li class:go={state === "done" || (!!live && !ahead.has(item.id) && (state === "undone" || state === "read"))}>
+    <Slab state={slab(state)} />
+    <div class="what">
+      {#if live}
+        <span class="note">{label(sys)}</span>
+        {#if step.later}{#each sys.details || [] as detail, i (i)}<span class="note">{detail}</span>{/each}{/if}
+      {/if}
+      {#if item.preview || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.does || item.preview?.summary || step.title}</span>{/if}
+      {#if item.message}<span class="note">{item.message}</span>{/if}
+      {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
+      {#if !live && item.preview?.rows?.length && ["done", "undone", "failed"].includes(state || "")}
+        <details class="fold"><summary>{t("Before and after")}</summary><ChangeFields rows={item.preview.rows} /></details>
+      {/if}
+      {#if state === "pending" || state === "waiting"}
+        {#if item.due}<span class="note">{t("Runs {when}", { when: local(item.due) })}</span>
+        {:else if step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
+      {/if}
+      {#if item.shown && before(sys)}
+        <!-- What a list was made from can be long: the list itself comes first. -->
+        <details class="fold"><summary>{t("What it read")}</summary><Shown shown={item.shown} named={false} /></details>
+      {:else if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
+    </div>
+    {#if state && state !== "read"}<span class="state">{stateWords(state)}</span>{/if}
+  </li>
 {/snippet}
 
 <style>
@@ -138,6 +161,7 @@
   .folds > details{border-bottom:1px solid var(--ln)}
   .folds .state{margin-left:auto}
   .what > span:first-child{font-weight:500}
+  .kind{font-weight:500}
   .steplist{padding-top:2px}
   .systems{display:flex;flex-direction:column;gap:16px}
   h2{margin-top:6px;font-weight:600}

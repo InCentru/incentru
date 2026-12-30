@@ -18,8 +18,10 @@ let fails: Record<string, string> = {};
 let narrow = false;
 let drawn: object | undefined;
 
-/** What the run that reads a list again has come to. */
+/** What the new run of the routine has come to. */
 let afterReading: () => object;
+/** What a check of the routine finds. */
+let plan: object;
 const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 const change = (id: string, more: Partial<Change> = {}): Change => ({
   id, ai_tool: "example", ai_tool_name: "Example AI", tool: "staff_update", connection: "Staff", action: "update",
@@ -55,6 +57,7 @@ beforeEach(() => {
           return { id, state: "approved" };
         }) });
       }
+      if (path.endsWith("/check")) return answer(plan);
       return answer(path.endsWith("/run") ? { id: "run1", state: "running", headline: "Working on it…" } : {});
     }
     if (path === "/api/routine-runs/run1") return answer(afterReading());
@@ -244,19 +247,35 @@ test("steps with the same fields stand under each other", async () => {
 test("a stopped task can be read again, left, or done after a question", async () => {
   await show(change("a", {
     stopped: "It would turn off 40 people, and it may turn off 5.", routine: "Leavers", routine_id: "r1", preview: undefined,
-    runs: [{ at: soon(-1440), made: 0, changed: 3, turned_off: 2, removed: 0, read: 214 }],
+    runs: [
+      { at: soon(-1), made: 0, changed: 0, turned_off: 40, removed: 0, read: 172, stopped: { of: "turned_off", more_than: 5, n: 40 } },
+      { at: soon(-1440), made: 0, changed: 3, turned_off: 2, removed: 0, read: 214 },
+      { at: soon(-2880), made: 0, changed: 3, turned_off: 33, removed: 0, read: 214, released: true },
+      { at: soon(-4320), made: 0, changed: 3, turned_off: 4, removed: 0, read: 214 },
+    ],
   }));
-  expect(main().querySelector("h2")!.textContent).toContain("It would turn off 40 people");
-  expect(main().querySelector("tbody")!.textContent).toContain("214");
+  // The run that a person let go on says nothing about a usual one.
+  expect(main().querySelector("h2")!.textContent).toBe("40 would be turned off. In the last 2 runs it was never more than 4.");
+  expect(main().querySelector("[role=img]")!.getAttribute("aria-label")).toContain("Your brake: 5.");
+  expect(main().querySelectorAll(".slot")).toHaveLength(4);
+  expect(main().querySelector(".fact")!.textContent).toContain("The run before had 214.");
+  expect(button("Turn off all 40")).toBeDefined();
+  plan = { id: "p1", summary: "3 changes", changes: 3, systems: [] };
   await press("Read the list again");
-  expect(sent[0].path).toBe("/api/routines/r1/run");
+  // A check changes nothing; only the next press runs the routine.
+  expect(sent.map((s) => s.path)).toEqual(["/api/routines/r1/check"]);
+  expect(document.body.textContent).toContain("it is under the brake now. 3 changes");
+  expect(button("Turn off all 40")).toBeUndefined();
+  await press("Run it now");
+  expect(sent[1].path).toBe("/api/routines/r1/run");
   await vi.advanceTimersByTimeAsync(600);
   await later();
+  sent.splice(1, 1);
   await press("Leave it this time");
   expect(sent[1].body.decision).toBe("reject");
 });
 
-test("a list that is read again gives way to the new question once it is there", async () => {
+test("a routine that runs again gives way to the new question once it is there", async () => {
   await show(change("a", { stopped: "It would turn off 40 people.", routine: "Leavers", routine_id: "r1", preview: undefined }));
   let done = false;
   afterReading = () => {
@@ -264,9 +283,15 @@ test("a list that is read again gives way to the new question once it is there",
     changes = [change("a", { ...changes[0], state: "expired" }), change("b", { stopped: "It would turn off 39 people.", routine: "Leavers", routine_id: "r1", preview: undefined })];
     return { id: "run1", state: "waiting", headline: "It asks you." };
   };
+  plan = { id: "p1", summary: "", changes: 40, brake: "39 would be turned off.", systems: [] };
   await press("Read the list again");
+  expect(document.body.textContent).toContain("it is still too much. 39 would be turned off.");
+  expect(button("Run it now")).toBeUndefined();
+  plan = { id: "p2", summary: "2 changes", changes: 2, systems: [] };
+  await press("Read the list again");
+  await press("Run it now");
   await vi.advanceTimersByTimeAsync(1100);
-  // While it reads, the old question takes no answer.
+  // While it runs, the old question takes no answer.
   expect((button("Leave it this time") as HTMLButtonElement).disabled).toBe(true);
   done = true;
   await vi.advanceTimersByTimeAsync(600);

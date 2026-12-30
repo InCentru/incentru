@@ -79,7 +79,7 @@ the list too, use **Username or email contains** on the first step to narrow it 
 **Tell me when the website is down** looks every 15 minutes. It tells you once when the site stops
 answering, and once when it is back. Adding the website turned it on.
 
-To see it, open **Tasks**, then **Runs by itself**. Its switch is there. If it is not in the list, find
+To see it, open **Tasks**, then **By themselves**. Click it to see its switch. If it is not in the list, find
 it under **Ready-made routines**, click **Turn on**, then **Turn it on**.
 
 ![The routine Tell me when the website is down, turned on](../images/guide-site-routine.png)

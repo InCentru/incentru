@@ -133,6 +133,22 @@ func TestTheAppGivesNobodyWhatIsSomebodyElses(t *testing.T) {
 	code, got = priya("POST", "/api/routines", map[string]any{"routine": map[string]any{"name": "Planted routine",
 		"when": map[string]any{"schedule": map[string]any{"every": "day", "at": "09:00"}}, "do": []any{map[string]any{"tell": map[string]any{"text": "Planted text"}}}}})
 	var routine struct{ ID string }
+	defer func() {
+		if t.Failed() {
+			return
+		}
+		_, mine := priya("GET", "/api/task-list", nil)
+		_, theirs := tomas("GET", "/api/task-list", nil)
+		if !strings.Contains(mine, "Planted routine") || !strings.Contains(mine, run.ID) {
+			t.Errorf("Priya's list: %s", mine)
+		}
+		if strings.Contains(theirs, "Planted") || strings.Contains(theirs, run.ID) {
+			t.Errorf("the list shows Tomas what is Priya's: %s", theirs)
+		}
+		if code, got := tomas("POST", "/api/routines/"+routine.ID+"/check", nil); code == 200 || strings.Contains(got, "Planted") {
+			t.Errorf("Tomas checks Priya's routine: %d %s", code, got)
+		}
+	}()
 	if json.Unmarshal([]byte(got), &routine); code != 200 || routine.ID == "" {
 		t.Fatalf("routine: %d %s", code, got)
 	}

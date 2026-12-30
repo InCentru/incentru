@@ -114,6 +114,16 @@ type BrakeRun struct {
 	Removed   int       `json:"removed"`
 	Read      int       `json:"read"`
 	Released  bool      `json:"released,omitempty"`
+	// Picked says a person chose some of its things, so it says little about a usual run.
+	Picked bool `json:"picked,omitempty"`
+	// Stopped is why it stopped before it changed anything, when it did.
+	Stopped *BrakeOver `json:"stopped,omitempty"`
+}
+
+// BrakeOver is the rule a run or a plan was over: N things of the rule's kind.
+type BrakeOver struct {
+	contract.OwnStop
+	N int `json:"n"`
 }
 
 func (s *Server) tableRoutes(mux *http.ServeMux) {

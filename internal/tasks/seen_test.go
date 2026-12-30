@@ -87,7 +87,7 @@ func TestABlockTakesOnlyTheChangedRows(t *testing.T) {
 	plan(0)
 	// The rows of a run that had nothing to change count as well.
 	w.people = w.people[1:]
-	e.Settled(plan(0), By{})
+	e.Settled(plan(0), By{}, "")
 	w.people = append(w.people, staffer("ana", "Ana B", ""))
 	plan(1)
 

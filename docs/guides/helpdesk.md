@@ -70,7 +70,7 @@ The report is sent by email, so incentru needs a way to send one:
 
 1. Open **Settings**, then **How to reach you**, and click **Use my email address**. Type it and click
    **Continue**. For most providers your address and a password are enough: see [Set up email](../mailboxes.md#set-up-email-from-your-address).
-2. Open **Tasks**, then **Runs by itself**. Under **Ready-made routines**, find **Weekly helpdesk report**
+2. Open **Tasks**, then **By themselves**. Under **Ready-made routines**, find **Weekly helpdesk report**
    and click **Turn on**.
 3. Type the addresses under **Send to** and click **Turn it on**.
 
@@ -88,7 +88,7 @@ start turned on, also tells you every day about tickets that wait.
   `https://example.zendesk.com`. Check that the identifier and the secret belong to the same OAuth client.
 - **Freshdesk doesn't accept the key.** Copy it again while signed in as that agent. The key stops working
   when the agent is deactivated.
-- **The report didn't arrive.** Open **Tasks**, **Runs by itself** and click the routine: **Lately** says what
+- **The report didn't arrive.** Open **Tasks**, **By themselves**, click the routine, then **Change**: **Lately** says what
   happened.
 - **Something else.** Open **Settings**, then **Help**: it says what is wrong and has a button for what
   incentru can fix.

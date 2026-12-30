@@ -260,6 +260,8 @@ type Item struct {
 	Ask  bool      `json:"ask"`
 	Next time.Time `json:"next,omitzero"`
 	Last *Run      `json:"last,omitempty"`
+	// Lately are its last runs, the oldest first.
+	Lately []Ran `json:"-"`
 	// Unseen is the run whose findings the person was told of here and hasn't marked as seen.
 	Unseen string `json:"unseen,omitempty"`
 	// Checked is when a routine that also tells what is over last looked and nothing was wrong.
@@ -306,7 +308,7 @@ func (e *Engine) List() ([]Item, error) {
 		if _, ok := e.owned(context.Background(), s.Owner); !ok && problem == "" && !s.Off {
 			problem = noOwner
 		}
-		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
+		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next, Lately: s.Lately}
 		if s.Last != "" {
 			it.Last, _ = e.st.run(s.Last)
 			if it.Last != nil {

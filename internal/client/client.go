@@ -41,6 +41,7 @@ type Ops interface {
 	ClientOps
 	OwnTaskOps
 	RoutineOps
+	TaskListOps
 	ReachOps
 	EmailOps
 	JobOps
@@ -705,10 +706,11 @@ type ApprovalDetail struct {
 	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
-	// RoutineID is the routine that asks, and Runs how much the last runs of its task were to change,
-	// for a task that stopped.
-	RoutineID string     `json:"routine_id,omitempty"`
-	Runs      []BrakeRun `json:"runs,omitempty"`
+	// RoutineID is the routine that asks and StoppedTask the id of its task, for a task that stopped.
+	// Runs are how much this run and the ones before it were to change, the newest first.
+	RoutineID   string     `json:"routine_id,omitempty"`
+	StoppedTask string     `json:"stopped_task,omitempty"`
+	Runs        []BrakeRun `json:"runs,omitempty"`
 	// PreviewAI and StepsAI are Preview and Steps as far as the AI tool knows them, step by step and
 	// row by row in the same order.
 	PreviewAI *ApprovalSeen  `json:"preview_ai,omitempty"`

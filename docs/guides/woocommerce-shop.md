@@ -80,9 +80,9 @@ put back in stock: use **Update stock after a delivery** for that.
 **Morning check** runs every day at 08:00. For a shop it looks for paid orders that have not shipped, and
 tells you what it found, or "All fine". If you chose it in the first start, it is already on.
 
-To see it, open **Tasks**, then **Runs by itself**. Its last result is under its name. If it is not in
+To see it, open **Tasks**, then **By themselves**. Its last result is in its row. If it is not in
 the list, find it under **Ready-made routines**, click **Turn on**, then **Turn it on**. To try it at
-once, open it and click **Run it now**.
+once, click it, then **Change**, then **Run it now**.
 
 ![Morning check turned on, with what its last run found](../images/guide-shop-routine.png)
 

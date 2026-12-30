@@ -115,6 +115,38 @@ func TestATaskStopsWhenItWouldChangeTooMuch(t *testing.T) {
 	}
 }
 
+func TestTheNotesOnOldRunsAreStillRead(t *testing.T) {
+	w := staffed(20)
+	e, _ := w.tables(t, withStop(leavers, `{"more_than":3,"of":"removed"}`))
+	id := PrefixOwn + "x"
+	var old []map[string]any
+	if err := e.cfg.Store.editNote(countsDir, noteName(id), &old, func() {
+		for range 3 {
+			old = append(old, map[string]any{"at": "2026-01-02T03:04:05Z", "routine": "Nightly", "kinds": map[string]any{"removed": 2}, "read": 20})
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if all := e.History(id); len(all) != 3 || all[0].Kinds.Total() != 2 || all[0].Run != "" || all[0].Stopped != nil {
+		t.Fatalf("%+v", all)
+	}
+	// Runs that stopped take no place among the newest runs a suggestion goes by.
+	p := planOwnTask(t, e, "x", Request{Tables: firstOf(9)})
+	if p.Brake == nil {
+		t.Fatal("11 of 20 does not stop it")
+	}
+	for range suggestFrom {
+		e.Stopped(p, By{})
+	}
+	stops, err := e.SuggestStop(t.Context(), id, nil)
+	if err != nil || len(stops) != 1 || *stops[0].MoreThan >= p.Brake.N {
+		t.Errorf("suggested: %+v %v", stops, err)
+	}
+	if last := e.lastCounts(id); last == nil || last.Stopped != nil {
+		t.Errorf("last time was a run that stopped: %+v", last)
+	}
+}
+
 func TestEachKindOfChangeCountsByThing(t *testing.T) {
 	w := newTeams(row("a", "new"), row("b", "new", "ana", "bo"), row("c", "new"))
 	w.groups["g9"] = &team{name: "b", about: "old"}

@@ -19,9 +19,14 @@ A routine has four parts:
 
 ## In the app
 
-**Tasks → Runs by itself** lists your routines, each with a switch, when it runs and what it did
-last, and the ready-made routines with a button to turn each on. **New routine** opens the editor
-in the four parts above:
+**Tasks → By themselves** lists your routines, each with when it runs, its last 14 runs and what it did
+last, and the ready-made routines with a button to turn each on. Choose a routine to open it beside the list, with its switch.
+
+**Check now** there looks at what the routine's task would do now and changes nothing. The button that follows makes exactly those
+changes. That is a run of the task, not of the routine, so the routine's email and file are not sent or saved. To run
+the whole routine, choose **Change**, then **Run it now**.
+
+**New task → A routine that runs by itself** opens the editor in the four parts above:
 
 - **When**: pick a schedule, a change (one a system watches for, such as a person marked as
   leaving, or "something new", "something turned off" and the like in a system and kind you pick),
@@ -111,8 +116,8 @@ write, with a number from the task's last runs:
 - In the app, the routine's editor suggests a number for a task that has no rule. You can change it, add rules and remove them.
 - When a rule stops the task, nothing has changed. The run waits for your yes or no, also with `ask_first` set to `false`,
   and the message says how many things it is about. When the routine runs again before you answer, the newer run takes its
-  place. An older one doesn't run any more. In the app, **Waiting for you** has three answers: **Read the list again**,
-  **Leave it this time** and **Do it anyway**.
+  place. An older one doesn't run any more. In the app, **Waiting for you** shows the run beside the last 30 and lets you
+  read the list again, leave it this time, change the brake or make all the changes.
 - When a table comes out empty or can't be read, the run fails and nothing changes.
 - A routine you had before without such a rule keeps running, and asks every time.
 
