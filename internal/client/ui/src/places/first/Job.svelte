@@ -41,16 +41,18 @@
     old = false;
     first.saved.job = j;
   }
+  // The times stand under each other, so they all start alike.
+  const capital = (s = "") => s.charAt(0).toUpperCase() + s.slice(1);
 </script>
 
 <div class="words">
   <h1 id="title" tabindex="-1">{t("What should it do first?")}</h1>
-  <p>{all.length ? t("These fit what you connected. Each one says what it would do before it does anything.") : t("You can choose a task any time in Tasks. Each one says what it would do before it does anything.")}</p>
+  <p>{fits.length ? t("These fit what you connected. Each one says what it would do before it does anything.") : t("You can choose a task any time in Tasks. Each one says what it would do before it does anything.")}</p>
 </div>
 <input hidden type="file" bind:this={picker} onchange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
 <div role="radiogroup" aria-label={t("What should it do first?")} aria-busy={loading}>
   {#each all as j (j.kind + j.id)}
-    <Row title={j.title} line={j.line} end={j.when} on={is(j)} role="radio" onclick={() => choose(j)}>
+    <Row title={j.title} line={j.line} end={capital(j.when)} on={is(j)} role="radio" onclick={() => choose(j)}>
       {#snippet picture()}<Slab />{/snippet}
     </Row>
   {/each}

@@ -5,9 +5,9 @@
 // changes anything: a routine asks before each change, and a task is only previewed.
 
 import { get, post } from "../../lib/api";
-import { t } from "../../lib/i18n";
+import { t, tn } from "../../lib/i18n";
 import { app, openSide, toast, type Check, type Side } from "../../lib/store.svelte";
-import type { RoutineRun, RoutineSummary, TaskPlan } from "../../lib/types";
+import type { RoutineRun, RoutineSummary, TaskPlan, TaskShown } from "../../lib/types";
 import type { Job } from "../firstrun";
 
 const LINES = 5;
@@ -16,11 +16,19 @@ const shows = (side: Side) => app.side?.kind === side.kind && app.side.id === si
 
 async function routine(id: string): Promise<Check> {
   const run = await post<RoutineRun>(`/api/routines/${encodeURIComponent(id)}/run`);
-  const quiet = run.state === "done" || run.state === "nothing";
   const bad = run.state === "failed" || run.state === "blocked";
-  const says = [...(run.found || []).map((f) => f.says), ...(run.did || [])].slice(0, LINES);
-  if (!says.length) says.push(quiet ? t("Nothing needs you right now. incentru tells you when something does.") : run.headline || run.state_words);
+  const lines = [...(run.found || []).map((f) => f.says), ...(run.did || [])];
+  if (!lines.length) lines.push(run.headline || run.state_words);
+  lines.push(...(run.quiet || []));
+  const says = lines.slice(0, LINES);
+  const more = lines.length - says.length;
+  if (more) says.push(tn(more, "And {n} more.", "And {n} more."));
   return { busy: false, bad, says };
+}
+
+function short(result: TaskShown): TaskShown {
+  const extra = Math.max(0, (result.rows?.length || 0) - LINES);
+  return { ...result, rows: result.rows?.slice(0, LINES), more: (result.more || 0) + extra, parts: result.parts?.map(short) };
 }
 
 async function task(side: Side): Promise<Check> {
@@ -29,6 +37,12 @@ async function task(side: Side): Promise<Check> {
   while (plan.checking && shows(side)) {
     await new Promise((ok) => setTimeout(ok, 1000));
     plan = await get<TaskPlan>(`/api/checks/${encodeURIComponent(plan.checking!.key)}`);
+  }
+  if (plan.report) {
+    const results = plan.results?.map(short);
+    const says = [...(plan.blocked || []), ...(plan.cut || []), ...(plan.not_known || [])];
+    if (!results?.length && !says.length) says.push(t("Nothing found."));
+    return { busy: false, bad: !!plan.blocked?.length, says, results };
   }
   return { busy: false, says: [plan.summary, ...(plan.blocked || [])].filter(Boolean).slice(0, LINES) };
 }

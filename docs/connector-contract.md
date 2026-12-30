@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 24, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 26, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -970,6 +970,7 @@ reads one sentence about them. Watches need `"language": 7`; a module may have 1
 | `index` | Or find them in the index incentru keeps: `kind` (one of the kinds the module's index lists), `changes` (kinds of noticed change: `added`, `removed`, `state_changed`, `fact_changed`, `turned_off`, `turned_on`, `admin_given`, `admin_taken`, `groups_changed`, `roles_changed`) and `if` (a CEL bool over `item`: `{id, title, state, facts}`, the facts by label, and `now`). With `changes`, the watch finds records that changed so, and a routine can start at once; without them it finds the records there are now. |
 | `says` | The sentence the person reads, at most 120 characters. `{count}` is the number of items and `{system}` the connection's name; nothing else is filled in, so no value read from the system reaches the sentence. Translatable. |
 | `fix` | Optional. The key of a task of the module, or of a ready-made task, that deals with what was found. |
+| `quiet` | Optional. What the person reads when they run the watch and it finds nothing: `one` when it looked at one thing and `many` for several, with the same limits and placeholders as `says`. Here `{count}` is how many things it looked at. With `read`, `count` gives that number (CEL over `out`); with `index`, incentru counts the records of the kind. Without `quiet`, incentru says it in general words. Translatable. Needs `"language": 26` |
 
 Give exactly one of `read` and `index`. The check refuses a watch whose action changes something,
 an unknown topic or change, and a sentence with other placeholders, and compiles every expression.

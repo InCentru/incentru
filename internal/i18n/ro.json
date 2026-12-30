@@ -1,4 +1,15 @@
 {
+ "%d checks found nothing that needs you.": {
+  "one": "%d verificare nu a găsit nimic de făcut pentru tine.",
+  "few": "%d verificări nu au găsit nimic de făcut pentru tine.",
+  "other": "%d de verificări nu au găsit nimic de făcut pentru tine."
+ },
+ "%s: incentru has not read %s yet. Check again in a few minutes.": "%s: incentru nu a citit încă %s. Verifică din nou peste câteva minute.",
+ "%s: nothing found on %s.": "%s: nu s-a găsit nimic pe %s.",
+ "%s: nothing found. Looked at %s on %s: %d.": "%s: nu s-a găsit nimic. S-a uitat la %s pe %s: %d.",
+ "An AI tool": "Un instrument AI",
+ "Nothing there needs you.": "Nu ai nimic de făcut acolo.",
+ "every %s": "la fiecare %s",
  "%s %s was withdrawn: %s": "%s %s a fost retrasă: %s",
  "The copy changed. Check it again before handing it over.": "Copia s-a schimbat. Verific-o din nou înainte să o trimiți.",
  "%d changes wait for your approval": {
@@ -96,6 +107,7 @@
  "The system has no %s.": "Sistemul nu are %s.",
  "This app may only approve changes on this server.": "Această aplicație poate doar să aprobe modificări pe acest server.",
  "approved from {app}": "aprobată din {app}",
+ "incentru has not read your systems yet. Check again in a few minutes.": "incentru nu ți-a citit încă sistemele. Verifică din nou peste câteva minute.",
  "incentru may not read %s in this system.": "incentru nu are voie să citească %s în acest sistem.",
  "%s are connected.": {
   "one": "%s este conectat.",
@@ -4815,7 +4827,6 @@
  "Nothing goes by that name. Type its address, or pick one of these.": "Nimic nu are acest nume. Scrie adresa sau alege una dintre acestea.",
  "Close {tool} and open it again, so it sees incentru.": "Închide {tool} și deschide-o din nou, ca să vadă incentru.",
  "Priya Nair": "Priya Nair",
- "Nothing needs you right now. incentru tells you when something does.": "Nimic nu are nevoie de tine acum. incentru îți spune când apare ceva.",
  "Compare two lists": "Compară două liste",
  "Compares %s": "Compară %s",
  "Rows belong together when they have the same %s": "Rândurile se potrivesc când au același câmp %s",
