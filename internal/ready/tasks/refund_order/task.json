@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "name": "Refund an order",
+  "description": "Give a customer their money back and tell them.",
+  "inputs": [
+    {
+      "key": "order",
+      "label": "Order",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "help": "Leave it empty to refund the whole order.",
+      "type": "number"
+    },
+    {
+      "key": "reason",
+      "label": "Reason",
+      "type": "text"
+    }
+  ],
+  "steps": [
+    {
+      "key": "refund_order",
+      "every": "refund_order",
+      "input": {
+        "order": {
+          "ask": "order"
+        },
+        "amount": {
+          "ask": "amount"
+        },
+        "reason": {
+          "ask": "reason"
+        }
+      }
+    }
+  ]
+}

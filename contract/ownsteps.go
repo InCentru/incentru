@@ -378,6 +378,10 @@ func (s OwnStep) Asks() []string {
 // newWord is a word of the step that only a file of version 2 has, or "".
 func (s OwnStep) newWord() string {
 	switch {
+	case s.Every != "":
+		return "every"
+	case len(s.Work) > 0:
+		return "work"
 	case len(s.If) > 0:
 		return "if"
 	case s.List != nil:
@@ -441,6 +445,9 @@ func checkOwnSteps2In(o ownSight) error {
 	if err := o.wrong("", "result", o.result()); err != nil {
 		return fmt.Errorf("result: %w", err)
 	}
+	if err := o.wrong("", "when", checkOwnWhens(t)); err != nil {
+		return err
+	}
 	return o.checkTablesUsed()
 }
 
@@ -470,7 +477,7 @@ func (o ownSight) step(s OwnStep) error {
 	o.all[s.Key] = true
 	block := s.Each != nil && len(s.Each.Steps) > 0
 	n := 0
-	for _, set := range []bool{s.Action != "", s.Task != "", s.Recipe != "", s.List != nil, block} {
+	for _, set := range []bool{s.Action != "", s.Task != "", s.Recipe != "", s.Every != "", s.List != nil, block} {
 		if set {
 			n++
 		}
@@ -483,11 +490,11 @@ func (o ownSight) step(s OwnStep) error {
 		return o.through(s)
 	}
 	if n != 1 {
-		return errors.New("give exactly one of action, task, recipe, list and each.steps")
+		return errors.New("give exactly one of action, task, recipe, every, list and each.steps")
 	}
 	if o.depth > 0 {
 		switch {
-		case s.Task != "" || s.Recipe != "":
+		case s.Task != "" || s.Recipe != "" || s.Every != "":
 			return errors.New("a step of a block runs a single action")
 		case s.Optional || s.Off:
 			return errors.New("a step of a block cannot be left out by a choice: give it a condition with if")
@@ -498,7 +505,7 @@ func (o ownSight) step(s OwnStep) error {
 	}
 	switch {
 	case s.List != nil:
-		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil {
+		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 {
 			return errors.New("a list step has only list and if")
 		}
 		if err := checkOwnTarget(o.t, s); err != nil {
@@ -506,7 +513,7 @@ func (o ownSight) step(s OwnStep) error {
 		}
 		return o.wrong(s.Key, "list", o.list(*s.List))
 	case block:
-		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 {
+		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || len(s.Work) > 0 {
 			return errors.New("a step with each.steps has no system or input of its own: they belong to its steps")
 		}
 		if err := checkOwnTarget(o.t, s); err != nil {
@@ -716,7 +723,7 @@ func (o ownSight) gives(key string) error {
 	switch {
 	case !ok:
 		return NotEarlierError(key)
-	case src.Task != "" || src.Recipe != "":
+	case src.Task != "" || src.Recipe != "" || src.Every != "":
 		return fmt.Errorf("%q runs a task, and only a step that runs a single action, a list or a block gives values to later steps", key)
 	}
 	return nil

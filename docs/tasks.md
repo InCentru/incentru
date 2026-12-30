@@ -376,7 +376,8 @@ and the file's name without `.json`.
   number or an id, and the task stops when nothing in the system has it, or when several things do. A number that is
   not in incentru's list yet, such as a new order's, goes to the system as it is.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
-  for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
+  for several systems) on its `systems`. With `"version": 2` a step can also run a word on
+  [every system that has it](#every-system-that-can). `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
 - `input`: for each detail, `always` (a value), `ask` (the key of an input), `from` (an earlier
   step, where the value stands in what it gives, and `take`: `first` or `all`), `days_ago` (a date that many
@@ -415,6 +416,45 @@ A step has at most 8 conditions.
 
 Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
 says what is wrong with a file, or what it would run on.
+
+### Every system that can
+
+With `"version": 2`, a step need not name its systems. `every` is a word for what to do, and the step runs the task that has
+this word in each of your systems:
+
+```json
+{
+  "version": 2,
+  "name": "Close the office",
+  "inputs": [
+    {"key": "message", "label": "What to say", "help": "It goes to every channel.", "type": "long_text", "required": true}
+  ],
+  "steps": [
+    {"key": "tell", "every": "announcement", "input": {"message": {"ask": "message"}}}
+  ],
+  "when": [
+    {"key": "each_friday", "name": "Remind everyone on Fridays", "on": {"schedule": {"every": "week", "days": ["fri"], "at": "15:00"}},
+     "asks": [{"key": "text", "label": "What to say", "type": "text", "required": true}],
+     "input": {"message": "input.text"}}
+  ]
+}
+```
+
+- `every`: a [word integrations use](connector-contract.md#words), such as `announcement`, `someone_leaving` or `set_password`.
+  A system you connect later joins by itself. To keep to some systems, name them in `systems`. A step that fills in a password has
+  to name them, so that a password never goes to a system you did not think of.
+- `work`: only the systems' tasks for these kinds of work, such as `["helpdesk"]`.
+- `help` of an input: a line under the question, at most 200 characters.
+- `when`: up to 4 routines the task suggests. Each has a `key`, a `name`, an optional `description`, what starts it (`on`, and `if`, as in
+  [a routine's file](routines.md#routines-in-files)), what it asks when it is turned on (`asks`), what it gives the task (`input`, each an
+  expression), and what it does after it (`then`: `tell`, `list` or `result`). None of them runs by itself: those of the ready-made tasks
+  are the [ready-made routines](routines.md), which you turn on, and the app shows those of any other file when you open it.
+
+"Someone is joining", "Who is an administrator?" and "A report for each client" do what a file cannot say, so they cannot be a step
+with `every`.
+
+The ready-made tasks are such files themselves. `incentru tasks file recipe:announcement` prints one, to read or to
+start your own from.
 
 ### Everyday facts of an account
 
@@ -998,6 +1038,7 @@ incentru tasks run recipe:someone_joining --rows people.xlsx --save result.xlsx 
 incentru tasks runs                              # recent and scheduled runs
 incentru tasks undo <run> [--step <id>]
 incentru tasks cancel <run>
+incentru tasks file recipe:announcement          # the file of a ready-made task, or of your own
 incentru tasks check friday.json                 # is this task's file right?
 incentru tasks written                           # the jobs AI tools wrote
 incentru tasks save <written task> [--name <name>]   # keep one as your own task

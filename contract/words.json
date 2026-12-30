@@ -1,0 +1,156 @@
+{
+  "tasks": [
+    {
+      "key": "set_password",
+      "title": "Set a new password",
+      "description": "Give someone a new password in the systems you choose.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Whose account", "type": "person", "required": true},
+        {"key": "password", "label": "New password", "help": "Give it to them in person or by phone, never by email.", "type": "password", "required": true}
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Unlock an account",
+      "description": "Let someone back in after too many wrong passwords.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Whose account", "type": "person", "required": true}
+      ]
+    },
+    {
+      "key": "turn_on",
+      "title": "Turn an account back on",
+      "description": "Let someone sign in again in the systems you choose.",
+      "family": "people",
+      "fits": ["off"],
+      "inputs": [
+        {"key": "person", "label": "Whose account", "type": "person", "required": true}
+      ]
+    },
+    {
+      "key": "turn_off",
+      "title": "Turn off an account",
+      "description": "Stop someone from signing in to the systems you choose.",
+      "family": "people",
+      "part_of": "someone_leaving",
+      "inputs": [
+        {"key": "person", "label": "Whose account", "type": "person", "required": true}
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Make an account for someone.",
+      "family": "people",
+      "part_of": "someone_joining"
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add someone to a group, or take them out of one.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Whose account", "type": "person", "required": true},
+        {"key": "add_to", "label": "Add to", "type": "group"},
+        {"key": "remove_from", "label": "Remove from", "type": "group"}
+      ]
+    },
+    {
+      "key": "update_website",
+      "title": "Update the website safely",
+      "description": "Back up the site, install the updates, check that it still opens, and roll back if it doesn't.",
+      "family": "website"
+    },
+    {
+      "key": "refund_order",
+      "title": "Refund an order",
+      "description": "Give a customer their money back and tell them.",
+      "family": "shop",
+      "inputs": [
+        {"key": "order", "label": "Order", "type": "order", "required": true},
+        {"key": "amount", "label": "Amount", "help": "Leave it empty to refund the whole order.", "type": "number"},
+        {"key": "reason", "label": "Reason", "type": "text"}
+      ]
+    },
+    {
+      "key": "someone_leaving",
+      "title": "Someone is leaving",
+      "description": "Turn off their accounts, hand over their files and tickets, and remove them from groups.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Who is leaving", "type": "person", "required": true},
+        {"key": "successor", "label": "Who takes over their work", "type": "person"}
+      ]
+    },
+    {
+      "key": "changing_team",
+      "title": "Someone changes team",
+      "description": "Take them out of their old team's groups and add them to the new team's, like a colleague there.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Who changes team", "type": "person", "required": true},
+        {"key": "colleague", "label": "Same access as", "help": "A colleague from the new team. The person ends up in the same groups.", "type": "person", "required": true, "like": "person"}
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Send an announcement",
+      "description": "Post the same message on several channels at once.",
+      "family": "messages",
+      "inputs": [
+        {"key": "title", "label": "Title", "type": "text"},
+        {"key": "message", "label": "Message", "type": "long_text", "required": true}
+      ]
+    },
+    {
+      "key": "report",
+      "title": "Monthly report",
+      "description": "Orders, tickets, the website and people for last month, compared with the month before.",
+      "family": "reports",
+      "inputs": [
+        {"key": "period", "label": "Period", "type": "period", "default": "last_month"}
+      ]
+    }
+  ],
+  "work": [
+    {"key": "website", "title": "Website"},
+    {"key": "shop", "title": "Shop"},
+    {"key": "people", "title": "People"},
+    {"key": "files", "title": "Files"},
+    {"key": "helpdesk", "title": "Helpdesk"},
+    {"key": "messages", "title": "Messages"},
+    {"key": "devices", "title": "Devices"},
+    {"key": "reports", "title": "Reports"}
+  ],
+  "watches": [
+    {"key": "site_down", "title": "When a website stops answering"},
+    {"key": "site_expiring", "title": "When a certificate or domain is about to run out"},
+    {"key": "dns_changed", "title": "When DNS records change"},
+    {"key": "broken_links", "title": "When new broken links appear"},
+    {"key": "orders_not_shipped", "title": "When paid orders have not shipped"},
+    {"key": "paid_order", "title": "When an order is paid"},
+    {"key": "low_stock", "title": "When stock runs low"},
+    {"key": "new_admin", "title": "When someone becomes an admin"},
+    {"key": "public_files", "title": "When files are open to anyone"},
+    {"key": "person_leaving", "title": "When someone is marked as leaving"},
+    {"key": "person_joining", "title": "When someone new is about to join"},
+    {"key": "left_with_access", "title": "When someone who left still has access"},
+    {"key": "backup_old", "title": "When the newest backup is missing or old"},
+    {"key": "no_two_step", "title": "When accounts have no 2-step sign-in"},
+    {"key": "unused_accounts", "title": "When accounts go unused for 90 days"},
+    {"key": "sign_in_expiring", "title": "When a sign-in secret, token or certificate is about to run out"},
+    {"key": "storage_full", "title": "When storage is nearly full"},
+    {"key": "tickets_waiting", "title": "When tickets wait over a day"},
+    {"key": "unhappy_customers", "title": "When customers rate support badly"},
+    {"key": "runs_failing", "title": "When automatic runs or pipelines fail"},
+    {"key": "security_alerts", "title": "When a security problem is found in code"},
+    {"key": "stale_changes", "title": "When pull requests sit untouched"},
+    {"key": "warranty_ending", "title": "When warranties are about to end"},
+    {"key": "audit_due", "title": "When audits are due"},
+    {"key": "unused_licences", "title": "When paid licences or seats go unused"},
+    {"key": "incidents_open", "title": "When incidents are open"},
+    {"key": "alerts_firing", "title": "When monitoring alerts fire"}
+  ]
+}

@@ -593,6 +593,9 @@ func newID() string {
 // run. Nothing changes. prepare may be nil.
 func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepare) (*Plan, error) {
 	d, err := e.Def(ctx, id)
+	if err == nil && strings.HasPrefix(id, prefixWord) {
+		err = fmt.Errorf("task %q: %w", id, ErrNotFound) // it only runs as a step
+	}
 	if errors.Is(err, ErrNotFound) {
 		err = e.Hidden(ctx, id, req.By)
 	}
@@ -796,8 +799,8 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 	if s.LeftOut == nil {
 		d.Inputs, in, left, s.LeftOut = d.form(part, in, left, e.cfg.Now())
 	}
-	if s.LeftOut == nil && d.changing() {
-		if err := checkTeams(in, from.searcher); err != nil {
+	if s.LeftOut == nil {
+		if err := checkTeams(d, in, from.searcher); err != nil {
 			return s, err
 		}
 	}
@@ -828,9 +831,7 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		return s, nil
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
-	if d.changing() {
-		s.teamSteps(snapOf(from.searcher, part.Conn))
-	}
+	s.teamSteps(d, snapOf(from.searcher, part.Conn))
 	return s, nil
 }
 
@@ -847,7 +848,7 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 		} else {
 			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
 			if d.changing() {
-				s.LeftOut = compareTeams(s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
+				s.LeftOut = compareTeams(d.Inputs, s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
 			}
 		}
 	}

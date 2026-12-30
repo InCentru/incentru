@@ -7,8 +7,8 @@
 //
 // A task comes from one of these places:
 //
-//   - a recipe incentru ships (contract.Recipes), whose steps are those of every module task
-//     that joins it, on each connection of that module;
+//   - a ready-made task (package ready), whose steps are those of every module task with the
+//     same word, on each connection of that module;
 //   - a module task with steps, on one connection or on several of the module's;
 //   - one action of a connection, with a form made from its input schema.
 //
@@ -40,6 +40,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/ready"
 	"github.com/InCentru/incentru/internal/rules"
 )
 
@@ -83,6 +84,8 @@ type Config struct {
 	Store *Store
 	// Own, when set, keeps the tasks people make themselves.
 	Own *OwnStore
+	// Ready, when set, gives the ready-made tasks. Nil is the ones incentru ships.
+	Ready func() *ready.Set
 	// Written, when set, keeps the tasks AI tools write.
 	Written *WrittenStore
 	// Made, when set, keeps the passwords this engine's runs make, for ShowPasswords. An engine
@@ -170,7 +173,8 @@ type Def struct {
 	Title       string
 	Description string
 	Family      string
-	// Recipe is set on a recipe incentru ships; Joins on a module task that joins one.
+	// Recipe is set on a ready-made task that runs one word on every system with it; Joins on a module
+	// task that joins one.
 	Recipe bool
 	Joins  string
 	Inputs []contract.TaskInput
@@ -180,8 +184,12 @@ type Def struct {
 	// Every is set on a task that runs on several connections with the same inputs: a module's
 	// task on those of the module, or a job on those of any.
 	Every bool
-	// Job is set on a job that systems of several kinds have a task for.
-	Job *contract.Job
+	// Job is set on a word that systems of several kinds have a task for, offered as one task.
+	Job *contract.Word
+	// Word is set on a step that runs a word incentru knows on every system with it. Texts is the module
+	// whose texts the title and inputs are of a word it does not know.
+	Word  *contract.Word
+	Texts *contract.Module
 	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
 	// File the file it is written in when it was not made in the app, and Problem why it cannot
 	// run here, when it cannot. Problems are those of all its steps, one for each at most.
@@ -200,8 +208,8 @@ type Def struct {
 type Part struct {
 	Conn Conn
 	Task contract.Task
-	// Inputs and From are set on a part of a job: the inputs of the module's own task, and by
-	// their keys those of the job that fill them in.
+	// Inputs and From are set on a part of a word: the inputs of the module's own task, and by
+	// their keys those of the word that fill them in.
 	Inputs []contract.TaskInput
 	From   map[string]string
 }
@@ -228,9 +236,12 @@ func (d Def) Systems() []string {
 }
 
 // Module is the module whose texts the task's title, description and inputs are, or nil for a
-// recipe or a job (incentru's own texts) and a task a person made (theirs).
+// ready-made task or a word incentru knows (its own texts) and a task a person made (theirs).
 func (d Def) Module() *contract.Module {
-	if d.Recipe || d.Job != nil || d.Own != nil || len(d.Parts) == 0 {
+	if d.Texts != nil {
+		return d.Texts
+	}
+	if d.Recipe || d.Job != nil || d.Word != nil || d.Own != nil || len(d.Parts) == 0 {
 		return nil
 	}
 	return d.Parts[0].Conn.Module()
@@ -270,8 +281,8 @@ func (e *Engine) Kinds(ctx context.Context) func(conn string) (index.Kinds, bool
 	}
 }
 
-// List returns each recipe that at least one connection joins, then the jobs several connections
-// have a task for, then the other module tasks that run on several connections at once, then each
+// List returns each ready-made task that at least one connection has a part of, then the jobs several
+// connections have a task for, then the other module tasks that run on several connections at once, then each
 // module task with steps on each connection, then the tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	cs, err := e.conns(ctx)
@@ -279,12 +290,13 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 		return nil, err
 	}
 	var out []Def
-	for _, r := range contract.Recipes() {
-		if d, ok := e.recipe(ctx, r, cs); ok {
+	set := e.ready()
+	for _, k := range set.Keys() {
+		if d, ok := e.readyDef(ctx, k, cs); ok {
 			out = append(out, d)
 		}
 	}
-	jobs := jobDefs(cs)
+	jobs := jobDefs(set, cs)
 	covered := Covered(jobs)
 	out = append(out, jobs...)
 	for _, d := range everyDefs(cs) {
@@ -329,7 +341,12 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 // doesn't exist.
 func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 	d, err := e.def(ctx, id)
-	if err == nil && (d.Own == nil && !e.onlyOpen(ctx, &d) || e.hides(ctx, d, e.visible(ctx))) {
+	if err != nil {
+		return d, err
+	}
+	// The steps of a ready-made task are worked out on the systems the person sees, so it names no other.
+	made := d.Own != nil && !strings.HasPrefix(d.ID, PrefixRecipe)
+	if !made && !e.onlyOpen(ctx, &d) || made && e.hides(ctx, d, e.visible(ctx)) {
 		return Def{}, fmt.Errorf("task %q: %w", id, ErrNotFound)
 	}
 	return d, err
@@ -376,17 +393,20 @@ func (e *Engine) def(ctx context.Context, id string) (Def, error) {
 func (e *Engine) find(ctx context.Context, id string, cs []Conn) (Def, error) {
 	switch {
 	case strings.HasPrefix(id, PrefixRecipe):
-		if r := contract.Recipe(strings.TrimPrefix(id, PrefixRecipe)); r != nil {
-			if d, ok := e.recipe(ctx, *r, cs); ok {
-				return d, nil
-			}
+		if d, ok := e.readyDef(ctx, strings.TrimPrefix(id, PrefixRecipe), cs); ok {
+			return d, nil
+		}
+	case strings.HasPrefix(id, prefixWord):
+		words := strings.Split(strings.TrimPrefix(id, prefixWord), "+")
+		if d := wordDef(e.ready().Words, words[0], words[1:], cs); len(d.Parts) > 0 {
+			return d, nil
 		}
 	case strings.HasPrefix(id, PrefixEvery):
 		if defs := everyDefs(cs); slices.ContainsFunc(defs, func(d Def) bool { return d.ID == id }) {
 			return defs[slices.IndexFunc(defs, func(d Def) bool { return d.ID == id })], nil
 		}
 	case strings.HasPrefix(id, PrefixJob):
-		if defs := jobDefs(cs); slices.ContainsFunc(defs, func(d Def) bool { return d.ID == id }) {
+		if defs := jobDefs(e.ready(), cs); slices.ContainsFunc(defs, func(d Def) bool { return d.ID == id }) {
 			return defs[slices.IndexFunc(defs, func(d Def) bool { return d.ID == id })], nil
 		}
 	case strings.HasPrefix(id, PrefixTask):
@@ -412,48 +432,39 @@ func (e *Engine) find(ctx context.Context, id string, cs []Conn) (Def, error) {
 	return Def{}, fmt.Errorf("task %q: %w", id, ErrNotFound)
 }
 
-// recipe is the recipe on the connections cs, and whether it is of use here.
+// recipe is the ready-made task r that is no file on the connections cs, and whether it is of use here.
 func (e *Engine) recipe(ctx context.Context, r contract.Task, cs []Conn) (Def, bool) {
-	d := recipeDef(r, cs)
-	if isAdmins(d) {
-		d.Parts = e.adminParts(ctx, cs)
-	}
-	return d, len(d.Parts) > 0 || e.peopleReport(ctx, r, nil)
-}
-
-func recipeDef(r contract.Task, cs []Conn) Def {
-	d := Def{ID: PrefixRecipe + r.Key, Title: r.Title, Description: r.Description, Family: r.Family,
-		Recipe: true, Inputs: r.Inputs}
-	// A ready-made report gathers the tasks that join the recipe report, of its sections.
-	joins := r.Key
-	if contract.IsReport(r.Key) {
-		joins = contract.RecipeReport
-	}
+	d := Def{ID: PrefixRecipe + r.Key, Title: r.Title, Description: r.Description, Family: r.Family, Recipe: true}
 	for _, c := range cs {
 		if m := c.Module(); m != nil {
 			for _, t := range m.Tasks {
-				if t.Recipe != joins || len(t.Steps) == 0 {
-					continue
+				if t.Recipe == r.Key && len(t.Steps) > 0 {
+					d.Parts = append(d.Parts, Part{Conn: c, Task: t})
 				}
-				if len(r.Sections) > 0 && !slices.Contains(r.Sections, contract.SectionFamily(t, m)) {
-					continue
-				}
-				d.Parts = append(d.Parts, Part{Conn: c, Task: t})
 			}
 		}
 	}
-	d.Inputs = withActionDefaults(usedInputs(d.Inputs, d.Parts), d.Parts)
-	return d
+	d.Inputs = withActionDefaults(usedInputs(r.Inputs, d.Parts), d.Parts)
+	if isAdmins(d) {
+		d.Parts = e.adminParts(ctx, cs)
+	}
+	return d, len(d.Parts) > 0
 }
 
 // usedInputs leaves out the optional people and things no step reads, so the form does not ask
 // for a laptop when no system hands one out.
 func usedInputs(inputs []contract.TaskInput, parts []Part) []contract.TaskInput {
 	return slices.DeleteFunc(slices.Clone(inputs), func(in contract.TaskInput) bool {
-		if in.Required || in.AdminApart || !contract.IsIndexKind(in.Type) || len(parts) == 0 {
+		if in.Required || in.Apart() || !contract.IsIndexKind(in.Type) || len(parts) == 0 {
 			return false
 		}
 		for _, p := range parts {
+			if p.takes(in.Key) {
+				return false
+			}
+			if p.From != nil {
+				continue
+			}
 			for _, st := range p.Task.Steps {
 				for _, expr := range st.Exprs() {
 					if contract.ReadsInput(expr, in.Key) {

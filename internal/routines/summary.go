@@ -36,7 +36,7 @@ func (e *Engine) summary(ctx context.Context, v *indexView, now time.Time) {
 		return
 	}
 	sched := contract.Schedule{Every: "day", At: reach.SummaryAt}
-	if checkSchedule(sched) != nil {
+	if sched.Check() != nil {
 		sched.At = local.DefaultSummaryAt
 	}
 	next := Next(sched, now)

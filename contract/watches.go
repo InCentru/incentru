@@ -21,8 +21,9 @@ type Watch struct {
 	Key string `json:"key"`
 	// Title says what the watch looks for, in a few words, such as "Paid orders not shipped".
 	Title string `json:"title"`
-	// Topic is what the watch is about, one of WatchTopics. Ready-made routines pick watches by
-	// topic, so a watch with a topic joins them on every connection of the module.
+	// Topic is what the watch is about: one of WatchTopics, or a word of the module's own. Ready-made
+	// routines pick watches by topic, so a watch with a topic joins them on every connection of the
+	// module.
 	Topic string `json:"topic,omitempty"`
 	// Read finds the items with one of the module's read-only actions.
 	Read *WatchRead `json:"read,omitempty"`
@@ -79,13 +80,8 @@ type WatchIndex struct {
 }
 
 var (
-	// WatchTopics are what a watch may be about.
-	WatchTopics = []string{"site_down", "site_expiring", "dns_changed", "broken_links", "orders_not_shipped",
-		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving", "person_joining",
-		"left_with_access", "backup_old", "no_two_step",
-		"unused_accounts", "sign_in_expiring", "storage_full", "tickets_waiting", "unhappy_customers",
-		"runs_failing", "security_alerts", "stale_changes", "warranty_ending", "audit_due", "unused_licences",
-		"incidents_open", "alerts_firing"}
+	// WatchTopics are what a watch can be about that incentru has a title for.
+	WatchTopics = topicKeys(words.Watches)
 	// IndexChanges are the kinds of change the index notices.
 	IndexChanges = []string{"added", "removed", "state_changed", "fact_changed", "turned_off", "turned_on",
 		"admin_given", "admin_taken", "groups_changed", "roles_changed"}
@@ -151,8 +147,8 @@ func checkWatches(m Module) error {
 			return fmt.Errorf("watch %q has no title", w.Key)
 		case utf8.RuneCountInString(w.Title) > MaxWatchTitle:
 			return fmt.Errorf("watch %q: the title is longer than %d characters", w.Key, MaxWatchTitle)
-		case w.Topic != "" && !slices.Contains(WatchTopics, w.Topic):
-			return fmt.Errorf("watch %q: unknown topic %q", w.Key, w.Topic)
+		case w.Topic != "" && !IsWord(w.Topic):
+			return fmt.Errorf("watch %q: the topic %q is not a word: lower-case letters, digits and _, starting with a letter", w.Key, w.Topic)
 		case (w.Read == nil) == (w.Index == nil):
 			return fmt.Errorf("watch %q: give exactly one of read and index", w.Key)
 		case w.Says == "":

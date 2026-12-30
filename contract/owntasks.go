@@ -50,8 +50,10 @@ type OwnTask struct {
 	Steps  []OwnStep  `json:"steps"`
 	// StopIf says when the task would change too much, so that a person has to look at it first, and
 	// Result what the table of what it did has. Version 2.
-	StopIf  []OwnStop    `json:"stop_if,omitempty"`
-	Result  *OwnResult   `json:"result,omitempty"`
+	StopIf []OwnStop  `json:"stop_if,omitempty"`
+	Result *OwnResult `json:"result,omitempty"`
+	// When are the starts the task suggests, each a routine a person can turn on. Version 2.
+	When    []OwnWhen    `json:"when,omitempty"`
 	Script  *OwnScript   `json:"script,omitempty"`
 	LeftOut []OwnLeftOut `json:"left_out,omitempty"`
 }
@@ -67,29 +69,36 @@ type OwnSystem struct {
 // OwnInput is something the task asks for. Its options and what it can be picked from are those
 // of the details it fills in.
 type OwnInput struct {
-	Key      string `json:"key"`
-	Label    string `json:"label"`
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// Help is a line under the question. Version 2.
+	Help     string `json:"help,omitempty"`
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
 	Default  any    `json:"default,omitempty"`
 	Lines    string `json:"lines,omitempty"`
 }
 
-// OwnStep runs one action, one task of a system, or one of the recipes incentru ships.
+// OwnStep runs one action, one task of a system, one of the ready-made tasks, or the tasks with a
+// word on every system that has one.
 type OwnStep struct {
 	Key string `json:"key"`
-	// System is the system an action or a task runs on. Systems are those a recipe runs on;
-	// empty for every system that can.
+	// System is the system an action or a task runs on. Systems are those a recipe or every runs
+	// on; empty for every system that can.
 	System  string   `json:"system,omitempty"`
 	Systems []string `json:"systems,omitempty"`
 	Action  string   `json:"action,omitempty"`
 	Task    string   `json:"task,omitempty"`
 	Recipe  string   `json:"recipe,omitempty"`
+	// Every is a word (Words): the step runs the task that has it on every system with one. Work
+	// leaves only those of the kinds of work. Version 2.
+	Every string   `json:"every,omitempty"`
+	Work  []string `json:"work,omitempty"`
 	// Optional says the person may leave the step out when they run the task. Off says it is
 	// left out unless they turn it on.
 	Optional bool `json:"optional,omitempty"`
 	Off      bool `json:"off,omitempty"`
-	// Choices turn optional steps of the task or recipe on or off, by "<system>/<step>".
+	// Choices turn optional steps of the task, recipe or word on or off, by "<system>/<step>".
 	Choices map[string]bool `json:"choices,omitempty"`
 	// If are the conditions that have to hold for the step to run. Version 2.
 	If []OwnCondition `json:"if,omitempty"`
@@ -316,6 +325,14 @@ func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
 	if len(t.StopIf) > 0 || t.Result != nil {
 		return fmt.Errorf("stop_if and result need \"version\": %d in the task", OwnTaskVersion)
 	}
+	if len(t.When) > 0 {
+		return fmt.Errorf("when needs \"version\": %d in the task", OwnTaskVersion)
+	}
+	for _, in := range t.Inputs {
+		if in.Help != "" {
+			return fmt.Errorf("the help of a question needs \"version\": %d in the task", OwnTaskVersion)
+		}
+	}
 	if len(t.Steps) > MaxOwnSteps {
 		return fmt.Errorf("a task has at most %d steps", MaxOwnSteps)
 	}
@@ -346,6 +363,9 @@ func checkOwnInputs(list []OwnInput) (map[string]OwnInput, error) {
 			return nil, fmt.Errorf("input %q is there twice", in.Key)
 		}
 		if err := ownText(where+": the label", in.Label, MaxOwnLabel, true, false); err != nil {
+			return nil, err
+		}
+		if err := ownText(where+": the help", in.Help, MaxOwnHelp, false, false); err != nil {
 			return nil, err
 		}
 		switch {
@@ -390,7 +410,7 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 		return errors.New("a key is lower-case letters, digits and _, starting with a letter")
 	}
 	n := 0
-	for _, target := range []string{s.Action, s.Task, s.Recipe} {
+	for _, target := range []string{s.Action, s.Task, s.Recipe, s.Every} {
 		if target == "" {
 			continue
 		}
@@ -408,8 +428,14 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 	if n != 1 {
 		return errors.New("give exactly one of action, task and recipe")
 	}
-	if s.Recipe != "" {
+	if err := checkOwnEvery(t, s); err != nil {
+		return err
+	}
+	if s.Recipe != "" || s.Every != "" {
 		if s.System != "" {
+			if s.Every != "" {
+				return errors.New("a step with every has systems, not system")
+			}
 			return errors.New("a recipe has systems, not system")
 		}
 		for i, k := range s.Systems {
@@ -425,7 +451,7 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 			return fmt.Errorf("there is no system %q in the task", s.System)
 		}
 		if len(s.Systems) > 0 {
-			return errors.New("only a recipe has systems")
+			return errors.New("only a recipe or every has systems")
 		}
 	}
 	if len(s.Choices) > 0 && s.Action != "" {
@@ -437,6 +463,35 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 		if !ok || !on || !taskKey.MatchString(step) {
 			return fmt.Errorf("the choice %q is not <system>/<step> of one of its systems", k)
 		}
+	}
+	return nil
+}
+
+// maxOwnWork is the most kinds of work a step names.
+const maxOwnWork = 8
+
+// checkOwnEvery checks the word a step runs on every system, and the kinds of work it is limited to.
+func checkOwnEvery(t OwnTask, s OwnStep) error {
+	switch {
+	case s.Every == "" && len(s.Work) == 0:
+		return nil
+	case s.Every == "":
+		return errors.New("work belongs to a step with every")
+	case !IsWord(s.Every):
+		return fmt.Errorf("every: %q is not a word: lower-case letters, digits and _, starting with a letter", s.Every)
+	case BuiltIn(s.Every):
+		return fmt.Errorf("every: %s cannot be a step: run it on its own", s.Every)
+	case len(s.Work) > maxOwnWork:
+		return fmt.Errorf("work names at most %d kinds of work", maxOwnWork)
+	}
+	for i, w := range s.Work {
+		if !IsWord(w) || slices.Contains(s.Work[:i], w) {
+			return fmt.Errorf("work: %q is not a kind of work, or is there twice", w)
+		}
+	}
+	if w := words.Task(s.Every); w != nil && len(s.Systems) == 0 &&
+		slices.ContainsFunc(w.Inputs, func(in TaskInput) bool { return in.Type == "password" }) {
+		return errors.New("every: it takes a password, so name the systems it runs on")
 	}
 	return nil
 }

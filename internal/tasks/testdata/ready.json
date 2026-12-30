@@ -1,0 +1,1371 @@
+[
+ {
+  "id": "recipe:refund_order",
+  "title": "Refund an order",
+  "description": "Give a customer their money back and tell them.",
+  "family": "shop",
+  "inputs": [
+   {
+    "key": "order",
+    "label": "Order",
+    "type": "order",
+    "required": true
+   },
+   {
+    "key": "amount",
+    "label": "Amount",
+    "help": "Leave it empty to refund the whole order.",
+    "type": "number"
+   },
+   {
+    "key": "reason",
+    "label": "Reason",
+    "type": "text"
+   }
+  ],
+  "parts": [
+   {
+    "system": "woocommerce",
+    "task": "refund",
+    "steps": [
+     "order get_order",
+     "refund refund_order",
+     "note add_order_note, optional, off"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:someone_leaving",
+  "title": "Someone is leaving",
+  "description": "Turn off their accounts, hand over their files and tickets, and remove them from groups.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Who is leaving",
+    "type": "person",
+    "required": true
+   },
+   {
+    "key": "successor",
+    "label": "Who takes over their work",
+    "type": "person"
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "leaving",
+    "steps": [
+     "off disable_user",
+     "groups group_remove_member, optional"
+    ]
+   },
+   {
+    "system": "freshdesk",
+    "task": "leaving",
+    "steps": [
+     "agents list_agents",
+     "find agent_tickets",
+     "hand_over hand_over_tickets"
+    ]
+   },
+   {
+    "system": "gitea",
+    "task": "leaving",
+    "steps": [
+     "teams list_teams",
+     "suspend suspend_user",
+     "remove remove_from_team, optional"
+    ]
+   },
+   {
+    "system": "github",
+    "task": "leaving",
+    "steps": [
+     "teams list_teams",
+     "teams_out remove_from_team, optional, off",
+     "remove remove_member, optional"
+    ]
+   },
+   {
+    "system": "gitlab",
+    "task": "leaving",
+    "steps": [
+     "groups list_groups",
+     "block block_user",
+     "remove remove_from_group, optional, off"
+    ]
+   },
+   {
+    "system": "google_workspace",
+    "task": "leaving",
+    "steps": [
+     "suspend suspend_user",
+     "groups group_remove_member, optional",
+     "files transfer_files, optional, off"
+    ]
+   },
+   {
+    "system": "grafana",
+    "task": "leaving",
+    "steps": [
+     "account list_users",
+     "off disable_user",
+     "remove remove_from_org, optional, off"
+    ]
+   },
+   {
+    "system": "keycloak",
+    "task": "leaving",
+    "steps": [
+     "off disable_user",
+     "sign_out sign_out_everywhere, optional",
+     "groups group_remove_member, optional"
+    ]
+   },
+   {
+    "system": "ldap",
+    "task": "leaving",
+    "steps": [
+     "off disable",
+     "groups group_remove_member, optional"
+    ]
+   },
+   {
+    "system": "matrix",
+    "task": "leaving",
+    "steps": [
+     "account get_user",
+     "deactivate deactivate_user, optional, off"
+    ]
+   },
+   {
+    "system": "mattermost",
+    "task": "leaving",
+    "steps": [
+     "off deactivate_user"
+    ]
+   },
+   {
+    "system": "nextcloud",
+    "task": "leaving",
+    "steps": [
+     "off disable_user",
+     "groups remove_from_group, optional"
+    ]
+   },
+   {
+    "system": "okta",
+    "task": "leaving",
+    "steps": [
+     "memberships list_groups",
+     "suspend suspend_user",
+     "sign_out sign_out_everywhere, optional",
+     "groups group_remove_member, optional"
+    ]
+   },
+   {
+    "system": "redmine",
+    "task": "leaving",
+    "steps": [
+     "issues list_issues",
+     "account get_user",
+     "hand_over update_issues, optional",
+     "lock lock_user"
+    ]
+   },
+   {
+    "system": "servicenow",
+    "task": "leaving",
+    "steps": [
+     "find query_table",
+     "hand_over update_records",
+     "deactivate deactivate_user"
+    ]
+   },
+   {
+    "system": "slack",
+    "task": "leaving",
+    "steps": [
+     "find list_person_channels",
+     "channels remove_from_channel, optional"
+    ]
+   },
+   {
+    "system": "snipe_it",
+    "task": "leaving",
+    "steps": [
+     "list list_user_assets",
+     "check_in check_in_asset, optional",
+     "sign_in set_sign_in, optional"
+    ]
+   },
+   {
+    "system": "wordpress",
+    "task": "leaving",
+    "steps": [
+     "role change_role",
+     "remove remove_user, optional, off"
+    ]
+   },
+   {
+    "system": "zendesk",
+    "task": "leaving",
+    "steps": [
+     "find search_tickets",
+     "hand_over assign_tickets",
+     "suspend suspend_user, optional"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:someone_joining",
+  "title": "Someone is joining",
+  "description": "Make their accounts, add them to the same groups as a colleague, and give you their first passwords.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "first_name",
+    "label": "First name",
+    "type": "text",
+    "required": true
+   },
+   {
+    "key": "last_name",
+    "label": "Last name",
+    "type": "text"
+   },
+   {
+    "key": "login",
+    "label": "Login",
+    "help": "Leave it empty to use the suggestion.",
+    "type": "text"
+   },
+   {
+    "key": "email",
+    "label": "Email address",
+    "help": "Leave it empty to use the suggestion.",
+    "type": "text"
+   },
+   {
+    "key": "colleague",
+    "label": "Same access as",
+    "help": "A colleague with the same work. The new person joins the groups they are in.",
+    "type": "person",
+    "admin_apart": true
+   },
+   {
+    "key": "device",
+    "label": "Laptop to hand out",
+    "type": "device"
+   },
+   {
+    "key": "start",
+    "label": "First day",
+    "help": "The accounts are made on this day. Leave it empty to make them now.",
+    "type": "date"
+   },
+   {
+    "key": "password",
+    "label": "First password",
+    "type": "new_password"
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "joining",
+    "steps": [
+     "login list_users",
+     "email list_users",
+     "access list_user_groups, optional",
+     "create create_user",
+     "groups group_add_member, optional",
+     "admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "gitea",
+    "task": "joining",
+    "steps": [
+     "login find_user",
+     "email search_users",
+     "create create_user",
+     "groups add_to_team, optional",
+     "admin add_to_team, optional, off, admin"
+    ]
+   },
+   {
+    "system": "github",
+    "task": "joining",
+    "steps": [
+     "invited list_invitations",
+     "teams check_teams, optional",
+     "create invite_member"
+    ]
+   },
+   {
+    "system": "google_workspace",
+    "task": "joining",
+    "steps": [
+     "login list_users",
+     "email list_users",
+     "unit list_users",
+     "create create_user",
+     "groups group_add_member, optional",
+     "admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "grafana",
+    "task": "joining",
+    "steps": [
+     "login find_user",
+     "email find_user",
+     "create create_user",
+     "groups add_to_team, optional",
+     "admin set_role, optional, off, admin"
+    ]
+   },
+   {
+    "system": "keycloak",
+    "task": "joining",
+    "steps": [
+     "login list_users",
+     "email list_users",
+     "access list_user_groups, optional",
+     "create create_user",
+     "groups group_add_member, optional",
+     "admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "ldap",
+    "task": "joining",
+    "steps": [
+     "login find_available",
+     "email find_available",
+     "create create_person",
+     "groups group_add_member, optional",
+     "admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "matrix",
+    "task": "joining",
+    "steps": [
+     "login get_user",
+     "email find_user_by_email",
+     "access list_user_rooms, optional",
+     "create create_user",
+     "rooms invite_to_room, optional",
+     "admin update_user, optional, off, admin"
+    ]
+   },
+   {
+    "system": "mattermost",
+    "task": "joining",
+    "steps": [
+     "login find_user_by_username",
+     "email find_user_by_email",
+     "access list_user_memberships, optional",
+     "create create_user",
+     "teams add_to_team, optional",
+     "channels add_to_channel, optional"
+    ]
+   },
+   {
+    "system": "nextcloud",
+    "task": "joining",
+    "steps": [
+     "login get_user",
+     "email find_users",
+     "create create_user",
+     "groups add_to_group, optional",
+     "admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "okta",
+    "task": "joining",
+    "steps": [
+     "login list_users",
+     "email list_users",
+     "access list_user_groups, optional",
+     "create create_user",
+     "groups group_add_member, optional",
+     "admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "redmine",
+    "task": "joining",
+    "steps": [
+     "login find_user",
+     "email find_user",
+     "access user_access, optional",
+     "create create_user",
+     "projects add_project_member, optional",
+     "groups add_to_group, optional"
+    ]
+   },
+   {
+    "system": "scim",
+    "task": "joining",
+    "steps": [
+     "login find_user",
+     "email find_user",
+     "create create_user",
+     "groups add_to_group, optional",
+     "admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "servicenow",
+    "task": "joining",
+    "steps": [
+     "login find_user",
+     "email find_user",
+     "access list_user_groups, optional",
+     "create create_user",
+     "groups add_to_group, optional",
+     "admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "slack",
+    "task": "joining",
+    "steps": [
+     "access list_person_channels, optional",
+     "find find_user_by_email",
+     "channels invite_to_channel, optional"
+    ]
+   },
+   {
+    "system": "snipe_it",
+    "task": "joining",
+    "steps": [
+     "login find_user",
+     "email find_user",
+     "colleague find_user",
+     "create create_user",
+     "laptop check_out_asset, optional"
+    ]
+   },
+   {
+    "system": "wordpress",
+    "task": "joining",
+    "steps": [
+     "login find_users",
+     "email find_users",
+     "create create_user",
+     "admin change_role, optional, off, admin"
+    ]
+   },
+   {
+    "system": "zendesk",
+    "task": "joining",
+    "steps": [
+     "email find_user",
+     "access list_user_groups, optional",
+     "create create_user",
+     "groups add_to_group, optional"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:changing_team",
+  "title": "Someone changes team",
+  "description": "Take them out of their old team's groups and add them to the new team's, like a colleague there.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Who changes team",
+    "type": "person",
+    "required": true
+   },
+   {
+    "key": "colleague",
+    "label": "Same access as",
+    "help": "A colleague from the new team. The person ends up in the same groups.",
+    "type": "person",
+    "required": true,
+    "like": "person"
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "changing",
+    "steps": [
+     "mine list_user_groups",
+     "theirs list_user_groups",
+     "leave group_remove_member, optional",
+     "leave_admin group_remove_member, optional",
+     "join group_add_member, optional",
+     "join_admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "gitea",
+    "task": "changing",
+    "steps": [
+     "leave remove_from_team, optional",
+     "leave_admin remove_from_team, optional",
+     "join add_to_team, optional",
+     "join_admin add_to_team, optional, off, admin"
+    ]
+   },
+   {
+    "system": "github",
+    "task": "changing",
+    "steps": [
+     "mine check_teams",
+     "theirs check_teams",
+     "leave remove_from_team, optional",
+     "leave_admin remove_from_team, optional",
+     "join add_to_team, optional",
+     "join_admin add_to_team, optional, off, admin"
+    ]
+   },
+   {
+    "system": "gitlab",
+    "task": "changing",
+    "steps": [
+     "mine get_group_member",
+     "theirs get_group_member",
+     "leave remove_from_group, optional",
+     "leave_admin remove_from_group, optional",
+     "join add_to_group, optional",
+     "join_admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "google_workspace",
+    "task": "changing",
+    "steps": [
+     "leave group_remove_member, optional",
+     "leave_admin group_remove_member, optional",
+     "join group_add_member, optional",
+     "join_admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "grafana",
+    "task": "changing",
+    "steps": [
+     "leave remove_from_team, optional",
+     "leave_admin remove_from_team, optional",
+     "join add_to_team, optional",
+     "join_admin add_to_team, optional, off, admin"
+    ]
+   },
+   {
+    "system": "keycloak",
+    "task": "changing",
+    "steps": [
+     "mine list_user_groups",
+     "theirs list_user_groups",
+     "leave group_remove_member, optional",
+     "leave_admin group_remove_member, optional",
+     "join group_add_member, optional",
+     "join_admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "ldap",
+    "task": "changing",
+    "steps": [
+     "leave group_remove_member, optional",
+     "leave_admin group_remove_member, optional",
+     "join group_add_member, optional",
+     "join_admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "nextcloud",
+    "task": "changing",
+    "steps": [
+     "check list_changeable_groups",
+     "leave remove_from_group, optional",
+     "leave_admin remove_from_group, optional",
+     "join add_to_group, optional",
+     "join_admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "okta",
+    "task": "changing",
+    "steps": [
+     "mine list_user_groups",
+     "theirs list_user_groups",
+     "leave group_remove_member, optional",
+     "leave_admin group_remove_member, optional",
+     "join group_add_member, optional",
+     "join_admin group_add_member, optional, off, admin"
+    ]
+   },
+   {
+    "system": "redmine",
+    "task": "changing",
+    "steps": [
+     "leave remove_from_group, optional",
+     "leave_admin remove_from_group, optional",
+     "join add_to_group, optional",
+     "join_admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "scim",
+    "task": "changing",
+    "steps": [
+     "leave remove_from_group, optional",
+     "leave_admin remove_from_group, optional",
+     "join add_to_group, optional",
+     "join_admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "servicenow",
+    "task": "changing",
+    "steps": [
+     "leave remove_from_group, optional",
+     "leave_admin remove_from_group, optional",
+     "join add_to_group, optional",
+     "join_admin add_to_group, optional, off, admin"
+    ]
+   },
+   {
+    "system": "zendesk",
+    "task": "changing",
+    "steps": [
+     "join add_to_group, optional",
+     "join_admin add_to_group, optional, off, admin",
+     "leave_admin remove_from_group, optional",
+     "leave remove_from_group, optional"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:announcement",
+  "title": "Send an announcement",
+  "description": "Post the same message on several channels at once.",
+  "family": "messages",
+  "inputs": [
+   {
+    "key": "title",
+    "label": "Title",
+    "type": "text"
+   },
+   {
+    "key": "message",
+    "label": "Message",
+    "type": "long_text",
+    "required": true
+   }
+  ],
+  "parts": [
+   {
+    "system": "discord",
+    "task": "announcement",
+    "steps": [
+     "post send_message"
+    ]
+   },
+   {
+    "system": "matrix",
+    "task": "announcement",
+    "steps": [
+     "post send_message"
+    ]
+   },
+   {
+    "system": "mattermost",
+    "task": "announcement",
+    "steps": [
+     "post post_message"
+    ]
+   },
+   {
+    "system": "microsoft_teams",
+    "task": "announcement",
+    "steps": [
+     "post send_message"
+    ]
+   },
+   {
+    "system": "ntfy",
+    "task": "announcement",
+    "steps": [
+     "post send_notification"
+    ]
+   },
+   {
+    "system": "slack",
+    "task": "announcement",
+    "steps": [
+     "post send_message"
+    ]
+   },
+   {
+    "system": "wordpress",
+    "task": "announcement",
+    "steps": [
+     "draft create_draft, optional, off"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:report",
+  "title": "Monthly report",
+  "description": "Orders, tickets, the website and people for last month, compared with the month before.",
+  "family": "reports",
+  "inputs": [
+   {
+    "key": "period",
+    "label": "Period",
+    "type": "period",
+    "default": "last_month"
+   }
+  ],
+  "parts": [
+   {
+    "system": "freshdesk",
+    "task": "satisfaction",
+    "steps": [
+     "tickets ticket_counts",
+     "oldest oldest_open_tickets",
+     "ratings satisfaction_ratings"
+    ]
+   },
+   {
+    "system": "jira",
+    "task": "issues_report",
+    "steps": [
+     "count count_issues",
+     "overdue search_issues"
+    ]
+   },
+   {
+    "system": "redmine",
+    "task": "issues_report",
+    "steps": [
+     "count count_issues",
+     "overdue list_issues"
+    ]
+   },
+   {
+    "system": "servicenow",
+    "task": "tickets",
+    "steps": [
+     "tickets ticket_counts",
+     "oldest query_table"
+    ]
+   },
+   {
+    "system": "snipe_it",
+    "task": "devices",
+    "steps": [
+     "moves asset_moves",
+     "handed_out asset_moves"
+    ]
+   },
+   {
+    "system": "website",
+    "task": "uptime_report",
+    "steps": [
+     "uptime uptime",
+     "outages uptime"
+    ]
+   },
+   {
+    "system": "woocommerce",
+    "task": "sales",
+    "steps": [
+     "sales sales_report",
+     "top sales_report"
+    ]
+   },
+   {
+    "system": "wordpress",
+    "task": "site_activity",
+    "steps": [
+     "activity site_activity"
+    ]
+   },
+   {
+    "system": "zendesk",
+    "task": "ratings",
+    "steps": [
+     "tickets ticket_counts",
+     "oldest search_tickets",
+     "ratings satisfaction_ratings"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:helpdesk_report",
+  "title": "Weekly helpdesk report",
+  "description": "Tickets opened and solved last week, compared with the week before.",
+  "family": "reports",
+  "inputs": [
+   {
+    "key": "period",
+    "label": "Period",
+    "type": "period",
+    "default": "last_week"
+   }
+  ],
+  "parts": [
+   {
+    "system": "freshdesk",
+    "task": "satisfaction",
+    "steps": [
+     "tickets ticket_counts",
+     "oldest oldest_open_tickets",
+     "ratings satisfaction_ratings"
+    ]
+   },
+   {
+    "system": "servicenow",
+    "task": "tickets",
+    "steps": [
+     "tickets ticket_counts",
+     "oldest query_table"
+    ]
+   },
+   {
+    "system": "zendesk",
+    "task": "ratings",
+    "steps": [
+     "tickets ticket_counts",
+     "oldest search_tickets",
+     "ratings satisfaction_ratings"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "recipe:website_report",
+  "title": "Website report",
+  "description": "How often the website was up and how fast it answered, compared with the period before.",
+  "family": "reports",
+  "inputs": [
+   {
+    "key": "period",
+    "label": "Period",
+    "type": "period",
+    "default": "last_30_days"
+   }
+  ],
+  "parts": [
+   {
+    "system": "website",
+    "task": "uptime_report",
+    "steps": [
+     "uptime uptime",
+     "outages uptime"
+    ]
+   },
+   {
+    "system": "wordpress",
+    "task": "site_activity",
+    "steps": [
+     "activity site_activity"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "job:set_password",
+  "title": "Set a new password",
+  "description": "Give someone a new password in the systems you choose.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Whose account",
+    "type": "person",
+    "required": true
+   },
+   {
+    "key": "password",
+    "label": "New password",
+    "help": "Give it to them in person or by phone, never by email.",
+    "type": "password",
+    "required": true
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "new_password",
+    "steps": [
+     "set set_password"
+    ],
+    "from": {
+     "password": "password",
+     "person": "person"
+    }
+   },
+   {
+    "system": "google_workspace",
+    "task": "new_password",
+    "steps": [
+     "set set_password"
+    ],
+    "from": {
+     "password": "password",
+     "person": "person"
+    }
+   },
+   {
+    "system": "keycloak",
+    "task": "new_password",
+    "steps": [
+     "set set_password"
+    ],
+    "from": {
+     "password": "password",
+     "person": "person"
+    }
+   },
+   {
+    "system": "ldap",
+    "task": "reset_password",
+    "steps": [
+     "set set_password"
+    ],
+    "from": {
+     "password": "password",
+     "person": "person"
+    }
+   },
+   {
+    "system": "okta",
+    "task": "new_password",
+    "steps": [
+     "set set_password"
+    ],
+    "from": {
+     "password": "password",
+     "person": "person"
+    }
+   },
+   {
+    "system": "wordpress",
+    "task": "new_password",
+    "steps": [
+     "set reset_password"
+    ],
+    "from": {
+     "password": "password",
+     "person": "person"
+    }
+   }
+  ]
+ },
+ {
+  "id": "job:unlock",
+  "title": "Unlock an account",
+  "description": "Let someone back in after too many wrong passwords.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Whose account",
+    "type": "person",
+    "required": true
+   }
+  ],
+  "parts": [
+   {
+    "system": "ldap",
+    "task": "unlock",
+    "steps": [
+     "unlock unlock"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "redmine",
+    "task": "unlock",
+    "steps": [
+     "find find_user",
+     "unlock unlock_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   }
+  ]
+ },
+ {
+  "id": "job:turn_on",
+  "title": "Turn an account back on",
+  "description": "Let someone sign in again in the systems you choose.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Whose account",
+    "type": "person",
+    "required": true
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "unlock",
+    "steps": [
+     "enable enable_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "gitea",
+    "task": "unlock",
+    "steps": [
+     "unsuspend unsuspend_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "gitlab",
+    "task": "unlock",
+    "steps": [
+     "unblock unblock_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "google_workspace",
+    "task": "unlock",
+    "steps": [
+     "unsuspend unsuspend_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "grafana",
+    "task": "unlock",
+    "steps": [
+     "enable enable_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "keycloak",
+    "task": "unlock",
+    "steps": [
+     "enable enable_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "ldap",
+    "task": "turn_on",
+    "steps": [
+     "on enable"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "okta",
+    "task": "unlock",
+    "steps": [
+     "unsuspend unsuspend_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   }
+  ]
+ },
+ {
+  "id": "job:turn_off",
+  "title": "Turn off an account",
+  "description": "Stop someone from signing in to the systems you choose.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Whose account",
+    "type": "person",
+    "required": true
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "offboard",
+    "steps": [
+     "licences get_user",
+     "off disable_user",
+     "groups group_remove_member, optional",
+     "licences_out remove_license, optional, off"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "gitea",
+    "task": "offboard",
+    "steps": [
+     "account find_user",
+     "teams list_teams",
+     "suspend suspend_user",
+     "remove remove_from_team, optional"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "github",
+    "task": "offboard",
+    "steps": [
+     "teams list_teams",
+     "teams_out remove_from_team, optional, off",
+     "remove remove_member, optional"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "gitlab",
+    "task": "offboard",
+    "steps": [
+     "account find_user",
+     "groups list_groups",
+     "block block_user",
+     "remove remove_from_group, optional, off"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "google_workspace",
+    "task": "offboard",
+    "steps": [
+     "account get_user",
+     "suspend suspend_user",
+     "groups group_remove_member, optional"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "grafana",
+    "task": "offboard",
+    "steps": [
+     "account list_users",
+     "off disable_user",
+     "remove remove_from_org, optional, off"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "keycloak",
+    "task": "offboard",
+    "steps": [
+     "account get_user",
+     "off disable_user",
+     "sign_out sign_out_everywhere, optional",
+     "groups group_remove_member, optional"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "matrix",
+    "task": "offboard",
+    "steps": [
+     "account get_user",
+     "deactivate deactivate_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "mattermost",
+    "task": "offboard",
+    "steps": [
+     "off deactivate_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "nextcloud",
+    "task": "offboard",
+    "steps": [
+     "off disable_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "okta",
+    "task": "offboard",
+    "steps": [
+     "account get_user",
+     "memberships list_groups",
+     "suspend suspend_user",
+     "sign_out sign_out_everywhere, optional",
+     "groups group_remove_member, optional"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "redmine",
+    "task": "offboard",
+    "steps": [
+     "find find_user",
+     "lock lock_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   },
+   {
+    "system": "servicenow",
+    "task": "offboard",
+    "steps": [
+     "find query_table",
+     "deactivate deactivate_user"
+    ],
+    "from": {
+     "person": "person"
+    }
+   }
+  ]
+ },
+ {
+  "id": "job:change_groups",
+  "title": "Change someone's groups",
+  "description": "Add someone to a group, or take them out of one.",
+  "family": "people",
+  "inputs": [
+   {
+    "key": "person",
+    "label": "Whose account",
+    "type": "person",
+    "required": true
+   },
+   {
+    "key": "add_to",
+    "label": "Add to",
+    "type": "group"
+   },
+   {
+    "key": "remove_from",
+    "label": "Remove from",
+    "type": "group"
+   }
+  ],
+  "parts": [
+   {
+    "system": "entra_id",
+    "task": "change_groups",
+    "steps": [
+     "add group_add_member",
+     "remove group_remove_member"
+    ],
+    "from": {
+     "add_to": "add_to",
+     "person": "person",
+     "remove_from": "remove_from"
+    }
+   },
+   {
+    "system": "google_workspace",
+    "task": "change_groups",
+    "steps": [
+     "add group_add_member",
+     "remove group_remove_member"
+    ],
+    "from": {
+     "add_to": "add_to",
+     "person": "person",
+     "remove_from": "remove_from"
+    }
+   },
+   {
+    "system": "keycloak",
+    "task": "change_groups",
+    "steps": [
+     "add group_add_member",
+     "remove group_remove_member"
+    ],
+    "from": {
+     "add_to": "add_to",
+     "person": "person",
+     "remove_from": "remove_from"
+    }
+   },
+   {
+    "system": "nextcloud",
+    "task": "change_groups",
+    "steps": [
+     "add add_to_group",
+     "remove remove_from_group"
+    ],
+    "from": {
+     "add": "add_to",
+     "person": "person",
+     "remove": "remove_from"
+    }
+   },
+   {
+    "system": "okta",
+    "task": "change_groups",
+    "steps": [
+     "add group_add_member",
+     "remove group_remove_member"
+    ],
+    "from": {
+     "add_to": "add_to",
+     "person": "person",
+     "remove_from": "remove_from"
+    }
+   }
+  ]
+ }
+]

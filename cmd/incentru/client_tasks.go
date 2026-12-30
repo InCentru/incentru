@@ -196,7 +196,7 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	}
 	for _, in := range d.Inputs {
 		// The colleague whose access a new person gets does not make this a task about them.
-		if contract.IsIndexKind(in.Type) && !in.AdminApart && !slices.Contains(s.Picks, in.Type) {
+		if contract.IsIndexKind(in.Type) && !in.Apart() && !slices.Contains(s.Picks, in.Type) {
 			s.Picks = append(s.Picks, in.Type)
 		}
 	}
