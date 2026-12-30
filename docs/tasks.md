@@ -285,7 +285,8 @@ and the file's name without `.json`.
 - `systems`: the systems the steps use, by a short name of your choice. `name` is the connection's
   name; without it, incentru takes the only connection of the integration.
 - `inputs`: what the task asks for. `type` is that of the detail it fills in, as `incentru tasks show`
-  prints it.
+  prints it. For a person or a thing, such as a channel, you can leave it out. Whoever runs the task then gives a name, a
+  number or an id, and the task stops when nothing in the system has it, or when several things do.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
   for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
@@ -715,7 +716,8 @@ before you save it.
 3. **Check every row.** Nothing changes yet. incentru looks up each row in the system and shows what is there now
    and what it becomes. Rows that can't run come first, each with its number in the spreadsheet and the reason:
    a product that isn't there, a name that fits two people, something that isn't a number, the same row twice, a
-   login already in use. Correct them and choose the file again, or go on without them: they never run. You can
+   login already in use. When a task looks a person or thing up first and finds nothing, the row says who or what is
+   missing. Correct them and choose the file again, or go on without them: they never run. You can
    also leave out rows that are ready.
 4. **Do it.** You say yes once, for all the rows. They run one after the other, and you can stop at any time: the
    row in hand is finished first. A row that fails doesn't stop the others, unless the first five all fail.

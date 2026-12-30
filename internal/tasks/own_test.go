@@ -324,6 +324,8 @@ func TestAnOwnTaskIsCheckedAgainstTheSystems(t *testing.T) {
 		{"a kept password", "", `{"key":"a","system":"shop","action":"reset","input":{"who":{"always":"mei"},"password":{"always":"x"}}}`, "is a password"},
 		{"a question of another type", `{"key":"n","label":"How many","type":"number"}`,
 			`{"key":"a","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "does not ask for what Id takes"},
+		{"a text for a person and a text", `{"key":"n","label":"Who","type":"text"}`,
+			`{"key":"a","system":"shop","action":"off","input":{"who":{"ask":"n"}}},{"key":"b","system":"shop","action":"note","input":{"id":{"ask":"n"}}}`, "does not ask for what Id takes: give it the type text"},
 		{"all values for one", "", listStep + `,{"key":"a","system":"shop","action":"note","input":{"id":{"from":{"step":"find","value":"orders.id","take":"all"}}}}`, "takes one value"},
 		{"making accounts", "", `{"key":"a","recipe":"someone_joining"}`, "No system here has"},
 	} {

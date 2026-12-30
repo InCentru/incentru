@@ -463,6 +463,11 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 			t.Errorf("the format does not name %q", w)
 		}
 	}
+	_, rest, _ := strings.Cut(writeFormat, "A step can work on a list, with no action: ")
+	step, _, _ := strings.Cut(rest, ". do: ")
+	if _, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Sales","systems":{"dir":{"integration":"ldap"}},"steps":[{"key":"find","system":"dir","action":"search"},` + step + `]}`)); err != nil {
+		t.Errorf("the list step of the format: %v", err)
+	}
 	// With the facts the hints rule gives, what a value looks like may be picked by.
 	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"items":2`) {
 		t.Errorf("picked by what it looks like: %s", text)
@@ -617,5 +622,18 @@ func TestJobApprovalDescribesTheChangeWithoutTheSuggestedName(t *testing.T) {
 	}
 	if strings.Contains(p.Title, "Only read") {
 		t.Errorf("run title %q", p.Title)
+	}
+}
+
+func TestAnActionNamesWhatAJobCanAskForByName(t *testing.T) {
+	a := &contract.Action{InputSchema: map[string]any{"properties": map[string]any{
+		"text": map[string]any{"type": "string"}, "who": map[string]any{"type": "string", "x-kind": "person"},
+		"channel": map[string]any{"type": "string", "x-kind": "other"},
+		"issue":   map[string]any{"type": "string", "x-kind": "ticket", "x-within": "channel"}}}}
+	if got := byName(a); !slices.Equal(got, []string{"channel", "who"}) {
+		t.Errorf("by name: %v", got)
+	}
+	if got := byName(nil); got != nil {
+		t.Errorf("an unknown action: %v", got)
 	}
 }

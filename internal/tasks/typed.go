@@ -17,7 +17,7 @@ import (
 // things, is an InputError, whether or not the input is required. While incentru has no list yet
 // of a system the thing can be in, a text it does not find stays as it is.
 func (d Def) findTyped(in map[string]any, conns []Conn, s *index.Searcher) (map[string]any, error) {
-	if s == nil || d.Action || d.Own != nil {
+	if s == nil || d.Action {
 		return in, nil
 	}
 	out := maps.Clone(in)
@@ -25,6 +25,12 @@ func (d Def) findTyped(in map[string]any, conns []Conn, s *index.Searcher) (map[
 		v := in[x.Key]
 		if _, picked := v.(map[string]any); picked || empty(v) || x.Type == index.KindPerson || !contract.IsIndexKind(x.Type) {
 			continue
+		}
+		if d.Own != nil {
+			if byName(x.Field) || x.Field == "" || x.Within != "" {
+				continue
+			}
+			conns = systemsFor(d, x)
 		}
 		f := &finder{in: x, conns: holding(x, conns, s), refs: true}
 		if len(f.conns) == 0 {

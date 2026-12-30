@@ -28,6 +28,15 @@ type EachOf struct {
 	Conn  string `json:"conn"`
 	// On are the connections the steps of a block run on.
 	On []string `json:"on,omitempty"`
+	// People says each thing is a person: a step takes one of its fields where a person goes.
+	People bool `json:"people,omitempty"`
+}
+
+// takesPeople says a detail of the stage, or of a step of its block, takes a person from the thing.
+func (st Stage) takesPeople() bool {
+	return slices.ContainsFunc(st.Def.Inputs, func(in contract.TaskInput) bool {
+		return in.Type == index.KindPerson && st.Input[in.Key].Item != ""
+	}) || slices.ContainsFunc(st.Block, Stage.takesPeople)
 }
 
 // Seen gives the copy of what an action of connection conn gave that whoever asked for the plan

@@ -3567,6 +3567,8 @@
  "No %s system is set up on this computer.": "Niciun sistem %s nu este configurat pe acest calculator.",
  "Nothing came from %s.": "%s nu a găsit nimic.",
  "%s does not ask for what %s takes.": "%s nu întreabă ceea ce primește %s.",
+ "%s does not ask for what %s takes: leave its type out.": "%s nu întreabă ceea ce primește %s: lasă-i tipul necompletat.",
+ "%s does not ask for what %s takes: give it the type %s.": "%s nu întreabă ceea ce primește %s: dă-i tipul %s.",
  "The list of people in %s has not been read, so incentru cannot tell who has an account there. Refresh it (incentru index refresh), or leave %s out.": "Lista de persoane din %s nu a fost citită, așa că incentru nu poate spune cine are cont acolo. Actualizeaz-o (incentru index refresh) sau lasă deoparte %s.",
  "%s does not let incentru read its list of people, so incentru cannot tell who has an account there. Let it read the list, or leave %s out.": "%s nu lasă incentru să citească lista de persoane, așa că incentru nu poate spune cine are cont acolo. Permite-i să citească lista sau lasă deoparte %s.",
  "The check found a problem in %s. Fix it before you run the task.": "Verificarea a găsit o problemă în %s. Rezolv-o înainte să rulezi sarcina.",

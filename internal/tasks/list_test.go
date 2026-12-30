@@ -590,3 +590,39 @@ func TestWritesAlreadySoAtPlanning(t *testing.T) {
 		})
 	}
 }
+
+// A row whose search finds nobody says so: "already so" would tell the person that all is well.
+func TestARowSaysWhoWasNotFound(t *testing.T) {
+	find := `{"key":"find","system":"shop","action":"list","input":{"status":{"ask":"who"}}}`
+	who := `{"key":"who","label":"Who","type":"text","required":true}`
+	some := []any{map[string]any{"id": 9, "login": "mei"}}
+	for _, c := range []struct {
+		name, steps string
+		orders      []any
+		state, want string
+	}{
+		{"each person", `{"key":"a","system":"shop","action":"off","each":{"step":"find","list":"orders"},"input":{"who":{"item":"login"}}}`, []any{}, RowWrong, "mei has no account in shop."},
+		{"a person from the search", `{"key":"a","system":"shop","action":"off","input":{"who":{"from":{"step":"find","value":"orders.login"}}}}`, []any{}, RowWrong, "mei has no account in shop."},
+		{"each thing", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders"},"input":{"id":{"item":"id"}}}`, []any{}, RowWrong, "mei is not in shop."},
+		{"a block", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"off","input":{"who":{"item":"login"}}}]}}`, []any{}, RowWrong, "mei has no account in shop."},
+		{"a block that changes something", `{"key":"b","each":{"step":"find","list":"orders","steps":[{"key":"a","system":"shop","action":"note","input":{"id":{"item":"id"}}}]}}`, some, RowReady, ""},
+		{"a condition that does not hold", `{"key":"a","system":"shop","action":"note","each":{"step":"find","list":"orders","where":[{"field":"login","is":"is","value":"omar"}]},"input":{"id":{"item":"id"}}}`, some, RowNothing, "meets the conditions"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store, _, _ := joiningStore(t)
+			e, f := ownEngine(t, store, map[string]string{"x": strings.Replace(own(who, find+","+c.steps), "{", `{"version":2,`, 1)})
+			f.outs["list"] = map[string]any{"orders": c.orders}
+			l := checked(t, e, PrefixOwn+"x", "Who\nmei\n", nil)
+			if len(l.Rows) != 1 {
+				t.Fatalf("rows: %+v", l.Rows)
+			}
+			r, why := l.Rows[0], ""
+			if r.Why != nil {
+				why = english(*r.Why)
+			}
+			if r.State != c.state || !strings.Contains(why, c.want) || (len(r.Changes) > 0) != (c.state == RowReady) {
+				t.Errorf("%s: %q, changes %+v; want %s: %q", r.State, why, r.Changes, c.state, c.want)
+			}
+		})
+	}
+}
