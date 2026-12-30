@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/reveal"
@@ -320,6 +322,64 @@ func TestTaskApprovalNamesComeFromTheSteps(t *testing.T) {
 	c := approval.Change{Tool: "run_task", Input: `{"inputs":{"person":{"person":"p1","title":"[name 2]"}}}`, Values: map[string]any{"[name 1]": "Mei", "[name 2]": "Sam"}, Steps: []approval.Preview{{Summary: "Disable [name 1]"}}}
 	if got := strings.Join(changeNames(c), ","); got != "Mei" {
 		t.Errorf("names %q", got)
+	}
+}
+
+func TestTaskApprovalNamesWhatItsStepsTouch(t *testing.T) {
+	badge := i18n.F("%s (%s)", i18n.F("Take back %s", i18n.V("[value 2] badge 7")), i18n.V("devices"))
+	c := approval.Change{Tool: "run_task", Values: map[string]any{"[name 1]": "Sam Reed", "[value 1]": "top", "[value 2]": "Sales", "[value 3]": "Projector",
+		"[text 1]": "Asked for it.", "[id 1]": "uid=sam,dc=example,dc=org"}, Steps: []approval.Preview{
+		{Summary: "Sam Reed: 4 changes"},
+		{Summary: "Stop [name 1] from signing in", Target: "[name 1]"},
+		{Summary: "Take back [value 2] laptop 3", Target: "[value 2] laptop 3"},
+		{Summary: badge.English(), SummaryMsg: &badge},
+		{Summary: "Set [value 1] and [text 1] for [id 1]"},
+		{Summary: "Turn off SAM REED", Target: "SAM REED"},
+		{Summary: "Close ticket 41", Target: "41"},
+	}}
+	if got := strings.Join(changeNames(c), "|"); got != "Sam Reed|Sales laptop 3|Sales badge 7" {
+		t.Errorf("names %q", got)
+	}
+	c.Steps = []approval.Preview{{Summary: "Take back [value 3]", Target: "[value 3]"}}
+	if got := strings.Join(changeNames(c), "|"); got != "Projector" {
+		t.Errorf("names %q, want the thing the step changes", got)
+	}
+}
+
+func TestHiddenValuesComeInTheOrderOfTheSentence(t *testing.T) {
+	m := i18n.M("Give {item} to {person} at {city}")
+	m.Holes = map[string]i18n.Msg{"person": i18n.V("[name 1]"), "item": i18n.V("[value 1] laptop"), "city": i18n.V("Oslo")}
+	for range 20 {
+		if got := strings.Join(hiddenValues(i18n.F("%s (%s)", m, i18n.V("[id 1]"))), "|"); got != "[value 1] laptop|[name 1]|[id 1]" {
+			t.Fatalf("got %q", got)
+		}
+	}
+}
+
+func TestFilledPreviewLeavesNoStandIn(t *testing.T) {
+	values := map[string]any{"[name 1]": "Sam", "[value 1]": "top"}
+	got, n := filledPreview(&approval.Preview{Summary: "Take back [name 1] lap[value 1] 3", Does: "Take back [name 1] lap[value 1] 3",
+		Target: "[name 1] lap[value 1] 3", UndoHow: "Give the lap[value 1] back.",
+		Rows: []approval.PreviewRow{{Field: "Member of [name 1]", Before: "lap[value 1]", After: "[name 1]"}}}, values)
+	b, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(masking.Tokens(string(b))) != 0 || got.UndoHow != "Give the laptop back." || got.Rows[0].Field != "Member of Sam" {
+		t.Errorf("stand-ins left: %s", b)
+	}
+	if n != 6 {
+		t.Errorf("%d values counted, want those of the summary, the target and the cells", n)
+	}
+}
+
+// A step kept with its form reads in the person's language, with the real values in it.
+func TestAKeptStepReadsInRomanian(t *testing.T) {
+	m := i18n.F("%s: %s", i18n.F("Unlock %s’s account", i18n.V("[name 1]")), i18n.V("[value 1]"))
+	p := translatePreview(&approval.Preview{Summary: m.English(), SummaryMsg: &m}, "ro", func(s string) string { return s })
+	got, _ := filledPreview(p, map[string]any{"[name 1]": "Ada", "[value 1]": "Sales"})
+	if got.Summary != "Deblochează contul lui Ada: Sales" {
+		t.Errorf("got %q", got.Summary)
 	}
 }
 

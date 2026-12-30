@@ -252,7 +252,7 @@ type cutter struct {
 const mark = "\x00"
 
 // sentence is text in parts, or nil when it holds no value. m, its other form, tells its values from
-// its words; without one the values are its placeholders, target, who or what it is about, and more.
+// its words, which can hold placeholders of their own; without one the values are its placeholders, target, who or what it is about, and more.
 // system is a name the AI tool knows.
 func (k cutter) sentence(m *i18n.Msg, text, target, system, lang string, module func(string) string, more ...string) []client.ApprovalPart {
 	var values []string
@@ -264,18 +264,22 @@ func (k cutter) sentence(m *i18n.Msg, text, target, system, lang string, module 
 		values = append(values, s)
 		return mark + strconv.Itoa(len(values)-1) + mark
 	}
+	var others []string
 	if m != nil {
+		// The words of a person's own task can hold placeholders too.
 		text = markValues(*m, keep).In(lang, module)
+		others = masking.Tokens(text)
 	} else {
 		text = strings.ReplaceAll(text, mark, "\uFFFD")
-		var pairs []string
-		for _, one := range slices.Concat([]string{target}, more, masking.Tokens(text)) {
-			if one != "" && strings.Contains(text, one) {
-				pairs = append(pairs, one, keep(one))
-			}
-		}
-		text = strings.NewReplacer(pairs...).Replace(text)
+		others = slices.Concat([]string{target}, more, masking.Tokens(text))
 	}
+	var pairs []string
+	for _, one := range others {
+		if one != "" && strings.Contains(text, one) {
+			pairs = append(pairs, one, keep(one))
+		}
+	}
+	text = strings.NewReplacer(pairs...).Replace(text)
 	if len(values) == 0 {
 		return nil
 	}
