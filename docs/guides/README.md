@@ -24,6 +24,9 @@ check-up, a task and a routine.
 - [Replace a script](replace-a-script.md): turn an old account clean-up script into a task that you
   check first, can undo and can run every morning. An AI tool can write the task for you.
 
+- [Share what you built](share-what-you-built.md): offer a task you made, or an action you added, to
+  everybody, with your details taken out.
+
 ## If you use an AI tool
 
 These work with any tool: Claude, ChatGPT, Cursor, VS Code or a model on your own computer.

@@ -97,9 +97,11 @@ const note = (page, wrong, where) => {
   found.set(key, [...(found.get(key) || []), where]);
 };
 
+/** still stops all movement, so a place or a colour is never read halfway through a change. */
+const still = (page) => page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
+
 if (what === "audit" || what === "check") {
   const WIDTHS = [360, 640, 768, 900, 1024, 1140, 1440, 1920];
-  const still = (page) => page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
   const wide = (language) => async (page, one) => {
     await still(page);
     for (const width of WIDTHS) {
@@ -125,6 +127,7 @@ if (what === "audit" || what === "check") {
 
 if (what === "keys" || what === "check") {
   await each(picked, { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (page, one) => {
+    await still(page);
     await page.evaluate(() => {
       document.activeElement?.blur();
       getSelection()?.removeAllRanges();

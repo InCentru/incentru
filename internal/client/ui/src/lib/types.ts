@@ -1102,6 +1102,39 @@ export interface OwnTaskShared {
   reworded?: boolean;
 }
 
+/** Offer is what would leave the computer when something is offered to everybody. */
+export interface Offer {
+  title: string;
+  action?: { title: string; description?: string; changes?: boolean; calls: string[] };
+  look?: OwnTaskLook;
+  texts: OfferText[];
+  /** Fixed values in it that only the person can tell about. */
+  values: { path: string; value: string; look?: boolean }[];
+  left_out: string[];
+  asked: string[];
+  tested: string[];
+  untested: string[];
+  problems: string[];
+  path: string;
+  name: string;
+  /** The file, and the page to send it from: empty while anything keeps it from leaving. */
+  file?: string;
+  address?: string;
+  /** The address does not hold the file. */
+  paste?: boolean;
+}
+
+export interface OfferText {
+  path: string;
+  label: string;
+  /** The action it is of, when that is not the one offered. */
+  of?: string;
+  value: string;
+  most: number;
+  problems: string[];
+  look: string[];
+}
+
 /** OwnTaskLook is all a task's file says, in words. */
 export interface OwnTaskLook {
   reads?: string;
@@ -1237,6 +1270,8 @@ export interface TaskRun {
   by: string;
   /** Who started it in one word: you, an AI tool or a routine. */
   by_kind: "you" | "ai" | "routine";
+  /** The AI session that started it. */
+  session?: string;
   at?: string;
   started?: string;
   finished?: string;

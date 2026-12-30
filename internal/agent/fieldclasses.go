@@ -499,12 +499,12 @@ func (f *fieldClasses) question(id string) map[string]string {
 		if classed[name].Class != "" {
 			continue
 		}
-		if c.ModelFor[name] != modelKey(name, fc.Description) {
+		if !c.modelRead(name, fc.Description) {
 			ask[name] = fc.Description
 		}
 	}
 	for name := range c.Fields {
-		if _, ok := c.Schema[name]; !ok && classed[name].Class == "" && c.ModelFor[name] != modelKey(name, "") {
+		if _, ok := c.Schema[name]; !ok && classed[name].Class == "" && !c.modelRead(name, "") {
 			ask[name] = ""
 		}
 	}
@@ -513,7 +513,9 @@ func (f *fieldClasses) question(id string) map[string]string {
 
 // ask has a local model read the names and descriptions of connection id's fields that no
 // schema or module classes, when they changed since it last read them. Its answers only ever
-// make a field stricter (masking.Settings.Class).
+// make a field stricter (masking.Settings.Class). It puts the questions one after the other, each
+// about at most localmodel.MaxFieldsAsked fields. After one that fails it stops: the fields left
+// are asked about once the schema is read again.
 func (f *fieldClasses) ask(ctx context.Context, id string) {
 	fields := f.question(id)
 	for names := range slices.Chunk(slices.Sorted(maps.Keys(fields)), localmodel.MaxFieldsAsked) {
@@ -533,6 +535,7 @@ func (f *fieldClasses) ask(ctx context.Context, id string) {
 	}
 }
 
+// recordAnswers keeps what the model answered about the fields in ask, and marks those as read.
 func (f *fieldClasses) recordAnswers(id string, ask, answers map[string]string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -544,7 +547,7 @@ func (f *fieldClasses) recordAnswers(id string, ask, answers map[string]string) 
 		c.ModelFor = map[string]string{}
 	}
 	for name, description := range ask {
-		c.ModelFor[name] = modelKey(name, description)
+		c.ModelFor[name] = askedMark + modelKey(name, description)
 		class := answers[name]
 		if !masking.ValidClass(class) {
 			delete(c.Model, name)
@@ -554,6 +557,18 @@ func (f *fieldClasses) recordAnswers(id string, ask, answers map[string]string) 
 	}
 	f.conns[id] = c
 	f.save(id, true)
+}
+
+// askedMark starts the ModelFor entry of a field the model was asked about. Versions 0.5.0 and
+// earlier wrote entries without it, also for fields their question had no room for.
+const askedMark = "asked:"
+
+// modelRead reports whether a local model read field name with this description. An entry without
+// askedMark counts only when the model gave the field a class.
+func (c LearnedClasses) modelRead(name, description string) bool {
+	key, asked := strings.CutPrefix(c.ModelFor[name], askedMark)
+	_, answered := c.Model[name]
+	return (asked || answered) && key == modelKey(name, description)
 }
 
 // modelKey is what a local model was asked about a field: a hash of its name and description.

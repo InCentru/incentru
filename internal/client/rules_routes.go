@@ -69,7 +69,11 @@ var routeNeeds = map[string]string{
 	"GET /api/overview": forPerson, "GET /api/connections": forPerson, "GET /api/connections/{name}": forPerson,
 	"POST /api/connections/{name}/test": forPerson, "POST /api/connections/{name}/sample": forPerson,
 	"POST /api/connections": forManager, "PUT /api/connections/{name}": forManager, "DELETE /api/connections/{name}": forManager,
-	"POST /api/connections/test": forManager, "POST /api/sign-in/start": forManager, "POST /api/sign-in/finish": forManager,
+	"GET /api/own-actions": forManager, "POST /api/own-actions": forManager, "POST /api/own-actions/check": forManager, "POST /api/own-actions/save": forManager,
+	"DELETE /api/own-actions/{integration}/{key}": forManager, "DELETE /api/own-actions/missing/{id}": forManager,
+	"POST /api/own-actions/try": forManager, "POST /api/own-actions/try/{id}/preview": forManager,
+	"POST /api/own-actions/try/{id}/run": forManager,
+	"POST /api/connections/test":         forManager, "POST /api/sign-in/start": forManager, "POST /api/sign-in/finish": forManager,
 	"GET /api/sign-in/{state}": forManager, "POST /api/imports": forManager, "POST /api/recognise": forManager,
 	"POST /api/openapi/summary": forManager, "POST /api/email/find": forManager, "POST /api/email/add": forManager,
 	"POST /api/sites/read": forManager, "POST /api/sites": forManager,
@@ -106,6 +110,7 @@ var routeNeeds = map[string]string{
 	"POST /api/own-tasks/sample": forOwner, "POST /api/own-tasks/open": forOwner,
 	"POST /api/own-tasks/draft": forOwner, "POST /api/own-tasks/examples": forOwner,
 	"POST /api/own-tasks/words": forOwner, "GET /api/own-tasks/words/{id}": forOwner,
+	"POST /api/offers":       forOwner,
 	"GET /api/written-tasks": forOwner, "GET /api/written-tasks/{id}": forOwner, "DELETE /api/written-tasks/{id}": forOwner,
 
 	// A task beside the script it replaces: its values are kept on the machine.
@@ -143,6 +148,7 @@ var routeNeeds = map[string]string{
 	"GET /api/sessions": forHere, "DELETE /api/sessions": forHere, "GET /api/sessions/{id}": forHere,
 	"GET /api/sessions/{id}/fields": forHere, "GET /api/sessions/{id}/chat": forHere, "POST /api/sessions/{id}/text": forHere,
 	"DELETE /api/sessions/{id}": forHere, "GET /api/ai-job-offer": forHere, "PUT /api/ai-job-offer": forHere,
+	"GET /api/oversight": forHere, "POST /api/oversight/shown": forHere,
 	"GET /api/ai-usage": forOwner, "GET /api/activity": forPerson, "POST /api/activity/new": forManager,
 	"PUT /api/reveal": forManager, "PUT /api/reveal/chats": forManager,
 	"GET /api/mcp": forOwner, "POST /api/mcp/setup": forManager,

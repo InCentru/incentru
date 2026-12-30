@@ -120,6 +120,26 @@ async function lists(page, rows) {
   await page.waitForTimeout(900);
 }
 
+/** collected shows the app as when an organisation collects the records of the AI sessions. */
+async function collected(page) {
+  const json = (body) => ({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route(/\/api\/oversight(\/shown)?$/, (route) => route.fulfill(json({
+    on: true, org: "Example Org", since: ago(9000), reason: "We check how AI tools are used with customer data.", look: ["Lena Hartmann", "Tomasz Zielinski"],
+    keep_days: 90, longer_because: "Our auditors ask for one quarter.", terms: "a", shown: ago(8000) })));
+  await page.route(/\/api\/sessions\/[^/]+$/, async (route) => {
+    const res = await route.fetch();
+    const d = await res.json();
+    const steps = (d.steps || []).map((s) => ({ ...s, approval: undefined, run: undefined, line: undefined, about: s.about.map(({ token }) => ({ token })) }));
+    d.org = { name: "Example Org", state: "has", sent: ago(3), steps, purposes: [{ text: "Unlock [name 1]’s account", at: d.started }],
+      looks: [{ name: "Lena Hartmann", why: "A customer asked who changed this account.", at: ago(2), values: 4 }] };
+    await route.fulfill(json(d));
+  });
+  await page.reload();
+  await page.waitForSelector("h1");
+  await page.waitForTimeout(900);
+  await page.evaluate(() => document.querySelectorAll("main details.fold").forEach((d) => (d.open = true)));
+}
+
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /**
@@ -145,7 +165,7 @@ export async function prepare(call, incentru) {
   if (incentru) {
     await make("approval", async () => {
       if (!(await call("GET", "/api/approvals")).changes?.length) {
-        ask(incentru, ["staff-directory__search", { input: { filter: "(uid=mei.chen)" } }],
+        ask(incentru, ["connections", { purpose: "Unlock an account and correct a job title" }], ["read_staff-directory__search", { input: { filter: "(uid=mei.chen)" } }],
           ["staff-directory__unlock", { input: { dn: person("priya.nair") } }],
           ["staff-directory__modify", { input: { dn: person("mei.chen"), changes: { title: { op: "replace", values: ["Senior support engineer"] } } } }]);
         ask(incentru, ...["felix.novak", "mei.chen"].map((who) => ["staff-directory__unlock", { input: { dn: person(who) } }]));
@@ -157,7 +177,7 @@ export async function prepare(call, incentru) {
     });
     await make("session", async () => {
       const { sessions } = await call("GET", "/api/sessions");
-      return "sessions/" + encodeURIComponent(sessions[0].id);
+      return "sessions/" + encodeURIComponent((sessions.find((s) => s.purposes?.length) || sessions[0]).id);
     });
   }
   await make("run", async () => {
@@ -390,6 +410,11 @@ export function pages(at) {
       await p.locator("dd .hole").last().click();
       await p.waitForTimeout(1500);
     }],
+    ["own-task-offer", at["own-task-steps"], async (p) => {
+      await p.locator("main button", { hasText: /Offer it to everybody|Oferă tuturor/ }).click();
+      await p.locator("#offer").waitFor();
+      await p.waitForTimeout(900);
+    }],
     ["own-task-source", at["own-task-source"], async (p) => {
       await p.locator('main .es button').filter({ hasText: /People/ }).first().click();
       await p.locator("main button", { hasText: /Choose where it is read|Alege de unde se citește/ }).first().click();
@@ -429,9 +454,22 @@ export function pages(at) {
     }],
     ["waiting-empty", "approvals", (p) => waits(p, [])],
     ["session", at.session],
+    ["activity-collected", "sessions", collected],
+    ["session-collected", at.session, collected],
+    ["session-detail", at.session && at.session + "/1"],
     ["systems", "systems"],
     ["system", "connections/staff-directory"],
     ["system-shop", "connections/shop"],
+    ["system-add-action", "connections/shop", async (page) => {
+      const own = page.locator(".own");
+      await own.locator("> .buttons button").last().click();
+      await own.locator(".card > .buttons button").nth(1).click();
+      await own.locator(".seg button").last().click();
+      await page.locator("#own-address").fill("/orders/{order}");
+      await own.locator("fieldset .buttons button").first().click();
+      await own.locator(".card > .buttons button").first().click();
+      await page.waitForTimeout(500);
+    }],
     ["connect", "connect"],
     ["connect-one", "connect/zendesk"],
     ["connect-website", "connect/website"],

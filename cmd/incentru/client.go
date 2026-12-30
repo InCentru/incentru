@@ -53,6 +53,7 @@ import (
 	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/update"
@@ -372,6 +373,9 @@ type nodeOps struct {
 	rulesOnce sync.Once
 	rules     *rules.Source
 
+	// records are the records of AI sessions the app has listed.
+	records sessions.Cache
+
 	// listed holds the changes the approvals list has shown with their values.
 	listedMu sync.Mutex
 	listed   map[string]bool
@@ -409,6 +413,9 @@ type nodeOps struct {
 	tasksKeyed bool
 	// routinesKeyed says routines was made with the local key, so it can run routines.
 	routinesKeyed bool
+	// trial is the action being tried before it is kept.
+	trialMu sync.Mutex
+	trial   *actionTrial
 	// clipMu is held while a text the person copied is made safe or gets its names back.
 	clipMu sync.Mutex
 	// shortcuts is what the incentru app said came of the shortcuts, while the Client runs.
@@ -1280,36 +1287,13 @@ const (
 	cloudWaitlist = "https://incentru.com/waitlist"
 )
 
-func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
-	keep, data, env, err := o.revealState()
-	if errors.Is(err, errRevealLocked) {
-		return client.SessionsView{Locked: true, Sessions: []client.SessionSummary{}, Chats: []client.ChatSource{}}, nil
-	}
-	if err != nil {
-		return client.SessionsView{}, err
-	}
-	v := client.SessionsView{KeepHours: local.RevealKeepHours(data.Settings), Sessions: []client.SessionSummary{},
-		Chats: o.chatSources(data.Settings)}
-	if env == nil || keep <= 0 {
-		return v, nil
-	}
-	list, err := reveal.List(o.directory, env, keep, o.now)
-	if err != nil {
-		return client.SessionsView{}, err
-	}
-	for _, s := range list {
-		v.Sessions = append(v.Sessions, sessionSummary(s))
-	}
-	return v, nil
-}
-
 func sessionSummary(s reveal.Session) client.SessionSummary {
 	conns := s.Connections
 	if conns == nil {
 		conns = []string{}
 	}
 	return client.SessionSummary{ID: s.ID, AITool: s.AITool, Started: s.Started, Last: s.Last, Calls: s.Calls,
-		Connections: conns}
+		Connections: conns, Values: true}
 }
 
 // openSession opens a kept session, or answers 404.
@@ -1347,11 +1331,9 @@ func (o *nodeOps) recordReveal(ctx context.Context, kind, connection string, n i
 	}
 }
 
-func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail, error) {
-	s, err := o.openSession(id)
-	if err != nil {
-		return client.SessionDetail{}, err
-	}
+// revealedSession is session s with the real values filled in, which the activity log notes.
+func (o *nodeOps) revealedSession(ctx context.Context, s reveal.Session) client.SessionDetail {
+	id := s.ID
 	d := client.SessionDetail{SessionSummary: sessionSummary(s), Lines: []client.RevealedCall{}}
 	shown := map[string]bool{}
 	var approvals *approval.Store
@@ -1359,6 +1341,7 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 	for _, l := range s.Lines {
 		if l.ApprovalID != "" && !opened {
 			opened = true
+			var err error
 			if approvals, _, err = o.approvals(); err != nil {
 				o.log.Warn("the changes kept for approval cannot be read", "error", err)
 			}
@@ -1390,9 +1373,9 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 		}
 		d.Lines = append(d.Lines, c)
 	}
-	d.Values, d.Text = len(shown), sessionText(s.Lines)
-	o.recordReveal(ctx, "session", "", d.Values)
-	return d, nil
+	d.Shown, d.Text = len(shown), sessionText(s.Lines)
+	o.recordReveal(ctx, "session", "", d.Shown)
+	return d
 }
 
 func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.RevealedText, error) {
@@ -1415,13 +1398,6 @@ func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.Revea
 	}
 	o.recordReveal(ctx, "text", "", filled)
 	return client.RevealedText{Text: out, Filled: filled, Unknown: unknown}, nil
-}
-
-func (o *nodeOps) ClearSessions(ctx context.Context, id string) error {
-	if id != "" && !reveal.ValidID(id) {
-		return client.Problemf(http.StatusNotFound, "There is no such AI session.")
-	}
-	return reveal.Clear(o.directory, id)
 }
 
 func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.SessionsView, error) {

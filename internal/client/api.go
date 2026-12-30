@@ -354,6 +354,8 @@ func (s *Server) routes() http.Handler {
 	s.listRoutes(mux)
 	s.clientRoutes(mux)
 	s.ownTaskRoutes(mux)
+	s.offerRoutes(mux)
+	s.ownActionRoutes(mux)
 	s.routineRoutes(mux)
 	s.jobRoutes(mux)
 	s.usageRoutes(mux)
@@ -555,8 +557,25 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/sessions", func(w http.ResponseWriter, r *http.Request) {
 		s.write.Lock()
 		defer s.write.Unlock()
-		answer(w, s, call(func() (map[string]bool, error) {
-			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), "")
+		answer(w, s, call(func() (ClearedSessions, error) { return s.ops.ClearSessions(r.Context(), "") }))
+	})
+	mux.HandleFunc("GET /api/oversight", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (OversightView, error) { return s.ops.Oversight(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/oversight/shown", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Terms string `json:"terms"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (OversightView, error) {
+			if err := s.ops.OversightShown(r.Context(), in.Terms); err != nil {
+				return OversightView{}, err
+			}
+			return s.ops.Oversight(r.Context())
 		}))
 	})
 	mux.HandleFunc("GET /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -600,9 +619,7 @@ func (s *Server) routes() http.Handler {
 		}
 		s.write.Lock()
 		defer s.write.Unlock()
-		answer(w, s, call(func() (map[string]bool, error) {
-			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), id)
-		}))
+		answer(w, s, call(func() (ClearedSessions, error) { return s.ops.ClearSessions(r.Context(), id) }))
 	})
 	mux.HandleFunc("GET /api/approvals", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (ApprovalsView, error) {

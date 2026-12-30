@@ -10,6 +10,8 @@
   import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn, locale } from "../lib/i18n";
+  import { oversight } from "../lib/oversight.svelte";
+  import { clearedWords, type Cleared } from "../lib/sessions";
   import { answers, app, ask, overview, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
   import { inClient, narrow } from "../lib/clients";
@@ -21,6 +23,7 @@
   import ApprovalCard from "../parts/ApprovalCard.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
+  import Terms from "../parts/Terms.svelte";
   import Usage from "../parts/Usage.svelte";
   import { CHIPS, days, pick, requestWords, reason, rows, type ActivityLog, type Chip as Show, type Row, type SessionSummary } from "./activity";
   import { today } from "./waiting";
@@ -77,6 +80,7 @@
   let usage = $state.raw<AIUsage | null>();
   let errors = $state<string[]>([]);
   let loaded = $state(false);
+  let since = $state("");
   let undoing = $state("");
   let opened = $state("");
   let batch = $state(false);
@@ -99,6 +103,7 @@
       sessions: sessions?.sessions || [],
       noticed,
       names,
+      since,
     }).filter((r) => approvalsOnly() || inClient(shownSystems(), r.systems)),
   );
   const shown = $derived(chip === "waiting" ? [] : pick(all, chip));
@@ -117,7 +122,7 @@
 
   async function load() {
     const span = REACH[reach];
-    const since = new Date(Date.now() - span * 86400000).toISOString();
+    since = new Date(Date.now() - span * 86400000).toISOString();
     const problems: string[] = [];
     const a = get<ApprovalList>("/api/approvals?names=1");
     if (approvalsOnly()) {
@@ -197,10 +202,10 @@
 
   async function keepFor(h: number) {
     if (!sessions) return;
-    if (h === 0 && sessions.sessions?.length && !(await sure(t("Stop keeping AI sessions? What is kept is deleted, and AI tools get no links to the Client."), t("Delete them now")))) return;
+    if (h === 0 && sessions.sessions?.some((s) => s.values) && !(await sure(t("Stop keeping the real details of AI sessions? The ones kept now are deleted, and AI tools get no links to the app. The steps of each session stay."), t("Delete them now")))) return;
     try {
       sessions = await put<SessionsView>("/api/reveal", { keep_hours: h });
-      toast(h === 0 ? t("AI sessions are no longer kept.") : t("AI sessions are kept for {time}.", { time: keepLabel(h) }));
+      toast(h === 0 ? t("The real details of AI sessions are no longer kept.") : t("The real details of AI sessions are kept for {time}.", { time: keepLabel(h) }));
     } catch (e) {
       toast((e as Error).message, true);
     }
@@ -216,8 +221,8 @@
   async function deleteAll() {
     if (!(await sure(t("Delete every kept AI session from this computer?"), t("Delete them now")))) return;
     try {
-      await api("DELETE", "/api/sessions");
-      toast(t("Every kept AI session is deleted."));
+      const done = await api<Cleared>("DELETE", "/api/sessions");
+      toast(clearedWords(done, t("Every kept AI session is deleted.")));
       await load();
     } catch (e) {
       toast((e as Error).message, true);
@@ -269,6 +274,7 @@
   </div>
 {/if}
 
+{#if oversight.now && chip === "ai" && !approvalsOnly()}<Terms o={oversight.now} />{/if}
 {#if line && chip === "all"}<p class="today">{line}</p>{/if}
 {#if usage && chip === "all"}<Usage words={usageWords(usage)} copy={usageText(usage)} />{/if}
 
@@ -335,11 +341,13 @@
   {/if}
 {/if}
 
-{#if !approvalsOnly() && sessions && !sessions.locked}
+{#if !approvalsOnly() && sessions}
   <details class="fold sessions" id="ai-sessions">
     <summary>{t("AI sessions on this computer")}</summary>
     <div class="body">
-      <div><Seg label={t("Keep AI sessions for")} value={String(sessions.keep_hours)} options={KEEP.map(([h, label]) => ({ value: String(h), label: t(label) }))} onpick={(v) => keepFor(Number(v))} /></div>
+      {#if !sessions.locked}
+      <p>{t("Keep the real details of AI sessions for")}</p>
+      <div><Seg label={t("Keep the real details of AI sessions for")} value={String(sessions.keep_hours)} options={KEEP.map(([h, label]) => ({ value: String(h), label: t(label) }))} onpick={(v) => keepFor(Number(v))} /></div>
       {#if sessions.keep_hours && sessions.chats?.length}
         <div class="chats" role="group" aria-label={t("Show your messages too, from")}>
           <span>{t("Show your messages too, from")}</span>
@@ -348,19 +356,21 @@
           {/each}
         </div>
       {/if}
-      <p class="quiet">{t("Kept encrypted on this computer and deleted when the time runs out. Opening a session records in the activity log that you saw its details (how many, never which).")}</p>
+      <p class="quiet">{t("The real details are kept encrypted on this computer and deleted when the time runs out. Opening them records in the activity log that you saw them (how many, never which).")}</p>
+      {/if}
+      <p class="quiet">{t("The steps of each session, without any detail, are kept encrypted on this computer for a year.")}</p>
       <div><Button disabled={!sessions.sessions?.length} onclick={deleteAll}>{t("Delete all sessions")}</Button></div>
     </div>
   </details>
 {/if}
 
 {#if !approvalsOnly() && sessions?.locked}
-  <p class="quiet">{t("The owner of this computer switched this off. AI tools still work with stand-ins; nothing they received is kept here, and the Client doesn't show your real details.")}</p>
+  <p class="quiet">{t("The owner of this computer switched this off. AI tools still work with stand-ins; only the steps of their sessions are kept here, and the app doesn't show your real details.")}</p>
 {:else if !approvalsOnly() && sessions}
   <p class="quiet">
     {sessions.keep_hours
-      ? t("AI sessions keep what your AI tool saw for {time}, so you can read its answers with the real names.", { time: keepLabel(sessions.keep_hours) })
-      : t("AI sessions are not kept, so you can't read your AI tool's answers with the real names.")}
+      ? t("The real details of AI sessions are kept for {time}, so you can read your AI tool's answers with the real names.", { time: keepLabel(sessions.keep_hours) })
+      : t("The real details of AI sessions are not kept, so you can't read your AI tool's answers with the real names.")}
     <a href="#activity" onclick={(e) => { e.preventDefault(); const d = document.getElementById("ai-sessions") as HTMLDetailsElement | null; if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth" }); } }}>{t("Change how long")}</a>
   </p>
 {/if}

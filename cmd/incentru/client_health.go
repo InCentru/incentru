@@ -205,7 +205,7 @@ func withdrawnInUse(directory string, data local.Data) []health.Withdrawn {
 		return nil
 	}
 	installed, _ := installedByKey(directory)
-	_, stay := offers(ix, installed)
+	_, stay := updatesOn(ix, installed)
 	var out []health.Withdrawn
 	for _, s := range stay {
 		if s.Withdrawn != "" && slices.ContainsFunc(data.Connections, func(c local.Connection) bool { return c.Connector == s.Key }) {

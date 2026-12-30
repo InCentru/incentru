@@ -1485,7 +1485,7 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 		}
 		row := make([]string, len(cs.Show.Columns))
 		for j, c := range cs.Show.Columns {
-			if v, err := connector.EvalTask(c.Value, withRow(vars, r)); err == nil {
+			if v, err := connector.EvalColumn(c.Value, withRow(vars, r)); err == nil {
 				row[j] = cell(v)
 			}
 		}

@@ -41,7 +41,7 @@ func signRulesFor(t *testing.T, directory string, number int64, people []contrac
 	if err != nil {
 		t.Fatal(err)
 	}
-	conns, err := taskConns(store, directory, "", func(string) string { return "" })
+	conns, err := taskConns(store, directory, "", func(string) string { return "" }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

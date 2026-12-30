@@ -23,6 +23,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preview"
@@ -89,6 +90,10 @@ Commands:
   beside again <task>        compare the script's file once more, with the task as it is now
   beside delete <task>       delete what the comparisons read; it goes by itself after 7 days
   check <file>               say whether a task you wrote as a file is right, for the systems here
+  offer <own:id>             show the file that offers your task to everybody, without your details,
+                             and the page to send it from. incentru sends nothing itself
+      --text <text>=<words>  your wording of a text of it (repeatable)
+      --out <file>           write the file here
 
 Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
 
@@ -188,6 +193,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
 	var hide, show repeated
 	var hand, keep bool
+	out := ""
+	if cmd == "offer" {
+		l.flags.Var(&hide, "text", "your wording of a text, as text=words (repeatable)")
+		l.flags.StringVar(&out, "out", "", "write the file here")
+	}
 	if cmd == "script" {
 		l.flags.Var(&hide, "hide", "hide every occurrence")
 		l.flags.Var(&show, "show", "show a false match")
@@ -206,6 +216,15 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
 		return o.tasksScript(ctx, positional[0], hide, show, hand, keep, stdout, stderr)
 	}
+	if cmd == "offer" {
+		if len(positional) != 1 {
+			return complain(stderr, 2, "name the task: incentru tasks offer <own:id>")
+		}
+		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
+		return o.printOffer(stdout, stderr, hide, out, func(texts map[string]string) (client.Offer, error) {
+			return o.offerTask(ctx, strings.TrimPrefix(positional[0], tasks.PrefixOwn), texts)
+		})
+	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	// The first passwords a task makes are shown on a terminal only, never into a pipe or a file:
 	// without one, the app runs such a task and shows them.
@@ -218,7 +237,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			made = tasks.NewMadePasswords() // for the file of --save
 		}
 	}
-	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made, nil)
+	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made, nil, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

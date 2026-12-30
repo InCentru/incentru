@@ -72,6 +72,8 @@ type Declarative struct {
 	client func(t clientTLS, timeout time.Duration) (*http.Client, error)
 	// sleep waits before a request is tried again.
 	sleep func(ctx context.Context, d time.Duration) error
+	// seen is told what the runs of the actions the user added were made of, or is nil.
+	seen Seen
 }
 
 // clientTLS is how a connection's TLS is set up: whether to verify the target's certificate, the
@@ -1183,6 +1185,10 @@ func evaluate(expr string, act map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return evalProgram(p, act)
+}
+
+func evalProgram(p cel.Program, act map[string]any) (any, error) {
 	out, _, err := p.Eval(act)
 	if err != nil {
 		return nil, err

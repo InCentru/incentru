@@ -50,7 +50,7 @@
           </tbody>
         </table>
       </div>
-    {:else if !shown.says?.length}
+    {:else if !shown.says?.length && !shown.parts?.length}
       <p class="quiet">{t("Nothing found.")}</p>
     {/if}
     {#if shown.cut && shown.rows?.length}<p class="quiet">{tn(shown.rows.length, "Showing the first {n}.", "Showing the first {n}.")}</p>

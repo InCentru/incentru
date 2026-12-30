@@ -343,7 +343,8 @@ func (s *System) setAside(sc scope, st Stage, all []Thing, handed [][]handedValu
 // of theirs shows the same value in the same way everywhere.
 func (sc scope) oneOrigin(step, table string) bool {
 	if table != "" {
-		return slices.ContainsFunc(sc.p.Tables, func(t *PlanTable) bool { return t.Key == table && t.Conn != "" })
+		t := sc.p.planTable(table)
+		return t != nil && t.Conn != ""
 	}
 	src := sc.source(step)
 	switch {
