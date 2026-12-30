@@ -65,7 +65,7 @@
 </script>
 
 {#snippet pieces(list: Piece[])}
-  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={show.ai} title={p.title} />{:else if p.k === "held"}<span class="held" title={p.title}>{@render pieces(p.kids)}</span>{:else if p.k === "date"}<span title={p.title}>{p.text}</span>{:else}<span class={p.k}>{p.text}</span>{/if}{/each}
+  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={show.ai} title={p.title} tight="always" />{:else if p.k === "held"}<span class="held" title={p.title}>{@render pieces(p.kids)}</span>{:else if p.k === "date"}<span title={p.title}>{p.text}</span>{:else}<span class={p.k}>{p.text}</span>{/if}{/each}
 {/snippet}
 
 {#snippet value(v: unknown)}{@render pieces(valuePieces(s, v))}{/snippet}
@@ -87,7 +87,7 @@
         <table class="t small">
           <thead><tr>{#each b.cols as c, i (i)}<th scope="col">{c}</th>{/each}</tr></thead>
           <tbody>
-            {#each all ? b.rows : b.rows.slice(0, MAX_ROWS) as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td>{@render pieces(c)}</td>{/each}</tr>{/each}
+            {#each all ? b.rows : b.rows.slice(0, MAX_ROWS) as r, ri (ri)}<tr>{#each r as c, ci (ci)}<td data-label={b.cols[ci]}><span>{@render pieces(c)}</span></td>{/each}</tr>{/each}
           </tbody>
         </table>
       </div>
@@ -128,8 +128,8 @@
 <details class={["fold call", marked && "marked", st.pending && "attn"]} id={"call-" + line.n} bind:open>
   <summary>
     <Dot state={st.dot} />
-    <span class="head">{view.head}</span>
-    <span class="meta">{st.kind}{#if line.connection} · {line.connection}{/if} · {clock(line.time)}</span>
+    <span class="head">{@render pieces(view.head)}</span>
+    <span class="meta">{[st.kind, line.connection, clock(line.time)].filter(Boolean).join(" · ")}</span>
   </summary>
   <div class="body">
     {#each view.body as b, i (i)}{@render blk(b)}{/each}
@@ -184,6 +184,7 @@
   .kv .row.nest{grid-template-columns:1fr}
   dt{color:var(--t3);font-size:var(--f-2)}
   dd{min-width:0}
+  .t td,.t tbody th{vertical-align:top}
   .asof{display:block}
   .row-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
   .status.ok{color:var(--ok)}

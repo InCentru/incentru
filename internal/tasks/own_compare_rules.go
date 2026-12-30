@@ -6,6 +6,7 @@ package tasks
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
@@ -17,8 +18,11 @@ import (
 type compared struct {
 	// step is the step that compares, and list the name of the list in what it gives.
 	step, list string
-	// near says no other comparison is in between.
+	// near says no other comparison is in between, and that the step is not inside a block that has
+	// ended: such a step compared once for each thing of the block.
 	near bool
+	// whole says it is about every row of the list, not only about the one in hand.
+	whole bool
 }
 
 // madeFrom is what a step goes through, or what its list is made from.
@@ -34,14 +38,23 @@ func madeFromStages(all []Stage) madeFrom {
 }
 
 // comparisons are the lists of comparisons that the list at the path came from, through any other
-// steps. Unlike contract.OwnList.From it also goes through groups, lookups and blocks: a change made
-// from any of them can still be wrong because of the comparison.
+// steps, also those inside a block. Unlike contract.OwnList.From it also goes through groups, lookups
+// and blocks: a change made from any of them can still be wrong because of the comparison.
 func (from madeFrom) comparisons(step, path string) []compared {
+	return from.comparisonsAt(nil, step, splitPath(path), noneInHand)
+}
+
+// comparisonsAt is comparisons for a step inside the blocks around. known is how many fields of the
+// path lead to the thing in hand, or noneInHand.
+func (from madeFrom) comparisonsAt(around []string, step string, path []string, known int) []compared {
 	var out []compared
-	been := map[compared]bool{}
-	var walk func(step, path string, near bool)
-	walk = func(step, path string, near bool) {
-		at := compared{step, path, near}
+	been := map[string]bool{}
+	var walk func(step string, path []string, known int, near bool)
+	walk = func(step string, path []string, known int, near bool) {
+		if known == noneInHand && slices.Contains(around, step) {
+			known = 0
+		}
+		at := step + "\n" + strconv.FormatBool(near) + "\n" + pathKey(path, known)
 		if step == "" || been[at] {
 			return
 		}
@@ -49,23 +62,38 @@ func (from madeFrom) comparisons(step, path string) []compared {
 		each, list := from(step)
 		switch {
 		case each != nil:
-			walk(each.Step, each.List, near)
-		case list == nil:
-		case list.Do != contract.ListCompare:
-			for _, x := range list.Lists() {
-				walk(x.Step, x.List, near)
+			up, next := splitPath(each.List), noneInHand
+			if known != noneInHand {
+				next = len(up) + max(known-1, 0)
 			}
-		default:
-			name, _, _ := strings.Cut(path, ".")
-			out = append(out, compared{step, name, near})
-			for i, x := range list.Lists() {
-				if i == 0 && path != contract.ListOnlySecond || i == 1 && path != contract.ListOnlyFirst {
-					walk(x.Step, x.List, false)
+			walk(each.Step, slices.Concat(up, inItem(path)), next, near)
+			if key, rest, ok := inStep(path); ok && key != step {
+				if known -= 2; known < 0 {
+					known = noneInHand
 				}
+				walk(key, rest, known, false)
+			}
+		case list == nil || len(path) > 0 && (path[0] == contract.ListCounts || path[0] == "count"):
+			// How many there are is not a list.
+		default:
+			if list.Do == contract.ListCompare {
+				if len(path) > 0 {
+					out = append(out, compared{step, path[0], near, known < 1})
+				}
+				near = false
+			}
+			lists := through(list, path)
+			if list.Do == contract.ListLookup && list.In != nil {
+				// Whether a row has a match depends on the list the lookup looks in.
+				in := list.Lists()[1]
+				lists = append(lists, via{in, splitPath(in.List), 1, len(path)})
+			}
+			for _, v := range lists {
+				walk(v.side.Step, v.path, v.inHand(known), near)
 			}
 		}
 	}
-	walk(step, path, true)
+	walk(step, path, known, true)
 	return out
 }
 
@@ -77,6 +105,15 @@ type via struct {
 	// row is how many fields of the path before lead to one row of the side, and used how many of
 	// them the side's own list stands for.
 	row, used int
+}
+
+// inHand is how many fields of the via's path lead to the thing in hand, or noneInHand, when known
+// is that for the path before.
+func (v via) inHand(known int) int {
+	if known < v.row {
+		return noneInHand
+	}
+	return len(splitPath(v.side.List)) + max(known-v.used, 0)
 }
 
 // through are the lists that the values at the path come from, in what the list step gives. A row
@@ -337,27 +374,35 @@ func (d Def) checkCompared(st Stage) *i18n.Msg {
 	return nil
 }
 
-// readsCompared says the value is a whole list that a comparison found: of a step, or of the group
-// the block around the stage goes through.
+// blocksAround are the keys of the blocks the step is in, with the outermost first.
+func blocksAround(all []Stage, step string) []string {
+	var out []string
+	for _, b := range all {
+		if slices.ContainsFunc(allStages(b.Block), func(x Stage) bool { return x.Key == step }) {
+			out = append(out, b.Key)
+		}
+	}
+	return out
+}
+
+// readsCompared says the value is a whole list that a comparison found: in what a step gave, or in
+// the thing in hand.
 func (d Def) readsCompared(from madeFrom, all []Stage, st Stage, r values.Named) bool {
+	around := blocksAround(all, st.Key)
+	var step string
+	var path []string
 	switch {
 	case r.Path[0] == values.NameSteps && len(r.Path) > 2:
-		_, list := from(r.Path[1])
-		if list == nil || r.Path[2] == contract.ListCounts || r.Path[2] == "count" {
-			return false
-		}
-		return len(from.comparisons(r.Path[1], r.Path[2])) > 0
-	case r.Path[0] == values.NameItem && len(r.Path) > 1 && r.Path[1] == listItems:
-		i := slices.IndexFunc(all, func(b Stage) bool {
-			return slices.ContainsFunc(b.Block, func(x Stage) bool { return x.Key == st.Key })
-		})
-		if i < 0 {
-			return false
-		}
-		_, list := from(all[i].Each.Step)
-		return list != nil && list.Do == contract.ListGroup && len(from.comparisons(all[i].Each.Step, all[i].Each.List)) > 0
+		step, path = r.Path[1], r.Path[2:]
+	case r.Path[0] == values.NameItem && len(r.Path) > 1 && len(around) > 0:
+		step, path = around[len(around)-1], append([]string{contract.BlockItem}, r.Path[1:]...)
+	default:
+		return false
 	}
-	return false
+	if each, _ := from(step); each != nil && path[0] != contract.BlockItem && path[0] != contract.BlockSteps {
+		return false // how many things there were, or how they ended
+	}
+	return slices.ContainsFunc(from.comparisonsAt(around, step, path, noneInHand), func(c compared) bool { return c.whole })
 }
 
 // unsure says why the block may not take away what a comparison found only in one list: something
@@ -367,16 +412,67 @@ func (sc scope) unsure(all []Stage, st Stage) *i18n.Msg {
 		return nil
 	}
 	for _, c := range madeFromStages(all).comparisons(st.Each.Step, st.Each.List) {
-		s := sc.source(c.step)
-		if s == nil {
+		other := map[string]string{contract.ListOnlyFirst: contract.SideSecond, contract.ListOnlySecond: contract.SideFirst}[c.list]
+		if other == "" {
 			continue
 		}
-		other := map[string]string{contract.ListOnlyFirst: contract.SideSecond, contract.ListOnlySecond: contract.SideFirst}[c.list]
-		if hole, ok := s.Holes[other]; ok {
-			return note(i18n.F("%s One of them could be what seems to be missing, so nothing is taken away. Fix them, or leave them out with a filter before the comparison.", hole))
+		hole, err := sc.holeOf(all, c.step, other)
+		switch {
+		case err != nil:
+			return msgOf(err)
+		case hole != nil:
+			return note(i18n.F("%s One of them could be what seems to be missing, so nothing is taken away. Fix them, or leave them out with a filter before the comparison.", *hole))
 		}
 	}
 	return nil
+}
+
+// holeOf is why something may be missing from the side of the comparison, or nil. A comparison
+// inside a block that has ended compared once for each thing, and a hole in any of those counts.
+func (sc scope) holeOf(all []Stage, step, side string) (*i18n.Msg, error) {
+	if s := sc.source(step); s != nil {
+		if hole, ok := s.Holes[side]; ok {
+			return &hole, nil
+		}
+		return nil, nil
+	}
+	for _, key := range blocksAround(all, step) {
+		if s := sc.source(key); s != nil {
+			return sc.holeInThings(all, s, step, side)
+		}
+	}
+	return nil, nil
+}
+
+// holeInThings is holeOf for a comparison inside the block s.
+func (sc scope) holeInThings(all []Stage, s *System, step, side string) (*i18n.Msg, error) {
+	s.lost.mu.Lock()
+	defer s.lost.mu.Unlock()
+	id := step + "\n" + side
+	if hole, ok := s.lost.holes[id]; ok {
+		return hole, nil
+	}
+	rows, err := sc.blockRows(s)
+	if err != nil {
+		return nil, err
+	}
+	var hole *i18n.Msg
+	if ran, some := rows.(ranThings); some {
+		for i := 0; i < len(ran.lines) && hole == nil; i++ {
+			t, err := ran.load(i)
+			if err != nil {
+				return nil, err
+			}
+			if hole, err = t.scope().holeOf(all, step, side); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if s.lost.holes == nil {
+		s.lost.holes = map[string]*i18n.Msg{}
+	}
+	s.lost.holes[id] = hole
+	return hole, nil
 }
 
 // picksIn are the comparisons that keep only the things a person chose, by the key of the block the

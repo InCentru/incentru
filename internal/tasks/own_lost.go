@@ -48,10 +48,12 @@ func (l lost) count() (rows, things int) {
 }
 
 // lostCache keeps what is lost in the things of a block, by the path that was looked at: a step of
-// another block can ask for each of its own things.
+// another block can ask for each of its own things. holes are those of the comparisons inside the
+// block, by the step and the side, with nil for none.
 type lostCache struct {
-	mu sync.Mutex
-	at map[string]lost
+	mu    sync.Mutex
+	at    map[string]lost
+	holes map[string]*i18n.Msg
 }
 
 // lostFrom is what may be missing from the list at the path in what the step gave, once that is
@@ -171,11 +173,7 @@ func (w *lostWalk) system(sc scope, s *System, path []string, known int) error {
 		return w.inThings(sc, s, key, rest, known)
 	case s.List != nil:
 		for _, v := range through(s.List, path) {
-			next := noneInHand
-			if known >= v.row {
-				next = len(splitPath(v.side.List)) + max(known-v.used, 0)
-			}
-			if err := w.walk(sc, v.side.Step, v.path, next); err != nil {
+			if err := w.walk(sc, v.side.Step, v.path, v.inHand(known)); err != nil {
 				return err
 			}
 		}

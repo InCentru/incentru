@@ -35,6 +35,9 @@ type lostCase struct {
 	// says is why the lookup stops, or "" when it runs, and left what is left then.
 	says string
 	left string
+	// looked is what is left after the lookup, when that is not left: the step that deletes is held
+	// back by a comparison the lookup looked in, which was not sure.
+	looked string
 }
 
 // uses are the tables of the task, and tables what is in them.
@@ -82,8 +85,8 @@ func lostDrop(from, list string) string {
 
 // lookTask looks in the list and deletes the groups of the accounts it did not find.
 func (c lostCase) lookTask() string {
-	return tableTask(c.uses(), c.steps+`{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":`+c.in+`}},
-	 {"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}},`+lostDrop("gone", "items"))
+	return withStop(strings.TrimSuffix(tableTask(c.uses(), c.steps+`{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":`+c.in+`}},
+	 {"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}},`+lostDrop("gone", "items")), "}")+"STOP}", stopRemoved)
 }
 
 // compareTask is lookTask with a comparison.
@@ -140,10 +143,13 @@ func TestAListFromInsideABlockThatLostSomething(t *testing.T) {
 		{name: "one side of a comparison in the block", people: []any{knownAs("ana", true), knownAs("bo", nil)},
 			steps: `{"key":"accounts","list":{"table":"users","do":"sort","by":"uid"}},{"key":"b","each":{"table":"one","steps":[` + lostPeople + `,` + lostActive + `,
 			 {"key":"both","list":{"do":"compare","first":{"step":"accounts","list":"items","by":"uid"},"second":{"step":"active","list":"items","by":"login"}}}]}},`,
-			in: `{"step":"b","list":"steps.both.only_first","by":"uid"}`, left: "bo="},
+			in: `{"step":"b","list":"steps.both.only_first","by":"uid"}`, left: "bo=", looked: "ana=, bo="},
 	} {
 		if c.left == "" {
 			c.left = "ana=, bo="
+		}
+		if c.looked == "" {
+			c.looked = c.left
 		}
 		t.Run(c.name, func(t *testing.T) {
 			w := c.world()
@@ -161,7 +167,7 @@ func TestAListFromInsideABlockThatLostSomething(t *testing.T) {
 				t.Errorf("blocked: %v", b)
 				startPlan(t, e, p)
 			}
-			if got := w.names(); got != c.left {
+			if got := w.names(); got != c.looked {
 				t.Errorf("a lookup leaves %s", got)
 			}
 
@@ -291,5 +297,93 @@ func TestWhereTheValuesOfAListComeFrom(t *testing.T) {
 		if s := strings.Join(got, ", "); s != c.want {
 			t.Errorf("%s in %s: %s, not %s", c.path, c.list.Do, s, c.want)
 		}
+	}
+}
+
+const (
+	innerAccounts = `{"key":"accounts","list":{"table":"users","do":"sort","by":"uid"}},`
+	innerDiff     = `{"key":"diff","list":{"do":"compare","first":{"step":"active","list":"items","by":"login"},"second":{"step":"accounts","list":"items","by":"uid"}}}`
+	// innerBlock compares inside a block: for each row of the table, the active people with the accounts.
+	innerBlock = innerAccounts + `{"key":"b","each":{"table":"one","steps":[` + lostPeople + `,` + lostActive + `,` + innerDiff + `]}},`
+)
+
+// innerDrops are ways to delete the groups of what a comparison inside a block found.
+func innerDrops() []lostCase {
+	inThing := `{"key":"b2","each":{"step":"b","steps":[` + strings.Replace(dropOld, `"step":"diff","list":"only_second"`, `"step":"b2","list":"item.steps.diff.only_second"`, 1) + `]}}`
+	return []lostCase{
+		{name: "the list in the block", steps: innerBlock + lostDrop("b", "steps.diff.only_second")},
+		{name: "a filter of it", steps: innerBlock + `{"key":"some","list":{"step":"b","list":"steps.diff.only_second","do":"filter","where":[{"field":"uid","is":"not_empty"}]}},` + lostDrop("some", "items")},
+		{name: "a filter of the things", steps: innerBlock + `{"key":"some","list":{"step":"b","do":"filter","where":[{"field":"item.n","is":"is","value":"x"}]}},` + lostDrop("some", "items.steps.diff.only_second")},
+		{name: "groups of the things", steps: innerBlock + `{"key":"by","list":{"step":"b","do":"group","by":"item.n"}},` + lostDrop("by", "items.items.steps.diff.only_second")},
+		{name: "a lookup in it", steps: innerBlock + `{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":{"step":"b","list":"steps.diff.only_second","by":"uid"}}},
+		 {"key":"some","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"not_empty"}]}},` + lostDrop("some", "items")},
+		{name: "a list step in the block", steps: strings.Replace(innerBlock, innerDiff, innerDiff+`,{"key":"old","list":{"step":"diff","list":"only_second","do":"sort","by":"uid"}}`, 1) + lostDrop("b", "steps.old.items")},
+		{name: "the thing in hand", steps: innerBlock + inThing},
+		{name: "a block in the block", rows: []any{map[string]any{"name": "x", "members": []any{"y"}}},
+			steps: innerAccounts + lostRows + `{"key":"o","each":{"step":"all","list":"rows","steps":[{"key":"i","each":{"step":"o","list":"item.members","steps":[` +
+				strings.Replace(lostPeople, `"item":"n"`, `"item":"value"`, 1) + `,` + lostActive + `,` + innerDiff + `]}}]}},` + lostDrop("o", "steps.i.steps.diff.only_second")},
+	}
+}
+
+func (c lostCase) dropTask(stop string) string {
+	return withStop(strings.TrimSuffix(tableTask(c.uses(), c.steps), "}")+"STOP}", stop)
+}
+
+func TestAComparisonInsideABlockNeedsABrake(t *testing.T) {
+	for _, c := range innerDrops() {
+		t.Run(c.name, func(t *testing.T) {
+			saveFails(t, c.dropTask(""), `"stop_if": [{"more_than":10,"of":"removed"}]`)
+			saveFails(t, c.dropTask(stopRemoved), "")
+		})
+	}
+	// Only looking at what it found needs no rule.
+	saveFails(t, lostCase{steps: innerBlock + `{"key":"say","each":{"step":"b","list":"steps.diff.only_second","steps":[{"key":"find","system":"dir","action":"search","input":{"name":{"item":"uid"}}}]}}`}.dropTask(""), "")
+}
+
+func TestAComparisonInsideABlockThatIsNotSure(t *testing.T) {
+	for _, c := range innerDrops() {
+		for _, x := range []struct {
+			name string
+			bo   any
+			left string
+		}{{"not known", nil, "ana=, bo="}, {"not active", false, "ana="}} {
+			t.Run(c.name+", "+x.name, func(t *testing.T) {
+				c.people = []any{knownAs("ana", true), knownAs("bo", x.bo)}
+				w := c.world()
+				e, _ := w.tables(t, c.dropTask(stopRemoved))
+				p := planOwnTask(t, e, "x", c.tables())
+				b := p.Blocked()
+				if x.bo == nil && (len(b) == 0 || !strings.Contains(b[0].English(), "an earlier step was not sure of them. One of them could be what seems to be missing")) {
+					t.Errorf("blocked: %v", b)
+				}
+				if len(b) == 0 {
+					startPlan(t, e, p)
+				} else if x.bo != nil {
+					t.Errorf("it stops: %s", b[0].English())
+				}
+				if got := w.names(); got != x.left {
+					t.Errorf("it leaves %s", got)
+				}
+			})
+		}
+	}
+}
+
+// Everything a comparison found can't be taken away by one action, because nothing counts that.
+func TestAllThatAComparisonFoundInOneAction(t *testing.T) {
+	const once = "It takes away everything a comparison found at once"
+	drop := func(from string) string {
+		return `{"key":"out","system":"dir","action":"delete","input":{"id":{"from":{"step":"` + from + `,"take":"first"}}}}`
+	}
+	find := `{"key":"find","system":"dir","action":"search","input":{"name":{"item":"uid"}}}`
+	for _, c := range []struct{ name, steps, want string }{
+		{"of a comparison in a block", innerBlock + drop(`b","value":"steps.diff.only_second.uid"`), once},
+		{"looked up for each thing a comparison found", strings.TrimSuffix(innerBlock, ",") + `,{"key":"c","each":{"step":"b","list":"steps.diff.only_second","steps":[` + find + `]}},` + drop(`c","value":"steps.find.found.id"`), once},
+		{"in the thing in hand", innerBlock + `{"key":"b2","each":{"step":"b","steps":[{"key":"out","system":"dir","action":"delete","input":{"id":{"item":"steps.diff.only_second.uid"}}}]}}`, once},
+		{"what one thing holds", innerBlock + `{"key":"c","each":{"step":"b","list":"steps.diff.only_second","steps":[` + find + `,` + drop(`find","value":"found.id"`) + `]}}`, ""},
+		{"a list of what one thing holds", innerBlock + `{"key":"c","each":{"step":"b","list":"steps.diff.only_second","steps":[` + find + `,{"key":"mine","list":{"step":"find","list":"found","do":"sort","by":"id"}},` + drop(`mine","value":"items.id"`) + `]}}`, ""},
+		{"how many there were", innerBlock + strings.Replace(innerDiff, `"key":"diff","list":{"do":"compare","first":{"step":"active","list":"items"`, `"key":"diff2","list":{"do":"compare","first":{"step":"b","list":"steps.active.items"`, 1) + `,{"key":"out","system":"dir","action":"delete","input":{"id":{"text":"{steps.diff2.counts.only_second}"}}}`, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) { saveFails(t, lostCase{steps: c.steps}.dropTask(stopRemoved), c.want) })
 	}
 }
