@@ -42,10 +42,11 @@ type Period struct {
 // Section is what one system adds to a report. The People section, made from the changes the
 // index noticed, has no connection.
 type Section struct {
-	Conn      string `json:"conn,omitempty"`
-	ConnID    string `json:"conn_id,omitempty"`
-	Connector string `json:"connector,omitempty"`
-	Family    string `json:"family,omitempty"`
+	Says      []string `json:"says,omitempty"`
+	Conn      string   `json:"conn,omitempty"`
+	ConnID    string   `json:"conn_id,omitempty"`
+	Connector string   `json:"connector,omitempty"`
+	Family    string   `json:"family,omitempty"`
 	// Title is the connection's name, or "People".
 	Title   string    `json:"title"`
 	Figures []*Figure `json:"figures,omitempty"`
@@ -266,12 +267,15 @@ func sections(p *Plan) []*Section {
 				if sh == nil {
 					continue
 				}
+				sec.Says = append(sec.Says, sh.Says...)
 				base := st.Key + "\x00" + sh.Label
 				seen[base]++
 				if n := seen[base]; n > 1 {
 					base += "\x00" + strconv.Itoa(n)
 				}
 				switch {
+				case sh.Columns == nil && sh.Value == "" && len(sh.Says) > 0:
+					// The sentences are all there is.
 				case sh.Columns == nil:
 					sec.Figures = append(sec.Figures, &Figure{Label: sh.Label, Value: sh.Value, key: base})
 				case len(sh.Rows) == 1 && sh.More == 0 && oneObject(s.Spec, st.Key):
@@ -542,6 +546,9 @@ func (r *Report) Text(lang string, module func(conn, text string) string) string
 		if s.Problem != nil {
 			b.WriteString("  " + s.Problem.In(lang, func(t string) string { return module(s.Conn, t) }) + "\n")
 		}
+		for _, line := range s.Says {
+			b.WriteString("  " + line + "\n")
+		}
 		for _, f := range s.Figures {
 			label := tr(f.Label)
 			if f.Group != "" {
@@ -594,6 +601,9 @@ func changeWords(lang, c string) string {
 // cells and problems, so a copy or a message can replace them.
 func (r *Report) Cells(f func(string) string) {
 	for _, s := range r.Sections {
+		for i, line := range s.Says {
+			s.Says[i] = f(line)
+		}
 		for _, fg := range s.Figures {
 			fg.Value, fg.Was = f(fg.Value), f(fg.Was)
 		}
@@ -635,6 +645,7 @@ func (r *Report) Clone() *Report {
 	c.Sections = make([]*Section, len(r.Sections))
 	for i, s := range r.Sections {
 		sc := *s
+		sc.Says = append([]string(nil), s.Says...)
 		sc.Figures = make([]*Figure, len(s.Figures))
 		for j, f := range s.Figures {
 			fc := *f

@@ -731,6 +731,9 @@ func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 	for _, s := range shownParts(shown) {
 		c := &tasks.Shown{Label: s.Label, Columns: s.Columns, More: s.More, Cut: s.Cut}
 		vals := []any{s.Value}
+		for _, line := range s.Says {
+			vals = append(vals, line)
+		}
 		for _, row := range s.Rows {
 			cells := make([]any, len(row))
 			for i, x := range row {
@@ -742,6 +745,10 @@ func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 		for i, m := range masked {
 			if i == 0 {
 				c.Value, _ = m.(string)
+				continue
+			}
+			if i <= len(s.Says) {
+				c.Says = append(c.Says, fmt.Sprint(m))
 				continue
 			}
 			cells, _ := m.([]any)

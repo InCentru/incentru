@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
+  First start waits a second before offering a hint about an unfinished address. A used link shows the command
+  to get another one without the backquotes.
+- **"Find broken links" says when a website could not be read.** It no longer says that such a website has no broken
+  links.
+- **Enter in Find or do works before the results are there.** Type a name and press Enter at once: the first result
+  opens as soon as it comes, unless you type on.
 - **Change a task by choosing its parts.** Its steps read as sentences, and each underlined part opens beside them: a system, an
   action, a field, a list, a value. Conditions, steps for each thing in a list, and what to do with each outcome of comparing two
   lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with

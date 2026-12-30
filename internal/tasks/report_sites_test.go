@@ -24,6 +24,14 @@ func sitesReport(n int) *Report {
 	return r
 }
 
+func TestSentencesOfManyWebsitesNameTheirWebsite(t *testing.T) {
+	r := sitesReport(25)
+	r.Sections[1].Says, r.Sections[2].Says = []string{"site-1 answers."}, []string{"It answers."}
+	if says := r.Gathered().Sections[1].Says; !slices.Equal(says, []string{"site-1 answers.", "site-2: It answers."}) {
+		t.Errorf("sentences: %q", says)
+	}
+}
+
 func TestManyWebsitesAreOneTableOfAReport(t *testing.T) {
 	few := sitesReport(3)
 	if few.Gathered() != few {

@@ -30,6 +30,7 @@
         <h3>{s.title}</h3>
       </div>
       {#if s.problem}<p class="quiet">{s.problem}</p>{/if}
+      {#each s.says || [] as line, j (j)}<p>{line}</p>{/each}
       {#if s.figures.length}
         <dl class="figures">
           {#each s.figures as f, j (j)}

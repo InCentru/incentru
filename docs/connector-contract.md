@@ -904,6 +904,29 @@ What an action that reads returns is shown in the order of its `output_schema`, 
 last, so describe the fields a person wants to see first. A row links to the person or thing when the
 index has it.
 
+### An answer in sentences
+
+To put a plain answer above a step's table or value, declare `says` in the action's
+`output_schema` and return an array of strings under that key. For example:
+
+```json
+"output_schema": {"type": "object", "properties": {
+  "says": {"type": "array", "items": {"type": "string"}},
+  "count": {"type": "integer"}
+}}
+```
+
+With `{"says": ["All three orders shipped."], "count": 3}`, the person reads “All three
+orders shipped.” first. Write each sentence as plain text in the language the person should
+read. incentru displays the strings in order, without translating them or interpreting markup.
+Keep them short and leave out secrets.
+
+The same declaration can go in the `items` of a top-level list of objects. If the whole
+answer has no nonblank sentences, incentru uses the sentences from the first 200 rows of
+each such list, in row order. When the whole answer has sentences, those alone appear above
+the table. Without sentences the step's usual table or value stands on its own. When several
+connections answer together, a sentence that doesn't contain its connection's name starts with it.
+
 ### Facts that come when asked for
 
 Some systems keep the same thing in different places, and some don't keep it at all: when somebody last

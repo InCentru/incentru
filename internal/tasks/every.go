@@ -161,6 +161,18 @@ func (p *Plan) OnEach() bool {
 // SystemColumn is the title of the column Together adds.
 var SystemColumn = i18n.F("System").Key
 
+// saidBy are sentences that stand among those of other systems: one that doesn't name its system
+// starts with the name.
+func saidBy(name string, says []string) []string {
+	out := make([]string, len(says))
+	for i, line := range says {
+		if out[i] = line; !strings.Contains(strings.ToLower(line), strings.ToLower(name)) {
+			out[i] = name + ": " + line
+		}
+	}
+	return out
+}
+
 // Together are the plan's results with those of the same shape as one table, whose first column
 // names the system each row is from.
 func (p *Plan) Together() []*Shown {
@@ -174,16 +186,22 @@ func (p *Plan) Together() []*Shown {
 					continue
 				}
 				columns, rows, links := sh.Columns, sh.Rows, sh.Links
-				if columns == nil {
+				if columns == nil && sh.Value == "" && len(sh.Says) > 0 {
+					columns, rows = []string{}, nil // it has nothing but sentences
+				} else if columns == nil {
 					columns, rows = []string{sh.Label}, [][]string{{sh.Value}}
 				}
 				key := strings.Join(append([]string{st.Key, sh.Label}, columns...), "\x00")
 				t := at[key]
 				if t == nil {
-					t = &Shown{Label: sh.Label, Columns: append([]string{SystemColumn}, columns...)}
+					t = &Shown{Label: sh.Label}
+					if len(columns) > 0 {
+						t.Columns = append([]string{SystemColumn}, columns...)
+					}
 					at[key] = t
 					out = append(out, t)
 				}
+				t.Says = append(t.Says, saidBy(s.Conn, sh.Says)...)
 				for i, row := range rows {
 					t.Rows = append(t.Rows, append([]string{s.Conn}, row...))
 					link := ""
