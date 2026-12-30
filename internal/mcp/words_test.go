@@ -54,6 +54,10 @@ func TestATaskIsHandedOverToBeChanged(t *testing.T) {
 	if len(jobs) != 1 || jobs[0].For != x.ID || jobs[0].Task.Script != nil || jobs[0].Task.Name != "Post for Ana" || jobs[0].Task.Steps[0].Input["title"].Always != "Hello ana@example.org" {
 		t.Fatalf("what came back: %+v %v", jobs, got[3])
 	}
+	// It is not run, neither when it comes back nor later.
+	if s := compactJSON(got[3]); !strings.Contains(s, "keeps it or not") || strings.Contains(s, "isError\":true") {
+		t.Errorf("the answer to the changed task: %s", s)
+	}
 	task.Steps[0].Input["title"] = contract.OwnValue{Formula: "'ana@example.org'"}
 	if _, err := scripts.HandOver(task, "x", scan); err != scripts.ErrFormulaNames {
 		t.Errorf("a formula with a value: %v", err)

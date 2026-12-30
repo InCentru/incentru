@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"errors"
 	"context"
 	"fmt"
 	"slices"
@@ -88,6 +89,9 @@ func draftMsg(t contract.OwnTask, p contract.OwnProblem) i18n.Msg {
 	}
 	if m := unsaid(t, p); m != nil {
 		return *m
+	}
+	if gone := contract.NotEarlierError(""); errors.As(p.Err, &gone) {
+		return i18n.F("It uses a step that is gone or comes later. Choose again.")
 	}
 	return i18n.V(p.Err.Error())
 }

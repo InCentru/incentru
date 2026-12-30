@@ -57,7 +57,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div class={["es", on && "on", e.marked.includes(step) && step && "marked"]} role="group" aria-label={title} data-step={step} bind:this={row} onkeydown={keys} onclick={() => e.choose(step, first)}>
   <Slab state={on ? "run" : wrong.length ? "wait" : "done"} />
-  <span class="says">{#if before?.length}<span class="quiet">{t("Only if")}{" "}</span>{#each before as w, i (i)}{#if i}{t(" and ")}{/if}<Sentence {e} {step} text={"{w}"} parts={{ w }} />{/each}<span class="quiet">: </span>{/if}<Sentence {e} {step} {text} {parts} /></span>
+  <span class="says">{#if before?.length}<span class="quiet">{t("Only if")}{" "}</span>{#each before as w, i (i)}{#if i}{t(" and ")}{/if}<Sentence {e} {step} text={"{w}"} parts={{ w }} />{/each}<span class="quiet">{": "}</span>{/if}<Sentence {e} {step} {text} {parts} /></span>
   <span class="count">{count}</span>
   {#if wrong.length}<span class="wrong">{wrong[0].says}</span>{/if}
 </div>
@@ -69,5 +69,6 @@
   .marked{box-shadow:inset 2px 0 var(--ac)}
   .says{line-height:1.6;min-width:0;overflow-wrap:anywhere}
   .count{color:var(--t3);font-size:var(--f-2);font-variant-numeric:tabular-nums;text-align:right}
+  @media (max-width:560px){.count{grid-column:2;text-align:left}}
   .wrong{grid-column:2 / -1;padding-bottom:3px;color:var(--wa);font-size:var(--f-2)}
 </style>

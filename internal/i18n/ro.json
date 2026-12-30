@@ -5381,5 +5381,6 @@
  "{list} with {other}": "{list} cu {other}",
  "{list}, sorted": "{list}, sortată",
  "{list}, each once": "{list}, fiecare o dată",
- "{list}, some fields": "{list}, câteva câmpuri"
+ "{list}, some fields": "{list}, câteva câmpuri",
+ "It uses a step that is gone or comes later. Choose again.": "Folosește un pas care nu mai există sau vine mai târziu. Alege din nou."
 }

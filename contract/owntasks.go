@@ -488,7 +488,7 @@ func checkOwnValue(v OwnValue, inputs map[string]OwnInput, before map[string]Own
 	src, ok := before[v.From.Step]
 	switch {
 	case !ok:
-		return fmt.Errorf("%q is not an earlier step", v.From.Step)
+		return NotEarlierError(v.From.Step)
 	case src.Action == "":
 		return errors.New("only a step that runs a single action gives values to later steps")
 	case v.From.Take != "" && v.From.Take != TakeFirst && v.From.Take != TakeAll:

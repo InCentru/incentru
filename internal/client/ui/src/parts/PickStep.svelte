@@ -60,7 +60,7 @@
 <div class="picker">
   <label class="sr" for="pick-step">{t("Search what your systems can do")}</label>
   <!-- svelte-ignore a11y_autofocus -->
-  <input class="in" id="pick-step" type="search" autocomplete="off" spellcheck="false" placeholder={t("Search what your systems can do")} bind:value={text} autofocus />
+  <input class="in" id="pick-step" data-focus="" type="search" autocomplete="off" spellcheck="false" placeholder={t("Search what your systems can do")} bind:value={text} autofocus />
   {#if error}<ErrorBox text={error} />{/if}
   {#each groups as g (g.title)}
     <details class="fold" open={!!text.trim() || groups.length === 1}>

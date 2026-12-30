@@ -119,6 +119,8 @@
     const first = !before;
     before = now;
     if (first || (!e.chosen && !e.adding && !news)) return;
+    // Where the pane follows the page, it comes into view.
+    if (window.matchMedia?.("(max-width:900px)").matches) void tick().then(() => document.getElementById(PANE)?.scrollIntoView?.({ block: "start" }));
     if (!keyed && document.activeElement && document.activeElement !== document.body) return;
     void tick().then(() => {
       const pane = document.getElementById(PANE);

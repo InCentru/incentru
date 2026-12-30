@@ -154,3 +154,9 @@ func (d *draft) without(t OwnTask) OwnTask {
 	}
 	return out
 }
+
+// NotEarlierError is the key of a step that something uses, when no step before it has the key: it
+// is gone, or it comes later.
+type NotEarlierError string
+
+func (e NotEarlierError) Error() string { return fmt.Sprintf("%q is not an earlier step", string(e)) }

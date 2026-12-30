@@ -715,7 +715,7 @@ func (o ownSight) gives(key string) error {
 	}
 	switch {
 	case !ok:
-		return fmt.Errorf("%q is not an earlier step", key)
+		return NotEarlierError(key)
 	case src.Task != "" || src.Recipe != "":
 		return fmt.Errorf("%q runs a task, and only a step that runs a single action, a list or a block gives values to later steps", key)
 	}
