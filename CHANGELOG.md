@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **See what each AI session did, step by step.** Activity, By AI tools, has one row for each session and day: what it was for, in the
+  AI's own words, and what came of it. The session opens on its steps: what the AI tool looked up and how many it found, what was
+  refused and why, what it asked to change, who said yes, what changed and what was taken back. The steps hold no real details
+  and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
+  **In detail** shows them. The activity log and its export name the session of each entry. See
+  [Session records](docs/client.md#session-records).
 - **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which stay off until you turn them on. See
@@ -17,12 +23,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. One you turned
   on keeps its name.
 - **A step that runs "Someone changes team" refuses the person as their own colleague**, as the task itself does.
-- **See what each AI session did, step by step.** Activity, By AI tools, has one row for each session and day: what it was for, in the
-  AI's own words, and what came of it. The session opens on its steps: what the AI tool looked up and how many it found, what was
-  refused and why, what it asked to change, who said yes, what changed and what was taken back. The steps hold no real details
-  and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
-  **In detail** shows them. The activity log and its export name the session of each entry. See
-  [Session records](docs/client.md#session-records).
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
