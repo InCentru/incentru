@@ -40,6 +40,8 @@ type Shape struct {
 	// Given is what a column is called of a table whose rows a person gives, by its key and its label:
 	// nothing else says what it holds.
 	Given string
+	// Column is the column of a file the value comes from, when it is hidden from the AI tool. Path is then "".
+	Column string
 	// OneOf are the shapes the value can have, when it is not known which.
 	OneOf []*Shape
 }

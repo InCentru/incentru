@@ -4,6 +4,8 @@ incentru can read the CSV and Excel files on your computer: price lists, stock l
 people. Your AI tool can then find rows in them, and save lists and reports as new spreadsheets.
 incentru never changes a spreadsheet you already have.
 
+To give your AI tool one list for a day, without adding a system, see [Files you give your AI tool](files.md).
+
 ## Add your spreadsheets
 
 In the incentru app, choose **Add a system**, then **Spreadsheets**. In **Where your

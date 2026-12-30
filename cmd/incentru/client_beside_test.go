@@ -168,3 +168,48 @@ func TestANewerVersionOfATaskNamesTheOneItReplaces(t *testing.T) {
 		t.Fatalf("%v %+v", err, l)
 	}
 }
+
+func TestNightlyComparisonSettingsAreSharedByTheAppAndCommand(t *testing.T) {
+	r := newBesideRig(t)
+	ctx := t.Context()
+	const task = "own:try"
+	r.task(besideStaff)
+	settings := client.BesideNight{At: "23:55", Minutes: 14}
+	code, out, errOut := invoke(t, r.env, "tasks", "beside", "nightly", task, "--at", "23:55", "--minutes", "14")
+	if code != 0 || !strings.Contains(out, "23:55") {
+		t.Fatalf("%d: %s %s", code, out, errOut)
+	}
+	l, err := r.ops.Besides(ctx, task)
+	if err != nil || l.Night == nil || *l.Night != settings || l.NightProblem != "" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	for _, bad := range []client.BesideNight{{At: "25:00", Minutes: 1}, {At: "01:00"}, {At: "00:00", Minutes: 1440}} {
+		if _, err := r.ops.SetBesideNight(ctx, task, &bad); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	settings.At = "02:17"
+	if l, err = r.ops.SetBesideNight(ctx, task, &settings); err != nil || l.Night == nil || *l.Night != settings {
+		t.Fatalf("%+v %v", l, err)
+	}
+	code, out, errOut = invoke(t, r.env, "tasks", "beside", task, "--json")
+	var got struct {
+		Night client.BesideNight `json:"night"`
+	}
+	if code != 0 || json.Unmarshal([]byte(out), &got) != nil || got.Night != settings {
+		t.Fatalf("%d: %s %s", code, out, errOut)
+	}
+	if code, out, errOut = invoke(t, r.env, "tasks", "beside", "off", task); code != 0 {
+		t.Fatalf("%d: %s %s", code, out, errOut)
+	}
+	for _, spec := range []string{besidePhones, strings.Replace(besidePeople, "WHERE", "", 1), strings.Replace(besideExport, "NAME", "item.sn", 1)} {
+		r.task(spec)
+		l, err = r.ops.Besides(ctx, task)
+		if err != nil || l.Night != nil || l.Changes && l.NightProblem == "" {
+			t.Fatalf("%+v %v", l, err)
+		}
+		if _, err := r.ops.SetBesideNight(ctx, task, &settings); err == nil {
+			t.Fatalf("accepted %s", spec)
+		}
+	}
+}

@@ -329,6 +329,11 @@ A connector module can offer controls for groups of its fields, such as the text
 articles ([Connector contract](connector-contract.md#privacy)). A control sets an exception on each
 of its fields for that connection; a credential is still never sent and the floor still applies.
 
+### Files you give
+
+The columns of a [file you give](files.md) are masked by the same rules as the fields of a system, from their names and from all of their
+values. `incentru files column <file> <column> --show` lets your AI tool read one.
+
 ## Free text
 
 A ticket's description, a note or a comment can name anybody, so free text is a class of its own.

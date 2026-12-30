@@ -578,6 +578,7 @@ export interface Beside extends BesideCounts {
   task_columns?: string[];
   script_only?: string[];
   task_only?: string[];
+  script_at?: string;
   started: string;
   before_done?: string;
   after_start?: string;
@@ -649,6 +650,8 @@ export interface BesidePast extends BesideCounts {
   id: string;
   kind: Beside["kind"];
   at: string;
+  script_at?: string;
+  missed?: string;
   verdict: BesideVerdict;
   kept?: boolean;
 }
@@ -660,6 +663,8 @@ export interface Besides {
   script?: string;
   /** The task changes something, so what the script changes can be compared. */
   changes: boolean;
+  night?: { at: string; minutes: number };
+  night_problem?: string;
   now?: Beside;
   past: BesidePast[];
   /** How many of the latest agreed with the task as it is now. */
