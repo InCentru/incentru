@@ -9,7 +9,7 @@
   import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { keeps } from "../lib/target.svelte";
-  import type { ListedTask, RoutineDetail, TaskBrake, TaskForm, TaskPlan, TaskRun, TaskSystemView, UndoThings } from "../lib/types";
+  import type { ListedTask, OwnTaskLookStep, RoutineDetail, TaskBrake, TaskForm, TaskPlan, TaskRun, TaskSystemView, UndoThings } from "../lib/types";
   import { isOld, planOf, takeBack } from "../places/doing.svelte";
   import { follow } from "../places/follow.svelte";
   import { lists, over, ownId, runHref } from "../places/tasks";
@@ -51,7 +51,9 @@
   const steps = $derived.by((): { key?: string; title: string; note: string }[] => {
     const look = form?.look;
     if (look) {
-      return look.steps.map((s, i) => ({ key: look.task.steps[i]?.key, title: s.title, note: [...s.systems, ...(s.each || []), ...(s.if || [])].join(" · "), off: s.off })).filter((s) => !s.off);
+      const said = (s: OwnTaskLookStep, key?: string) => ({ key, title: s.title, note: [...s.systems, ...(s.each || []), ...(s.if || [])].join(" · ") });
+      // The steps for each thing of a list follow the step that goes through it.
+      return look.steps.flatMap((s, i) => (s.off ? [] : [said(s, look.task.steps[i]?.key), ...(s.steps || []).filter((x) => !x.off).map((x) => said(x))]));
     }
     return (form?.steps_by_system || []).flatMap((s) => s.steps.filter((x) => x.on).map((x) => ({ key: s.stage, title: x.title, note: s.system })));
   });
@@ -245,7 +247,9 @@
   .stop{color:var(--wa);font-size:var(--f-2)}
   .note{color:var(--t3);font-size:var(--f-2)}
   .got{font-weight:500;font-variant-numeric:tabular-nums;animation:ic-fade var(--in) both}
+  .kv :global(.switch){margin:-5px 0}
   .kv{display:grid;grid-template-columns:72px minmax(0,1fr);gap:7px 10px;margin:0;padding-top:16px;border-top:1px solid var(--ln)}
+  dt:has(+ .runs){align-self:center}
   dt{color:var(--t3)}
   dd{display:flex;flex-direction:column;margin:0;min-width:0;overflow-wrap:anywhere}
   .runs{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}

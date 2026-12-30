@@ -61,9 +61,11 @@ const change = (id, more) => ({
   ...more,
 });
 const stopped = () => change("stopped", {
-  stopped: "It would turn off 41 people, and it stops above 10.", title: "Turn off people who left", routine: "Nightly leavers", routine_id: "r1", requested: ago(400), expires: ago(-1000),
+  stopped_task: "own:hr", stopped: "It would turn off 212 people, and it stops above 20.", title: "Turn off people who left", routine: "Nightly leavers", routine_id: "r1", requested: ago(400), expires: ago(-1000),
   summary: "", preview: undefined, preview_ai: undefined, story: undefined, field: undefined, input: '{"task":"own:leavers"}',
-  runs: [1, 2, 3, 4].map((day) => ({ at: ago(day * 1440 + 400), made: 0, changed: day, turned_off: day % 3, removed: 0, read: 214 + day })),
+  runs: [212, 2, 4, 1, 0, 3, 7, 2, 0, 1, 5, 0, 2, 3, 1, 2, 0, 4, 6, 2, 1, 3, 0, 2, 5, 1, 2, 0, 3, 2, 4].map((n, i) => ({
+    at: ago(400 + i * 1440), made: 0, changed: 1, turned_off: n, removed: 0, read: i ? 1412 + n : 1204, ...(i ? {} : { stopped: { more_than: 20, of: "turned_off", n } }),
+  })),
 });
 
 /** ran are the last runs of a task, the newest last, one a day. */
@@ -323,6 +325,7 @@ export function pages(at) {
     ["tasks", "tasks"],
     ["tasks-rows", "tasks", (p) => lists(p, listed())],
     ["tasks-by-hand", "by-hand"],
+    ["tasks-stopped", "tasks", async (p) => { await lists(p, listed()); await p.locator("#task-rows button").first().click(); await p.waitForTimeout(700); }],
     ["tasks-pane", "tasks", async (p) => { await p.locator("#task-rows button", { hasText: "Teams every night" }).click(); await p.waitForTimeout(700); }],
     ["tasks-checked", "tasks", async (p) => {
       await p.locator("#task-rows button", { hasText: "Teams every night" }).click();

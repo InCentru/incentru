@@ -66,7 +66,7 @@ export default defineConfig(({ mode, command }) => ({
       output: {
         entryFileNames: "app.js",
         assetFileNames: "app[extname]",
-        chunkFileNames: (chunk) => chunk.name.toLowerCase() + ".js",
+        chunkFileNames: (chunk) => chunk.name.toLowerCase().replace(/\.svelte$/, "") + ".js",
       },
     },
   },

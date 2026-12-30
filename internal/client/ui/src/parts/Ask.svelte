@@ -211,7 +211,7 @@
   <article class="ask" class:bare aria-label={bare ? sentence(c) : undefined} aria-labelledby={bare ? undefined : `${field}-title`}>
     <header>
       <p class="sub">{line}</p>
-      {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{overNow ? stoppedWords(overNow, c.runs!.slice(1)) : c.stopped || sentence(c)}</h2>{/if}
+      {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{overNow && c.runs!.length > 1 ? stoppedWords(overNow, c.runs!.slice(1)) : c.stopped || sentence(c)}</h2>{/if}
       {#if forWhom(c)}<p class="whom">{forWhom(c)}</p>{/if}
       {#if c.stopped && c.title}<p class="whom">{c.title}</p>{/if}
       {#if c.why}<p class="why"><span class="quiet">{c.routine ? t("Why the routine asked") : t("Why your AI tool asked")}:</span> {c.why}</p>{/if}

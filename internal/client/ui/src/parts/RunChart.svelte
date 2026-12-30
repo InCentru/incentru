@@ -20,7 +20,7 @@
   const scale = $derived((HIGH - ROOM) / Math.max(1, over.n, line ? limit : 0, ...before.map((r) => counted(r, over.of))));
   const high = (n: number) => (n ? Math.max(2, n * scale) : 1) + "px";
   const num = (n: number) => n.toLocaleString(locale());
-  const brake = $derived(line ? t("Your brake: {n}", { n: num(limit) }) : t("Your brake: {n}% of the list", { n: num(limit) }));
+  const brake = $derived(line ? t("Your brake: {n}", { n: num(limit) }) : t("Your brake: {n} of the list", { n: num(limit) + "%" }));
   const each = $derived.by(() => {
     switch (over.of) {
       case "made": return t("Made in each run");
@@ -35,7 +35,7 @@
 </script>
 
 {#if before.length}
-  <figure style:max-width={Math.max(320, (before.length + 1) * 29) + "px"}>
+  <figure style:max-width={Math.min(716, Math.max(320, (before.length + 1) * 29)) + "px"}>
     {#if !line}<span class="words">{brake}</span>{/if}
     <div class="bars" role="img" aria-label={label}>
       {#each before as r, i (i)}<span class="slot" title={`${num(counted(r, over.of))} · ${when(r.at)}`}><i class:over={r.stopped} style:height={high(counted(r, over.of))}></i></span>{/each}

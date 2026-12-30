@@ -12,6 +12,7 @@
   import { get, post } from "../lib/api";
   import { allWords } from "../lib/brake";
   import { locale, t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
   import { sure } from "../lib/sure.svelte";
   import { approvalsOnly, keeps } from "../lib/target.svelte";
   import type { RoutineRun, TaskPlan } from "../lib/types";
@@ -83,6 +84,8 @@
     ready = false;
     said = r?.headline || "";
     onread();
+    // A routine that asks before it changes anything has a new question now.
+    if (r?.state === "waiting" && r.approval_id) location.hash = to("approvals", r.approval_id);
   });
   async function anyway() {
     const text = all

@@ -26,5 +26,6 @@
 {/if}
 
 <style>
+  h2{font-size:var(--f-t);line-height:1.3}
   .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 </style>

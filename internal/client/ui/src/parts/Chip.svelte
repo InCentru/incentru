@@ -4,11 +4,11 @@
 -->
 <script lang="ts">
   /** With href it goes to a part of the place; otherwise it turns a filter on and off. */
-  let { label, on = false, href, onclick }: { label: string; on?: boolean; href?: string; onclick?: () => void } = $props();
+  let { label, n, on = false, href, onclick }: { label: string; /** How many things are there. */ n?: number; on?: boolean; href?: string; onclick?: () => void } = $props();
 </script>
 
 {#if href}
-  <a class="chip" class:on {href} aria-current={on ? "page" : undefined}>{label}</a>
+  <a class="chip" class:on {href} aria-current={on ? "page" : undefined}>{label}{#if n !== undefined}{" "}<span class="n">{n}</span>{/if}</a>
 {:else}
   <button class="chip" class:on type="button" aria-pressed={on} {onclick}>{label}</button>
 {/if}
@@ -20,5 +20,6 @@
   button.on{background:var(--sel);color:var(--acl)}
   a{height:var(--head);padding:0 6px;border-bottom:1.5px solid transparent;color:var(--t3)}
   a:hover{color:var(--t1)}
+  .n{margin-left:5px;color:var(--t3);font-variant-numeric:tabular-nums}
   a.on{border-color:var(--t1);color:var(--t1)}
 </style>

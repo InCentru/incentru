@@ -277,13 +277,19 @@ func (o *nodeOps) lastOf(ctx context.Context, e *tasks.Engine, c tasks.Counts, r
 
 // countWords say how much changed, in the two kinds that matter most.
 func countWords(ctx context.Context, c tasks.Counts) string {
+	k := c.Kinds
 	var out []string
 	for _, x := range []struct {
-		n    int
-		word string
-	}{{c.Kinds.Removed, "%d removed"}, {c.Kinds.TurnedOff, "%d turned off"}, {c.Kinds.Made, "%d made"}, {c.Kinds.Changed, "%d changed"}} {
+		n     int
+		words string
+	}{
+		{k.Removed, i18n.Nc(ctx, k.Removed, "%d removed", "%d removed", k.Removed)},
+		{k.TurnedOff, i18n.Nc(ctx, k.TurnedOff, "%d turned off", "%d turned off", k.TurnedOff)},
+		{k.Made, i18n.Nc(ctx, k.Made, "%d made", "%d made", k.Made)},
+		{k.Changed, i18n.Nc(ctx, k.Changed, "%d changed", "%d changed", k.Changed)},
+	} {
 		if x.n > 0 && len(out) < 2 {
-			out = append(out, i18n.Nc(ctx, x.n, x.word, x.word, x.n))
+			out = append(out, x.words)
 		}
 	}
 	switch {

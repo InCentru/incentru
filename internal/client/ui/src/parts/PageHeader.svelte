@@ -39,7 +39,6 @@
   });
   const parts = $derived(approvalsOnly() || !mayUse() ? [] : (PARTS[SCREENS[name].place] || []));
   const tabs = $derived(parts.some((p) => p.name === name) ? parts : []);
-  const tab = (part: { name: string; label: string }) => (counts?.[part.name] === undefined ? t(part.label) : `${t(part.label)} ${counts[part.name]}`);
 
   // On a narrow screen the tabs scroll sideways: the one for this screen must be in sight.
   let row = $state<HTMLElement>();
@@ -57,7 +56,7 @@
   {:else if !up}<span class="place" aria-hidden="true">{t(SCREENS[name].title)}</span>{/if}
   {#if tabs.length}
     <nav class="tabs" bind:this={row} aria-label={t(SCREENS[SCREENS[name].place].title)}>
-      {#each tabs as part (part.name)}<Chip label={tab(part)} href={`#${part.name}`} on={part.name === name} />{/each}
+      {#each tabs as part (part.name)}<Chip label={t(part.label)} n={counts?.[part.name]} href={`#${part.name}`} on={part.name === name} />{/each}
     </nav>
   {/if}
   {#if children}<div class="actions">{@render children()}</div>{/if}

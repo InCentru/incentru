@@ -10,7 +10,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api, get, post } from "../lib/api";
-  import { would, never } from "../lib/brake";
+  import { never, ruleWords, would } from "../lib/brake";
   import { narrow } from "../lib/clients";
   import { setMade } from "../lib/draft";
   import { t, tn } from "../lib/i18n";
@@ -187,7 +187,7 @@
   {#each halted as r (r.id)}
     <a class="halted" href={to("approvals", r.approval)}>
       <Dot state="warn" />
-      <span class="why"><strong>{t("{name} stopped itself.", { name: r.name })}</strong> {would(r.stopped!.of, r.stopped!.n)} {never(r.stopped!.most, r.stopped!.runs)}</span>
+      <span class="why"><strong>{t("{name} stopped itself.", { name: r.name })}</strong> {would(r.stopped!.of, r.stopped!.n)} {never(r.stopped!.most, r.stopped!.runs) || ruleWords(r.stopped!) + "."}</span>
       <span class="look">{t("Look")}</span>
     </a>
   {/each}
