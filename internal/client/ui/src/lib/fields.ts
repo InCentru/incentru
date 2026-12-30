@@ -36,7 +36,7 @@ export function toValue(i: TaskInput, v: unknown): unknown {
 }
 
 /** takesDate says a detail can be a date counted from the day the task runs. */
-export const takesDate = (i: TaskInput): boolean => i.type === "date" || i.type === "datetime" || (i.type === "text" && !i.pick);
+export const takesDate = (i: TaskInput): boolean => i.type === "date" || i.type === "datetime" || (i.type === "text" && !i.pick && !i.query);
 
 /** takesAll says a detail can take every value found, not only the first. */
 export const takesAll = (i: TaskInput): boolean => !!i.many || i.type === "list";
