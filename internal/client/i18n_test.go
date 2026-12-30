@@ -35,6 +35,7 @@ var (
 	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
 	goFail   = regexp.MustCompile(`\bfail(?:Detail)?\(w,\s*[^",]+,\s*` + lit)
 	goMsg    = regexp.MustCompile(`\b(?:i18n\.F|bad)\(\s*` + lit)
+	goForm   = regexp.MustCompile(`\br\.problem\((?:fmt\.Sprintf\([^)]*\)|[^,]+),\s*` + lit)
 	goSignIn = regexp.MustCompile(`\b(?:failf|byHandf)\(\s*` + lit)
 
 	jsHole = regexp.MustCompile(`\{\w+\}`)
@@ -81,7 +82,7 @@ func textKeys(t *testing.T) map[string]string {
 				t.Fatal(err)
 			}
 			src := string(b)
-			for _, re := range []*regexp.Regexp{goOne, goProb, goFail, goMsg, goSignIn} {
+			for _, re := range []*regexp.Regexp{goOne, goProb, goFail, goMsg, goForm, goSignIn} {
 				for _, m := range re.FindAllStringSubmatch(src, -1) {
 					if k := unquote(t, m[1]); strings.TrimSpace(goVerb.ReplaceAllString(k, "")) != "" {
 						keys[k] = f

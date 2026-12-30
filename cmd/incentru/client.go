@@ -409,6 +409,9 @@ type nodeOps struct {
 	tasksKeyed bool
 	// routinesKeyed says routines was made with the local key, so it can run routines.
 	routinesKeyed bool
+	// trial is the action being tried before it is kept.
+	trialMu sync.Mutex
+	trial   *actionTrial
 	// clipMu is held while a text the person copied is made safe or gets its names back.
 	clipMu sync.Mutex
 	// shortcuts is what the incentru app said came of the shortcuts, while the Client runs.

@@ -149,6 +149,28 @@ which shows what the action calls, what it asks for, what it gives, whether it c
 and how that is undone. Approve it and it can be used at once; decline it and nothing is kept.
 Adding an action waits for your approval even when changes run without asking.
 
+**With a form.** On the page of the system in the app, choose **Something missing? Add it**, then **Fill in a
+form**. The form makes an action of one request. The system's API documentation has what it asks for:
+
+- **Address**: what comes after the system's own address, such as `/tickets/{ticket}`. Every name in braces is
+  something the action asks for, and gets a row of its own where you say what it is.
+- **What it sends**, for an action that changes something: the system's fields, each with a value that is
+  the same each time or a name in braces.
+- **What it gives**: the fields to take from the answer, each with the way to it, such as `customer.name`. Say
+  which hold an id and which hold something about a person: that decides what your AI tool sees of them. Of a
+  long list, only the first page is read.
+- **What takes it back**: another action of the system. When that one is missing too, add it first.
+
+The app then says what the action does, and you can try it before you keep it.
+
+**Try it first.** **Try it** runs the action once, before it is kept, whether you filled in the form or your AI tool
+wrote it. An action that only looks shows what it finds. One that changes something shows the change first and makes it when you choose
+**Yes, do it**: it is a real change in the system, listed under Activity, and **Take back** undoes it when something
+takes it back. Nothing is sent to the system before you choose a button. **Keep it** adds the action, tried or not.
+
+The same page lists the actions you added, each with what uses it, those your AI tool wrote that wait for you, and
+what an AI tool was missing here. When the integration gets an action that does the same as yours, the page says so.
+
 **By hand.** Write the action as one JSON object in
 `extras/<integration>/<key>.json` in the state directory (**Your data** in the app names it), with mode `0600`.
 [Actions of your own](connector-language.md#actions-of-your-own) has the format and an example. A running
@@ -170,6 +192,21 @@ or previewed, and a test made from what a run looked like, with invented values.
 incentru sends nothing itself. [Share what you built](guides/share-what-you-built.md) goes through it.
 `INCENTRU_OFFERS_URL` names another repository, by its `https` address.
 
+**Save them as an integration.** The actions you added to an HTTP API connection can become an integration of their own, for
+another computer or for other people. On the page of the system, choose **Save as an integration**, tick the actions and give it
+a name: you get a `.zip` with its folder. Or name the connection and a new folder:
+
+```sh
+incentru integrations save example-desk ./example_desk --name "Example Desk" --actions close_ticket,reopen_ticket
+incentru integrations install --dev ./example_desk
+```
+
+Without `--actions` it has every action added to HTTP API connections. An action that another one needs, to undo it or for its
+preview, has to be saved with it. The integration asks for the address and the sign-in like an HTTP API connection. No value of
+your connection is in it, except the name of the header its API key goes in, and an action that has the address or a
+secret written in it is refused. It does not have the generic action **request**. The actions you added stay as they are.
+[Write a connector](write-a-connector.md) explains what is in the folder and how to publish it.
+
 - incentru keeps what the answers to an added action were made of, in `extras-shapes` in the state directory: which of the
   fields the action reads came back, and whether each was a number, a text or a list. It keeps none of the values, only a text that the
   action itself holds.
@@ -183,7 +220,7 @@ incentru sends nothing itself. [Share what you built](guides/share-what-you-buil
 - An integration has at most 100, each of at most 64 KiB.
 - A computer that belongs to an organisation doesn't use them, and none can be added there. Where rules
   about people are in force, AI tools can't ask for one, and only somebody who manages the
-  computer can approve one.
+  computer can add, try or approve one.
 - A [setup file](client.md#move-to-another-computer) carries them to another computer.
 
 ## Without the network

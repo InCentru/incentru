@@ -52,6 +52,9 @@ Commands:
                                  without your details, and the page to send it from. incentru
                                  sends nothing itself. --text <text>=<words> is your wording of
                                  a text of it, and --out <file> writes the file
+  save <connection> <folder>     Save the actions you added to a connection of the integration
+                                 http as an integration of their own, in a new folder. It holds
+                                 no address and no sign-in
 
 Options:
 `
@@ -253,6 +256,9 @@ func runIntegrations(args []string, stdout, stderr io.Writer, getenv func(string
 		l.flags.Var(&texts, "text", "your wording of a text, as text=words (repeatable)")
 		l.flags.StringVar(&out, "out", "", "write the file here")
 	}
+	key := l.flags.String("key", "", "save: the integration's key (made from its name when left out)")
+	name := l.flags.String("name", "", "save: the integration's name (the connection's when left out)")
+	actions := l.flags.String("actions", "", "save: the added actions to save, with commas between them (all when left out)")
 	l.flags.Usage = func() {
 		fmt.Fprint(l.flags.Output(), integrationsUsage)
 		l.flags.PrintDefaults()
@@ -262,7 +268,7 @@ func runIntegrations(args []string, stdout, stderr io.Writer, getenv func(string
 		l.flags.SetOutput(stdout)
 		l.flags.Usage()
 		return 0
-	case "search", "list", "install", "update", "remove", "remove-action", "offer":
+	case "search", "list", "install", "update", "remove", "remove-action", "save", "offer":
 	default:
 		fmt.Fprintf(stderr, "incentru integrations: unknown command %q\n\n%s", args[0], integrationsUsage)
 		return 2
@@ -299,6 +305,11 @@ func runIntegrations(args []string, stdout, stderr io.Writer, getenv func(string
 		return o.printOffer(stdout, stderr, texts, out, func(said map[string]string) (client.Offer, error) {
 			return o.offerAction(ctx, positional[0], positional[1], said)
 		})
+	case "save":
+		if len(positional) != 2 {
+			return complain(stderr, 2, "usage: incentru integrations save <connection> <folder> [--key <key>] [--name <name>] [--actions <action>,…]")
+		}
+		return integrationsSave(l, getenv, positional[0], positional[1], *key, *name, *actions, stdout, stderr)
 	case "remove-action":
 		if len(positional) != 2 {
 			return complain(stderr, 2, "usage: incentru integrations remove-action <integration> <action>")

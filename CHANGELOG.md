@@ -9,6 +9,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
   invented values. See [Share what you built](docs/guides/share-what-you-built.md).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
+- **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
+- **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
+  but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.
 - **A connector's task can show the signs of a spam sign-up in its table.** The new function
   [`signs`](docs/connector-language.md#signs-of-a-spam-sign-up) (language 27) says when a login has a promotional word, and can
   compare it with the display name. It never says which word it found, and your AI tool does not get the column.
@@ -20,7 +23,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
-  the connection's password. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
+  the connection's password. The page of a system has **Something missing? Add it**: fill in a form or copy a request for your AI
+  tool, and try the action before you keep it. The actions you added to an HTTP API connection can be saved as an integration of their
+  own, there or with `incentru integrations save`. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these

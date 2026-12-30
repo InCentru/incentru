@@ -23,8 +23,8 @@ import (
 
 // Limits of an added action's texts, in characters: a person reads them before saying yes.
 const (
-	maxOwnTitle       = 60
-	maxOwnDescription = 300
+	MaxOwnTitle       = 60
+	MaxOwnDescription = 300
 )
 
 // ownKeyRE is the name of an added action, without contract.OwnPrefix.
@@ -112,11 +112,11 @@ func (c *checker) ownLanguage(m *Module, key string, a *contract.Action, others 
 
 // ownTexts checks the words a person reads before saying yes.
 func (c *checker) ownTexts(a *contract.Action) {
-	if n := len([]rune(a.Title)); n > maxOwnTitle {
-		c.errorf("title", "the title has %d characters: at most %d", n, maxOwnTitle)
+	if n := len([]rune(a.Title)); n > MaxOwnTitle {
+		c.errorf("title", "the title has %d characters: at most %d", n, MaxOwnTitle)
 	}
-	if n := len([]rune(a.Description)); n > maxOwnDescription {
-		c.errorf("description", "the description has %d characters: at most %d", n, maxOwnDescription)
+	if n := len([]rune(a.Description)); n > MaxOwnDescription {
+		c.errorf("description", "the description has %d characters: at most %d", n, MaxOwnDescription)
 	}
 	for where, text := range map[string]string{"title": a.Title, "description": a.Description, "undo_note": a.UndoNote} {
 		if strings.ContainsFunc(text, unicode.IsControl) {

@@ -1,7 +1,10 @@
 # Write a connector
 
 When an integration exists and only one action is missing, [add that action](integrations.md#add-an-action-it-lacks)
-instead.
+instead. To start from actions you have tried already, add them to an HTTP API connection and
+[save them as an integration](integrations.md#add-an-action-it-lacks): `incentru integrations save <connection> <folder>` writes a
+`connector.json` that passes `incentru connector check`, with the form, the sign-in, the test and your actions. Then change its
+publisher, description and logo, and continue at [What the fields hold](#5-what-the-fields-hold).
 
 This guide writes a connector for an invented system, Example Helpdesk at
 `https://helpdesk.example.org`, as a declarative module: one `connector.json` and a logo, no code.

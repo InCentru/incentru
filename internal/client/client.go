@@ -41,6 +41,7 @@ type Ops interface {
 	ClientOps
 	OwnTaskOps
 	OfferOps
+	OwnActionOps
 	OwnDraftOps
 	RoutineOps
 	TaskListOps

@@ -437,6 +437,16 @@ export function pages(at) {
     ["systems", "systems"],
     ["system", "connections/staff-directory"],
     ["system-shop", "connections/shop"],
+    ["system-add-action", "connections/shop", async (page) => {
+      const own = page.locator(".own");
+      await own.locator("> .buttons button").last().click();
+      await own.locator(".card > .buttons button").nth(1).click();
+      await own.locator(".seg button").last().click();
+      await page.locator("#own-address").fill("/orders/{order}");
+      await own.locator("fieldset .buttons button").first().click();
+      await own.locator(".card > .buttons button").first().click();
+      await page.waitForTimeout(500);
+    }],
     ["connect", "connect"],
     ["connect-one", "connect/zendesk"],
     ["connect-website", "connect/website"],

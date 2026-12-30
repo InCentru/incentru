@@ -149,7 +149,7 @@ func runClients(ctx context.Context, args []string, stdout, stderr io.Writer, ge
 // clientsReport shows a client's report as it is now. It is sent to nobody.
 func clientsReport(ctx context.Context, directory, locksFile, name, pdf string, stdout, stderr io.Writer, getenv func(string) string) int {
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil)
+	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
