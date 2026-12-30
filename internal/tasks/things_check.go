@@ -165,6 +165,7 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 
 // checkThings plans the things in rows and writes the index.
 func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows rowSet, searcher *index.Searcher) error {
+	id := e.idOf(p, st)
 	n := rows.Len()
 	all, sums := make([]Thing, n), make([][sha256.Size]byte, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
@@ -225,7 +226,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			} else {
 				line = Thing{State: ThingLeftOut, Why: note(besideLeftOut()), Unmet: true}
 			}
-			line.N, line.Name = i+1, thingName(row.real)
+			line.N, line.Name = i+1, rowName(row.real, id)
 			if row.n != line.N {
 				line.Row = row.n
 			}
@@ -233,7 +234,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				t = p.inner(sc, st.Key, row.both)
 			}
 			sums[i] = sumOf(line.State, t.Binding())
-			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both)}, line.todo())
+			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
 			all[i] = line

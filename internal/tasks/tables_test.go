@@ -178,6 +178,46 @@ func TestATaskReadsAllTheRowsOfASystem(t *testing.T) {
 	}
 }
 
+func TestTaskRowsUseTheTableIDThroughUndo(t *testing.T) {
+	const staff = `{"key":"staff","label":"Staff","id":"uid","columns":[{"key":"uid","label":"UID","required":true},{"key":"dept","label":"Department"}]}`
+	const lookup = `{"key":"with","list":{"table":"staff","do":"lookup","by":"uid","in":{"table":"staff","by":"uid"}}},`
+	const filter = `{"key":"sales","list":{"step":"with","list":"items","do":"filter","where":[{"field":"dept","is":"is","value":"Sales"}]}},`
+	for _, tc := range []struct{ name, steps, source string }{
+		{"table", "", `"table":"staff"`},
+		{"lookup", lookup, `"step":"with","list":"items"`},
+		{"filter", lookup + filter, `"step":"sales","list":"items"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			each := strings.NewReplacer(`"table":"staff"`, tc.source, "item.login", "item.uid").Replace(eachLogin)
+			e, _ := newTeams().tables(t, tableTask(staff, tc.steps+each))
+			p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "uid,dept\nana,Sales\nbo,Sales\n"}}})
+			check := func(p *Plan) {
+				t.Helper()
+				s := p.Systems[len(p.Systems)-1]
+				got := lines(t, e, s, "")
+				if len(got) != 2 || got[0].Name != "ana" || got[1].Name != "bo" {
+					t.Fatalf("row names: %+v", got)
+				}
+				seen, _, err := e.SeenThings(s.Things.ID, ThingQuery{})
+				if err != nil || len(seen) != 2 || seen[0].Name != "ana" || seen[1].Name != "bo" {
+					t.Fatalf("visible row names: %+v, %v", seen, err)
+				}
+			}
+			check(p)
+			r := startPlan(t, e, p)
+			check(r.Plan)
+			_, r, err := e.Undo(context.Background(), r.ID, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.State != RunUndone {
+				t.Fatalf("undo: %v", r.State)
+			}
+			check(r.Plan)
+		})
+	}
+}
+
 func TestListStepsWorkOnTables(t *testing.T) {
 	w := newTeams()
 	w.people = []any{staffer("bo", "Bo", ""), staffer("eve", "Eve", "")}

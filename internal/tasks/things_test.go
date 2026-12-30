@@ -447,6 +447,21 @@ func TestAPausedRunIsGoneAfterADay(t *testing.T) {
 	}
 }
 
+func TestRowNamePrefersDisplayNameThenTableID(t *testing.T) {
+	row := map[string]any{"uid": "ana", "title": "Manager", "display_name": "Ana Pop"}
+	if got := rowName(row, "uid"); got != "Ana Pop" {
+		t.Errorf("display name: %q", got)
+	}
+	row["display_name"] = ""
+	if got := rowName(row, "uid"); got != "ana" {
+		t.Errorf("table ID: %q", got)
+	}
+	delete(row, "uid")
+	if got := rowName(row, "uid"); got != "Manager" {
+		t.Errorf("missing ID: %q", got)
+	}
+}
+
 func TestAThingHasTheNameAPersonWouldUse(t *testing.T) {
 	for want, thing := range map[string]any{
 		"ana":             "ana",

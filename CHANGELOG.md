@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Task previews, approvals and run history** identify table rows by name or, when there is no name,
+  by the table's ID column. This also works after a lookup or filter.
+
 - **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
   needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
   tasks offered are those that work with them.

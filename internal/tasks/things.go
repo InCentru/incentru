@@ -318,6 +318,24 @@ func (p *Plan) spend(n int) bool {
 	return p.budget.Add(int64(n)) <= contract.MaxOwnRun
 }
 
+// rowName prefers a display name, then the table's ID, over other fields.
+func rowName(v any, id string) string {
+	if id != "" {
+		m, _ := v.(map[string]any)
+		// A comparison can put the source row inside a pair.
+		if key, rest, ok := strings.Cut(id, "."); ok {
+			return rowName(m[key], rest)
+		}
+		if name := namedBy(m, displayNames); name != "" {
+			return name
+		}
+		if x := m[id]; scalar(x) && !empty(x) {
+			return cutText(plainText(x), 80)
+		}
+	}
+	return thingName(v)
+}
+
 // thingName is what a person calls a thing of a list.
 func thingName(v any) string {
 	m, ok := v.(map[string]any)
@@ -347,8 +365,10 @@ func thingName(v any) string {
 	return namedBy(m, sortedKeys(m))
 }
 
+var displayNames = []string{"name", "display_name", "displayname"}
+
 // thingNames are the fields that name a thing, the best one first.
-var thingNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail", "title", "id"}
+var thingNames = append(displayNames, "login", "username", "email", "mail", "title", "id")
 
 // namedBy is the first of the fields that has a plain value.
 func namedBy(m map[string]any, keys []string) string {
