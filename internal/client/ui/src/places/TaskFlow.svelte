@@ -5,13 +5,15 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
+  import type { BrakeRun } from "../lib/approvals";
   import { saveFile } from "../lib/copies";
   import { setDraft, setMade } from "../lib/draft";
   import { type Chosen, filled, sent, sentEach, slotFor, takeFilled, takeGroup, takePicked } from "../lib/picked";
   import { t, tn, locale } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
-  import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo, UndoThings } from "../lib/types";
+  import { sure } from "../lib/sure.svelte";
+  import type { CopyFile, OwnTask, ReadyRoutine, TaskBrake, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
   import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
@@ -20,6 +22,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Input from "../parts/Input.svelte";
   import PickSystems from "../parts/PickSystems.svelte";
+  import LastRuns from "../parts/LastRuns.svelte";
   import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
@@ -30,10 +33,12 @@
   import ReportPage from "../parts/ReportPage.svelte";
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
+  import TableRows from "../parts/TableRows.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
+  import { givenRows, type Rows } from "./tables";
   import { A_FEW, already, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, foundAfter, lacking, leftOut, lists, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
@@ -57,14 +62,28 @@
   const places = placed(() => id, () => form?.inputs || [], { get: (key) => values[key], set: (key, v) => (values[key] = v) });
   /** The people the task runs for, when it was started for several. */
   let group = $state.raw<Chosen[]>([]);
+  /** The rows given for the task's tables, by the table's key. */
+  let rowsFor = $state.raw<Record<string, Rows | undefined>>({});
+  /** The tables read from a system that take a file this time. */
+  let byFile = $state<Record<string, boolean>>({});
+  /** Which things of its lists the task takes. */
+  let which = $state<"all" | "first" | "failed">("all");
   let later = $state(false);
   let at = $state("");
   let stepsOn = $state<Record<string, boolean>>({});
   let systemsOn = $state<Record<string, boolean>>({});
   let plan = $state.raw<TaskPlan>();
+  /** Things are being left out of the plan or taken back, so it is about to change. */
+  let leaving = $state(false);
+  /** What its last runs were to change, when the plan is over the task's rules. */
+  let lastRuns = $state.raw<BrakeRun[]>([]);
   let checking = $state.raw<TaskPlan["checking"]>();
   let undoThings = $state.raw<UndoThings>();
   let checkedAgain = $state(false);
+  /** Things were left out of the plan before this one, which has them again. */
+  let backIn = $state(false);
+  /** What runs, or ran, is only the first one of a list. */
+  let triedOne = $state(false);
   const progress = follow();
   const run = $derived(progress.run);
   let undo = $state.raw<TaskUndo>();
@@ -165,16 +184,21 @@
   const chooses = $derived(!!form && choosing(form));
   /** Something that only looks and leaves nothing to choose: its form and its results on one page. */
   const optional = $derived((form ? stages(form) : []).filter((g) => g.optional));
+  const tables = $derived(form?.tables || []);
+  /** The tables whose rows the person gives for this run. */
+  const given = $derived(tables.filter((x) => x.given || byFile[x.key]));
+  /** Without its rows by hand the task can't start, so no routine can run it. */
+  const byHand = $derived(tables.some((x) => x.given));
   const onePage = $derived(!!form && !form.changes && !chooses && !optional.length);
   /** Something that only looks and asks nothing starts with which systems to look at. */
-  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !optional.length);
+  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !tables.length && !optional.length);
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
   const stops = $derived(straight ? [1, 2] : chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
-  const repeats = $derived((!form?.suggests || !!ready) && !group.length && !form?.written);
-  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && (!later || !!at));
+  const repeats = $derived((!form?.suggests || !!ready) && !group.length && !form?.written && !byHand);
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && given.every((x) => givenRows(x, rowsFor[x.key])) && (!later || !!at));
   const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && needed(i, stepsOn) && !(group.length && i.key === form?.many)));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more && needed(i, stepsOn)));
   // An action picks people and things from its own system only.
@@ -239,20 +263,35 @@
     top?.scrollIntoView({ block: "start" });
   }
 
+  /** some is what the person gives for the tables, and which things of the lists to take. */
+  const some = () => ({
+    tables: given.length ? Object.fromEntries(given.map((x) => [x.key, givenRows(x, rowsFor[x.key])])) : undefined,
+    pick: which === "first" ? { first: 1 } : which === "failed" ? { failed_last: true } : undefined,
+  });
+
   async function check(): Promise<boolean> {
     busy = true;
     error = "";
     try {
-      let p = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where() });
+      let p = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where(), ...some() });
       // A long list is checked in the background: this asks until it is done, or the person leaves.
       while (p.checking && !gone) {
         checking = p.checking;
         p = await get<TaskPlan>(`/api/checks/${encodeURIComponent(checking.key)}`);
       }
+      const had = !!plan && lists(plan.systems).some((s) => s.things!.left_out);
       plan = p;
+      backIn = had && lists(p.systems).length > 0;
+      lastRuns = [];
+      if (p.brake) get<TaskBrake>(`/api/tasks/${encodeURIComponent(id)}/brake`).then((b) => (lastRuns = b.runs || []), () => {});
       return !gone;
     } catch (e) {
       error = (e as Error).message;
+      // The rows are kept for 30 minutes: after that the person gives them again.
+      if (given.length && error === t("The file is no longer in memory. Choose it again.")) {
+        rowsFor = {};
+        step = 0;
+      }
       // A problem names its field: one under More options must be in sight.
       if (moreInputs.some((i) => error.includes(i.label))) moreOpen = true;
       return false;
@@ -262,6 +301,7 @@
     }
   }
   async function toCheck() {
+    checkedAgain = false;
     if (await check()) show(2);
   }
   /** nowhere are the systems the picked person has no account in, for a task that asks for the systems. */
@@ -308,8 +348,26 @@
     else toCheck();
   }
 
-  async function start() {
-    if (!plan) return;
+  /** all checks everything the task goes through, after it ran for the first one. */
+  function all() {
+    which = "all";
+    undo = undone = undefined;
+    toCheck();
+  }
+
+  /** anyway runs a plan that is over the task's rules, after a yes to what it changes. */
+  async function anyway() {
+    if (!plan?.brake) return;
+    const of = plan;
+    const text = of.changes
+      ? tn(of.changes, "Do it anyway? This makes {n} change.", "Do it anyway? This makes {n} changes.")
+      : t("Do it anyway? {why}", { why: of.brake! });
+    // The yes is to the plan the person saw, and to no other.
+    if ((await sure(text, t("Do it anyway"))) && plan === of) start(true);
+  }
+
+  async function start(over = false) {
+    if (!plan || busy || leaving) return;
     busy = true;
     error = "";
     try {
@@ -318,9 +376,12 @@
         if (!(await check())) return;
         checkedAgain = true;
         busy = true;
-        if (rows.length || through.length || plan.blocked?.length) return;
+        // What is there now was not seen yet, so an earlier yes is not for it.
+        if (over || plan.brake || rows.length || through.length || plan.blocked?.length) return;
       }
-      progress.start(await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined }));
+      const one = which === "first";
+      progress.start(await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined, over_brake: over || undefined }));
+      triedOne = one;
       show(3);
     } catch (e) {
       error = (e as Error).message;
@@ -453,7 +514,7 @@
   {:else if p.results?.length}
     <Button onclick={save}>{t("Save as a file")}</Button>
   {/if}
-  {#if !form?.written}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+  {#if !form?.written && !byHand}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
 {/snippet}
 {#snippet replaced(p: TaskPlan)}
   {#if p.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copy safely.")}</p>{/if}
@@ -489,7 +550,7 @@
   {/if}
 
   {#if step === 0}
-    {#if !onePage || form.inputs.length}
+    {#if !onePage || form.inputs.length || tables.length}
     <form class="panel" onsubmit={next}>
       {#if group.length}
         <div class="group">
@@ -526,7 +587,31 @@
           </div>
         </details>
       {/if}
-      {#if !form.inputs.length}
+      {#each tables as x (x.key)}
+        {#if x.given || byFile[x.key]}
+          <TableRows task={id} table={x} bind:rows={() => rowsFor[x.key], (r) => (rowsFor = { ...rowsFor, [x.key]: r })} />
+          {#if !x.given}
+            <div class="buttons"><Button kind="quiet" onclick={() => (byFile[x.key] = false)}>{x.from ? t("Read it from {place} again", { place: x.from }) : t("Read it from the system again")}</Button></div>
+          {:else if own}
+            <p class="quiet"><a href={to("own-task", own)}>{t("Read it from a system each time")}</a></p>
+          {/if}
+        {:else}
+          <div class="group">
+            <h3>{x.label}</h3>
+            <p class="quiet">{t("Read from: {place}", { place: x.from || "" })}</p>
+            <div class="buttons"><Button onclick={() => (byFile[x.key] = true)}>{t("Use a file this time")}</Button></div>
+          </div>
+        {/if}
+      {/each}
+      {#if form.through}
+        <fieldset>
+          <legend>{t("Which ones?")}</legend>
+          <label class="choice"><input type="radio" name="which" checked={which === "all"} onchange={() => (which = "all")} />{t("All of them")}</label>
+          <label class="choice"><input type="radio" name="which" checked={which === "first"} onchange={() => (which = "first")} />{t("Try it with one")}</label>
+          {#if form.failed_last}<label class="choice"><input type="radio" name="which" checked={which === "failed"} onchange={() => (which = "failed")} />{tn(form.failed_last, "Only the one that didn't work last time", "Only the {n} that didn't work last time")}</label>{/if}
+        </fieldset>
+      {/if}
+      {#if !form.inputs.length && !tables.length}
         <p class="quiet">{t("This task needs nothing from you. Go on to see what it will do.")}</p>
       {/if}
       {#if form.can_schedule && !onePage && !form.starts}
@@ -553,7 +638,7 @@
         <div class="buttons">{@render keepIt(plan)}</div>
         {@render replaced(plan)}
       </section>
-    {:else if onePage && !form.inputs.length}
+    {:else if onePage && !form.inputs.length && !given.length}
       <p class="quiet" role="status">{busy ? t("Looking…") : ""}</p>
     {/if}
   {:else if step === 1}
@@ -606,12 +691,17 @@
     </section>
   {:else if step === 2 && plan}
     <section class="panel">
-      {#if !plan.report}<h2>{nothing ? t("Nothing to change") : plan.summary || count(plan)}</h2>{/if}
+      {#if plan.brake}<h2 class="problem"><Dot state="warn" />{plan.brake}</h2>
+      {:else if !plan.report}<h2>{nothing ? t("Nothing to change") : plan.summary || count(plan)}</h2>{/if}
       {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
+      {#if backIn}<p class="quiet">{t("What you left out is in the list again.")}</p>{/if}
       {#if plan.report}
         {@render found(plan)}
       {:else}
-        {#if !nothing}<p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>{/if}
+        {#if plan.brake}
+          <p class="quiet">{through.length ? t("Nothing has changed. Leave some out below, or read the list again.") : t("Nothing has changed.")}</p>
+          <LastRuns runs={lastRuns} />
+        {:else if !nothing}<p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>{/if}
         {#if rows.length}
           {#each rows as g (g.n)}
             {#if g.name}<h3>{g.name}</h3>{/if}
@@ -622,7 +712,7 @@
         {/if}
         {#each through as s, i (i)}
           <h3>{s.stage_title}</h3>
-          <Things sum={s.things!} label={s.stage_title || t("What changes")} />
+          <Things sum={s.things!} label={s.stage_title || t("What changes")} plan={plan.id} {busy} bind:leaving onplan={(p) => { if (p.id === plan?.id) plan = p; }} />
         {/each}
         {#if same.length}
           {#if !nothing}<h3>{t("Already so")}</h3>{:else}<p class="quiet">{t("It already is as this task would make it.")}</p>{/if}
@@ -648,14 +738,17 @@
         {:else if !permanent(plan.systems) && plan.changes}<p class="quiet">{t("These changes can't be undone from here.")}</p>{/if}
       {/if}
       <div class="buttons">
-        <Button onclick={() => show(chooses ? 1 : 0)}>{t("Back")}</Button>
+        <Button disabled={busy || leaving} onclick={() => show(chooses ? 1 : 0)}>{t("Back")}</Button>
         {#if plan.report}
           {@render keepIt(plan)}
           <Button kind="primary" href={back.href}>{t("Done")}</Button>
         {:else if nothing}
           <Button href={back.href}>{t("Done")}</Button>
+        {:else if plan.brake}
+          <Button disabled={busy || leaving} onclick={toCheck}>{busy ? t("Reading…") : t("Read the list again")}</Button>
+          <Button kind="quiet" disabled={busy || leaving || !!plan.blocked?.length} onclick={anyway}>{t("Do it anyway")}</Button>
         {:else}
-          <Button kind="primary" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
+          <Button kind="primary" disabled={busy || leaving || !!plan.blocked?.length || !plan.changes} onclick={() => start()}>
             {plan.at || (later && at) ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}
@@ -698,8 +791,12 @@
       {#if repeats && over(run) && run.state !== "undone" && !undone}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
+      {#if byHand && over(run) && run.state !== "undone" && !form.written}
+        <p class="quiet">{t("You give its rows each time, so it can't run by itself.")}{#if own}{" "}<a href={to("own-task", own)}>{t("Read it from a system each time")}</a>{/if}</p>
+      {/if}
       {#if !progress.working}
         <div class="buttons">
+          {#if triedOne && over(run) && !undo}<Button kind="primary" disabled={busy} onclick={all}>{t("Now check all of them")}</Button>{/if}
           {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
           {#if form.written && keeps()}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
           {#if !form.own && !group.length && !form.alone && keeps() && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
@@ -711,7 +808,7 @@
               : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
           {/if}
           {#if run.state === "scheduled" || run.state === "asked"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
-          <Button kind="primary" href="#tasks">{t("Back to Tasks")}</Button>
+          <Button kind={triedOne ? undefined : "primary"} href="#tasks">{t("Back to Tasks")}</Button>
         </div>
       {/if}
     </section>

@@ -59,7 +59,7 @@ work, make it stricter for a moment:
 1. Open **Turn off unused accounts** in **Tasks** and choose **Change this task**. In the second
    step, change **180** to **5** and choose **Save**.
 2. Choose **Next: check the changes**. At the top is each account it would turn off, such as Mei
-   Chen's. Below is the whole list it looked through. Nothing has changed yet.
+   Chen's, with a tick: untick one to leave it on. Below is the whole list it looked through. Nothing has changed yet.
 3. Choose **Make the change**.
 4. Choose **Undo the change**, read what will be put back, and choose **Undo them**. The accounts
    are on again.
@@ -82,7 +82,8 @@ When they agree a few times in a row, the task can take over. See
 1. Go to **Tasks → Runs by itself**, choose **New routine** and give it a name.
 2. Under **When**, keep **On a schedule** and **Every day**, and set a time, such as 08:00.
 3. Under **Do**, choose **Run a task**, then **Turn off unused accounts**.
-4. Leave **Ask me first** on and choose **Save and turn on**.
+4. Under **When it is too much**, keep the suggested number or write your own. Over it, the task changes nothing and asks you.
+5. Leave **Ask me first** on and choose **Save and turn on**.
 
 When the routine finds accounts to turn off, it changes nothing until you say so: open **Waiting for
 you**, read the list and approve it. See

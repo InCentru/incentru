@@ -31,7 +31,10 @@ in the four parts above:
   least 500". A condition written in a routine file is kept as written.
 - **Do**: add, remove and reorder the steps. A task step takes fixed values, or, for a change,
   the thing that changed. For [a task you made](tasks.md#making-your-own), you also choose which of its
-  optional steps run.
+  optional steps run. When the task can turn off or remove things, **When it is too much** says when it stops
+  ([below](#a-task-that-can-take-things-away)), and **Save or email the result** keeps
+  [a table of what it did](#save-or-email-what-a-task-did). A task whose rows you give each time can't run by itself: say in the
+  task where they are read.
 - **Ask me first**: on unless you turn it off.
 
 A routine's page also runs it now, shows its recent runs and deletes it. A routine written in a
@@ -105,9 +108,11 @@ write, with a number from the task's last runs:
 {"task": {"id": "own:leavers", "stop_if": [{"more_than": 5, "of": "turned_off"}]}}
 ```
 
+- In the app, the routine's editor suggests a number for a task that has no rule. You can change it, add rules and remove them.
 - When a rule stops the task, nothing has changed. The run waits for your yes or no, also with `ask_first` set to `false`,
   and the message says how many things it is about. When the routine runs again before you answer, the newer run takes its
-  place. An older one doesn't run any more.
+  place. An older one doesn't run any more. In the app, **Waiting for you** has three answers: **Read the list again**,
+  **Leave it this time** and **Do it anyway**.
 - When a table comes out empty or can't be read, the run fails and nothing changes.
 - A routine you had before without such a rule keeps running, and asks every time.
 
@@ -276,6 +281,8 @@ turned a system off in a step, and the routine's page shows them as ticks.
 also for a person incentru has never seen, and so is what a system said about a failure. When incentru can't tell where a
 value comes from, such as one in a file you gave, it is a stand-in too. You can put the values back on the computer that made
 the table, with **Copy safely**. Your [privacy settings](masking.md) say what AI tools get.
+
+In the app, choose **Save or email the result** under the task.
 
 A task that changed nothing has no result, and the run says so. The columns are those of
 [the task's `result`](tasks.md#the-result-as-a-table).

@@ -168,6 +168,19 @@ export async function prepare(call, incentru) {
   };
   await make("beside-wait", () => beside({ ...setTeams, name: "Set the teams of people" }, before));
   await make("beside", () => beside({ ...setTeams, name: "Set what people do" }, before, (all, b) => call("POST", `/api/beside/${b.id}/after`, {})));
+  // A task that is given its rows, one that may change less than it would, and one that reads them itself.
+  const own = async (task) => "own:" + (await call("POST", "/api/own-tasks", { id: "", written: "", task })).id;
+  await make("task-table", async () => task(await own({ ...setTeams, name: "Give people a team" })));
+  await make("task-stopped", async () => task(await own({ ...setTeams, name: "Give two people a team", stop_if: [{ more_than: 2 }] })));
+  await make("own-task-source", async () => {
+    const id = await own({ ...readTeams, name: "Set every team" });
+    const { id: routine } = await call("POST", "/api/routines", { routine: {
+      name: "Teams every night", when: { schedule: { every: "day", at: "02:00" } }, ask_first: false,
+      do: [{ task: { id, stop_if: [{ more_than_percent: 10, of: "changed" }] } }, { result: { save: "teams", email: true, to: ["it@example.org"], format: "xlsx" } }],
+    } });
+    at["routine-brake"] = "routine/" + encodeURIComponent(routine);
+    return "own-task/" + encodeURIComponent(id.slice(4));
+  });
   return at;
 }
 
@@ -180,6 +193,12 @@ const setTeams = {
     dn: { text: "uid={item.login},ou=people,dc=example,dc=org" },
     changes: { formula: "{'description': {'op': 'replace', 'values': ['Works in ' + (item.team == null ? '' : item.team)]}}" },
   } }] } }],
+};
+const readTeams = {
+  ...setTeams,
+  tables: [{ key: "people", label: "People", id: "login",
+    columns: [{ key: "login", label: "Login", name: "uid", required: true }, { key: "team", label: "Team", name: "departmentNumber" }],
+    from: { system: "dir", action: "search", list: "rows", input: { filter: { always: "(objectClass=inetOrgPerson)" }, attributes: { always: ["uid", "departmentNumber"] } } } }],
 };
 const exportPeople = {
   version: 2,
@@ -218,6 +237,27 @@ export function pages(at) {
     await p.locator("main button.primary").first().click();
     await p.locator("main button.mark").first().waitFor();
     await p.waitForTimeout(900);
+  };
+  // The app keeps only a few given tables in memory, so the pages that give one take turns.
+  let turn = Promise.resolve();
+  const inTurn = (f) => (p) => {
+    const mine = turn.then(() => f(p));
+    turn = mine.catch(() => {});
+    return mine;
+  };
+  const paste = async (p) => {
+    await p.locator("main button", { hasText: /Paste rows|Lipește rânduri/ }).click();
+    await p.locator("main textarea").fill("Account\tteam\nmei.chen\tResearch\nhana.sato\tSales\nnoor.haddad\tSupport\n");
+    await p.locator("main button", { hasText: /Use these rows|Folosește aceste rânduri/ }).click();
+    await p.locator("main table, main select").first().waitFor();
+    await p.waitForTimeout(400);
+  };
+  const checkRows = async (p) => {
+    await paste(p);
+    await p.locator("main select").first().selectOption("Account");
+    await p.locator("main button.primary").last().click();
+    await p.locator("main input[type=checkbox]").first().waitFor();
+    await p.waitForTimeout(600);
   };
   const all = [
     ["waiting", "approvals"],
@@ -269,6 +309,13 @@ export function pages(at) {
     ["run", at.run],
     ["run-report", at["run-report"]],
     ["own-task", "own-task/new"],
+    ["own-task-source", at["own-task-source"], async (p) => {
+      await p.locator("main button", { hasText: /Choose where it is read|Alege de unde se citește/ }).first().click();
+      await p.waitForTimeout(900);
+    }],
+    ["task-table", at["task-table"], inTurn(paste)],
+    ["task-ticks", at["task-table"], inTurn(async (p) => { await checkRows(p); await p.locator("main input[type=checkbox]").first().click(); await p.waitForTimeout(900); })],
+    ["task-stopped", at["task-stopped"], inTurn(checkRows)],
     ["beside", at.beside],
     ["beside-wait", at["beside-wait"]],
     ["beside-start", at["beside-start"]],
@@ -284,6 +331,7 @@ export function pages(at) {
     ["routines", "routines"],
     ["routine-new", "routine/new"],
     ["routine", at.routine],
+    ["routine-brake", at["routine-brake"]],
     ["activity", "activity"],
     ["activity-sessions", "sessions"],
     ["approval", at.approval],

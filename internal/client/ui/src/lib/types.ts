@@ -4,6 +4,8 @@
 // The Client's answers, as internal/client and internal/health write them: only the fields the
 // app reads.
 
+import type { BrakeRun } from "./approvals";
+
 export interface Me {
   scope: string;
   language: string;
@@ -513,6 +515,10 @@ export interface TaskForm extends TaskSummary {
   look?: OwnTaskLook;
   /** The tables the task reads before its first step. */
   tables?: TaskTable[];
+  /** It goes through a list, so it can take only some of it. */
+  through?: boolean;
+  /** How many things of its lists did not work the last time. */
+  failed_last?: number;
 }
 
 /** TaskTable is a table of a task. The person gives its rows each time when it is given. */
@@ -528,6 +534,19 @@ export interface TaskTable {
 export interface TableDraft extends Omit<ListDraft, "names"> {
   /** The key of the only column, when the rows have no names. */
   alone?: string;
+  /** The lists in what a system gave, when the rows were read from one. */
+  lists?: TableSource[];
+}
+
+/** TableSource is a list in what an action of a system gives, with its first rows. */
+export interface TableSource {
+  /** Where the list is: names with dots between them. */
+  list: string;
+  columns: string[];
+  first: string[][];
+  count: number;
+  /** The system has more than were read. */
+  more?: boolean;
 }
 
 /** Beside is a comparison of a task with the script it replaces. */
@@ -773,6 +792,8 @@ export interface ThingsSum {
   systems?: string[];
   /** Whether its changes can be undone; missing when there are none. */
   undo?: "yes" | "part" | "no";
+  /** How many of the things with a change the person left out. */
+  left_out?: number;
 }
 
 /** Thing is one thing of a list a task goes through. */
@@ -783,6 +804,8 @@ export interface Thing {
   words: string;
   problem?: string;
   can_undo?: boolean;
+  /** The person left it out. */
+  out?: boolean;
 }
 
 /** ThingsView is a page of the things of a list, of all that were found. */
@@ -816,11 +839,34 @@ export interface OwnTaskFile {
   description?: string;
   systems?: Record<string, { integration: string; id?: string; name?: string }>;
   inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown; lines?: string }[];
+  /** What the task reads before its first step: version 2. */
+  tables?: OwnTable[];
   steps: OwnTaskFileStep[];
   /** When the task would change too much: version 2. */
   stop_if?: StopRule[];
   /** The columns of the table of what the task did: version 2. */
   result?: { of?: string[]; columns: { name: string; value: OwnTaskValue }[] };
+}
+
+/** OwnTable is a table a task reads before its first step. The person gives its rows when it has no from. */
+export interface OwnTable {
+  key: string;
+  label: string;
+  /** The column that names a row. */
+  id?: string;
+  /** name is the column's name in what is read, when it is not the key or the label. */
+  columns: { key: string; label: string; name?: string; type?: string; required?: boolean }[];
+  from?: OwnSource;
+  may_be_empty?: boolean;
+}
+
+/** OwnSource is where a table's rows come from: a list that an action of a system gives, or what a task did. */
+export interface OwnSource {
+  system?: string;
+  action?: string;
+  input?: Record<string, OwnTaskValue>;
+  list?: string;
+  result?: { task: string; step?: string; ended?: string[] };
 }
 
 /** StopRule stops a task that would change more than a number of things, or than a part of its list. */
@@ -829,6 +875,17 @@ export interface StopRule {
   more_than_percent?: number;
   /** Every change without it. */
   of?: "made" | "changed" | "turned_off" | "removed";
+}
+
+/** TaskBrake is when a task stops before it changes anything, and how much its last runs were to change. */
+export interface TaskBrake {
+  /** The kinds of changes it makes that take something away. */
+  takes_away: ("made" | "changed" | "turned_off" | "removed")[];
+  /** The task's own rules. */
+  rules: (StopRule & { words: string })[];
+  /** What its last runs suggest. */
+  suggested: StopRule[];
+  runs: BrakeRun[];
 }
 
 export interface OwnTaskFileStep {
@@ -900,7 +957,12 @@ export interface OwnTaskLook {
   task: OwnTaskFile;
   systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];
   questions: { lines?: string; label: string; type: string; required?: boolean; preset?: string }[];
+  /** What it reads before its first step. Without from, the person gives the rows. */
+  tables?: { label: string; from?: string; details?: OwnTaskLookStep["details"]; columns: string[] }[];
   steps: OwnTaskLookStep[];
+  /** When it stops, and what the table of its result has. */
+  stops?: string[];
+  result?: string[];
   problem?: string;
 }
 

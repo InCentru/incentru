@@ -18,6 +18,8 @@ let fails: Record<string, string> = {};
 let narrow = false;
 let drawn: object | undefined;
 
+/** What the run that reads a list again has come to. */
+let afterReading: () => object;
 const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 const change = (id: string, more: Partial<Change> = {}): Change => ({
   id, ai_tool: "example", ai_tool_name: "Example AI", tool: "staff_update", connection: "Staff", action: "update",
@@ -35,6 +37,7 @@ beforeEach(() => {
   read = [];
   asked = [];
   fails = {};
+  afterReading = () => ({ id: "run1", state: "waiting", headline: "It asks you." });
   narrow = false;
   app.route = { name: "approvals", hash: "#approvals" } as typeof app.route;
   vi.stubGlobal("matchMedia", () => ({ matches: narrow, addEventListener() {}, removeEventListener() {} }));
@@ -52,8 +55,9 @@ beforeEach(() => {
           return { id, state: "approved" };
         }) });
       }
-      return answer({});
+      return answer(path.endsWith("/run") ? { id: "run1", state: "running", headline: "Working on it…" } : {});
     }
+    if (path === "/api/routine-runs/run1") return answer(afterReading());
     for (const c of changes) if (c.state === "pending" && Date.parse(c.expires) <= Date.now()) set(c.id, { state: "expired" });
     if (path === "/api/overview") return answer({ ...example().overview, approvals_pending: changes.filter((c) => c.state === "pending").length, waiting: 0 });
     if (path === "/api/approvals") return answer({ on: true, changes });
@@ -246,8 +250,29 @@ test("a stopped task can be read again, left, or done after a question", async (
   expect(main().querySelector("tbody")!.textContent).toContain("214");
   await press("Read the list again");
   expect(sent[0].path).toBe("/api/routines/r1/run");
+  await vi.advanceTimersByTimeAsync(600);
+  await later();
   await press("Leave it this time");
   expect(sent[1].body.decision).toBe("reject");
+});
+
+test("a list that is read again gives way to the new question once it is there", async () => {
+  await show(change("a", { stopped: "It would turn off 40 people.", routine: "Leavers", routine_id: "r1", preview: undefined }));
+  let done = false;
+  afterReading = () => {
+    if (!done) return { id: "run1", state: "running", headline: "Working on it…" };
+    changes = [change("a", { ...changes[0], state: "expired" }), change("b", { stopped: "It would turn off 39 people.", routine: "Leavers", routine_id: "r1", preview: undefined })];
+    return { id: "run1", state: "waiting", headline: "It asks you." };
+  };
+  await press("Read the list again");
+  await vi.advanceTimersByTimeAsync(1100);
+  // While it reads, the old question takes no answer.
+  expect((button("Leave it this time") as HTMLButtonElement).disabled).toBe(true);
+  done = true;
+  await vi.advanceTimersByTimeAsync(600);
+  await later();
+  expect(button("Do it anyway")).toBeUndefined();
+  expect(document.body.textContent).toContain("It would turn off 39 people.");
 });
 
 test("a narrow window shows the list alone and reads no change before it is opened", async () => {
