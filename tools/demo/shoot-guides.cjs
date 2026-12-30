@@ -43,7 +43,7 @@ const [demoLink, freshLink, dir] = process.argv.slice(2);
       if (last) {
         await page.evaluate(() => window.scrollTo(0, 0)); // the menu on the left follows the window
         const box = await last.boundingBox();
-        clip = { x: 0, y: 0, width: 1280, height: Math.ceil(box.y + box.height + 12) };
+        clip = { x: 0, y: 0, width: 1280, height: Math.max(860, Math.ceil(box.y + box.height + 12)) }; // at least the window
       }
       await page.screenshot({ path: `${dir}/guide-${name}.png`, clip, fullPage: !!clip });
       await page.close();

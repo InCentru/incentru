@@ -4,7 +4,7 @@
   "language": 6,
   "key": "discord",
   "name": "Discord",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages to a Discord channel, list the server's channels and members, and change channel topics.",
@@ -224,7 +224,7 @@
           ]
         }
       ],
-      "output": "cel.bind(all, objects(r.channels.body), cel.bind(cs, all.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'type': cel.bind(t, int(get(c, 'type', 0)), t == 0 ? 'text' : t == 2 ? 'voice' : t == 4 ? 'category' : t == 5 ? 'announcement' : t == 13 ? 'stage' : t == 15 ? 'forum' : t == 16 ? 'media' : 'other'), 'category': first(all.filter(p, text(get(p, 'id')) == text(get(c, 'parent_id', ''))).map(p, get(p, 'name'))), 'topic': get(c, 'topic'), 'last_message': present(get(c, 'last_message_id')) ? dyn(string(timestamp((int(text(get(c, 'last_message_id'))) / 4194304 + 1420070400000) / 1000))) : null}).filter(c, !present(input.quiet_since) || (c.type != 'category' && (c.last_message == null || timestamp(c.last_message) < timestamp(input.quiet_since + 'T00:00:00Z')))).sortBy(c, present(input.quiet_since) ? text(c.last_message) : (c.type == 'category' ? text(c.name) + '/' : text(c.category) + '/' + text(c.name)).lowerAscii()), {'channels': cs, 'count': size(cs)}))"
+      "output": "cel.bind(all, objects(r.channels.body), cel.bind(cats, all.filter(p, int(get(p, 'type', 0)) == 4), cel.bind(cs, all.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'type': cel.bind(t, int(get(c, 'type', 0)), t == 0 ? 'text' : t == 2 ? 'voice' : t == 4 ? 'category' : t == 5 ? 'announcement' : t == 13 ? 'stage' : t == 15 ? 'forum' : t == 16 ? 'media' : 'other'), 'category': first(cats.filter(p, text(get(p, 'id')) == text(get(c, 'parent_id', ''))).map(p, get(p, 'name'))), 'topic': get(c, 'topic'), 'last_message': present(get(c, 'last_message_id')) ? dyn(string(timestamp((int(text(get(c, 'last_message_id'))) / 4194304 + 1420070400000) / 1000))) : null}).filter(c, !present(input.quiet_since) || (c.type != 'category' && (c.last_message == null || timestamp(c.last_message) < timestamp(input.quiet_since + 'T00:00:00Z')))).sortBy(c, present(input.quiet_since) ? text(c.last_message) : (c.type == 'category' ? text(c.name) + '/' : text(c.category) + '/' + text(c.name)).lowerAscii()), {'channels': cs, 'count': size(cs)})))"
     },
     "get_channel": {
       "title": "Get a channel",

@@ -4,7 +4,7 @@
   "language": 15,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "publisher": "incentru",
   "category": "hr",
   "description": "Look up employees, see who joined, left or changed since a date, and see who is out.",
@@ -634,14 +634,14 @@
           },
           "paginate": {
             "type": "cursor",
-            "items": "objects(get(resp.body, 'data'))",
+            "items": "objects(get(resp.body, 'data')).map(e, {'s': text(get(e, 'hireDate')).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && text(get(e, 'hireDate')) >= input.start && text(get(e, 'hireDate')) <= input.end ? [{'employee_id': text(get(e, 'employeeId', '')), 'name': joinPresent([first([get(e, 'preferredName'), get(e, 'firstName')]), get(e, 'lastName')], ' '), 'job_title': get(e, 'jobTitleName'), 'department': get(e, 'departmentName'), 'date': get(e, 'hireDate')}] : [], 'l': text(get(e, 'terminationDate')).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && text(get(e, 'terminationDate')) >= input.start && text(get(e, 'terminationDate')) <= input.end ? [{'employee_id': text(get(e, 'employeeId', '')), 'name': joinPresent([first([get(e, 'preferredName'), get(e, 'firstName')]), get(e, 'lastName')], ' '), 'job_title': get(e, 'jobTitleName'), 'department': get(e, 'departmentName'), 'date': get(e, 'terminationDate')}] : [], 'h': get(e, '_restrictedFields', []).exists(f, f == 'hireDate' || f == 'terminationDate')})",
             "next": "get(resp.body, 'meta.page.nextCursor')",
             "size": "1000",
             "limit": "10000"
           }
         }
       ],
-      "output": "cel.bind(es, r.list.items, cel.bind(st, es.filter(e, cel.bind(d, 'hireDate', text(get(e, d)).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && text(get(e, d)) >= input.start && text(get(e, d)) <= input.end)).sortBy(e, text(get(e, 'hireDate'))).map(e, {'employee_id': text(get(e, 'employeeId', '')), 'name': joinPresent([first([get(e, 'preferredName'), get(e, 'firstName')]), get(e, 'lastName')], ' '), 'job_title': get(e, 'jobTitleName'), 'department': get(e, 'departmentName'), 'date': get(e, 'hireDate')}), cel.bind(lv, es.filter(e, cel.bind(d, 'terminationDate', text(get(e, d)).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && text(get(e, d)) >= input.start && text(get(e, d)) <= input.end)).sortBy(e, text(get(e, 'terminationDate'))).map(e, {'employee_id': text(get(e, 'employeeId', '')), 'name': joinPresent([first([get(e, 'preferredName'), get(e, 'firstName')]), get(e, 'lastName')], ' '), 'job_title': get(e, 'jobTitleName'), 'department': get(e, 'departmentName'), 'date': get(e, 'terminationDate')}), {'starters': st, 'leavers': lv, 'hidden': size(es.filter(e, get(e, '_restrictedFields', []).exists(f, f == 'hireDate' || f == 'terminationDate'))), 'more': r.list.more, 'count': size(st) + size(lv)})))"
+      "output": "cel.bind(st, r.list.items.filter(e, size(e.s) > 0).map(e, e.s[0]).sortBy(e, text(e.date)), cel.bind(lv, r.list.items.filter(e, size(e.l) > 0).map(e, e.l[0]).sortBy(e, text(e.date)), {'starters': st, 'leavers': lv, 'hidden': size(r.list.items.filter(e, e.h)), 'more': r.list.more, 'count': size(st) + size(lv)}))"
     },
     "upcoming_starters": {
       "title": "List people about to start",
