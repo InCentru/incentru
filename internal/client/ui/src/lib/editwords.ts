@@ -74,33 +74,42 @@ export function stepName(e: Seen, key: string): string {
   return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || key;
 }
 
-/** listName is a list in a few words, by how it came to be. */
+/** comesFrom is the list a list was made of, before any step sorted it, kept some of it and so on. */
+function comesFrom(e: Seen, at: OwnTaskListAt | undefined): OwnTaskListAt | undefined {
+  for (let n = 0; at?.step && n < 50; n++) {
+    const l = stepOf(e.task, at.step)?.list;
+    if (!l || l.do === "compare") break;
+    at = l;
+  }
+  return at;
+}
+
+/** listName is a list in a few words: the list it started as, and what was done with it last. */
 export function listName(e: Seen, at: OwnTaskListAt | undefined, deep = 0): string {
   if (!at || (!at.step && !at.table)) return "";
   if (at.table) return e.task.tables?.find((x) => x.key === at.table)?.label || at.table;
   const s = stepOf(e.task, at.step!);
   const l = s?.list;
   if (!s) return t("a list that is gone");
-  if (!l || deep > 6) {
+  if (!l || deep > 3) {
     const known = e.draft?.steps[s.key]?.gives?.lists.find((x) => x.path === (at.list || ""));
-    return known?.label || stepName(e, s.key);
+    return known?.label || (l ? t("List") : stepName(e, s.key));
   }
-  const of = (x: OwnTaskListAt | undefined) => listName(e, x, deep + 1);
   if (l.do === "compare") {
     switch (at.list) {
-      case "only_first": return t("Only in {list}", { list: of(l.first) });
-      case "only_second": return t("Only in {list}", { list: of(l.second) });
+      case "only_first": return t("Only in {list}", { list: listName(e, l.first, deep + 1) });
+      case "only_second": return t("Only in {list}", { list: listName(e, l.second, deep + 1) });
       case "same": return t("The same in both");
     }
     return t("Different");
   }
-  const item = itemOfList(e, l);
-  if (l.do === "filter") return t("{list} where {condition}", { list: of(l), condition: (l.where || []).map((w) => whereWords(item, w)).join(t(" and ")) });
-  if (l.do === "group" || l.do === "total") return l.by ? t("{list} by {field}", { list: of(l), field: fieldName(item, l.by) }) : of(l);
-  if (l.do === "lookup") return t("{list} with {other}", { list: of(l), other: of(l.in) });
-  if (l.do === "sort") return t("{list}, sorted", { list: of(l) });
-  if (l.do === "unique") return t("{list}, each once", { list: of(l) });
-  return t("{list}, some fields", { list: of(l) });
+  const list = listName(e, comesFrom(e, l), deep + 1);
+  if (l.do === "filter") return t("{list}, filtered", { list });
+  if (l.do === "group" || l.do === "total") return l.by ? t("{list} by {field}", { list, field: fieldName(itemOfList(e, l), l.by) }) : list;
+  if (l.do === "lookup") return t("{list} with {other}", { list, other: listName(e, comesFrom(e, l.in), deep + 1) });
+  if (l.do === "sort") return t("{list}, sorted", { list });
+  if (l.do === "unique") return t("{list}, each once", { list });
+  return t("{list}, some fields", { list });
 }
 
 /** itemOfList is what each thing in a list has. */
