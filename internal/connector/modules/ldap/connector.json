@@ -405,7 +405,7 @@
         "properties": {
           "dn": {"type": "string"},
           "created": {"type": "boolean"},
-          "after": {"type": "object", "description": "attribute fingerprints for checking the entry before undo"}
+          "after": {"type": "string", "description": "fingerprint of the entry, to check before an undo that nothing changed it"}
         }
       },
       "classes": {"dn": "identifier", "created": "organisational", "after": "personal"}
@@ -451,7 +451,7 @@
         "properties": {
           "dn": {"type": "string"},
           "modified": {"type": "boolean"},
-          "after": {"type": "object", "description": "attribute fingerprints for checking the entry before undo"},
+          "after": {"type": "string", "description": "fingerprint of the entry, to check before an undo that nothing changed it"},
           "before": {
             "type": "object",
             "description": "attribute name to its values before the change; password attributes are left out"
@@ -473,7 +473,7 @@
             "type": "object", "title": "Previous values", "description": "before from Modify an entry",
             "minProperties": 1, "additionalProperties": {"type": "array", "items": {"type": "string"}}
           },
-          "if_unchanged": {"type": "object", "title": "Expected entry", "description": "after from Modify an entry", "minProperties": 1}
+          "if_unchanged": {"type": "string", "title": "Expected entry", "description": "after from Modify an entry", "minLength": 1}
         },
         "required": ["dn", "before", "if_unchanged"]
       },
@@ -486,7 +486,7 @@
       "expert": true,
       "input_schema": {
         "properties": {
-          "if_unchanged": {"type": "object", "title": "Expected entry", "description": "after from Add an entry to delete it only if unchanged", "minProperties": 1},
+          "if_unchanged": {"type": "string", "title": "Expected entry", "description": "after from Add an entry to delete it only if unchanged", "minLength": 1},
           "dn": {
             "x-query": "dn",
             "title": "Full name (DN)",

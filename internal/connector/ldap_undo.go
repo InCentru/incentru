@@ -30,42 +30,76 @@ func completeEntry(c ldapReader, dn string, attrs ...string) *ldap.Entry {
 	return e
 }
 
+// movingAttrs are left out when an entry is compared. A sign-in moves some of them, and the rest
+// move with every write, also when that write was undone, or differ between the servers of one
+// directory. Lower case.
+var movingAttrs = set("entrycsn", "modifytimestamp", "modifiersname", "whenchanged", "whencreated", "usnchanged", "usncreated",
+	"dscorepropagationdata", "lastlogon", "lastlogoff", "lastlogontimestamp", "logoncount", "badpwdcount",
+	"badpasswordtime", "lockouttime", "msds-lastsuccessfulinteractivelogontime",
+	"msds-lastfailedinteractivelogontime", "msds-failedinteractivelogoncount",
+	"msds-failedinteractivelogoncountatlastsuccessfullogon", "krblastsuccessfulauth", "krblastfailedauth",
+	"krbloginfailedcount")
+
 // entryState keeps one digest per readable attribute so an undo can name what
 // differs without saving the whole entry. LDAP values have no particular order.
-// Ask for identity and change markers too where the directory provides them.
-func entryState(c ldapReader, dn string) map[string]any {
-	e := completeEntry(c, dn, "*", "entryUUID", "entryCSN", "modifyTimestamp", "objectGUID", "uSNChanged", "pwdChangedTime", "memberOf")
+// Ask too for what "*" leaves out: the entry's own id, which tells it from a new
+// entry with the same name, when its password was set, and its groups.
+func entryState(c ldapReader, dn string) map[string]string {
+	e := completeEntry(c, dn, "*", "entryUUID", "objectGUID", "nsUniqueId", "pwdChangedTime", "memberOf")
 	if e == nil {
 		return nil
 	}
-	state := map[string]any{}
+	state := map[string]string{}
 	for _, a := range e.Attributes {
-		if LDAPCredential(a.Name) {
+		if LDAPCredential(a.Name) || movingAttrs[strings.ToLower(a.Name)] {
 			continue
 		}
 		slices.SortFunc(a.ByteValues, bytes.Compare)
 		raw, _ := json.Marshal(a.ByteValues)
-		state[strings.ToLower(a.Name)] = fmt.Sprintf("%x", sha256.Sum256(raw))
+		state[strings.ToLower(a.Name)] = fmt.Sprintf("%x", sha256.Sum256(raw))[:32]
 	}
-	if state["objectclass"] == nil {
+	if state["objectclass"] == "" {
 		return nil
 	}
 	return state
+}
+
+// stateText writes a state as one text, "cn=1f...,mail=a0...". As one text it is hidden as a
+// whole; under the names of the attributes each digest would pass for that attribute's value.
+func stateText(state map[string]string) string {
+	parts := make([]string, 0, len(state))
+	for k, v := range state {
+		parts = append(parts, k+"="+v)
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, ",")
+}
+
+func parseState(text string) (map[string]string, error) {
+	state := map[string]string{}
+	for part := range strings.SplitSeq(text, ",") {
+		k, v, ok := strings.Cut(part, "=")
+		if !ok || k == "" || v == "" {
+			return nil, invalidf("the entry's state after the change is required, as the change gave it in 'after'")
+		}
+		state[k] = v
+	}
+	return state, nil
 }
 
 // Without after the task cannot build an undo. A failed read must never turn
 // a successful write into a failure or allow an unconditional delete.
 func recordEntry(c ldapReader, dn string, out map[string]any) {
 	if state := entryState(c, dn); state != nil {
-		out["after"] = state
+		out["after"] = stateText(state)
 	}
 }
 
 // openForUndo checks the entry on the connection that will write it.
 func (l LDAP) openForUndo(ctx context.Context, conn map[string]any, dn string, expected any) (*ldap.Conn, error) {
-	want, _ := expected.(map[string]any)
-	if len(want) == 0 {
-		return nil, invalidf("the entry's state after the change is required")
+	want, err := parseState(str(expected))
+	if err != nil {
+		return nil, err
 	}
 	c, err := l.open(ctx, conn)
 	if err != nil {
@@ -78,7 +112,7 @@ func (l LDAP) openForUndo(ctx context.Context, conn map[string]any, dn string, e
 	return c, nil
 }
 
-func checkEntry(c ldapReader, dn string, want map[string]any) error {
+func checkEntry(c ldapReader, dn string, want map[string]string) error {
 	now := entryState(c, dn)
 	if now == nil {
 		return &Error{Code: agentv2.ErrorCode_ERROR_CODE_CONFLICT, NoSideEffects: true,

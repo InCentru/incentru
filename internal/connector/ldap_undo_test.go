@@ -69,6 +69,22 @@ func TestLDAPRestoreRefusesLaterChanges(t *testing.T) {
 	}
 }
 
+func TestLDAPRestoreAfterASignIn(t *testing.T) {
+	conn := people(t, false)
+	set := func(name, value string) map[string]any {
+		return invoke(t, conn, "modify", map[string]any{"dn": annDN, "changes": map[string]any{
+			name: map[string]any{"op": "replace", "values": []any{value}}}})
+	}
+	out := set("description", "New")
+	// Active Directory keeps these on the account.
+	set("lastLogon", "134431328671794320")
+	set("logonCount", "7")
+	invoke(t, conn, "restore", map[string]any{"dn": annDN, "before": out["before"], "if_unchanged": out["after"]})
+	if got := entryOf(t, conn, annDN); got["description"] == "New" || got["logonCount"] != "7" {
+		t.Fatalf("after restore: %v", got)
+	}
+}
+
 func TestLDAPPasswordChangeHasNoUndo(t *testing.T) {
 	conn := people(t, false)
 	out := invoke(t, conn, "modify", map[string]any{"dn": annDN, "changes": map[string]any{
