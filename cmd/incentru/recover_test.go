@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/control/controltest"
 	"github.com/InCentru/incentru/internal/identity"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -84,12 +84,7 @@ func TestRecoverHandsTheKitToTheRunningNode(t *testing.T) {
 	s := &stubRestorer{}
 	path := filepath.Join(dir, control.SocketFile)
 	go control.Serve(ctx, path, s, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	controltest.Wait(t, path)
 	withStdin(t, "KIT-TEXT\n")
 	code, out, errOut := invoke(t, env, "recover")
 	if code != 0 || !strings.Contains(out, "key id k1") || s.got != "KIT-TEXT" {
@@ -121,12 +116,7 @@ func TestClientRecoverReachesTheRunningNode(t *testing.T) {
 	s := &stubRestorer{}
 	path := filepath.Join(dir, control.SocketFile)
 	go control.Serve(ctx, path, s, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	controltest.Wait(t, path)
 	ops := &nodeOps{directory: dir, log: quietLog()}
 	if keyID, err := ops.Recover(ctx, []byte("KIT-TEXT")); err != nil || keyID != "k1" || s.got != "KIT-TEXT" {
 		t.Fatalf("recover: %q %v, node saw %q", keyID, err, s.got)

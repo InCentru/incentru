@@ -218,6 +218,23 @@ func TestTaskRowsUseTheTableIDThroughUndo(t *testing.T) {
 	}
 }
 
+func TestRowsWithTheSameNameShowTheirID(t *testing.T) {
+	const staff = `{"key":"staff","label":"Staff","id":"uid","columns":[{"key":"uid","label":"UID","required":true},{"key":"name","label":"Name"}]}`
+	e, _ := newTeams().tables(t, tableTask(staff, strings.ReplaceAll(eachLogin, "item.login", "item.uid")))
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "uid,name\nana,Ana Pop\nana2,Ana Pop\nbo,Bo Lind\n"}}})
+	s := p.Systems[len(p.Systems)-1]
+	seen, _, err := e.SeenThings(s.Things.ID, ThingQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := lines(t, e, s, "")
+	for i, want := range []string{"Ana Pop (ana)", "Ana Pop (ana2)", "Bo Lind"} {
+		if got[i].Name != want || seen[i].Name != want {
+			t.Errorf("row %d: %q, and %q as seen, want %q", i+1, got[i].Name, seen[i].Name, want)
+		}
+	}
+}
+
 func TestListStepsWorkOnTables(t *testing.T) {
 	w := newTeams()
 	w.people = []any{staffer("bo", "Bo", ""), staffer("eve", "Eve", "")}

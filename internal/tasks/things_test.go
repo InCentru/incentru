@@ -25,7 +25,7 @@ import (
 )
 
 // teamsModule is a directory of groups, and the file they come from.
-const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"builtin","version":"1","language":22,"actions":{
+const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"builtin","version":"1","language":24,"actions":{
  "rows":{"title":"Read a file","read_only":true,"input_schema":{"type":"object","properties":{}},"output_schema":{"type":"object","properties":{
    "rows":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"about":{"type":"string"},"members":{"type":"array","items":{"type":"string"}}}}}}}},
  "search":{"title":"Find a group","read_only":true,"input_schema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]},
@@ -40,7 +40,7 @@ const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"
  "restore":{"title":"Put the text back","input_schema":{"type":"object","properties":{"id":{"type":"string"},"about":{"type":"string"}},"required":["id"]}},
  "join":{"title":"Add a member","undo":"leave","input_schema":{"type":"object","properties":{"id":{"type":"string"},"who":{"type":"string"}},"required":["id","who"]}},
  "leave":{"title":"Remove a member","input_schema":{"type":"object","properties":{"id":{"type":"string"},"who":{"type":"string"}},"required":["id","who"]}},
- "by_cursor":{"title":"People by cursor","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"},"team":{"type":"string"}}},"output_schema":PEOPLE},
+ "by_cursor":{"title":"People by cursor","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"},"team":{"type":"string"},"facts":{"type":"array","items":{"type":"string","enum":["active"]}}}},"output_schema":PEOPLE_WITH_FACTS},
  "by_offset":{"title":"People by offset","read_only":true,"input_schema":{"type":"object","properties":{"offset":{"type":"integer"},"limit":{"type":"integer","default":2}}},"output_schema":PEOPLE},
  "by_page":{"title":"People by page","read_only":true,"parts":{"ask":"page","first":"","next":"next"},"input_schema":{"type":"object","properties":{"page":{"type":"string"},"page_size":{"type":"integer","default":2}}},"output_schema":PEOPLE},
  "stuck":{"title":"The same people","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"}}},"output_schema":PEOPLE},
@@ -50,6 +50,17 @@ const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"
 const peopleOut = `{"type":"object","properties":{"people":{"type":"array","items":{"type":"object","properties":{
   "name":{"type":"string"},"login":{"type":"string"},"home":{"type":"object","properties":{"city":{"type":"string"}}}}}},
   "next_cursor":{"type":"string"},"next":{"type":"string"},"more":{"type":"boolean"}}}`
+
+func mustModule(t *testing.T) *contract.Module {
+	t.Helper()
+	peopleWithFacts := strings.Replace(peopleOut, `"login":{"type":"string"}`,
+		`"login":{"type":"string"},"active":{"type":["boolean","null"],"x-fact":"facts"}`, 1)
+	m, err := contract.Parse([]byte(strings.NewReplacer("PEOPLE_WITH_FACTS", peopleWithFacts, "PEOPLE", peopleOut).Replace(teamsModule)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
 
 // teamsConn shows what changing a group changes.
 type teamsConn struct{ fakeConn }
@@ -213,10 +224,7 @@ func row(name, about string, members ...any) map[string]any {
 // for another process, or the next one.
 func (w *teams) engine(t *testing.T, dir string, env *secrets.Envelope) *Engine {
 	t.Helper()
-	m, err := contract.Parse([]byte(strings.ReplaceAll(teamsModule, "PEOPLE", peopleOut)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := mustModule(t)
 	return New(Config{Run: w.run, Now: w.clock, Store: NewStore(dir, env), Own: NewOwnStore(dir, nil),
 		Conns: func() ([]Conn, error) {
 			return []Conn{{Connection: local.Connection{ID: "c1", Name: "dir", Connector: "teams"}, C: teamsConn{fakeConn{m}}}}, nil
@@ -447,18 +455,21 @@ func TestAPausedRunIsGoneAfterADay(t *testing.T) {
 	}
 }
 
-func TestRowNamePrefersDisplayNameThenTableID(t *testing.T) {
-	row := map[string]any{"uid": "ana", "title": "Manager", "display_name": "Ana Pop"}
-	if got := rowName(row, "uid"); got != "Ana Pop" {
-		t.Errorf("display name: %q", got)
-	}
-	row["display_name"] = ""
-	if got := rowName(row, "uid"); got != "ana" {
-		t.Errorf("table ID: %q", got)
-	}
-	delete(row, "uid")
-	if got := rowName(row, "uid"); got != "Manager" {
-		t.Errorf("missing ID: %q", got)
+func TestARowIsNamedByItsNameOrItsID(t *testing.T) {
+	for want, c := range map[string]struct {
+		row map[string]any
+		id  string
+	}{
+		"Ana Pop":         {map[string]any{"uid": "ana", "title": "Manager", "display_name": "Ana Pop"}, "uid"},
+		"ana@example.org": {map[string]any{"uid": 1001.0, "dept": "Sales", "email": "ana@example.org"}, "uid"},
+		"1001":            {map[string]any{"uid": 1001.0, "dept": "Sales", "title": "Manager"}, "uid"},
+		"Manager":         {map[string]any{"uid": "", "dept": "Sales", "title": "Manager"}, "uid"},
+		"Sales":           {map[string]any{"uid": "ana", "dept": "Sales"}, ""},
+		"bo":              {map[string]any{"first": map[string]any{"uid": "bo", "dept": "Sales"}, "second": map[string]any{"login": "bo2"}}, "first.uid"},
+	} {
+		if got := rowName(c.row, c.id); got != want {
+			t.Errorf("%v: %q, want %q", c.row, got, want)
+		}
 	}
 }
 

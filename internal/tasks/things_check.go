@@ -110,6 +110,9 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		s.Blocked, s.Things = msgOf(err), nil
 		return nil
 	}
+	if p.req.look != nil {
+		return e.lookBlock(ctx, p, d, st, s, sc, rows)
+	}
 	if p.req.sample {
 		first, err := rows.At(0)
 		if err != nil {
@@ -167,7 +170,7 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows rowSet, searcher *index.Searcher) error {
 	id := e.idOf(p, st)
 	n := rows.Len()
-	all, sums := make([]Thing, n), make([][sha256.Size]byte, n)
+	all, sums, refs := make([]Thing, n), make([][sha256.Size]byte, n), make([]string, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
 	checked := 0
 	progress := progressOf(ctx)
@@ -227,11 +230,12 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				line = Thing{State: ThingLeftOut, Why: note(besideLeftOut()), Unmet: true}
 			}
 			line.N, line.Name = i+1, rowName(row.real, id)
+			refs[i] = idIn(row.real, id)
 			if row.n != line.N {
 				line.Row = row.n
 			}
 			if t == nil {
-				t = p.inner(sc, st.Key, row.both)
+				t = p.inner(sc, s, row.both)
 			}
 			sums[i] = sumOf(line.State, t.Binding())
 			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}, line.todo())
@@ -272,6 +276,15 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	case down():
 		s.Blocked = note(i18n.F("%s could not be read, so the things in the list cannot be checked. Try again when it works.", i18n.V(early[0])))
 		return nil
+	}
+	named := map[string]int{}
+	for _, line := range all {
+		named[line.Name]++
+	}
+	for i := range all {
+		if line := &all[i]; named[line.Name] > 1 {
+			line.Name = withRowID(line.Name, refs[i])
+		}
 	}
 	first := map[[sha256.Size]byte]int{}
 	digest := sha256.New()
@@ -355,7 +368,7 @@ func (e *Engine) planThing(ctx context.Context, c *clock, p *Plan, d Def, st Sta
 			return nil, errStopped
 		}
 		pc := &pace{clock: c, plans: true, before: try - 1}
-		t := p.inner(sc, st.Key, row)
+		t := p.inner(sc, s, row)
 		if s.Things != nil {
 			t.in.folder = s.Things.ID
 		}

@@ -358,15 +358,27 @@ func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf)
 	return s.lookUp(sc, items, put)
 }
 
-// lookUp puts, into each thing, the first thing of the other list with the same value.
+// lookUp puts, into each thing, the first thing of the other list with the same value. A value the AI
+// tool sees only as a placeholder is never the same as one it can read. When that could be why a thing
+// was not found, a task that changes something stops, and one that only reads says so.
 func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 	l := *s.List
+	s.warn = nil
 	if sc.p.changing && sc.partOf(l.In.Step, l.In.List) {
 		return whyNot(i18n.F("%s has only a part of its things in this run, so the others would seem to be missing from it.", sc.listName(l.In.Step, l.In.Table)))
 	}
 	in, err := sc.things(l.In.Step, l.In.Table, l.In.List)
 	if err != nil {
 		return err
+	}
+	if sc.p.changing {
+		gone, err := sc.wholeFor(l.In.Step, l.In.Table, l.In.List)
+		if err != nil {
+			return err
+		}
+		if why := gone.lookMsg(sc.listName(l.In.Step, l.In.Table)); why != nil {
+			return whyNot(*why)
+		}
 	}
 	if in.Len() == 0 && items.Len() > 0 && sc.p.changing && sc.p.in == nil {
 		// An empty answer is more often a broken one, and here it would make everything look gone.
@@ -376,14 +388,11 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 		}
 		return whyNot(i18n.F("%s gave nothing to look in, so everything would seem to be missing.", title))
 	}
-	if n := sc.setApartFrom(l.In.Step, l.In.List); n > 0 && sc.p.changing {
-		return whyNot(i18n.F("A comparison set %s apart, and here they would seem to be missing. Fix them, or leave them out with a filter before the comparison.", i18n.P(n, "%d row", "%d rows")))
-	}
-	found := map[string]int{}
+	found := map[matchKey]int{}
 	if err := eachRow(in, func(i int, y rowOf) error {
 		named := false
 		for _, v := range bothAt(y.both, splitPath(l.In.By)) {
-			if k := foldKey(v.real); k != "" {
+			if k := keyOf(v); k.text != "" {
 				named = true
 				if _, ok := found[k]; !ok {
 					found[k] = i
@@ -398,6 +407,9 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 	}); err != nil {
 		return err
 	}
+	// used are the values of the other list that some thing has. missedHidden and missedPlain say a
+	// thing has such a value and the other list does not.
+	used, missedHidden, missedPlain := map[matchKey]bool{}, false, false
 	// Some things at a time, so that each part of the other list is read once for them.
 	for from := 0; from < items.Len(); from += lookAtOnce {
 		some := make([]rowOf, 0, lookAtOnce)
@@ -407,10 +419,19 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 			if err != nil {
 				return err
 			}
+			matched := false
 			for _, v := range bothAt(x.both, splitPath(l.By)) {
-				if at, ok := found[foldKey(v.real)]; ok {
+				k := keyOf(v)
+				at, ok := found[k]
+				switch {
+				case ok && !matched:
+					matched = true
 					places, who = append(places, at), append(who, len(some))
-					break
+				case !ok && !matched && k.text != "":
+					missedHidden, missedPlain = missedHidden || k.hidden, missedPlain || !k.hidden
+				}
+				if ok {
+					used[k] = true
 				}
 			}
 			some = append(some, x)
@@ -429,8 +450,34 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 			}
 		}
 	}
+	for k := range found {
+		if !used[k] && (k.hidden && missedPlain || !k.hidden && missedHidden) {
+			if sc.p.changing {
+				return whyNot(lookupHidden)
+			}
+			s.warn = append(s.warn, lookupHidden)
+			break
+		}
+	}
 	return nil
 }
+
+// lookMsg says why nothing can be looked up in the list with the name, or nil.
+func (l lost) lookMsg(name i18n.Msg) *i18n.Msg {
+	switch rows, things := l.count(); {
+	case rows > 0:
+		return note(i18n.F("%s did not give everything: a step was not sure of %s. What it left out would seem to be missing here. Fix it, or leave it out with a filter before that step.", name, i18n.P(rows, "%d row", "%d rows")))
+	case things > 0:
+		return note(i18n.F("%s did not give everything: %s in it could not be worked out. What is in them would seem to be missing here.", name, i18n.P(things, "%d thing", "%d things")))
+	case l.left != nil:
+		return note(i18n.F("%s did not give everything, because %s was left out: %s What it gives would seem to be missing here.", name, i18n.M(l.left.title), l.left.why))
+	}
+	return nil
+}
+
+// lookupHidden is why a lookup is not sure that a thing is missing. It is the same whatever the
+// hidden value is.
+var lookupHidden = i18n.F("Something to look up by is hidden from the AI tool in only one of the two lists, so a thing could seem to be missing. Run the task yourself, or leave such things out with a filter before this step.")
 
 // lookAtOnce is how many things are in memory while something is looked up for them, or while they
 // are sorted.
@@ -612,6 +659,15 @@ func foldKey(v any) string {
 	}
 	return strings.ToLower(strings.TrimSpace(plainText(v)))
 }
+
+// matchKey is a value as it is compared with those of another list. A value the AI tool sees only as
+// a placeholder is never the same as one it can read: a match would tell it that a guess is right.
+type matchKey struct {
+	text   string // "" for no value
+	hidden bool
+}
+
+func keyOf(v both) matchKey { return matchKey{foldKey(v.real), v.hides()} }
 
 // grouped makes a thing of each group of things with the same value of the field, in the order the
 // first of each comes.

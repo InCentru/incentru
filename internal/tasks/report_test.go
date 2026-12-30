@@ -187,3 +187,12 @@ func TestSourceFieldsFollowTheColumns(t *testing.T) {
 		t.Errorf("a step that shows nothing: %q", got)
 	}
 }
+
+func TestReportMasksSentences(t *testing.T) {
+	const line = "Write to mei@example.org."
+	r := &Report{Sections: []*Section{{Title: "Accounts", Says: []string{line}}}}
+	masked, _ := r.Masked("en", nil, time.Now())
+	if !strings.Contains(r.Text("en", nil), line) || strings.Contains(masked.Text("en", nil), "mei@example.org") || !strings.Contains(masked.Text("en", nil), "Write to") {
+		t.Fatal("the report and its masked copy must keep separate sentences")
+	}
+}

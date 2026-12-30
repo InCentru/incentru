@@ -112,7 +112,7 @@ type Run struct {
 	Block string `json:"block,omitempty"`
 	Root  string `json:"root,omitempty"`
 	Thing *Pair  `json:"thing,omitempty"`
-	// ThingIDPath names the table column used to label the visible copy of Thing.
+	// ThingIDPath is where Thing has the id column of its table, when it comes from one that has it.
 	ThingIDPath string `json:"thing_id_path,omitempty"`
 	// Why says why a paused run stopped, and Was is the state a run had before an undo began.
 	Why *i18n.Msg `json:"why,omitempty"`

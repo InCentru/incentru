@@ -17,8 +17,10 @@
    * screen is for. With key, the title is the sentence the screen is about, and stands under
    * the bar.
    */
-  let { title, line, above, picture, back, key = false, counts, children }: {
+  let { title, after, line, above, picture, back, key = false, counts, children }: {
     title: string;
+    /** What stands beside the title, such as whether it is saved. */
+    after?: Snippet;
     line?: string;
     above?: string;
     picture?: Snippet;
@@ -54,6 +56,7 @@
   {#if up}<a class="up" href={up.href}>{up.label}</a>{#if !key}<span class="slash" aria-hidden="true">/</span>{/if}{/if}
   {#if !key}{@render picture?.()}{@render heading()}
   {:else if !up}<span class="place" aria-hidden="true">{t(SCREENS[name].title)}</span>{/if}
+  {@render after?.()}
   {#if tabs.length}
     <nav class="tabs" bind:this={row} aria-label={t(SCREENS[SCREENS[name].place].title)}>
       {#each tabs as part (part.name)}<Chip label={t(part.label)} n={counts?.[part.name]} href={`#${part.name}`} on={part.name === name} />{/each}

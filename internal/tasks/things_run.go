@@ -320,7 +320,7 @@ func (e *Engine) runThing(ctx context.Context, g *hand, r *Run, s *System, sc sc
 	if !r.Plan.BySeen {
 		item.seen = item.real
 	}
-	t.Plan.adopt(r.Plan, sc, s.Stage, item)
+	t.Plan.adopt(r.Plan, sc, s, item)
 	t.Plan.in.folder = s.Things.ID
 	g.attach(t)
 	if t.Over() {
@@ -489,18 +489,28 @@ type ranThings struct {
 
 func (r ranThings) Len() int { return len(r.lines) }
 
+// load reads the run of thing i.
+func (r ranThings) load(i int) (*Run, error) {
+	n := r.lines[i].N
+	t, err := r.sc.p.store.loadThing(r.s.Things.ID, n)
+	if err != nil {
+		return nil, whyNot(r.s.unreadMsg())
+	}
+	t.Plan.adopt(r.sc.p, r.sc, r.s, t.Thing.both())
+	t.Plan.in.folder, t.Plan.in.n = r.s.Things.ID, n
+	return t, nil
+}
+
 func (r ranThings) At(i int) (rowOf, error) {
 	line := r.lines[i]
-	t, err := r.sc.p.store.loadThing(r.s.Things.ID, line.N)
+	t, err := r.load(i)
 	if err != nil {
-		return rowOf{}, whyNot(r.s.unreadMsg())
+		return rowOf{}, err
 	}
-	item := t.Thing.both()
-	t.Plan.adopt(r.sc.p, r.sc, r.s.Stage, item)
-	inner := t.scope()
+	item, inner := t.Plan.in.item, t.scope()
 	a, b := map[string]any{}, map[string]any{}
 	for _, x := range t.Plan.Systems {
-		if out, err := inner.gave(x.Stage); err == nil {
+		if out, err := inner.gaveOf(x); err == nil {
 			a[x.Stage], b[x.Stage] = out.real, out.seen
 		}
 	}
@@ -752,8 +762,12 @@ func (e *Engine) SeenThings(block string, q ThingQuery) ([]ThingSeen, int, error
 		if err != nil {
 			return nil, 0, err
 		}
-		x := ThingSeen{Thing: line, Item: withoutHidden(t.Thing.both().seen)}
+		item := t.Thing.both()
+		x := ThingSeen{Thing: line, Item: withoutHidden(item.seen)}
 		x.Name = rowName(x.Item, t.ThingIDPath)
+		if line.Name != rowName(item.real, t.ThingIDPath) { // the check put the id beside it
+			x.Name = withRowID(x.Name, idIn(x.Item, t.ThingIDPath))
+		}
 		for _, s := range t.Plan.Systems {
 			if s.List != nil || s.isBlock() {
 				x.Outs = append(x.Outs, ThingOut{Step: s.Stage, List: true})

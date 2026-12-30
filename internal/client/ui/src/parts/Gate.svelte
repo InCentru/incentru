@@ -29,7 +29,7 @@
     {/if}
   </p>
   {#if inApp}<div><Button kind="primary" href={inApp}>{t("Open in the incentru app")}</Button></div>{/if}
-  {#if app.gateError}<ErrorBox text={app.gateError} />{/if}
+  {#if app.gateError}<ErrorBox text={app.gateError} {command} />{/if}
 </main>
 
 <style>

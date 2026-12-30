@@ -25,7 +25,7 @@
 </script>
 
 {#snippet pieces(list: ReturnType<typeof words>)}
-  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={ai} title={p.title} />{:else if "text" in p}{p.text}{/if}{/each}
+  {#each list as p, i (i)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={ai} title={p.title} tight="always" />{:else if "text" in p}{p.text}{/if}{/each}
 {/snippet}
 
 {#snippet inl(list: Inline[])}

@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -270,10 +271,13 @@ func allStages(stages []Stage) []Stage {
 // inside is what the plan of one thing knows of where it is.
 type inside struct {
 	outer scope
-	// key is the key of the block, and folder that of its things.
+	// key is the key of the block and each the list it goes through, and folder that of its things.
 	key    string
+	each   *contract.OwnEach
 	folder string
-	item   both
+	// n is the number of the thing, once it has one.
+	n    int
+	item both
 }
 
 // scopeWith is what a step of the plan can work with, step being the plan's own steps.
@@ -294,20 +298,20 @@ func (p *Plan) scopeWith(step func(key string) *System) scope {
 	}}
 }
 
-// inner is the plan of one thing of a block of p, still without steps.
-func (p *Plan) inner(sc scope, key string, item both) *Plan {
+// inner is the plan of one thing of the block s of p, still without steps.
+func (p *Plan) inner(sc scope, s *System, item both) *Plan {
 	t := &Plan{ID: p.ID, Task: p.Task, Title: p.Title, Created: p.Created, Expires: p.Expires, Version2: true, BySeen: p.BySeen, ByCarry: p.ByCarry}
-	t.adopt(p, sc, key, item)
+	t.adopt(p, sc, s, item)
 	return t
 }
 
-// adopt gives the plan of a thing what is not kept with it.
-func (p *Plan) adopt(from *Plan, sc scope, key string, item both) {
+// adopt gives the plan of a thing of the block s what is not kept with it.
+func (p *Plan) adopt(from *Plan, sc scope, s *System, item both) {
 	p.BySeen, p.ByCarry = from.BySeen, from.ByCarry
 	p.Inputs, p.Kinds, p.by, p.req, p.prepare = from.Inputs, from.Kinds, from.by, from.req, from.prepare
 	p.seen, p.carry, p.worked, p.form, p.budget, p.store = from.seen, from.carry, from.worked, from.form, from.budget, from.store
 	p.open, p.changing = from.open, from.changing
-	p.in = &inside{outer: sc, key: key, item: item}
+	p.in = &inside{outer: sc, key: s.Stage, each: &s.Each.OwnEach, item: item}
 }
 
 // spend counts n more things of the run, and reports whether they are within its limit.
@@ -318,22 +322,38 @@ func (p *Plan) spend(n int) bool {
 	return p.budget.Add(int64(n)) <= contract.MaxOwnRun
 }
 
-// rowName prefers a display name, then the table's ID, over other fields.
+// rowName is what a person calls a row whose table has the id column at the path id: its name, login
+// or address, or else its id. Other fields, such as a job title, are often the same in several rows.
 func rowName(v any, id string) string {
-	if id != "" {
-		m, _ := v.(map[string]any)
-		// A comparison can put the source row inside a pair.
-		if key, rest, ok := strings.Cut(id, "."); ok {
-			return rowName(m[key], rest)
-		}
-		if name := namedBy(m, displayNames); name != "" {
-			return name
-		}
-		if x := m[id]; scalar(x) && !empty(x) {
-			return cutText(plainText(x), 80)
-		}
+	ref := idIn(v, id)
+	if ref == "" {
+		return thingName(v)
 	}
-	return thingName(v)
+	row := v
+	if i := strings.LastIndex(id, "."); i >= 0 {
+		row = firstAt(v, id[:i]) // a comparison puts the row inside a pair
+	}
+	m, _ := row.(map[string]any)
+	return cmp.Or(namedBy(m, ownNames), ref)
+}
+
+// idIn is what the row has in the id column of its table.
+func idIn(v any, id string) string {
+	if id == "" {
+		return ""
+	}
+	if x := firstAt(v, id); scalar(x) && !empty(x) {
+		return cutText(plainText(x), 80)
+	}
+	return ""
+}
+
+// withRowID is the name of a row with its id beside it, for a name that several rows have.
+func withRowID(name, ref string) string {
+	if ref == "" || ref == name {
+		return name
+	}
+	return name + " (" + ref + ")"
 }
 
 // thingName is what a person calls a thing of a list.
@@ -365,10 +385,11 @@ func thingName(v any) string {
 	return namedBy(m, sortedKeys(m))
 }
 
-var displayNames = []string{"name", "display_name", "displayname"}
+// ownNames are the fields that hold a name, a login or an address, the best one first.
+var ownNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail"}
 
 // thingNames are the fields that name a thing, the best one first.
-var thingNames = append(displayNames, "login", "username", "email", "mail", "title", "id")
+var thingNames = append(slices.Clone(ownNames), "title", "id")
 
 // namedBy is the first of the fields that has a plain value.
 func namedBy(m map[string]any, keys []string) string {

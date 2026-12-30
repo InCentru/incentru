@@ -23,7 +23,7 @@
   import Slab from "../../parts/Slab.svelte";
   import { fitting, guideFor, holds, names, WORDS, type Guide } from "../firstrun";
   import { looksLikeAddress } from "../recognise";
-  import { pickable, picks, type Offer } from "../systems";
+  import { pickable, picks, type Offer } from "../picker";
   import Row from "./Row.svelte";
   import { first, read, removeScript, take } from "./state.svelte";
 
@@ -66,6 +66,15 @@
   const listed = $derived(word ? fitting(systems, word) : typed.trim() && !isAddress ? pickable(systems, typed, "") : []);
   const shown = $derived(all ? listed : listed.slice(0, MANY));
   const script = $derived(first.script);
+  // Somebody still typing is not told that nothing was found.
+  let paused = $state(false);
+  $effect(() => {
+    paused = false;
+    if ((!typed.trim() && !word) || isAddress || listed.length) return;
+    const timer = setTimeout(() => (paused = true), 1000);
+    return () => clearTimeout(timer);
+  });
+  const addressStart = $derived(/^(?:https?:\/\/)?[\p{L}\p{N}][\p{L}\p{N}.-]*$/iu.test(typed.trim()));
   const empty = $derived(!typed.trim() && !word && !script && !first.reading);
 
   // The row whose sign-in is open: a system's key, or a line of the script.
@@ -209,8 +218,8 @@
     {/each}
   </section>
   {#if listed.length > shown.length}<div><Button onclick={() => (all = true)}>{t("Show all {n}", { n: listed.length })}</Button></div>{/if}
-{:else if !empty && !isAddress}
-  <p class="quiet" role="status">{t("Nothing goes by that name. Type its address, or pick one of these.")}</p>
+{:else if paused && !isAddress}
+  <p class="quiet" role="status">{addressStart ? t("Type the whole address, such as example.org") : t("Nothing goes by that name. Type its address, or pick one of these.")}</p>
 {/if}
 
 {#if !script && !first.reading && !looked && !listed.length}

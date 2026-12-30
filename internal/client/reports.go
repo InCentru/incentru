@@ -25,6 +25,7 @@ type ReportPage struct {
 
 // ReportSection is what one system adds to a report.
 type ReportSection struct {
+	Says      []string       `json:"says,omitempty"`
 	Title     string         `json:"title"`
 	Connector string         `json:"connector,omitempty"`
 	Family    string         `json:"family,omitempty"`

@@ -556,6 +556,14 @@ func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[strin
 			}
 		}
 	}
+	if reg != nil && key != "" {
+		if c, ok := reg.Get(key); ok {
+			for _, name := range c.Manifest().Structure {
+				out[name] = masking.Classed{Class: masking.Organisational, Source: masking.SourceConnector,
+					Why: i18n.T(i18n.English, "it says what kind of entry it is, like a field name"), Structure: true}
+			}
+		}
+	}
 	// The placeholder kinds apply whatever class wins, and to fields nothing classes.
 	for name, kind := range kinds {
 		c := out[name]
