@@ -68,7 +68,7 @@ AI tool write the task from scratch, give it just the sentence for that example 
 
 ### [Engineering members](10-group-from-a-file/)
 
-> Keep the Engineering group in the directory in line with a spreadsheet of logins, adding missing members and removing extra ones, and stop before removing more than one.
+> Make a task that keeps the Engineering group in the directory in line with a spreadsheet of logins I choose at each run: add missing members, remove extra ones, and stop before removing more than one.
 
 Choose [members.csv](10-group-from-a-file/members.csv) for the spreadsheet. Amara Okafor joins,
 Jonas Berg leaves and the other four stay. To check just Amara, choose **Only for one** and enter
@@ -77,9 +77,11 @@ and add `--only amara.okafor` for that check.
 
 ### [Sales accounts](9-nightly-sync/)
 
-> Keep Sales directory accounts in line with the staff database table by uid, adding missing accounts, updating changed titles and turning off missing staff unless that would turn off more than two accounts or 30% of Sales.
+> Make a task that keeps the Sales accounts in the directory in line with the staff table in staff-db, matched by uid: add missing accounts, update changed titles, turn off accounts missing from the table, and stop before turning off more than two or 30% of them.
 
 Use [staff.sql](9-nightly-sync/staff.sql) in an empty test database and connect it as `staff-db`.
+An AI tool can write this task only once values from the database may go to the directory:
+`incentru connection set staff-db --allow-flow staff-directory`.
 Ida Larsen gets an account, Amara Okafor becomes Sales Lead and Daniel Mensah's account is turned
 off. A second run with the same table changes nothing. [The routine](9-nightly-sync/routine.json)
 runs `own:nightly-sync` at night and emails a CSV. Save the task as `tasks.d/nightly-sync.json`,
@@ -87,7 +89,7 @@ set up email and check the recipient before trying the routine.
 
 ### [People in two systems](11-compare-people/)
 
-> Compare the people in the directory and on the website by email address and tell me who is only in each and who is in both, without changing anything.
+> Make a task that compares the people in the directory and on the website by email address and shows who is only in each and who is in both, without changing anything.
 
 The directory comes first. Eight addresses are only there, eight are only on the website and four
 are in both. Look for `viktor.olsen@example.org` in the website list.
