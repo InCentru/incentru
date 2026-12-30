@@ -602,9 +602,38 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
+	e.tellEnded(ctx, r, false)
 	if e.cfg.Finished != nil && r.List == "" && !r.By.Message && (scheduled && !paused || r.Failed() || r.Why != nil) {
 		e.cfg.Finished(r)
 	}
+}
+
+// tellEnded tells Config.Ended of a run that is over. A row of a list and a thing of a block are part
+// of a run that is told of itself.
+func (e *Engine) tellEnded(ctx context.Context, r *Run, undone bool) {
+	if e.cfg.Ended != nil && r.Over() && r.List == "" && r.Block == "" {
+		who, _ := ctx.Value(undoKey{}).([2]string)
+		e.cfg.Ended(r, undone, who[0])
+	}
+}
+
+// Undone counts the changes of the run that were taken back.
+func (r *Run) Undone() int {
+	n := 0
+	for _, s := range r.Plan.Systems {
+		if s.Things != nil {
+			n += s.Things.Counts[ThingUndone]
+			continue
+		}
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if st.Changes && it.State == StateUndone {
+					n++
+				}
+			}
+		}
+	}
+	return n
 }
 
 // runStages runs the steps of the plan that are left, and keeps in r.Lost whether one failed. It
@@ -1038,7 +1067,9 @@ func (e *Engine) Cancel(ctx context.Context, id string) (*Run, error) {
 		return nil, ErrNotPending
 	}
 	e.cancel(ctx, r)
-	return r, e.save(r)
+	err = e.save(r)
+	e.tellEnded(ctx, r, false)
+	return r, err
 }
 
 // cancel ends a run that waits, before what it waits for.
@@ -1105,7 +1136,11 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 	if err != nil {
 		return nil, nil, err
 	}
-	return e.undoRun(ctx, r, ids, previewOnly)
+	steps, r, err := e.undoRun(ctx, r, ids, previewOnly)
+	if !previewOnly && r != nil {
+		e.tellEnded(ctx, r, true)
+	}
+	return steps, r, err
 }
 
 // undoRun is Undo on a run nothing else works on.
@@ -1402,6 +1437,7 @@ func (e *Engine) stopped(r *Run) {
 	r.State, r.Finished = RunStopped, e.cfg.Now()
 	r.forgetPasswords()
 	_ = e.save(r)
+	e.tellEnded(context.Background(), r, false)
 }
 
 // forgetPasswords removes the password inputs from a run that is over.

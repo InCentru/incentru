@@ -7,6 +7,8 @@ Cloud can't write or change a rule.
 Without such a document nothing changes: whoever can use incentru on a machine may use everything there, within
 the [locks](locks.md). Both apply together: a rule never opens what a lock closes.
 
+Whether an organisation also [collects the records of AI sessions](oversight.md) is a signed document of its own.
+
 ## What a rule says
 
 A rule gives one person, or everybody in a group, a level in one system:

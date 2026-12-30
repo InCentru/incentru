@@ -21,11 +21,15 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 )
 
 // ToolAddAction asks the user to add an action to an integration. The approval of a change with
 // this Tool holds an extras.Draft as its Input, and whoever records the yes keeps the action.
 const ToolAddAction = "add_action"
+
+// addActionTitle is the title of such a change.
+var addActionTitle = i18n.F("Add an action").English()
 
 const (
 	// maxDrafts is how many different actions a session may ask the user to add.
@@ -107,7 +111,7 @@ func (s *server) note(conn string, said extras.Said) {
 
 func (s *server) notAdded(why string) map[string]any {
 	r := textResult("Not added: "+why, true)
-	r[refusedKey] = true
+	r[refusedKey], r[whyKey] = true, sessions.WhyInput
 	return r
 }
 
@@ -132,7 +136,9 @@ func (s *server) draftAction(ctx context.Context, conn local.Connection, c conne
 		if s.cfg.AddActions.Refused != nil {
 			s.cfg.AddActions.Refused(locks.ReadOnly, "adding the action "+name+" to "+conn.Connector)
 		}
-		return s.notAdded("the owner of this machine allows only reads, and this action changes something."), nil
+		no := s.notAdded("the owner of this machine allows only reads, and this action changes something.")
+		no[whyKey] = sessions.WhyLock
+		return no, nil
 	}
 	if same := connector.Same(m, key, a); same != "" {
 		return s.notAdded(fmt.Sprintf("%s has the action %s already. Use it, or choose another key if yours does something else.", conn.Name, same)), nil
@@ -153,7 +159,7 @@ func (s *server) draftAction(ctx context.Context, conn local.Connection, c conne
 		return s.notAdded(fmt.Sprintf("this session has asked the user for %d actions already.", maxDrafts)), nil
 	}
 	fill := func(ch *approval.Change) {
-		ch.Title = "Add an action"
+		ch.Title = addActionTitle
 		ch.Why = said.Need
 		if said.Why != "" {
 			ch.Why = strings.TrimRight(ch.Why, ". ") + ". " + said.Why

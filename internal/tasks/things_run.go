@@ -636,7 +636,9 @@ func (e *Engine) endPaused(ctx context.Context, r *Run) error {
 	r.State, r.Finished = RunStopped, e.cfg.Now()
 	r.forgetPasswords()
 	e.cfg.Store.clearStop(r.ID)
-	return e.save(r)
+	err := e.save(r)
+	e.tellEnded(ctx, r, false)
+	return err
 }
 
 // ThingQuery picks lines of a block's index.

@@ -7,7 +7,7 @@ package mcp
 // once, and a part about tools that are not there is left out.
 const (
 	aboutServer = "incentru runs actions on the user's systems, from this machine. Call `connections` first, " +
-		"and read a connection's `about` before guessing paths, objects or fields. "
+		"with `purpose` (one line for the user's own record: what this is for, without anybody's name), and read a connection's `about` before guessing paths, objects or fields. "
 
 	aboutPlaceholders = "Values such as [email 1] are placeholders for data held back from you: pass them back " +
 		"unchanged in any input. The number in a placeholder is not its value. Keep the brackets. " +

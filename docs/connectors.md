@@ -23,7 +23,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Gitea](#gitea) | `gitea` | declarative | code | Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs. |
 | [GitHub](#github) | `github` | declarative | code | Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts. |
 | [GitLab](#gitlab) | `gitlab` | declarative | code | Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines. |
-| [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation. |
+| [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace. |
 | [Grafana](#grafana) | `grafana` | declarative | monitoring | Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources. |
 | [HTTP API](#http) | `http` | builtin | http | Call a web service's API, while the sign-in details stay on this computer. |
 | [Jira](#jira) | `jira` | declarative | issues | Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions. |
@@ -59,7 +59,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 
 Look up employees, see who joined, left or changed since a date, and see who is out.
 
-Key `bamboohr`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.12.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -156,7 +156,7 @@ Key `confluence`, declarative module, version 1.7.0, published by incentru. Capa
 
 Post messages to a Discord channel, list the server's channels and members, and change channel topics.
 
-Key `discord`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.8.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -223,12 +223,12 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.22.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.23.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
 1. The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Microsoft 365, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
-2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh
+2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/53b65802fcf029d0a3c307645bb8605859e14457/setup/microsoft.sh -o incentru.sh && bash incentru.sh
 3. Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.
 4. Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
 5. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
@@ -250,33 +250,73 @@ Key `entra_id`, declarative module, version 1.22.0, published by incentru. Capab
 
 | Action | | What it does |
 |---|---|---|
+| `add_group_owner` (Add a group owner) | changes | Makes somebody an owner of a group, who may change it and its members. |
 | `app_secrets` (List app secrets and certificates) | reads | Lists app registrations' client secrets and certificates, soonest to end first, from up to 10000 apps. Needs Application.Read.All. |
 | `assign_license` (Assign a licence) | changes | Gives a user a licence plan. |
+| `compare_group_members` (Compare group members) | reads | Compares a list of people with who is in a group now: who is missing and who is too many. Changes nothing. |
+| `create_group` (Create a group) | changes | Creates a security group or a Microsoft 365 group (with a mailbox and files) with at least one owner. A name that is already used is refused. |
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
+| `delete_group` (Delete a group) | changes | Deletes a security group or a Microsoft 365 group with its mailbox, files and team. It can be restored for 30 days. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
 | `disable_user` (Disable a user) | changes | Stops a user from signing in. An account that is already turned off is left as it is. |
 | `enable_user` (Enable a user) | changes | Lets a user sign in. An account that is already turned on is left as it is. |
+| `get_deleted` (Get a removed person or group) | reads | Shows a deleted account or group that can still be restored: its name, its address and until when. |
+| `get_device` (Get a device) | reads | Shows a computer or phone known to Entra ID: its system, its owners, whether it is on and about when it was last used. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
+| `get_group_details` (Get group details) | reads | Shows a group: its kind, description, address, who can join, its owners, how many members it has directly, and whether it gives administrator roles. |
 | `get_group_member` (See if someone is in a group) | reads | Says whether a user was added to a group directly, with the names of both. |
+| `get_person_details` (Get office details) | reads | Shows the job title, department, office, phones, address and manager of a person. |
+| `get_person_role` (Check an administrator role) | reads | Shows whether a person holds an administrator role, directly or through a group, and how many others hold it. |
 | `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |
+| `give_admin_role` (Give an administrator role) | changes | Gives somebody an administrator role of Entra ID, for the whole organisation or a part of it. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
+| `invite_guest` (Invite a guest) | changes | Invites somebody from outside by email, so that they can be added to groups and teams. Somebody who already has an account here is left as they are. |
+| `last_sign_ins` (Last sign-in of everybody) | reads | Lists when each person last signed in, longest ago first. Empty means that Entra ID has no record: never, or before it began to keep one (successful sign-ins since December 2023, attempts since April 2020). Needs a P1 or P2 licence. |
+| `list_admin_roles` (List administrator roles) | reads | Lists the administrator roles of Entra ID, with what each may do. |
+| `list_all_group_members` (List everybody inside) | reads | Lists everybody in a group, with the members of the groups inside it, each once. |
 | `list_apps` (List apps) | reads | Lists the apps people sign in to, whether each is on and whether people must be assigned to it. Needs Application.Read.All. |
+| `list_deleted_groups` (List removed groups) | reads | Lists the groups deleted in the last 30 days, newest first, with the day until which each can be restored. |
+| `list_deleted_users` (List removed people) | reads | Lists the accounts deleted in the last 30 days, newest first, with the day until which each can be restored. |
+| `list_devices` (List devices) | reads | Lists the computers and phones known to Entra ID, with their owners and about when each was last used. |
 | `list_group_members` (List a group's members) | reads | Lists the people and other items that belong to one group. |
+| `list_group_owners` (List group owners) | reads | Lists who owns a group and may change it and its members. |
 | `list_groups` (List groups) | reads | Lists groups, optionally those whose name or mail starts with a text or match an OData filter. |
+| `list_guests` (List guests) | reads | Lists guests, people from outside who were invited: when, whether they accepted and whether their account is on. |
 | `list_licenses` (List licences) | reads | Lists the licence plans the tenant has, with how many are in use. |
+| `list_role_holders` (List administrators) | reads | Lists who holds an administrator role: people, groups and apps, for the whole organisation or a part of it. It also shows who can switch a role on when needed, if the app may see that. |
+| `list_sign_in_methods` (List sign-in methods) | reads | Lists what a person can sign in with: password, phones, authenticator apps, passkeys and more, with when each was added and last used, when Microsoft says it. |
+| `list_sign_ins` (List sign-ins) | reads | Lists the latest interactive sign-ins of a person or of everybody, newest first: when, to which app, whether it worked, from which address, place and device. Entra ID keeps them for 30 days with a P1 or P2 licence. |
 | `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles. |
 | `list_users` (List users) | reads | Lists users, optionally those whose name or address starts with a text or match an OData filter. |
+| `put_back_group` (Put a group back) | changes | Sets the name, description and visibility of a group to exactly the values given, where an empty description clears it. Undo uses it. |
+| `put_back_group_members` (Put back group members) | changes | Adds some people to a group and takes others out in one step. Undo uses it. |
+| `put_back_manager` (Put back the manager) | changes | Sets the manager to exactly what is given, none when it is empty. Undo uses it. |
+| `put_back_person_details` (Put back office details) | changes | Sets office details to exactly the values given, where an empty text clears the detail. Undo uses it. |
+| `remove_group_owner` (Remove a group owner) | changes | Takes the ownership of a group from somebody. The last owner cannot be removed. |
+| `remove_guest` (Remove a guest) | changes | Deletes the account of a guest. An account of the organisation itself is refused. |
 | `remove_license` (Remove a licence) | changes | Takes a licence plan from a user. |
+| `remove_sign_in_method` (Remove a sign-in method) | changes | Removes one way to sign in from a person, such as a lost phone or security key. The password cannot be removed. |
+| `restore_group` (Restore a removed group) | changes | Brings back a group deleted in the last 30 days, with its members and owners. |
+| `restore_user` (Restore a removed person) | changes | Brings back an account deleted in the last 30 days, with its groups and licences. |
+| `set_group_members` (Set group members) | changes | Makes the people in a group exactly the list given: adds who is missing, then takes out who is too many. Groups, devices and apps in it stay. A dynamic or synced group, and an empty list, are refused. |
+| `set_manager` (Set the manager) | changes | Sets who a person reports to, or takes their manager away. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
+| `sign_out_everywhere` (Sign out everywhere) | changes | Ends every session of a person, so that all their devices and apps ask them to sign in again. |
+| `take_admin_role` (Take an administrator role) | changes | Takes an administrator role from somebody who holds it directly. The last Global Administrator is refused, and a role that comes through a group is only named. |
+| `turn_off_device` (Block a device) | changes | Blocks a Windows computer in Entra ID, so that nobody can sign in to the organisation from it. |
+| `turn_on_device` (Unblock a device) | changes | Lets people sign in again from a Windows computer that was blocked in Entra ID. |
+| `update_group` (Change a group) | changes | Changes the name, the description or who can join a security group or a Microsoft 365 group. |
+| `update_person_details` (Change office details) | changes | Changes the job title, department, office, phones or address of a person. Only what is given is changed; empty lists the details to clear. |
 | `update_user` (Update a user) | changes | Changes fields of a user. |
 
 **Privacy defaults** on this connector's connections
 
 - credential: `next_link`
-- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `name`, `user`, `username`, `userprincipalname`, `users`
-- identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `admin`, `app`, `assigned`, `assignment_required`, `can_add`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `isassignabletorole`, `kind`, `label`, `licences`, `member`, `more`, `must_change`, `plan`, `publisher`, `removed`, `securityenabled`
+- personal: `city`, `detail`, `device`, `displayname`, `email`, `extra`, `group`, `groups`, `job_title`, `jobtitle`, `mail`, `manager`, `members`, `missing`, `mobile`, `name`, `others`, `owners`, `phone`, `place`, `postal_code`, `state`, `street`, `through`, `user`, `username`, `userprincipalname`, `users`
+- identifier: `added_ids`, `app_id`, `device_id`, `employee_id`, `group_id`, `id`, `ip`, `key_id`, `manager_id`, `method_id`, `not_added`, `not_removed`, `removed_ids`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
+- text: `description`, `reason`
+- organisational: `accepted`, `accountenabled`, `added`, `admin`, `app`, `assigned`, `assignment_required`, `built_in`, `by_rule`, `can_add`, `changed`, `company`, `compliant`, `consumed`, `count`, `country`, `created`, `createddatetime`, `deleted_on`, `deleted`, `department`, `direct`, `enabled`, `ends`, `fields`, `gives_roles`, `invitation`, `invited`, `isassignabletorole`, `joined`, `kind`, `label`, `last_attempt`, `last_background`, `last_seen`, `last_sign_in`, `last_used`, `left_alone`, `licences`, `managed`, `manager_known`, `member_count`, `member`, `more`, `must_change`, `office`, `ok`, `other_holders`, `people`, `plan`, `publisher`, `removed`, `restore_until`, `result`, `role_id`, `role`, `scope`, `securityenabled`, `sent`, `signed_out`, `switched_on`, `synced`, `system`, `visibility`, `what`, `when_needed_known`, `when`
 - recommended preset for new connections: `hide-people`
 
 <a id="files"></a>
@@ -336,7 +376,7 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -381,10 +421,10 @@ Key `freshdesk`, declarative module, version 1.15.0, published by incentru. Capa
 
 **Privacy defaults** on this connector's connections
 
-- personal: `custom_fields`, `email`, `from_email`, `job_title`, `language`, `mobile`, `name`, `other_emails`, `phone`, `requester_email`, `requester_mobile`, `requester_name`, `requester_phone`, `time_zone`, `to_emails`
+- personal: `custom_fields`, `email`, `from_email`, `job_title`, `language`, `mobile`, `name`, `other_emails`, `phone`, `requester_email`, `requester_mobile`, `requester_name`, `requester_phone`, `responder_name`, `time_zone`, `to_emails`, `with_agent_email`, `with_agent_name`
 - identifier: `agent_id`, `agent_ids`, `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `group_ids`, `job_id`, `note_id`, `person_id`, `rating_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `to_agent`, `unique_external_id`
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `feedback`, `message`, `subject`, `tags`
-- organisational: `agents_hidden`, `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `last_sign_in`, `more_conversations`, `more_parts`, `more`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `role`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`
+- organisational: `agents_hidden`, `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group_name`, `group`, `groups`, `happy`, `incoming`, `last_sign_in`, `more_conversations`, `more_parts`, `more`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `role`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`, `with_group_name`
 - holds text people outside an AI session can write
 - privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary
@@ -528,7 +568,7 @@ Key `github`, declarative module, version 1.19.0, published by incentru. Capabil
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.18.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -589,21 +629,24 @@ Key `gitlab`, declarative module, version 1.18.0, published by incentru. Capabil
 
 ## Google Workspace
 
-Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
+Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
-Key `google_workspace`, declarative module, version 1.26.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.28.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
 1. The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
-2. Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh
+2. Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/8fa09aa2fd7bb4efcd9c3b32772d25bb3393fac6/setup/google_workspace.sh -o incentru.sh && bash incentru.sh
 3. Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.
 4. Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
 5. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
-6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
-7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.
+6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings,https://www.googleapis.com/auth/admin.directory.user.security
+7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside and sign-ins, storage, giving files to someone, mail settings (two), rooms, group settings, and signing people out with their app passwords, connected apps and 2-step verification. If you allow less than the whole line, put the same list in Allowed scopes.
 8. Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email
-9. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
+9. Only if incentru should find messages in people's mailboxes and move them to the bin: add https://www.googleapis.com/auth/gmail.modify to the scopes too. Google has no smaller scope for it and can't limit it to some mailboxes: whoever has the key can read, change and send mail as anyone in your organisation. If Allowed scopes is filled in, add it there too. What to know first: https://github.com/InCentru/integrations/blob/main/setup/README.md#find-and-bin-messages
+10. Only if incentru should show, give or take away administrator roles: add https://www.googleapis.com/auth/admin.directory.rolemanagement to the scopes too, or the same with .readonly to only look. Whoever has the key can then make anyone an administrator. Google lets only a super administrator give and take roles, so choose one as the administrator to act as. Put the scope in Allowed scopes too, with all the others: the connection check covers it only when it is named there. What to know first: https://github.com/InCentru/integrations/blob/main/setup/README.md#administrator-roles-and-licences
+11. Only if incentru should show or change licences: turn on the Enterprise License Manager API in the same Google Cloud project (https://console.cloud.google.com/apis/library/licensing.googleapis.com) and add https://www.googleapis.com/auth/apps.licensing to the scopes too. The administrator to act as needs the privilege License management. Giving a licence can cost money, and taking one away can delete data. Put the scope in Allowed scopes too, with all the others. What to know first: https://github.com/InCentru/integrations/blob/main/setup/README.md#administrator-roles-and-licences
+12. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
 
 **Connection fields**
 
@@ -623,56 +666,112 @@ Key `google_workspace`, declarative module, version 1.26.0, published by incentr
 
 | Action | | What it does |
 |---|---|---|
+| `add_group_alias` (Give a group another address) | changes | Adds another address to a group, in one of your own domains; email to it arrives as before. At most 30 each. It can take up to 24 hours to work. |
 | `add_mail_delegate` (Give someone access to a person's mailbox) | changes | Lets one person read, send and delete mail in another's Gmail mailbox. Both must be in the organisation. |
+| `add_mail_filter` (Put back a mail filter) | changes | Adds a filter to a Gmail mailbox as list_mail_filters or remove_mail_filter gave it. It gets a new ID. |
+| `add_send_as` (Let a person send mail as another address) | changes | Adds an address a person can send mail as from Gmail. Google asks the owner of an address outside the organisation to confirm it by email. |
 | `add_shared_drive_member` (Add someone to a shared drive) | changes | Adds a person or group to a shared drive with a role, or changes the role of someone already in it. Sends no email. |
+| `add_user_alias` (Give a person another address) | changes | Adds another address to a person, in one of your own domains; email to it arrives as before. At most 30 each. It can take up to 24 hours to work. |
+| `bin_messages` (Move messages to the bin) | changes | Moves the messages of a mailbox that match the sender, subject and time to the bin, at most 1,000 at once. They can be put back until Google empties the bin after 30 days. Needs the scope gmail.modify. |
 | `change_file_share` (Change what someone can do with a file) | changes | Changes one share of a Drive file to view, comment or edit. With “Organisation only”, a link anyone can open becomes a domain-only one with the same role. |
+| `change_licence` (Change a person's licence) | changes | Replaces a person's licence with another one of the same product, such as Business Starter with Business Standard. Does nothing if they have the new one already. |
+| `compare_group_members` (Compare a group with a list of people) | reads | Shows who would join and who would leave a group if exactly these people should be in it. Changes nothing. |
+| `create_group` (Make a group) | changes | Makes a group with an address, a name and a description. It starts empty, with Google's settings for new groups. |
+| `create_org_unit` (Make an organisational unit) | changes | Makes an organisational unit under another one. People moved into it get the settings of the unit above until it has its own. |
 | `create_room` (Add a room) | changes | Adds a room people can book in Google Calendar. |
 | `create_user` (Create a user) | changes | Creates a user with a name and an optional initial password. |
+| `delete_group` (Delete a group) | changes | Deletes a group for good. Google can't bring it back: its members lose what they had access to through it, and email to its address is refused. The people keep their accounts. |
+| `delete_org_unit` (Delete an organisational unit) | changes | Deletes an organisational unit. Google refuses while it holds people, devices or other units. |
 | `delete_room` (Delete a room) | changes | Deletes a room or other calendar resource. Bookings of it are lost. |
-| `delete_user` (Delete a user) | changes | Deletes a user; Google keeps the account recoverable for a limited time. |
+| `delete_user` (Delete a user) | changes | Deletes a user. Google keeps the account for 20 days, and it can be brought back in that time. |
+| `find_messages` (Find a message in a mailbox) | reads | Counts the messages of a mailbox by sender, subject and time, and shows the sender, subject and time of the newest 10, never their text. Leaves out the bin and spam. Needs the scope gmail.modify. |
 | `find_outside_members` (Find group members from outside the organisation) | reads | Lists a group's members whose email address is not in the organisation's domains. |
 | `find_shared_files` (Find files shared outside the organisation) | reads | Finds files shared by link, publicly or outside, in about six months of Drive's audit log: each file's latest change, not current shares. Needs the audit scope. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
+| `get_group_member` (Look up someone's role in a group) | reads | Says whether someone is in a group, and their role and email delivery there. |
 | `get_group_settings` (Show a group's settings) | reads | Shows who may post to a group, join it and see its members and posts, and whether outsiders may be members. |
-| `get_mail_settings` (Show a person's mail forwarding, delegates and out-of-office) | reads | Shows a person's mail forwarding and forwarding addresses, mailbox delegates and out-of-office reply. Needs the Gmail settings scopes. |
+| `get_mail_settings` (Show a person's mail settings) | reads | Shows a person's mail forwarding, delegates, out-of-office reply, filters, IMAP and POP, and send-as addresses. Needs the Gmail settings scopes. |
+| `get_org_unit` (Look up an organisational unit) | reads | Shows an organisational unit: its name, description and the unit it is under. |
 | `get_room` (Show a room) | reads | Shows one room or other calendar resource. |
 | `get_transfer` (Check a file transfer) | reads | Shows how far a file transfer has got. |
+| `get_two_step` (Check a person's 2-step verification) | reads | Shows whether 2-step verification is on, whether the organisation requires it, and how many backup codes are left, never the codes. |
 | `get_user` (Get a user) | reads | Reads one user's full record. |
+| `give_admin_role` (Give an administrator role) | changes | Makes a person or a group an administrator with one role, over the whole organisation or one organisational unit. Does nothing if they have it already. |
+| `give_licence` (Give a person a licence) | changes | Gives a person a licence your organisation has bought. Does nothing if they have it already. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group; does nothing if they are already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
+| `list_admin_roles` (List administrator roles) | reads | Lists the administrator roles there are: Google's own and the ones your organisation made. |
+| `list_admins` (List who is an administrator) | reads | Lists who has which administrator role, over the whole organisation or one organisational unit. For one person it also shows roles they have through a group. Names are filled in for the first 1,000. |
+| `list_app_passwords` (List a person's app passwords) | reads | Lists the app passwords a person made: name, when each was made and last used. They let a mail program in without 2-step verification. |
+| `list_connected_apps` (List the apps connected to an account) | reads | Lists the apps a person let into their Google account: name, what each may do (scopes), and whether Google knows the app's maker. |
+| `list_deleted_users` (List people deleted lately) | reads | Lists the people whose accounts were deleted in the last 20 days, who can still be brought back. |
 | `list_file_shares` (Show who can open a file) | reads | Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. |
+| `list_group_aliases` (List the other addresses of a group) | reads | Lists the other addresses that also reach a group. Those Google made itself are marked, and can't be removed. |
 | `list_group_members` (List who is in a group) | reads | Lists a group's members and their role (owner, manager or member). Long lists come in pages. |
 | `list_groups` (List groups) | reads | Lists the groups of the account or domain, or the groups one user belongs to. |
+| `list_licence_holders` (List who has a licence) | reads | Lists the people who have a licence, up to 10,000. Google answers about one question a second. |
+| `list_licences` (List licences and how many use them) | reads | Lists the licences people have and how many people have each. Google doesn't tell how many were bought. It asks about every product, which takes a minute or more. |
+| `list_mail_filters` (List a person's mail filters) | reads | Lists the filters of a Gmail mailbox: which mail each one looks for, what it does with it, and whether it hides mail from the inbox or forwards it. |
 | `list_org_units` (List organisational units) | reads | Lists the organisational units of the account. |
 | `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. |
+| `list_send_as` (List a person's send-as addresses) | reads | Lists the addresses a person can send mail as from Gmail, and which of them belong to another domain than their own address. |
 | `list_shared_drive_members` (List who is in a shared drive) | reads | Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader. |
 | `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope. |
+| `list_sign_ins` (Show a person's sign-ins) | reads | Lists sign-ins, failed ones and security changes from Google's log, newest first: when, IP address, country, how. 7 days by default; the log keeps six months. |
+| `list_user_aliases` (List the other addresses of a person) | reads | Lists the other addresses that also reach a person. Those Google made itself are marked, and can't be removed. |
 | `list_users` (List users) | reads | Lists the users of the account or domain, optionally narrowed by a search query or an organisational unit. |
-| `move_user` (Move a user) | changes | Moves a user to another organisational unit. |
+| `move_user` (Move a user) | changes | Moves a user to another organisational unit, which can change their settings and licences. Does nothing if they are there already. |
+| `new_backup_codes` (Make new backup codes) | changes | Makes ten new backup codes for 2-step verification; the old ones stop working. An administrator reads them in the Admin console: the person's page, Security. |
+| `person_groups` (List the groups a person is in) | reads | Lists every group a person is in: directly, with their role, and through another group, up to five groups deep. |
+| `person_licences` (List a person's licences) | reads | Lists the licences a person has. Google is asked about each licence in turn, so all of them take two minutes or more; name a product or a licence to ask less. |
+| `put_back_group` (Put back the details of a group) | changes | Gives a group the name, description and address it had. The undo of changing a group. |
+| `put_back_group_members` (Put back who was in a group) | changes | Puts people back into a group with the role and email delivery they had, and takes others out again. The undo of setting who is in a group. |
+| `put_back_licence` (Put back a person's licence) | changes | Gives a person the licence they had instead of the one they have now. The undo of changing a licence. |
+| `put_back_org_unit` (Put back an organisational unit) | changes | Gives a unit the name, description and place it had. The undo of changing a unit. |
+| `put_back_user_unit` (Move a person back) | changes | Moves a person back to the organisational unit they were in. The undo of moving a user. |
+| `remove_app_password` (Remove an app password) | changes | Removes one app password of a person, so the program that uses it can no longer sign in. |
+| `remove_connected_app` (Take away an app’s access) | changes | Takes away the access a person gave an app to their Google account. The person can let the app in again. |
 | `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. |
+| `remove_group_alias` (Remove another address of a group) | changes | Takes another address away from a group; email to it no longer arrives. Does nothing if they don't have it. The main address and the ones Google made itself can't be removed. |
 | `remove_mail_delegate` (Take away someone's access to a person's mailbox) | changes | Removes a delegate from a person's Gmail mailbox. |
+| `remove_mail_filter` (Remove a person's mail filter) | changes | Removes one filter of a Gmail mailbox. Mail it already moved, forwarded or labelled stays as it is. |
+| `remove_send_as` (Remove a person's send-as address) | changes | Removes an address a person can send mail as from Gmail. Their own address always stays. |
 | `remove_shared_drive_member` (Remove someone from a shared drive) | changes | Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way. |
+| `remove_user_alias` (Remove another address of a person) | changes | Takes another address away from a person; email to it no longer arrives. Does nothing if they don't have it. The main address and the ones Google made itself can't be removed. |
+| `restore_imap_pop` (Put back a person's IMAP and POP settings) | changes | Puts the IMAP and POP settings of a Gmail mailbox back as they were. |
+| `restore_messages` (Take messages out of the bin) | changes | Takes messages out of a mailbox's bin, and puts those that were in the inbox back there. Needs the scope gmail.modify. |
 | `restore_out_of_office` (Put back a person's out-of-office reply) | changes | Puts a person's out-of-office reply back as it was: its text, days, who gets it and whether it was on. |
+| `restore_user` (Bring back a deleted person) | changes | Brings back an account deleted in the last 20 days, with its mail and files. Does nothing if the account is there. The connection has to sign in as a super administrator. |
 | `send` (Send an email) | changes | Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. |
+| `set_group_member_role` (Change someone's role in a group) | changes | Makes a member of a group its owner, a manager or an ordinary member. Does nothing if they have that role already. |
+| `set_group_members` (Set exactly who is in a group) | changes | Makes a list of people the only members of a group: adds who is missing and takes out everyone else, at most 1,000 at once. Those who stay keep their role; new ones become ordinary members. |
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
 | `set_shared_drive_role` (Set a role in a shared drive) | changes | Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Google sessions, on the web and on devices. Gmail can take an hour; connected apps and app passwords keep working until removed. |
 | `storage_per_person` (Show how much storage each person uses) | reads | Shows storage per person (total, Drive, Gmail; MB) on a day. Figures come 2-3 days late; if empty with a warning, try an earlier day. Needs the usage scope. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so they can no longer sign in. |
+| `take_admin_role` (Take an administrator role away) | changes | Takes an administrator role away from a person or a group. Does nothing if they don't have it. It refuses the last super administrator and the one this connection signs in as. |
+| `take_licence` (Take a person's licence away) | changes | Takes a licence away from a person; they lose the services that came with it. Does nothing if they don't have it. What the licence kept can be deleted, above all with Google Vault - Former Employee. |
 | `transfer_files` (Give a person's files to someone else) | changes | Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope. |
 | `turn_off_forwarding` (Turn off a person's mail forwarding) | changes | Stops Gmail from forwarding a person's new mail automatically to another address. The forwarding address stays in their settings. |
+| `turn_off_imap_pop` (Turn off IMAP and POP for a person) | changes | Stops mail programs from reading a Gmail mailbox over IMAP or POP. Gmail on the web and in Google's own apps keeps working. |
+| `turn_off_two_step` (Turn off 2-step verification) | changes | Turns off a person's 2-step verification and removes their second steps, so they can set it up again. Not possible while the organisation requires it. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
+| `update_group` (Change a group) | changes | Changes a group's name, description or address. Only what is given changes. After a new address, the earlier one usually stays as another address of the group. |
 | `update_group_settings` (Change who can post to or join a group) | changes | Changes who may post to a group, join it and see its members and posts, and whether outsiders may be members. Only the values given change. |
+| `update_org_unit` (Change an organisational unit) | changes | Changes a unit's name or description, or moves it under another unit with everyone in it. Only what is given changes. Moving it can change people's settings. |
 | `update_room` (Change a room) | changes | Changes a room's name, capacity, building, floor, kind or description. Only the values given change. |
 | `update_user` (Update a user) | changes | Changes fields of a user. |
 
 **Privacy defaults** on this connector's connections
 
 - credential: `next_page_token`
-- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
-- identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
-- text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `sent`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- personal: `added`, `address`, `admins`, `alias`, `aliases`, `changed_by`, `country`, `creationtime`, `delegate`, `delegates`, `earlier`, `email`, `familyname`, `files`, `forward_to`, `forwarding_addresses`, `forwarding`, `from_user`, `from`, `fullname`, `givenname`, `group`, `groups`, `holder`, `holders`, `ip`, `joins`, `lastlogintime`, `leaves`, `members`, `name`, `not_added`, `not_taken_out`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `reply_to`, `send_as`, `sender`, `shared_with`, `shares`, `sign_ins`, `taken_out`, `through`, `to_user`, `to`, `unit_name`, `user`, `users`, `who`
+- identifier: `assignment_id`, `client_id`, `code_id`, `drive_id`, `earlier_sku`, `earlier_unit`, `file_id`, `filter_id`, `group_id`, `group_key`, `holder_id`, `id`, `inbox_ids`, `link`, `login`, `member_key`, `message_id`, `message_ids`, `org_unit_id`, `org_unit_path`, `org_unit`, `org_units`, `orgunitid`, `orgunitpath`, `parent`, `parentorgunitpath`, `permission_id`, `role_id`, `room_id`, `sku`, `transfer_id`, `unit`, `user_id`, `user_key`
+- text: `app`, `apps`, `description`, `file_name`, `filter`, `filters`, `imap_settings`, `message`, `messages`, `out_of_office`, `pop_settings`, `program`, `programs`, `reason`, `settings`, `signature`, `subject`, `title`, `warnings`, `words`
+- organisational: `asked`, `backup_codes_left`, `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `condition`, `copy_needs_writer`, `count_after`, `count`, `created`, `date`, `default`, `deleted_at`, `deleted`, `delivery_settings`, `direct`, `directmemberscount`, `discoverable`, `does`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `earlier_licence`, `earlier_role`, `enabled`, `end`, `enforced`, `expires`, `failed_count`, `failed`, `floor`, `forwarding_on`, `google_role`, `held_by_group`, `hidden`, `hiding_count`, `hiding`, `holder_count`, `imap_on`, `imap`, `in_inbox`, `installed`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `last_used`, `licence`, `licences`, `made_by_google`, `made`, `member_count`, `member`, `members_only`, `messages_mb`, `method`, `more`, `moved`, `must_change`, `not_known`, `on`, `only_domain`, `organisation_only`, `other_domain`, `outside_members_allowed`, `pop_on`, `pop`, `previous_expires_at`, `previous_role`, `primary`, `product`, `quota_mb`, `removed`, `requested`, `role`, `roles`, `room_title`, `room`, `rooms`, `scopes`, `sent`, `signed_out`, `since`, `start`, `status`, `super_admin`, `suspended`, `suspicious_count`, `suspicious`, `time`, `treat_as_alias`, `type`, `unregistered`, `until`, `used_mb`, `visibility`, `was_group`, `what`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
 <a id="grafana"></a>
@@ -1115,7 +1214,7 @@ Key `matrix`, declarative module, version 1.14.0, published by incentru. Capabil
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.16.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1399,7 +1498,7 @@ Key `okta`, declarative module, version 1.21.0, published by incentru. Capabilit
 
 Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.
 
-Key `pagerduty`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `pagerduty`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1587,7 +1686,7 @@ Key `secret`, builtin module, version 1.0.0, published by incentru. Capabilities
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.17.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1739,7 +1838,7 @@ Key `smtp`, builtin module, version 1.0.1, published by incentru. Capabilities: 
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.20.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.21.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1768,7 +1867,7 @@ Key `snipe_it`, declarative module, version 1.20.0, published by incentru. Capab
 | `create_assets` (Create assets) | changes | Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures. |
 | `create_user` (Create a person) | changes | Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in. |
 | `delete_user` (Delete a person) | changes | Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT. |
-| `find_asset` (Find an asset) | reads | Finds an asset by its tag and returns its model, status and who has it. |
+| `find_asset` (Find an asset) | reads | Finds an asset by its tag or id and returns its model, status and who has it. |
 | `find_user` (Find a person) | reads | Finds the person whose username or email is the one given. |
 | `list_assets` (List assets) | reads | Lists assets, optionally those matching a search text, a page at a time. |
 | `list_licences` (List software licences) | reads | Lists software licences with seats, free seats and expiry, 100 a page; “Expires by” reads up to 2000, soonest first. No product keys. |
@@ -2008,7 +2107,7 @@ Key `woocommerce`, declarative module, version 1.16.0, published by incentru. Ca
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -2060,7 +2159,7 @@ Key `wordpress`, declarative module, version 1.15.0, published by incentru. Capa
 
 **Privacy defaults** on this connector's connections
 
-- personal: `author_email`, `author_ip`, `author_name`, `email`, `name`
+- personal: `author_email`, `author_ip`, `author_name`, `email`, `name`, `with_person_email`, `with_person_name`
 - identifier: `added_by`, `reassigned_to`, `user_id`, `username`
 - text: `comment_text`, `content`, `excerpt`, `note`, `title`
 - organisational: `attached_to`, `changed`, `comment_id`, `comments`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `posts`, `previous_roles`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`

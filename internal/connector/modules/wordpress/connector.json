@@ -4,7 +4,7 @@
   "language": 20,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -116,6 +116,8 @@
       "username": "identifier",
       "reassigned_to": "identifier",
       "name": "personal",
+      "with_person_name": "personal",
+      "with_person_email": "personal",
       "email": "personal",
       "author_name": "personal",
       "author_email": "personal",
@@ -402,6 +404,15 @@
             "x-help": "The person to look up.",
             "x-kind": "person",
             "x-field": "id"
+          },
+          "with_person": {
+            "type": "integer",
+            "title": "Second person",
+            "description": "the user id of another person whose name to look up as well, returned as with_person_name",
+            "x-help": "Another person, to get their name in the answer too.",
+            "x-kind": "person",
+            "x-field": "id",
+            "x-more": true
           }
         },
         "required": ["user_id"]
@@ -432,12 +443,23 @@
           },
           "registered": {
             "type": "string"
+          },
+          "with_person_name": {
+            "type": "string",
+            "description": "the name of the person asked for in with_person"
+          },
+          "with_person_email": {
+            "type": "string",
+            "description": "the email address of that person"
           }
         }
       },
       "require": [
         "user_id"
       ],
+      "defaults": {
+        "with_person": 0
+      },
       "requests": [
         {
           "name": "get",
@@ -449,9 +471,20 @@
           "ok_status": [
             404
           ]
+        },
+        {
+          "name": "other",
+          "when": "int(input.with_person) > 0",
+          "method": "GET",
+          "path": "'/wp/v2/users/' + seg(string(int(input.with_person)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "r.get.status == 404 ? {'found': false, 'user_id': int(input.user_id)} : cel.bind(u, r.get.body, merge({'found': true}, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}))"
+      "output": "merge('other' in r && r.other.status == 200 ? {'with_person_name': get(r.other.body, 'name'), 'with_person_email': get(r.other.body, 'email')} : {}, r.get.status == 404 ? {'found': false, 'user_id': int(input.user_id)} : cel.bind(u, r.get.body, merge({'found': true}, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')})))"
     },
     "create_user": {
       "title": "Add a person",
@@ -902,9 +935,9 @@
       "output": "{'user_id': int(input.user_id), 'removed': true, 'reassigned_to': int(input.reassign_to) > 0 ? dyn(int(input.reassign_to)) : null}",
       "preview": {
         "read": "get_user",
-        "input": "{'user_id': input.user_id}",
+        "input": "{'user_id': input.user_id, 'with_person': input.reassign_to}",
         "target": "before == null ? string(input.user_id) : text(before.name) + ' (' + text(before.email) + ')'",
-        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'removed'}, {'field': 'Their posts and pages', 'before': 'theirs', 'after': int(input.reassign_to) > 0 ? 'given to user ' + string(int(input.reassign_to)) : 'deleted'}]"
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'removed'}, int(input.reassign_to) > 0 ? {'field': 'Their posts and pages go to', 'before': '', 'after': present(get(before, 'with_person_name')) ? text(before.with_person_name) + ' (' + text(get(before, 'with_person_email')) + ')' : 'user ' + string(int(input.reassign_to))} : {'field': 'Their posts and pages', 'before': 'theirs', 'after': 'deleted'}]"
       },
       "undo": false,
       "undo_note": "A removed account can't be brought back; add the person again to give them a new account."
@@ -3192,6 +3225,7 @@
       "Account": "Cont",
       "exists": "există",
       "removed": "eliminat",
+      "Their posts and pages go to": "Articolele și paginile lor merg la",
       "Their posts and pages": "Articolele și paginile lor",
       "theirs": "ale lor",
       "deleted": "șterse",
@@ -3327,6 +3361,8 @@
       "Page": "Pagina",
       "Only for a long list: the next page to show.": "Doar pentru o listă lungă: următoarea pagină de afișat.",
       "Person": "Persoana",
+      "Second person": "A doua persoană",
+      "Another person, to get their name in the answer too.": "Altă persoană, ca răspunsul să dea și numele ei.",
       "The person to look up.": "Persoana pe care o cauți.",
       "The name they sign in with. It cannot be changed later.": "Numele cu care se autentifică. Nu poate fi schimbat mai târziu.",
       "The new person's email address.": "Adresa de email a persoanei noi.",

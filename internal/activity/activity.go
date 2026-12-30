@@ -30,6 +30,9 @@ const File = "activity.log"
 // MaxSize is the size at which the log moves to File+".1" and starts afresh.
 const MaxSize = 1 << 20
 
+// RevealOrganisation is the Entry.Reveal of a session whose names somebody of the organisation opened.
+const RevealOrganisation = "organisation"
+
 // Entry is one call an AI tool made. Its link ties it to the entry before, so a changed entry
 // shows (see package chain).
 type Entry struct {
@@ -52,7 +55,9 @@ type Entry struct {
 	Summaries int `json:"summaries,omitempty"`
 	// Reveal is set when the person was shown values for real: "session" for an AI session's
 	// calls, "chat" for an AI session shown as its chat, "text" for a pasted text filled in,
-	// "approval" for a change waiting for approval, "job" for a job an AI tool wrote.
+	// "approval" for a change waiting for approval, "job" for a job an AI tool wrote. With
+	// RevealOrganisation somebody of the organisation opened the names of the session Session: Person
+	// is who, and Tool their name.
 	Reveal string `json:"reveal,omitempty"`
 	// Revealed is how many distinct values were shown, never the values.
 	Revealed int `json:"revealed,omitempty"`
@@ -82,6 +87,9 @@ type Entry struct {
 	// Refused gives.
 	Person    string `json:"person,omitempty"`
 	RefusedBy string `json:"refused_by,omitempty"`
+	// Session is the id of the AI session the call was made in, as in the session's record (package
+	// sessions).
+	Session string `json:"session,omitempty"`
 	// App and AppKey are set on an entry made at the request of an app paired with the server:
 	// the app's name and its key's fingerprint, which tells two apps paired under the same name
 	// apart. Both are empty for what was done on the server itself.
@@ -156,7 +164,7 @@ func (r *Recorder) Record(e Entry) error {
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
 	e.Approval, e.ApprovalID, e.ApprovalBy = clip(e.Approval), clip(e.ApprovalID), clip(e.ApprovalBy)
 	e.App, e.AppKey = clip(e.App), clip(e.AppKey)
-	e.Person, e.RefusedBy = clip(e.Person), clip(e.RefusedBy)
+	e.Person, e.RefusedBy, e.Session = clip(e.Person), clip(e.RefusedBy), clip(e.Session)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}
