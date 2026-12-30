@@ -196,12 +196,18 @@ func routineLast(ctx context.Context, run *routines.Run, task bool) *client.Task
 	return l
 }
 
+// comparedRuns is how many earlier runs a stopped one is compared with.
+const comparedRuns = 30
+
 // stoppedOf says what the stopped run at i would have changed, beside the runs before it.
 func stoppedOf(notes []tasks.Counts, i int) *client.TaskRowStopped {
 	s := &client.TaskRowStopped{OwnStop: notes[i].Stopped.OwnStop, N: notes[i].Stopped.N}
 	for _, c := range notes[i+1:] {
 		if c.Stopped == nil && !c.Released && !c.Picked {
 			s.Most, s.Runs = max(s.Most, c.Kinds.Of(s.Of)), s.Runs+1
+			if s.Runs == comparedRuns {
+				break
+			}
 		}
 	}
 	return s

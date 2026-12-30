@@ -66,6 +66,25 @@ const stopped = () => change("stopped", {
   runs: [1, 2, 3, 4].map((day) => ({ at: ago(day * 1440 + 400), made: 0, changed: day, turned_off: day % 3, removed: 0, read: 214 + day })),
 });
 
+/** ran are the last runs of a task, the newest last, one a day. */
+const ran = (...counts) => counts.map((n, i) => ({ at: ago((counts.length - i) * 1440), n: Math.max(n, 0), ...(n < 0 ? { state: "stopped", n: 212 } : {}), run: "r" + i }));
+/** listed are tasks with one run, fourteen and five hundred, one that never ran, one that stopped, and one with a long name. */
+const listed = () => [
+  { id: "stopped", task: "own:hr", routine: "hr", name: "Accounts like the HR list", script: "sync-hr.ps1", own: true, steps: 4, starts: "schedule", when: "Every night at 02:00", on: true, approval: "stopped",
+    runs: ran(3, 2, 0, 5, 1, 0, 2, 7, 3, 0, 1, 4, 2, -1), last: { at: ago(400), words: "Stopped itself", state: "stopped" }, stopped: { more_than: 20, of: "turned_off", n: 212, most: 7, runs: 30 } },
+  { id: "nightly", task: "own:nightly", routine: "nightly", name: "Turn off people who left", script: "nightly-accounts.ps1", own: true, steps: 3, starts: "schedule", when: "Every day at 06:00", on: true, runs: ran(0, 0, 2, 1, 0, 0, 12, 3, 0, 0, 0, 1, 40, 2), last: { at: ago(700), words: "2 turned off" } },
+  { id: "one", task: "own:one", name: "Give people a team", own: true, steps: 1, starts: "person", when: "When you run it", on: true, runs: ran(3), last: { at: ago(3000), words: "3 changed" } },
+  { id: "never", task: "own:never", routine: "never", name: "Licences nobody uses", own: true, steps: 2, starts: "schedule", when: "Every Monday at 08:00", on: false, runs: [] },
+  { id: "long", task: "own:long", routine: "long", name: "Turn off every account that nobody has used for one hundred and eighty days and write each one down for the people in Finance", script: "Disable-Unused-Accounts-And-Report-To-Finance-v2-final.ps1", own: true, steps: 9, starts: "schedule", when: "On the first working day of every month at 07:30", on: true, runs: ran(1, 0, 3, 9), last: { at: ago(9000), words: "9 turned off" } },
+  { id: "bad", task: "own:bad", routine: "bad", name: "Match the groups", own: true, steps: 2, starts: "change", when: "When something changes in staff-directory", on: true, runs: ran(1, 1, 0), last: { at: ago(60), words: "Did not work", state: "failed" } },
+];
+async function lists(page, rows) {
+  await page.route(/\/api\/task-list$/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(rows) }));
+  await page.reload();
+  await page.waitForSelector("h1");
+  await page.waitForTimeout(900);
+}
+
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /**
@@ -302,6 +321,15 @@ export function pages(at) {
       await p.waitForTimeout(900);
     }],
     ["tasks", "tasks"],
+    ["tasks-rows", "tasks", (p) => lists(p, listed())],
+    ["tasks-by-hand", "by-hand"],
+    ["tasks-pane", "tasks", async (p) => { await p.locator("#task-rows button", { hasText: "Teams every night" }).click(); await p.waitForTimeout(700); }],
+    ["tasks-checked", "tasks", async (p) => {
+      await p.locator("#task-rows button", { hasText: "Teams every night" }).click();
+      await p.locator("#task-pane button.primary").click();
+      await p.locator("#task-pane .said").waitFor();
+      await p.waitForTimeout(500);
+    }],
     ["task", task("task:staff-directory:unlock")],
     ["task-big", task("recipe:someone_leaving")],
     ["task-check", task("task:staff-directory:unlock"), async (p) => { await unlock(p); await p.locator("main button.primary").first().click(); await p.waitForTimeout(1200); }],

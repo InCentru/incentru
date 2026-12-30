@@ -129,7 +129,7 @@ test("every screen has a page, and only those a person may open load ahead", asy
   const { partOf, partsFor } = (await start(false)).parts;
   const { SCREENS } = await import("../src/lib/router");
   const inFirst = Object.keys(SCREENS).filter((name) => !partOf({ name, arg: null }));
-  expect(inFirst.sort()).toEqual(["on", "person", "tasks", "thing"]);
+  expect(inFirst.sort()).toEqual(["by-hand", "on", "person", "routines", "tasks", "thing"]);
   expect(partOf({ name: "sessions", arg: "x" })).toBe("session");
   expect(partsFor((name) => name === "approvals")).toEqual(["activity"]);
   expect(partsFor((name) => name === "sessions")).toEqual(["activity", "session"]);

@@ -13,7 +13,7 @@
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import { sure } from "../lib/sure.svelte";
-  import type { CopyFile, OwnTask, ReadyRoutine, TaskBrake, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo, UndoThings } from "../lib/types";
+  import type { CopyFile, OwnTask, ReadyRoutine, TaskBrake, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
   import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
@@ -22,10 +22,11 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Input from "../parts/Input.svelte";
   import PickSystems from "../parts/PickSystems.svelte";
-  import LastRuns from "../parts/LastRuns.svelte";
+  import RunChart from "../parts/RunChart.svelte";
   import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import { isOld, planOf, takeBack } from "./doing.svelte";
   import { follow } from "./follow.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import RunThings from "../parts/RunThings.svelte";
@@ -85,9 +86,8 @@
   /** What runs, or ran, is only the first one of a list. */
   let triedOne = $state(false);
   const progress = follow();
+  const revert = takeBack(progress, (message) => (error = message));
   const run = $derived(progress.run);
-  let undo = $state.raw<TaskUndo>();
-  let undone = $state.raw<TaskUndo>();
   let ready = $state.raw<ReadyRoutine>();
   let top = $state<HTMLElement>();
   let results = $state<HTMLElement>();
@@ -273,18 +273,16 @@
     busy = true;
     error = "";
     try {
-      let p = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where(), ...some() });
+      const first = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where(), ...some() });
       // A long list is checked in the background: this asks until it is done, or the person leaves.
-      while (p.checking && !gone) {
-        checking = p.checking;
-        p = await get<TaskPlan>(`/api/checks/${encodeURIComponent(checking.key)}`);
-      }
+      const p = await planOf(first, (c) => (checking = c), () => gone);
+      if (!p) return false;
       const had = !!plan && lists(plan.systems).some((s) => s.things!.left_out);
       plan = p;
       backIn = had && lists(p.systems).length > 0;
       lastRuns = [];
       if (p.brake) get<TaskBrake>(`/api/tasks/${encodeURIComponent(id)}/brake`).then((b) => (lastRuns = b.runs || []), () => {});
-      return !gone;
+      return true;
     } catch (e) {
       error = (e as Error).message;
       // The rows are kept for 30 minutes: after that the person gives them again.
@@ -351,7 +349,7 @@
   /** all checks everything the task goes through, after it ran for the first one. */
   function all() {
     which = "all";
-    undo = undone = undefined;
+    revert.clear();
     toCheck();
   }
 
@@ -372,7 +370,7 @@
     error = "";
     try {
       // A plan is kept for 30 minutes: an older one is checked again first.
-      if (new Date(plan.expires).getTime() <= Date.now()) {
+      if (isOld(plan)) {
         if (!(await check())) return;
         checkedAgain = true;
         busy = true;
@@ -391,31 +389,6 @@
   }
 
   const goesThrough = $derived(!!run && lists(run.systems).length > 0);
-
-  async function askUndo() {
-    if (!run) return;
-    busy = true;
-    try {
-      undo = await post<TaskUndo>(`/api/runs/${encodeURIComponent(run.id)}/undo`, { preview: true });
-    } catch (e) {
-      error = (e as Error).message;
-    } finally {
-      busy = false;
-    }
-  }
-  async function doUndo(steps: string[] = []) {
-    if (!run || !undo) return;
-    const path = `/api/runs/${encodeURIComponent(run.id)}/undo`;
-    busy = true;
-    try {
-      undone = await progress.undo(undo, () => post<TaskUndo>(path, { steps }));
-      undo = undefined;
-    } catch (e) {
-      error = (e as Error).message;
-    } finally {
-      busy = false;
-    }
-  }
 
   async function routine() {
     if (!form) return;
@@ -700,7 +673,7 @@
       {:else}
         {#if plan.brake}
           <p class="quiet">{through.length ? t("Nothing has changed. Leave some out below, or read the list again.") : t("Nothing has changed.")}</p>
-          <LastRuns runs={lastRuns} />
+          {#if plan.over}<RunChart over={plan.over} earlier={lastRuns} />{/if}
         {:else if !nothing}<p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>{/if}
         {#if rows.length}
           {#each rows as g (g.n)}
@@ -766,7 +739,7 @@
         {:else if runState(run) === "failed"}{t("Some changes didn't work.")}
         {:else if run.state === "waiting"}{t("A step will run later.")}
         {:else if run.state === "undone"}{t("Undone.")}
-        {:else if undone?.steps?.some((s) => s.ok)}{t("Partly undone.")}
+        {:else if revert.done?.steps?.some((s) => s.ok)}{t("Partly undone.")}
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
       {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
@@ -777,18 +750,18 @@
       <RunSteps live={progress.live} systems={run.systems} onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
       {#each form.own ? [] : foundAfter(run) as r, i (i)}<Shown shown={r} />{/each}
-      {#if undo && run.state !== "undoing"}
+      {#if revert.asked && run.state !== "undoing"}
         <div class="confirm" role="group" aria-label={t("Undo")}>
-          <UndoPlan {undo} />
+          <UndoPlan undo={revert.asked.answer} />
           <div class="buttons">
-            <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
-            <Button kind="primary" disabled={busy} onclick={() => doUndo()}>{t("Undo them")}</Button>
+            <Button onclick={revert.keep}>{t("Keep the changes")}</Button>
+            <Button kind="primary" disabled={revert.busy} onclick={revert.go}>{t("Undo them")}</Button>
           </div>
         </div>
       {/if}
       <!-- The steps above already say which were undone: only what was not is repeated here. -->
-      <UndoLeft {undone} />
-      {#if repeats && over(run) && run.state !== "undone" && !undone}
+      <UndoLeft undone={revert.done} />
+      {#if repeats && over(run) && run.state !== "undone" && !revert.done}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
       {#if byHand && over(run) && run.state !== "undone" && !form.written}
@@ -796,14 +769,14 @@
       {/if}
       {#if !progress.working}
         <div class="buttons">
-          {#if triedOne && over(run) && !undo}<Button kind="primary" disabled={busy} onclick={all}>{t("Now check all of them")}</Button>{/if}
-          {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+          {#if triedOne && over(run) && !revert.asked}<Button kind="primary" disabled={busy} onclick={all}>{t("Now check all of them")}</Button>{/if}
+          {#if repeats && over(run) && run.state !== "undone" && !revert.done}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
           {#if form.written && keeps()}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
           {#if !form.own && !group.length && !form.alone && keeps() && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
-          {#if run.can_undo && !undo && !goesThrough}
+          {#if run.can_undo && !revert.asked && !goesThrough}
             {@const some = undoable(run)}
             {@const all = made(run)}
-            <Button disabled={busy} onclick={askUndo}>{some < all
+            <Button disabled={busy || revert.busy} onclick={() => revert.ask()}>{some < all
               ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
               : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
           {/if}

@@ -123,15 +123,19 @@ func (o *nodeOps) TaskBrake(ctx context.Context, id string) (client.TaskBrake, e
 		return v, taskProblem(ctx, err)
 	}
 	v.Suggested = append(v.Suggested, suggested...)
-	v.Runs = brakeRuns(e, id)
+	v.Runs = brakeRuns(e.History(id))
 	return v, nil
 }
 
-func brakeRuns(e *tasks.Engine, id string) []client.BrakeRun {
+func brakeRuns(notes []tasks.Counts) []client.BrakeRun {
 	out := []client.BrakeRun{}
-	for _, c := range e.History(id) {
-		out = append(out, client.BrakeRun{At: c.At, Made: c.Kinds.Made, Changed: c.Kinds.Changed, TurnedOff: c.Kinds.TurnedOff,
-			Removed: c.Kinds.Removed, Read: c.Read, Released: c.Released, Stopped: c.Stopped != nil, Run: c.Run})
+	for _, c := range notes {
+		r := client.BrakeRun{At: c.At, Made: c.Kinds.Made, Changed: c.Kinds.Changed, TurnedOff: c.Kinds.TurnedOff,
+			Removed: c.Kinds.Removed, Read: c.Read, Released: c.Released, Picked: c.Picked}
+		if c.Stopped != nil {
+			r.Stopped = &client.BrakeOver{OwnStop: c.Stopped.OwnStop, N: c.Stopped.N}
+		}
+		out = append(out, r)
 	}
 	return out
 }
@@ -160,12 +164,17 @@ func (o *nodeOps) stoppedRuns(ctx context.Context, c approval.Change, d *client.
 			return
 		}
 		if _, err := o.myRoutineRun(ctx, re, r.ID); err == nil {
-			d.RoutineID = r.Routine
+			d.RoutineID, d.StoppedTask = r.Routine, re.StoppedTask(r.ID)
 		}
 		in.Task = re.StoppedTask(r.ID)
 	}
 	if in.Task != "" {
-		d.Runs = brakeRuns(e, in.Task)
+		notes := e.History(in.Task)
+		// The task may have run again since it asked.
+		if i := slices.IndexFunc(notes, func(n tasks.Counts) bool { return n.Stopped != nil && n.RoutineRun == c.RoutineRun }); i > 0 {
+			notes = notes[i:]
+		}
+		d.Runs = brakeRuns(notes)
 	}
 }
 

@@ -593,6 +593,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	}
 	if p.Brake != nil {
 		v.Brake = p.Brake.Msg.In(lang, o.wordsOf(lang, p))
+		v.Over = &client.BrakeOver{OwnStop: p.Brake.Rule, N: p.Brake.N}
 	}
 	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
 	v.Results = o.shownViews(ctx, p)

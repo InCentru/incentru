@@ -58,7 +58,7 @@
     {t("Start one now, or turn on the routine that makes one every quarter.")}
     {#snippet buttons()}
       <Button kind="primary" disabled={busy} onclick={start}>{t("Start an access review")}</Button>
-      <Button href="#routines">{t("Routines")}</Button>
+      <Button href="#routines">{t("Tasks")}</Button>
     {/snippet}
   </Empty>
 {:else if list}
