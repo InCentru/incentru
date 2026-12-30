@@ -513,6 +513,9 @@ file, what was given for it and your privacy settings, before it reads anything:
   nothing that seems to be missing from that list is turned off or removed. A `lookup` that could miss a match for this
   reason stops a task that changes something and gives a warning in one that only reads. Run the task yourself to match
   everything: nothing is hidden from you.
+  One limit: when one list has the same value twice, hidden in one row and readable in another, the two rows are not
+  recognised as the same. If the other list has the value hidden, the readable row can seem to be in one list only. Look
+  for such rows before you approve a removal.
 - **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
   a list. What incentru can't trace counts as hidden.
 - **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.
