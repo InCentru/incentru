@@ -20,6 +20,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
+- **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares
+  two lists shows the rows only in one, those that differ and those set apart, before you say what to do with them. Rows you paste
+  for it are not saved. What is the same in both can have steps too, and a missing limit is said beside the steps that need it. See
+  [Making your own](docs/tasks.md#making-your-own).
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back

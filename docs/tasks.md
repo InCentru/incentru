@@ -282,9 +282,11 @@ A step can do more than one thing in order:
 - **For each of a list**: the steps inside run once for each thing in a list an earlier step gives, or in a table you give
   the task. Conditions pick only some of them. The check shows each thing it picked with its changes.
 - **Work on a list**: keep some of it, sort it, put it into groups, add it up, look each one up in another list, or
-  compare it with a second list. Comparing has three outcomes: only in the first, only in the second, and in both but
-  different. Each can have its own steps. When those steps change something, the task also needs a limit that stops it
-  when it is too much, and the editor suggests one.
+  compare it with a second list. Comparing has four outcomes: only in the first, only in the second, in both but
+  different, and the same in both. Each can have its own steps. **Preview comparison** shows the rows of each before you
+  add any. For a table you give the task, paste some rows there: they are used for the preview and not saved.
+  When steps turn off, remove or change what a comparison found, **Set a limit** stands beside them. It suggests when the
+  task has to stop, and the task can't be saved without a limit.
 
 **Move up**, **Move down** and **Take out** are below an open step. The keys work too: Alt with the up or down arrow moves the
 step you are on, Delete takes it out, Ctrl+Z

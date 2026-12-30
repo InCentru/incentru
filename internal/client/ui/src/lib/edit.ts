@@ -18,7 +18,7 @@ export const MOST_TABLES = 6;
 export const MOST_DEEP = 2;
 
 /** OUTCOMES are the lists a comparison gives that have steps of their own. */
-export const OUTCOMES = ["only_first", "different", "only_second"];
+export const OUTCOMES = ["only_first", "different", "only_second", "same"];
 
 export const blank = (): OwnTaskFile => ({ version: 2, name: "", steps: [] });
 
@@ -160,7 +160,7 @@ export function put(task: OwnTaskFile, s: Omit<OwnTaskFileStep, "key">, where: W
     }
   } else if (where.after) {
     const a = spot(task, where.after);
-    if (a) [into, at] = [a.among, a.at + 1];
+    if (a) [into, at] = [a.among, a.at + group(task, a.step).length];
   }
   const key = newKey(task);
   into.splice(at, 0, { ...s, key });
@@ -222,7 +222,9 @@ export function addRun(task: OwnTaskFile, form: TaskForm, forms: Forms, where: W
   for (const i of form.inputs) {
     if (!i.required || filled(i.default)) continue;
     const last = (f: OwnTaskField) => f.path.slice(f.path.lastIndexOf(".") + 1);
-    const f = over.length ? item?.fields.find((x) => x.path === i.key) || item?.fields.find((x) => last(x) === i.key && !x.whole) : undefined;
+    // When both rows have a field of this name, let the person choose which one to use.
+    const matches = item?.fields.filter((x) => last(x) === i.key && !x.whole);
+    const f = over.length ? item?.fields.find((x) => x.path === i.key) || (matches?.length === 1 ? matches[0] : undefined) : undefined;
     if (f && i.type !== "password") (step.input ??= {})[i.key] = { item: f.path };
     if (over.length) continue;
     const again = i.pick === "person" ? suiting(task, { ...forms, [form.id]: form }, key, i)[0]?.key : undefined;

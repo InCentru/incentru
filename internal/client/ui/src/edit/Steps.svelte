@@ -8,6 +8,8 @@
   import { eachSentence, ifWords, listName, sentence, told, type Word } from "../lib/editwords";
   import { t, tn } from "../lib/i18n";
   import type { OwnTaskFileStep } from "../lib/types";
+  import Button from "../parts/Button.svelte";
+  import Comparison from "./Comparison.svelte";
   import Plus from "./Plus.svelte";
   import Row from "./Row.svelte";
   import Steps from "./Steps.svelte";
@@ -21,8 +23,8 @@
   const conditions = (s: OwnTaskFileStep): Word[] => (s.if || []).map((c) => ({ part: "if", words: ifWords(e, s.key, c) }));
   function count(s: OwnTaskFileStep): string {
     if (s.list?.do === "compare") {
-      const n = e.countOf({ step: s.key, list: "same" });
-      return n === undefined ? "" : tn(n, "{n} the same", "{n} the same");
+      const n = e.countOf({ step: s.key, list: "apart" });
+      return n ? tn(n, "{n} set apart", "{n} set apart") : "";
     }
     if (s.list) {
       const n = e.countOf({ step: s.key, list: "items" });
@@ -79,13 +81,24 @@
       {/if}
       {#if s.list?.do === "compare" && deep < MOST_DEEP}
         {@const there = outcomes(e.task, s.key)}
+        {#if !deep}<Comparison {e} step={s.key} />{/if}
         {#each OUTCOMES as list (list)}
           {@const block = there.find((x) => x.each?.list === list)}
           {@const n = e.countOf({ step: s.key, list })}
           {@const name = listName(e, { step: s.key, list })}
           <div class="br" role="group" aria-label={name}>
             <div class="branch"><span>{name}</span><span class="n">{n === undefined ? "" : n.toLocaleString()}</span></div>
-            {#if block}<Steps {e} steps={block.each?.steps || []} deep={deep + 1} />{/if}
+            {#if block}
+              <Steps {e} steps={block.each?.steps || []} deep={deep + 1} />
+              {#each e.problemsOf(block.key) as p, i (i)}
+                <div class="limit">
+                  <p class="problem">{p.says}</p>
+                  {#if p.stops?.length && !e.readOnly}
+                    <Button size="small" onclick={() => e.choose("", "stop_if")}>{t("Set a limit")}</Button>
+                  {/if}
+                </div>
+              {/each}
+            {/if}
             {@render then(block ? { block: block.key } : { outcome: { of: s.key, list } }, t("Then do"), t("Then do, for each of {list}", { list: name }))}
           </div>
         {/each}
@@ -98,6 +111,7 @@
   .br{margin-left:19px;border-left:1px solid var(--ln2);padding:2px 0 8px 14px}
   .branch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;padding:0 10px 0 8px;color:var(--t2)}
   .n{color:var(--t3);font-size:var(--f-2);font-variant-numeric:tabular-nums}
+  .limit{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 10px 8px 44px}
   .add{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--t3);font:inherit;cursor:pointer;transition:color .12s,background .12s}
   .add :global(.i){width:13px;height:13px}
   .add:hover,.add[aria-expanded="true"]{color:var(--t1);background:var(--hov)}
