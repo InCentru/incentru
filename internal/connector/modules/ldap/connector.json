@@ -165,7 +165,7 @@
       "Create a dedicated account for incentru in the directory, and note its full name (bind DN) for the sign-in account.",
       "To search only, give the account read access to the entries it should see.",
       "To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.",
-      "To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock."
+      "To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock. To unlock accounts on 389 Directory Server, grant read and write on accountUnlockTime and passwordRetryCount."
     ],
     "problems": {
       "denied": {
@@ -523,7 +523,7 @@
     },
     "unlock": {
       "title": "Unlock an account",
-      "description": "Clears the lockout of an Active Directory account.",
+      "description": "Clears a sign-in lockout in Active Directory, 389 Directory Server or OpenLDAP with ppolicy. FreeIPA and other Kerberos accounts require their own unlock command.",
       "input_schema": {
         "properties": {
           "dn": {
@@ -941,7 +941,7 @@
       "Create a dedicated account for incentru in the directory, and note its full name (bind DN) for the sign-in account.": "Creează în director un cont dedicat pentru incentru și notează-i numele complet (bind DN) pentru contul de autentificare.",
       "To search only, give the account read access to the entries it should see.": "Ca să poți doar căuta, dă contului drept de citire asupra intrărilor pe care trebuie să le vadă.",
       "To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.": "Ca să poți modifica intrări, dă-i drepturi de scriere doar pe folderul pe care îl introduci la „Unde se caută”; modificările din afara lui sunt refuzate.",
-      "To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock.": "Ca să resetezi parole sau să activezi, dezactivezi și deblochezi conturi, dă-i drepturile potrivite (resetare parolă, sau scriere în userAccountControl sau lockoutTime). Pe 389 Directory Server și FreeIPA, activarea și dezactivarea cer citire și scriere pe nsAccountLock.",
+      "To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock. To unlock accounts on 389 Directory Server, grant read and write on accountUnlockTime and passwordRetryCount.": "Ca să resetezi parole sau să activezi, dezactivezi și deblochezi conturi, dă-i drepturile potrivite (resetare parolă, sau scriere în userAccountControl sau lockoutTime). Pe 389 Directory Server și FreeIPA, activarea și dezactivarea cer citire și scriere pe nsAccountLock. Pentru deblocarea conturilor pe 389 Directory Server, acordă drepturi de citire și scriere pe accountUnlockTime și passwordRetryCount.",
       "The directory did not accept the sign-in account or its password.": "Directorul nu a acceptat contul de autentificare sau parola lui.",
       "Check the account's full name (bind DN) and password, and that the account is not locked or expired.": "Verifică numele complet (bind DN) și parola contului, și că acesta nu este blocat sau expirat.",
       "The directory did not accept one of the settings.": "Directorul nu a acceptat una dintre setări.",
@@ -1006,7 +1006,7 @@
       "Search by name or email address.": "Caută după nume sau adresa de email.",
       "The password they will sign in with.": "Parola cu care se va autentifica.",
       "Sets the password of an account. The password is not returned.": "Setează parola unui cont. Parola nu este arătată.",
-      "Clears the lockout of an Active Directory account.": "Ridică blocarea unui cont din Active Directory.",
+      "Clears a sign-in lockout in Active Directory, 389 Directory Server or OpenLDAP with ppolicy. FreeIPA and other Kerberos accounts require their own unlock command.": "Deblochează autentificarea în Active Directory, 389 Directory Server sau OpenLDAP cu ppolicy. Conturile FreeIPA și alte conturi Kerberos necesită propria comandă de deblocare.",
       "Enables a directory account.": "Activează un cont din director.",
       "Disables a directory account.": "Dezactivează un cont din director.",
       "Group": "Grup",

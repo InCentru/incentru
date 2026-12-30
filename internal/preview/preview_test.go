@@ -4,6 +4,7 @@
 package preview
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -116,6 +117,26 @@ func TestLDAPGroupPreviewReadsEveryKindOfGroup(t *testing.T) {
 		p := ldapChange("group_remove_member", map[string]any{"group_dn": "cn=sales,ou=groups,dc=example,dc=org", "member_dn": member})
 		if p.ReadInput["filter"] != want {
 			t.Errorf("filter: %v, want %s", p.ReadInput["filter"], want)
+		}
+	}
+}
+
+func TestLDAPUnlockDirectoryLocks(t *testing.T) {
+	p := ldapChange("unlock", map[string]any{"dn": priya})
+	for _, tt := range []struct{ attr, value, before, after string }{
+		{"accountUnlockTime", "29990101000000Z", "locked", "unlocked"},
+		{"accountUnlockTime", "19700101000000Z", "locked", "unlocked"},
+		{"accountUnlockTime", "20000101000000Z", "not locked", "not locked"},
+		{"passwordRetryCount", "2", "", "Reset failed sign-in count"},
+		{"krbLoginFailedCount", "3", "", "LDAP cannot unlock FreeIPA or other Kerberos accounts"},
+		{"objectClass", "ipaObject", "", "LDAP cannot unlock FreeIPA or other Kerberos accounts"},
+	} {
+		if !slices.Contains(p.ReadInput["attributes"].([]any), any(tt.attr)) {
+			t.Errorf("missing %s in %v", tt.attr, p.ReadInput)
+		}
+		got := p.Make(entry(map[string]any{tt.attr: tt.value}), false, time.Now(), nil)
+		if r := got.Rows[0]; r.Before != tt.before || r.After != tt.after {
+			t.Errorf("%s %s: %+v", tt.attr, tt.value, r)
 		}
 	}
 }

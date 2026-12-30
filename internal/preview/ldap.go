@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
 
@@ -127,7 +128,7 @@ func list(vals []string) i18n.Msg {
 	return i18n.V(strings.Join(vals, ", "))
 }
 
-// accountRow is the account's state now and after, for unlock, enable and disable.
+// accountRow shows the account before and after enable or disable.
 func accountRow(before map[string]any, now func(map[string][]string) (i18n.Msg, bool), after i18n.Msg) []connector.PreviewRow {
 	row := connector.Row(i18n.F("Account"), after)
 	if attrs := entryAttrs(before); attrs != nil {
@@ -138,18 +139,32 @@ func accountRow(before map[string]any, now func(map[string][]string) (i18n.Msg, 
 	return []connector.PreviewRow{row}
 }
 
-func isLocked(attrs map[string][]string) bool {
-	if v := attrs["lockouttime"]; len(v) > 0 && v[0] != "0" {
-		return true
+func isLocked(attrs map[string][]string) (bool, bool) {
+	if v := attrs["lockouttime"]; len(v) > 0 {
+		return v[0] != "0", true
 	}
-	return len(attrs["pwdaccountlockedtime"]) > 0
+	if v := attrs["accountunlocktime"]; len(v) > 0 {
+		return connector.LDAP389Locked(v[0], time.Now())
+	}
+	return len(attrs["pwdaccountlockedtime"]) > 0, attrs != nil
 }
 
-func locked(attrs map[string][]string) (i18n.Msg, bool) {
-	if isLocked(attrs) {
-		return i18n.F("locked"), true
+func unlockRows(attrs map[string][]string, _ map[string]any) []connector.PreviewRow {
+	if connector.LDAPKerberosAccount(ldap.NewEntry("", attrs)) {
+		return []connector.PreviewRow{connector.Row(i18n.F("Account"), i18n.F("LDAP cannot unlock FreeIPA or other Kerberos accounts"))}
 	}
-	return i18n.F("not locked"), true
+	row := connector.Row(i18n.F("Account"), i18n.F("unlocked"))
+	if locked, known := isLocked(attrs); known {
+		if locked {
+			row = row.WithBefore(i18n.F("locked"))
+		} else if v := attrs["passwordretrycount"]; len(v) > 0 && v[0] != "0" {
+			row = connector.Row(i18n.F("Account"), i18n.F("Reset failed sign-in count"))
+		} else {
+			row = connector.Row(i18n.F("Account"), i18n.F("not locked")).WithBefore(i18n.F("not locked"))
+		}
+	}
+	row.Reads = i18n.F("not locked").English()
+	return []connector.PreviewRow{row}
 }
 
 func turnedOff(attrs map[string][]string) (i18n.Msg, bool) {
@@ -188,17 +203,9 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 	}
 	switch action {
 	case "unlock":
-		read, input := readEntry(dn, []string{"lockoutTime", "pwdAccountLockedTime"})
+		read, input := readEntry(dn, connector.LDAPUnlockAttributes())
 		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
-				Build: named(func(_ map[string][]string, before map[string]any) []connector.PreviewRow {
-					after := i18n.F("unlocked")
-					if !isLocked(entryAttrs(before)) {
-						after = i18n.F("not locked") // nothing to unlock
-					}
-					rows := accountRow(before, locked, after)
-					rows[0].Reads = i18n.F("not locked").English()
-					return rows
-				}, dn)}, i18n.F("Turn the account off if it should not be used.")),
+				Build: named(unlockRows, dn)}, i18n.F("Turn the account off if it should not be used.")),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Unlock %s’s account", t) }
 	case "enable", "disable":
 		after, back := i18n.F("turned on"), i18n.F("Turn the account off again.")

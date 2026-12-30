@@ -1415,6 +1415,8 @@
  "no": "nu",
  "no {what}": "fără {what}",
  "none": "niciunul",
+ "LDAP cannot unlock FreeIPA or other Kerberos accounts": "LDAP nu poate debloca conturi FreeIPA sau alte conturi Kerberos",
+ "Reset failed sign-in count": "Resetează numărul de autentificări eșuate",
  "not locked": "neblocat",
  "not pinned (this node encrypts for no member device; pin it with incentru trust <fingerprint>)": "nefixat (incentru nu criptează pentru niciun dispozitiv de membru; fixează-l cu incentru trust <fingerprint>)",
  "not {what}": "nu {what}",

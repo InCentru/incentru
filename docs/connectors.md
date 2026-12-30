@@ -913,7 +913,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 2. Create a dedicated account for incentru in the directory, and note its full name (bind DN) for the sign-in account.
 3. To search only, give the account read access to the entries it should see.
 4. To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.
-5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock.
+5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime). On 389 Directory Server and FreeIPA, enabling and disabling need read and write on nsAccountLock. To unlock accounts on 389 Directory Server, grant read and write on accountUnlockTime and passwordRetryCount.
 
 **Connection fields**
 
@@ -947,7 +947,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `move` (Move an entry) | changes | Moves an entry into another container, keeping its name. |
 | `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned. |
 | `set_password` (Set a password) | changes | Sets the password of an account. The password is not returned. |
-| `unlock` (Unlock an account) | changes | Clears the lockout of an Active Directory account. |
+| `unlock` (Unlock an account) | changes | Clears a sign-in lockout in Active Directory, 389 Directory Server or OpenLDAP with ppolicy. FreeIPA and other Kerberos accounts require their own unlock command. |
 
 **Privacy defaults** on this connector's connections
 

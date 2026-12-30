@@ -702,23 +702,48 @@ func setEntryPassword(c *ldap.Conn, conn map[string]any, dn, pw string) error {
 	return nil
 }
 
+// LDAPUnlockAttributes includes the directory markers needed to distinguish
+// Kerberos accounts from accounts managed by 389 Directory Server alone.
+func LDAPUnlockAttributes() []string {
+	return append(slices.Clone(ipaMarks), dsMark, "krbLoginFailedCount", "accountUnlockTime",
+		"passwordRetryCount", "lockoutTime", "pwdAccountLockedTime")
+}
+
 func (l LDAP) unlock(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
 	dn, err := writeDN(conn, in, "dn")
 	if err != nil {
 		return nil, err
-	}
-	req := ldap.NewModifyRequest(dn, nil)
-	if isAD(conn) {
-		req.Replace("lockoutTime", []string{"0"})
-	} else {
-		req.Delete("pwdAccountLockedTime", nil)
 	}
 	c, err := l.open(ctx, conn)
 	if err != nil {
 		return nil, err
 	}
 	defer c.Close()
-	if err := c.Modify(req); err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
+	req := ldap.NewModifyRequest(dn, nil)
+	ignoreMissing := false
+	if isAD(conn) {
+		req.Replace("lockoutTime", []string{"0"})
+	} else {
+		e, err := readOne(c, dn, LDAPUnlockAttributes()...)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case LDAPKerberosAccount(e):
+			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT,
+				"LDAP cannot unlock FreeIPA or other Kerberos accounts. Use the directory's own unlock command")
+		case e.GetEqualFoldAttributeValue(dsMark) != "" || e.GetEqualFoldAttributeValue("accountUnlockTime") != "" ||
+			e.GetEqualFoldAttributeValue("passwordRetryCount") != "" || saysIs389(c):
+			// A replace without values removes the attribute even if the other
+			// one is absent. A failed delete would cancel the whole modification.
+			req.Replace("accountUnlockTime", nil)
+			req.Replace("passwordRetryCount", nil)
+		default:
+			req.Delete("pwdAccountLockedTime", nil)
+			ignoreMissing = true
+		}
+	}
+	if err := c.Modify(req); err != nil && !(ignoreMissing && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute)) {
 		return nil, ldapError("unlock", err)
 	}
 	return map[string]any{"dn": dn, "ok": true}, nil
@@ -822,12 +847,12 @@ func saysIs389(c *ldap.Conn) bool {
 	return e != nil && strings.EqualFold(e.GetEqualFoldAttributeValue("vendorName"), "389 Project")
 }
 
-// readOne reads one attribute of the entry dn, and says why when it can't.
-func readOne(c *ldap.Conn, dn, attr string) (*ldap.Entry, error) {
+// readOne reads the requested attributes of the entry dn, and says why when it can't.
+func readOne(c *ldap.Conn, dn string, attrs ...string) (*ldap.Entry, error) {
 	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
-		1, 0, false, "(objectClass=*)", []string{attr}, nil))
+		1, 0, false, "(objectClass=*)", attrs, nil))
 	if err != nil {
-		return nil, ldapError("read "+attr, err)
+		return nil, ldapError("read "+strings.Join(attrs, ", "), err)
 	}
 	if len(res.Entries) == 0 {
 		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)

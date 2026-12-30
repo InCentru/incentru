@@ -99,6 +99,67 @@ func TestLDAPAccountLockAgainst389(t *testing.T) {
 		}
 	}
 
+	t.Run("unlock after failed sign-ins", func(t *testing.T) {
+		const config = "cn=config"
+		policy, err := readOne(admin, config, "passwordLockout", "passwordMaxFailure")
+		if err != nil {
+			t.Fatal(err)
+		}
+		restore := ldap.NewModifyRequest(config, nil)
+		for _, attr := range []string{"passwordLockout", "passwordMaxFailure"} {
+			restore.Replace(attr, policy.GetEqualFoldAttributeValues(attr))
+		}
+		set := ldap.NewModifyRequest(config, nil)
+		set.Replace("passwordLockout", []string{"on"})
+		set.Replace("passwordMaxFailure", []string{"3"})
+		if err := admin.Modify(set); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := admin.Modify(restore); err != nil {
+				t.Errorf("restore lockout policy: %v", err)
+			}
+		}()
+
+		c, err := ldap.DialURL(uri)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		for range 4 {
+			if err := c.Bind(ann, "wrong"); err == nil {
+				t.Fatal("signed in with the wrong password")
+			}
+		}
+		if err := c.Bind(ann, pw); err == nil {
+			t.Fatal("signed in while locked")
+		}
+		state := func() *ldap.Entry {
+			t.Helper()
+			e, err := readOne(admin, ann, "accountUnlockTime", "passwordRetryCount")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return e
+		}
+		if e := state(); e.GetEqualFoldAttributeValue("accountUnlockTime") == "" || e.GetEqualFoldAttributeValue("passwordRetryCount") == "" {
+			t.Fatalf("missing lockout state: %v", e.Attributes)
+		}
+		for range 2 {
+			_, err := NewLDAP().Invoke(t.Context(), Call{Action: "unlock", Input: map[string]any{"dn": ann},
+				Connection: map[string]any{"uri": uri, "bind_dn": "cn=Directory Manager", "bind_password": "Test-Admin-Pass1", "base_dn": suffix}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if e := state(); len(e.Attributes) != 0 {
+				t.Fatalf("remaining lockout state: %v", e.Attributes)
+			}
+		}
+		if err := c.Bind(ann, pw); err != nil {
+			t.Fatalf("sign in after unlock: %v", err)
+		}
+	})
+
 	// A role turns ben off, so nothing on the entry can turn ben on.
 	templates := "cn=templates," + root
 	add(role, map[string][]string{"objectClass": {"ldapSubEntry", "nsRoleDefinition", "nsSimpleRoleDefinition", "nsManagedRoleDefinition"}})
