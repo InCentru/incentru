@@ -169,3 +169,17 @@ test.each<[string, (x: OwnTaskFile) => void, string]>([
   expect(got.length).toBeGreaterThan(0);
   expect(got.map((c) => c.now || "").join(" | ")).toContain(says);
 });
+
+test("steps on paired rows leave the choice of either login to the person", () => {
+  const task = blank();
+  const of = put(task, { list: { do: "compare", first: { table: "people" }, second: { table: "accounts" }, by: "login" } });
+  const pair = { fields: ["first.login", "second.login"].map((path) => ({ path, label: "Login" })), lists: [] };
+  for (const list of ["different", "same"]) {
+    const key = addRun(task, run("action:Staff:add"), FORMS, { outcome: { of, list } }, pair);
+    expect(spot(task, key)!.step.input?.login).toBeUndefined();
+  }
+  const next = put(task, { action: "search" }, { after: of });
+  expect(outcomes(task, of).map((b) => b.each?.list)).toEqual(["different", "same"]);
+  expect(task.steps.at(-1)?.key).toBe(next);
+  expect(tidy(open(task))).toEqual(task);
+});

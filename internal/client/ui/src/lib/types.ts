@@ -1074,6 +1074,7 @@ export interface OwnTaskExamples {
   note?: string;
   /** How many things each list has, by step or table and list. */
   counts?: Record<string, Record<string, number>>;
+  comparison?: TaskShown;
   /** Why there is no number, by step or table. */
   unread?: Record<string, string>;
 }
