@@ -126,6 +126,18 @@ test("things are left out one request at a time, and the rest runs without a yes
   expect(to("/api/tasks/leave-out").slice(1).map((x) => x.body)).toMatchObject([{ things: [], out: true }, { things: [], out: false }]);
 });
 
+test("a list that is read again says that it has what was left out", async () => {
+  await open(form(), () => plan(0));
+  await check();
+  expect(document.body.textContent).not.toContain("What you left out is in the list again.");
+  document.querySelector<HTMLInputElement>(".rows input[type=checkbox]")!.click();
+  await settle();
+  expect(document.body.textContent).toContain("You left 1 out");
+  button("Read the list again")!.click();
+  await settle();
+  expect(document.body.textContent).toContain("What you left out is in the list again.");
+});
+
 test("a task takes its rows and one thing, then all of them", async () => {
   await open(form({ tables: [{ key: "people", label: "People", given: true, columns: [{ key: "login", label: "Login", required: true }] }] } as Partial<TaskForm>), () => plan(10));
   expect(button("Next: check the changes")!.disabled).toBe(true);

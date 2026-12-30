@@ -80,6 +80,7 @@
   let checking = $state.raw<TaskPlan["checking"]>();
   let undoThings = $state.raw<UndoThings>();
   let checkedAgain = $state(false);
+  /** Things were left out of the plan before this one, which has them again. */
   let backIn = $state(false);
   /** What runs, or ran, is only the first one of a list. */
   let triedOne = $state(false);
@@ -278,7 +279,9 @@
         checking = p.checking;
         p = await get<TaskPlan>(`/api/checks/${encodeURIComponent(checking.key)}`);
       }
+      const had = !!plan && lists(plan.systems).some((s) => s.things!.left_out);
       plan = p;
+      backIn = had && lists(p.systems).length > 0;
       lastRuns = [];
       if (p.brake) get<TaskBrake>(`/api/tasks/${encodeURIComponent(id)}/brake`).then((b) => (lastRuns = b.runs || []), () => {});
       return !gone;
@@ -298,7 +301,7 @@
     }
   }
   async function toCheck() {
-    checkedAgain = backIn = false;
+    checkedAgain = false;
     if (await check()) show(2);
   }
   /** nowhere are the systems the picked person has no account in, for a task that asks for the systems. */
@@ -370,10 +373,8 @@
     try {
       // A plan is kept for 30 minutes: an older one is checked again first.
       if (new Date(plan.expires).getTime() <= Date.now()) {
-        const some = lists(plan.systems).some((s) => s.things!.left_out);
         if (!(await check())) return;
         checkedAgain = true;
-        backIn = some;
         busy = true;
         // What is there now was not seen yet, so an earlier yes is not for it.
         if (over || plan.brake || rows.length || through.length || plan.blocked?.length) return;
@@ -692,7 +693,8 @@
     <section class="panel">
       {#if plan.brake}<h2 class="problem"><Dot state="warn" />{plan.brake}</h2>
       {:else if !plan.report}<h2>{nothing ? t("Nothing to change") : plan.summary || count(plan)}</h2>{/if}
-      {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}{#if backIn}{" "}{t("What you left out is in the list again.")}{/if}</p>{/if}
+      {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
+      {#if backIn}<p class="quiet">{t("What you left out is in the list again.")}</p>{/if}
       {#if plan.report}
         {@render found(plan)}
       {:else}
