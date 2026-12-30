@@ -21,6 +21,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Have your AI tool run a task over a file you gave it.** It names the file, the rows and the columns, and incentru fills in the
   values on your computer. Hidden values go only to systems you allowed with `incentru files allow`, and changes wait for your
   approval as always. See [Run a task over a file](docs/files.md#run-a-task-over-a-file).
+- **The first row of a spreadsheet without headings is kept from your AI tool.** The spreadsheet, file storage and mailbox
+  connectors took it for the names of the columns, which are never hidden. A first row with an email address, a phone number or an
+  account number is now a row like the others, and the columns are called "Column A", "Column B" and so on. A task that used the
+  old names of such columns needs the new ones. incentru can't recognise a list of names only: name it in the new setting
+  **Spreadsheets without column headings**. See [Column names](docs/spreadsheets.md#column-names).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others

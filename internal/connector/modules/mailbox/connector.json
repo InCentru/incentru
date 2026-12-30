@@ -102,6 +102,13 @@
         "group": "advanced",
         "label": "New mail to watch for",
         "help": "Words in the sender or subject the New mail watch looks for, such as a supplier's name or Order form, one per line. When empty, it tells you of all new mail."
+      },
+      {
+        "key": "no_headings",
+        "type": "text",
+        "group": "advanced",
+        "label": "Spreadsheets without column headings",
+        "help": "The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row."
       }
     ],
     "setup": [
@@ -1009,6 +1016,8 @@
   ],
   "translations": {
     "ro": {
+      "Spreadsheets without column headings": "Tabele fără titluri de coloane",
+      "The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row.": "Fișierele sau foile al căror prim rând conține deja date, de exemplu Names.csv, câte una pe rând, sau * pentru toate. incentru își dă seama singur când primul rând are o adresă de email, un număr de telefon sau un număr de cont. O listă doar cu nume trebuie trecută aici, altfel instrumentul tău AI îi citește primul rând.",
       "a mailbox": "o căsuță poștală",
       "Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes.": "Numără, caută și citește emailuri dintr-o căsuță de email (IMAP) și transformă mesajele de la un formular sau de la un furnizor în liste. Doar citește, dacă nu permiți modificări.",
       "Incoming mail server (IMAP)": "Serverul de email pentru primire (IMAP)",

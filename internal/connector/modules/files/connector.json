@@ -109,6 +109,13 @@
         "label": "Hours before a backup is old",
         "help": "How old the newest backup may be before incentru tells you. 26 when empty, so a daily backup that runs a little late is not reported.",
         "placeholder": "26"
+      },
+      {
+        "key": "no_headings",
+        "type": "text",
+        "group": "advanced",
+        "label": "Spreadsheets without column headings",
+        "help": "The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row."
       }
     ],
     "setup": [
@@ -973,6 +980,8 @@
   ],
   "translations": {
     "ro": {
+      "Spreadsheets without column headings": "Tabele fără titluri de coloane",
+      "The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row.": "Fișierele sau foile al căror prim rând conține deja date, de exemplu Names.csv, câte una pe rând, sau * pentru toate. incentru își dă seama singur când primul rând are o adresă de email, un număr de telefon sau un număr de cont. O listă doar cu nume trebuie trecută aici, altfel instrumentul tău AI îi citește primul rând.",
       "a file server": "un server de fișiere",
       "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.": "Vezi ce se află pe un server de fișiere, într-un spațiu de stocare în cloud sau într-un folder: dimensiuni, fișiere vechi și mari, dacă cea mai nouă copie de siguranță există și încărcarea de rapoarte.",
       "Where the files are": "Unde sunt fișierele",

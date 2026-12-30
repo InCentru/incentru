@@ -9,6 +9,24 @@ import (
 	"testing"
 )
 
+func TestIsValue(t *testing.T) {
+	for _, name := range []string{"", "Email", "E-mail: work", "Customer account number", "CustomerAccountNumber2024",
+		"extensionAttribute15", "2024", "2023-2024", "2023/2024", "2022-2023-2024", "01/2024 - 12/2024", "01/24 - 12/24",
+		"2026-12-30", "2026-12-01 - 2026-12-30", "30.12.2026", "20261230", "Period: 2023-2024", "Q1 2024", "100-200",
+		"1234567.89", "192.168.10.200", "Ann Lee", "Time: 10:30"} {
+		if IsValue(name) {
+			t.Errorf("%q is taken for a value", name)
+		}
+	}
+	for _, value := range []string{"ann@example.org", "Ann Lee <ann@example.org>", "+40 721 000 111", "0721000111", "0721\u00a0000\u00a0111",
+		"06 12 34 56 78", "Phone: +40 721 000 111", "Account: 10002000", "4111 1111 1111 1111", "20269999", "4.0721E+11",
+		"RO49AAAA1B31007593840000", "1960101123456", "ghp_" + strings.Repeat("a1B2", 9)} {
+		if !IsValue(value) {
+			t.Errorf("%q is taken for a name", value)
+		}
+	}
+}
+
 func TestDetect(t *testing.T) {
 	cases := map[string]string{
 		"ana.pop@example.org":                   DetectEmail,
