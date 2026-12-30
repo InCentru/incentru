@@ -3,13 +3,13 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
-  import { api, get, post } from "../lib/api";
+  import { onMount } from "svelte";
+  import { api, post } from "../lib/api";
   import { t, locale } from "../lib/i18n";
   import { setMade } from "../lib/draft";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { OwnTask, TaskRun, TaskUndo, UndoThings } from "../lib/types";
+  import type { OwnTask, TaskUndo, UndoThings } from "../lib/types";
   import { when } from "../lib/when";
   import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
@@ -18,6 +18,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
+  import { follow } from "./follow.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import RunThings from "../parts/RunThings.svelte";
   import Shown from "../parts/Shown.svelte";
@@ -28,32 +29,18 @@
 
   const id = app.route.arg || "";
   const path = `/api/runs/${encodeURIComponent(id)}`;
-  let run = $state.raw<TaskRun>();
+  const progress = follow(message => error = message);
+  const run = $derived(progress.run);
   let error = $state("");
   let busy = $state(false);
   let undo = $state.raw<{ steps: string[]; answer: TaskUndo }>();
   let undone = $state.raw<TaskUndo>();
   let undoThings = $state.raw<UndoThings>();
   const goesThrough = $derived(!!run && lists(run.systems).length > 0);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  async function read() {
-    try {
-      run = await get<TaskRun>(path);
-      app.title = run.title;
-      error = "";
-    } catch (e) {
-      error = (e as Error).message;
-    }
-    follow();
-  }
-  function follow() {
-    clearTimeout(timer);
-    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, ["waiting", "paused", "asked"].includes(run.state) ? 5000 : 1500);
-  }
-  onMount(read);
-  onDestroy(() => clearTimeout(timer));
-
+  onMount(() => progress.open(path));
+  $effect(() => {
+    if (run) app.title = run.title;
+  });
   const at = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
 
   async function askUndo(steps: string[] = []) {
@@ -68,10 +55,10 @@
   }
   async function doUndo() {
     if (!undo) return;
+    const plan = undo;
     busy = true;
     try {
-      undone = await post<TaskUndo>(`${path}/undo`, { steps: undo.steps });
-      run = undone.run;
+      undone = await progress.undo(plan.answer, () => post<TaskUndo>(`${path}/undo`, { steps: plan.steps }));
       undo = undefined;
     } catch (e) {
       error = (e as Error).message;
@@ -95,7 +82,7 @@
     try {
       await api("DELETE", path);
       toast(t("It won't run."));
-      await read();
+      await progress.open(path);
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -106,7 +93,7 @@
 
 
 {#if run}
-  <PageHeader title={run.title} line={run.summary} />
+  <PageHeader title={run.title} line={progress.working ? "" : run.summary} />
   <dl class="facts">
     <div><dt>{t("State")}</dt><dd><Dot state={dot(runState(run))} />{runWords(run)}</dd></div>
     <div><dt>{t("Started by")}</dt><dd>{run.by}</dd></div>
@@ -121,15 +108,16 @@
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
   <LeftOut of={run} />
-  {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
-  <RunSteps systems={run.systems} onundo={run.can_undo && !goesThrough ? (s) => askUndo([s]) : undefined}
+  {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={progress.start} />{/if}
+  <span class="sr" role="status">{progress.speech}</span>
+  <RunSteps live={progress.live} systems={run.systems} onundo={!progress.working && run.can_undo && !goesThrough ? (s) => askUndo([s]) : undefined}
     onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
   <!-- A task made of steps shows what each step found with the step. -->
   {#each /^(own|written):/.test(run.task || "") ? [] : foundAfter(run) as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
 
   {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
 
-  {#if undo}
+  {#if undo && run.state !== "undoing"}
     <div class="confirm" role="group" aria-label={t("Undo")}>
       <UndoPlan undo={undo.answer} />
       <div class="buttons">
@@ -141,13 +129,15 @@
   <!-- The steps above already say which were undone: only what was not is repeated here. -->
   <UndoLeft {undone} />
 
-  <div class="buttons">
-    {#if run.can_undo && !undo && !goesThrough}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
-    {#if run.state === "scheduled" || run.state === "asked"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
-    {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
-    {#if run.task?.startsWith("written:") && keeps()}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
-    {:else if run.task && over(run) && !ownId(run.task) && keeps()}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
-  </div>
+  {#if !progress.working}
+    <div class="buttons">
+      {#if run.can_undo && !undo && !goesThrough}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
+      {#if run.state === "scheduled" || run.state === "asked"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
+      {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
+      {#if run.task?.startsWith("written:") && keeps()}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
+      {:else if run.task && over(run) && !ownId(run.task) && keeps()}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+    </div>
+  {/if}
 {:else if error}
   <PageHeader title={t("This run is not here")} line={t("Runs are kept for 30 days.")} />
   <ErrorBox text={error} />

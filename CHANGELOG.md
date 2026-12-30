@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Tasks** show each change as it runs and as you undo it, including which system is working.
 - **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
   AI tool reads your answer and may ask again with a change that follows it.
 - **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its
