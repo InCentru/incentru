@@ -33,11 +33,11 @@ func (a *app) notify(n client.Notice) {
 	}
 	cmd := hidden(exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", toastScript))
 	cmd.Env = append(os.Environ(), env...)
-	if err := cmd.Start(); err != nil {
-		log.Printf("the notification could not be shown: %v", err)
-		return
-	}
-	go cmd.Wait()
+	go func() {
+		if err := cmd.Run(); err != nil {
+			log.Printf("the notification could not be shown: %v", err)
+		}
+	}()
 }
 
 // toastScript shows a notification from the INCENTRU_ environment values. The text only ever
