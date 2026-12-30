@@ -719,7 +719,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 					}
 					if len(st.Items) == 0 {
 						for _, m := range tasks.LaterMsgs(sys, st) {
-							c.Steps = append(c.Steps, s.step(m, own))
+							step := s.step(m, own)
+							step.System = sys.Conn
+							c.Steps = append(c.Steps, step)
 						}
 						for _, m := range plan.Details(sys) {
 							c.Steps = append(c.Steps, s.step(m, own))
@@ -729,11 +731,12 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 						if it.Idle() {
 							continue
 						}
+						step := s.step(i18n.M(st.Title), own)
 						if it.Preview != nil {
-							c.Steps = append(c.Steps, preview.Hidden(*it.Preview, s.table.HideKnown))
-						} else {
-							c.Steps = append(c.Steps, s.step(i18n.M(st.Title), own))
+							step = preview.Hidden(*it.Preview, s.table.HideKnown)
 						}
+						step.System = sys.Conn
+						c.Steps = append(c.Steps, step)
 					}
 				}
 			}

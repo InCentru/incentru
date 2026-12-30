@@ -106,13 +106,7 @@ func filledPreview(p *approval.Preview, values map[string]any) (*approval.Previe
 	if p == nil {
 		return nil, 0
 	}
-	short := map[string]any{}
-	for k, v := range values {
-		short[k] = v
-		if s, ok := v.(string); ok {
-			short[k] = shortName(s)
-		}
-	}
+	short := shortNames(values)
 	out := *p
 	total := 0
 	fill := func(s string, vals map[string]any) string {
@@ -138,6 +132,18 @@ func filledPreview(p *approval.Preview, values map[string]any) (*approval.Previe
 	return &out, total
 }
 
+// shortNames are values with each directory name shortened to its first value.
+func shortNames(values map[string]any) map[string]any {
+	short := map[string]any{}
+	for k, v := range values {
+		short[k] = v
+		if s, ok := v.(string); ok {
+			short[k] = shortName(s)
+		}
+	}
+	return short
+}
+
 // shortName is a directory name (uid=ada,ou=people,…) shortened to its first value, and any
 // other value as it is.
 func shortName(name string) string {
@@ -150,8 +156,14 @@ func shortName(name string) string {
 
 // previewIn puts a change's preview and its steps' previews in the request's language: their
 // sentences, rows and undo notes from the forms the previews keep them in, with the words of the
-// connection's module translated by the module. Each connection's module is looked up once.
+// connection's module translated by the module.
 func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(approval.Change) approval.Change {
+	return inLanguage(i18n.From(ctx), o.connectionWords(ctx, inForce))
+}
+
+// connectionWords finds what translates the words of a connection's module into the request's
+// language, nil when nothing does. Each connection's module is looked up once.
+func (o *nodeOps) connectionWords(ctx context.Context, inForce locks.Locks) func(connection string) func(string) string {
 	lang := i18n.From(ctx)
 	var (
 		registry *connector.Registry
@@ -159,7 +171,7 @@ func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(appro
 		opened   bool
 		modules  = map[string]func(string) string{}
 	)
-	module := func(connection string) func(string) string {
+	return func(connection string) func(string) string {
 		if lang == i18n.English {
 			return nil
 		}
@@ -181,6 +193,11 @@ func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(appro
 		modules[connection] = f
 		return f
 	}
+}
+
+// inLanguage is previewIn for language lang, module giving what translates the words of a
+// connection's module.
+func inLanguage(lang string, module func(connection string) func(string) string) func(approval.Change) approval.Change {
 	return func(c approval.Change) approval.Change {
 		m := module(c.Connection)
 		if m != nil && c.Task == "" {
@@ -191,7 +208,7 @@ func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(appro
 		if len(c.Steps) > 0 {
 			steps := make([]approval.Preview, len(c.Steps))
 			for i := range c.Steps {
-				steps[i] = *translatePreview(&c.Steps[i], lang, m)
+				steps[i] = *translatePreview(&c.Steps[i], lang, module(stepSystem(c, c.Steps[i])))
 			}
 			c.Steps = steps
 		}
@@ -333,7 +350,7 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 		c = in(c)
 		s := approvalSummary(c, lang)
 		o.whoseOK(ctx, c, &s)
-		if c.State == approval.Pending && !inForce.NoReveal {
+		if !inForce.NoReveal {
 			s.Names = changeNames(kept)
 			s.Why, _, _ = reveal.Fill(c.Why, c.Values)
 			shown := len(s.Names)
@@ -467,9 +484,11 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 		return client.ApprovalDetail{}, errNoChange
 	}
 	inForce = o.valuesFor(ctx, c, inForce)
-	d := approvalDetail(c, o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
+	lang, module := i18n.From(ctx), o.connectionWords(ctx, inForce)
+	d := approvalDetail(c, inLanguage(lang, module)(c), inForce, lang)
 	o.whoseOK(ctx, c, &d.ApprovalSummary)
 	seenByAI(c, &d)
+	inParts(c, &d, lang, module)
 	d.Result = o.approvalResult(ctx, c)
 	if o.isHere(ctx) { // the sessions are for the person of this computer
 		if s, i := o.approvalCall(id); s != nil {

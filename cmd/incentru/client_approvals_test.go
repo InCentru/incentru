@@ -171,6 +171,19 @@ func TestClientNamesWhatAPendingChangeIsAbout(t *testing.T) {
 	}
 }
 
+// A change keeps its names in the list after it was answered.
+func TestClientNamesAnAnsweredChange(t *testing.T) {
+	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
+	c := heldChange(t, ops)
+	if _, err := ops.DecideApproval(ctx, c.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	v, err := ops.ApprovalsNamed(ctx)
+	if err != nil || len(v.Changes) != 1 || v.Changes[0].State != approval.Approved || strings.Join(v.Changes[0].Names, "|") != "ada|bo" {
+		t.Fatalf("named: %+v %v", v, err)
+	}
+}
+
 func TestClientNamesNothingUnderNoReveal(t *testing.T) {
 	lockFile := filepath.Join(t.TempDir(), "locks.json")
 	if err := os.WriteFile(lockFile, []byte(`{"approve_changes":true,"no_reveal":true}`), 0o600); err != nil {
