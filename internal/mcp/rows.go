@@ -12,7 +12,11 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -87,24 +91,181 @@ func cellGiven(v any) (string, bool) {
 	return "", false
 }
 
-// rowsOf are the rows for the tables of a task whose rows a person gives.
-func (s *server) rowsOf(d tasks.Def, v any) (map[string]tasks.TableGiven, map[string]any, error) {
-	if len(masking.Tokens(compactJSON(v))) > 0 {
-		return nil, refuse("Not run: a placeholder can't stand in rows, because it is another value for each system. " +
-			"Write made-up values, or ask the user to run the task with their file. Nothing was read or changed."), nil
-	}
+// openTables are the tables of a task whose rows a person gives, and what v has for each.
+func openTables(d tasks.Def, v any) ([]tasks.TableDef, map[string]any) {
 	var open []tasks.TableDef
 	for _, t := range d.Tables {
 		if t.From == nil {
 			open = append(open, t)
 		}
 	}
+	by, _ := v.(map[string]any)
+	if _, list := v.([]any); len(open) == 1 && (list || by[open[0].Key] == nil && by[open[0].Label] == nil && (by["file"] != nil || by["path"] != nil)) {
+		by = map[string]any{open[0].Key: v}
+	}
+	return open, by
+}
+
+// fromFiles says the rows of every table come from files the user gave.
+func fromFiles(d tasks.Def, v any) bool {
+	open, by := openTables(d, v)
+	return len(open) > 0 && !slices.ContainsFunc(open, func(t tasks.TableDef) bool {
+		m, _ := cmp.Or(by[t.Key], by[t.Label]).(map[string]any)
+		return m["file"] == nil && m["path"] == nil
+	})
+}
+
+// fileRowsFor fills the tables of d from files the user gave. running says the task asks for the rows
+// outside a call. ids name the files as they are now, for telling two calls apart.
+func (s *server) fileRowsFor(ctx context.Context, d tasks.Def, v any, running *atomic.Bool) (out map[string]tasks.TableGiven, ids []string, refusal any, err error) {
+	open, by := openTables(d, v)
+	out = map[string]tasks.TableGiven{}
+	for _, t := range open {
+		m := cmp.Or(by[t.Key], by[t.Label]).(map[string]any)
+		f, answer, err := s.fileOf(ctx, m)
+		if answer != nil || err != nil {
+			return nil, nil, answer, err
+		}
+		r, err := s.readsFile(f, m)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		where, refusal, err := s.fileWhere(r, m["where"])
+		if refusal != nil || err != nil {
+			return nil, nil, refusal, err
+		}
+		named, _ := m["columns"].(map[string]any)
+		for k := range named {
+			if !slices.ContainsFunc(t.Columns, func(c contract.OwnColumn) bool { return c.Key == k || c.Label == k }) {
+				return nil, nil, nil, invalid("the table %s has no column %q", t.Label, k)
+			}
+		}
+		g := tasks.TableGiven{File: f.Name, Columns: map[string]string{}, Chosen: true}
+		from := map[string]tasks.FileColumn{}
+		var cols []int
+		for _, c := range t.Columns {
+			at := -1
+			if name, _ := cmp.Or(named[c.Key], named[c.Label]).(string); name != "" {
+				if at, err = r.column(name); err != nil {
+					return nil, nil, nil, err
+				}
+			} else {
+				for _, want := range []string{c.Key, c.Label, c.Name} {
+					if at < 0 && want != "" {
+						at = slices.IndexFunc(r.all(true), func(i int) bool { return tasks.FoldColumn(r.name(i)) == tasks.FoldColumn(want) })
+					}
+				}
+			}
+			if at < 0 {
+				continue
+			}
+			g.Columns[c.Key] = r.name(at)
+			from[c.Key] = tasks.FileColumn{Name: r.name(at), Hidden: s.fileRule(r, at) != masking.Real}
+			if !slices.Contains(cols, at) {
+				cols = append(cols, at)
+			}
+		}
+		g.Each = func(take func(part, seen any) error) error {
+			if running.Load() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+			}
+			return s.fileParts(r, where, cols, take)
+		}
+		d.RowsFromFile(t.Key, tasks.Conn{Connection: *r.conn}, from)
+		out[t.Key], ids = g, append(ids, f.ID)
+	}
+	return out, ids, nil, nil
+}
+
+// fileParts gives the rows that meet the conditions as a spreadsheet's action gives them, part after part,
+// each with its masked copy.
+func (s *server) fileParts(r *readsFile, where []fileCond, cols []int, take func(part, seen any) error) error {
+	names := make([]any, len(cols))
+	for i, c := range cols {
+		names[i] = r.name(c)
+	}
+	// What the other columns hide is hidden in these too.
+	mask := slices.Clone(cols)
+	for i := range r.sheet.Columns {
+		if !slices.Contains(mask, i) && s.fileRule(r, i) != masking.Real {
+			mask = append(mask, i)
+		}
+	}
+	ms := s.fileMasking()
+	ms.Summarizer, ms.MarkText = nil, false
+	var rows []files.Row
+	var at []int
+	send := func() error {
+		if len(rows) == 0 {
+			return nil
+		}
+		masked, _ := s.copyRows(r, rows, mask, s.table, ms)
+		real, seen := make([]any, len(rows)), make([]any, len(rows))
+		for i, row := range rows {
+			copied, _ := masked[i].(map[string]any)
+			values, shown, stored := map[string]any{}, map[string]any{}, map[string]any{}
+			for _, c := range cols {
+				name, cell := r.name(c), r.cell(row, at[i], c)
+				values[name], shown[name] = cell, cell
+				if !r.isMade(c) && cell != "" {
+					shown[name] = copied[name]
+					if c < len(row.Stored) && row.Stored[c] != "" {
+						stored[name] = row.Stored[c]
+					}
+				}
+			}
+			one := map[string]any{"row": float64(row.N), "values": values}
+			if len(stored) > 0 {
+				one[connector.StoredKey] = stored
+			}
+			real[i], seen[i] = one, map[string]any{"row": float64(row.N), "values": plainNumbers(shown)}
+		}
+		rows, at = nil, nil
+		part := map[string]any{"columns": names, "rows": real}
+		if r.sheet.Date1904 {
+			part[connector.Date1904Key] = true
+		}
+		return take(part, map[string]any{"columns": names, "rows": seen})
+	}
+	err := s.eachRow(r, where, func(row files.Row, n int) error {
+		if rows, at = append(rows, row), append(at, n); len(rows) == files.PartRows {
+			return send()
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return send()
+}
+
+// carryOfFile is carry for a task the user made: what it takes from one system to another is their
+// decision, but which file it runs with is not, so that file's values need a flow.
+func (s *server) carryOfFile(to string, real, seen any) bool {
+	tokens := masking.Tokens(compactJSON(seen))
+	if len(tokens) > 0 && !slices.ContainsFunc(tokens, s.fileGave) {
+		return true
+	}
+	return s.carry(to, real, seen)
+}
+
+// fileGave says the value behind the placeholder came from a file.
+func (s *server) fileGave(token string) bool {
+	return slices.ContainsFunc(s.table.From(token), func(conn string) bool {
+		return files.IsConn(conn) || slices.ContainsFunc(s.given(), func(f files.File) bool { return f.ConnID() == conn })
+	})
+}
+
+// rowsOf are the rows for the tables of a task whose rows a person gives.
+func (s *server) rowsOf(d tasks.Def, v any) (map[string]tasks.TableGiven, map[string]any, error) {
+	if len(masking.Tokens(compactJSON(v))) > 0 {
+		return nil, refuse("Not run: a placeholder can't stand in rows, because it is another value for each system. " +
+			"Write made-up values, or ask the user to run the task with their file. Nothing was read or changed."), nil
+	}
+	open, by := openTables(d, v)
 	if len(open) == 0 {
 		return nil, nil, invalid("the task reads its rows itself: run it with dry_run and without rows")
-	}
-	by, _ := v.(map[string]any)
-	if _, list := v.([]any); list && len(open) == 1 {
-		by = map[string]any{open[0].Key: v}
 	}
 	out := map[string]tasks.TableGiven{}
 	for _, t := range open {

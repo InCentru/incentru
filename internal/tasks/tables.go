@@ -39,6 +39,11 @@ type TableGiven struct {
 	// Chosen says Columns has every column to use: one it does not name has no values.
 	Chosen bool `json:"chosen,omitempty"`
 
+	// Each, when set, gives the rows instead: part after part of what a spreadsheet's action gives, each
+	// with the copy an AI tool may read. File is the name of the file they are from.
+	Each func(take func(part, seen any) error) error `json:"-"`
+	File string                                      `json:"file,omitempty"`
+
 	// draft is what the rows were read for before, when they were (ReadTable).
 	draft *TableDraft
 }
@@ -90,9 +95,11 @@ type PlanTable struct {
 	ID    string `json:"id"`
 	Count int    `json:"count"`
 	// Title is the action it was read with, or what the person gave, and Conn its system.
-	Title string    `json:"title"`
-	Conn  string    `json:"conn,omitempty"`
-	At    time.Time `json:"at"`
+	Title string `json:"title"`
+	Conn  string `json:"conn,omitempty"`
+	// File is the name of the file its rows are from, when an AI tool named one a person gave it.
+	File string    `json:"file,omitempty"`
+	At   time.Time `json:"at"`
 }
 
 // TableDef is a table of a task on this machine's systems.
@@ -524,6 +531,7 @@ func (e *Engine) readTable(ctx context.Context, p *Plan, d Def, t TableDef, sear
 	var err error
 	switch {
 	case isGiven:
+		out.File = given.File
 		out.Title, err = given.read(ctx, src)
 	case t.From == nil:
 		return nil, &InputError{Msg: i18n.F("Give the rows of %s: the task reads them from no system.", i18n.V(t.Label))}
@@ -683,6 +691,14 @@ func (g TableGiven) read(ctx context.Context, src *tableSource) (string, error) 
 		return src.of.Label, nil
 	}
 	src.path = []string{"rows", "values"}
+	if g.Each != nil {
+		return g.File, g.Each(func(part, seen any) error {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return src.take(part, seen)
+		})
+	}
 	return g.parts(ctx, src, func(part map[string]any) error {
 		raw, err := json.Marshal(part)
 		if err != nil {
@@ -879,6 +895,32 @@ func (d Def) RowsFrom(tables map[string]TableGiven) {
 			for _, x := range t.Row.Fields {
 				for _, y := range append(x.Leaves(), x) {
 					y.Mine = true
+				}
+			}
+		}
+	}
+}
+
+// FileColumn is the column of a file that a column of a table is read from. Hidden says an AI tool gets its
+// values as placeholders.
+type FileColumn struct {
+	Name   string
+	Hidden bool
+}
+
+// RowsFromFile says the rows of the table with the key come from a file whose values belong to conn, and
+// from which of its columns. What a step may do with them is then judged like a system's values.
+func (d Def) RowsFromFile(table string, conn Conn, columns map[string]FileColumn) {
+	for _, t := range d.Tables {
+		if t.Key != table || t.From != nil {
+			continue
+		}
+		for key, x := range t.Row.Fields {
+			c, ok := columns[key]
+			for _, y := range append(x.Leaves(), x) {
+				y.Given = ""
+				if y.Mine = ok && !c.Hidden; ok && c.Hidden {
+					y.Conn, y.Path, y.Column = conn, "", c.Name
 				}
 			}
 		}
