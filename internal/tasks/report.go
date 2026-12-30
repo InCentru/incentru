@@ -274,6 +274,8 @@ func sections(p *Plan) []*Section {
 					base += "\x00" + strconv.Itoa(n)
 				}
 				switch {
+				case sh.Columns == nil && sh.Value == "" && len(sh.Says) > 0:
+					// The sentences are all there is.
 				case sh.Columns == nil:
 					sec.Figures = append(sec.Figures, &Figure{Label: sh.Label, Value: sh.Value, key: base})
 				case len(sh.Rows) == 1 && sh.More == 0 && oneObject(s.Spec, st.Key):

@@ -511,6 +511,10 @@ func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
 	}
 	slow = true
 	start := time.Now()
+	out, err := w.Invoke(context.Background(), Call{Action: "broken_links", Connection: map[string]any{"addresses": "https://127.0.0.1:1"}})
+	if err != nil || !strings.Contains(says(out), "could not be read, so its links were not checked") || strings.Contains(says(out), "no broken links") {
+		t.Errorf("a site that does not answer: %v %s", err, says(out))
+	}
 	if got := fmt.Sprint(show("broken_links")); !strings.Contains(got, "✗") || time.Since(start) > 5*time.Second {
 		t.Errorf("a check cut short shows %s after %s", got, time.Since(start))
 	}
