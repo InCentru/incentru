@@ -51,8 +51,8 @@ function sequence(previous: TaskSystemView[], next: TaskSystemView[]) {
 function frame(systems: TaskSystemView[], order: Map<TaskItemView, number>, current: number, undo: boolean) {
   function row(item: TaskItemView) {
     const index = order.get(item);
-    if (index === current) return { ...item, state: undo ? "undoing" : "running", shown: undefined };
-    if ((index !== undefined && index > current) || item.state === "running") return { ...item, state: "pending", shown: undefined };
+    if (index === current) return { ...item, state: undo ? "undoing" : "running", shown: undefined, message: undefined };
+    if ((index !== undefined && index > current) || item.state === "running") return { ...item, state: "pending", shown: undefined, message: undefined };
     return item;
   }
   return systems.map(sys => ({

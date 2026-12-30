@@ -75,6 +75,18 @@ test("what was looked up before the run is not counted and its thread waits for 
   expect(document.querySelector('[role="status"]')?.textContent).toBe("1 of 3 done");
 });
 
+test("what a step says of its result waits until the step has settled", async () => {
+  const next = run("done", "done", "done");
+  next.systems![0].steps![0].items![0].message = "It was already so";
+  await open(run("running", "pending", "pending"), next);
+  await advance(200);
+  expect(words()).toEqual(["Running", "Not yet"]);
+  expect(document.body.textContent).not.toContain("It was already so");
+  await advance(90);
+  expect(words()).toEqual(["Done", "Running"]);
+  expect(document.body.textContent).toContain("It was already so");
+});
+
 test("a single change settles immediately with reduced motion", async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   await open(run("running", "pending"), run("done", "done"));
