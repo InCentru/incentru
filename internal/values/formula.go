@@ -63,6 +63,11 @@ type Named struct {
 	Size bool
 }
 
+// MatchText is the fixed text around a single item field in a comparison key.
+type MatchText struct {
+	Prefix, Suffix string
+}
+
 // Formula is a formula ready to be worked out.
 type Formula struct {
 	Source string
@@ -70,6 +75,9 @@ type Formula struct {
 	// Whole says the result only puts whole values together: it changes capitals, accents and
 	// spaces, and never takes a part of a value, compares it or counts with it.
 	Whole bool
+	// Match is nil unless the formula reads one item field, optionally
+	// adding fixed text before or after it.
+	Match *MatchText
 	// Texts are the fixed texts in it.
 	Texts []string
 
@@ -130,6 +138,9 @@ func ParseFormula(source string) (*Formula, error) {
 	w := formulaWalk{f: f, make: ast.NewExprFactory(), id: ast.MaxID(parsed.NativeRep()) + 1}
 	root := parsed.NativeRep().Expr()
 	f.Whole = whole(root, nil)
+	if f.Whole {
+		f.Match = matchText(root)
+	}
 	w.visit(root, map[string][]string{})
 	if w.err != nil {
 		return nil, w.err
@@ -494,6 +505,40 @@ func (w *formulaWalk) visitStep(e ast.Expr, accu string, vars map[string][]strin
 		}
 	}
 	w.visit(e, vars)
+}
+
+// matchText checks each occurrence in the expression. Refs lists a field
+// just once even when the formula uses it twice. Only string literals can
+// accompany the field, since + can also add numbers or join lists.
+func matchText(root ast.Expr) *MatchText {
+	var text MatchText
+	found := false
+	var visit func(ast.Expr) bool
+	visit = func(e ast.Expr) bool {
+		if e.Kind() == ast.CallKind && e.AsCall().FunctionName() == operators.Add {
+			args := e.AsCall().Args()
+			return visit(args[0]) && visit(args[1])
+		}
+		if e.Kind() == ast.LiteralKind {
+			word, ok := e.AsLiteral().(types.String)
+			if found {
+				text.Suffix += string(word)
+			} else {
+				text.Prefix += string(word)
+			}
+			return ok
+		}
+		path, ok := placeOf(e, nil)
+		if found || !ok || len(path) < 2 || path[0] != NameItem {
+			return false
+		}
+		found = true
+		return true
+	}
+	if visit(root) && found {
+		return &text
+	}
+	return nil
 }
 
 // whole says the expression only puts whole values together. vars are as placeOf has them.
