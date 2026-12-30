@@ -5,6 +5,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 ## Unreleased
 
 - **On Windows, `tray.log` says why a notification did not show.** A notification that Windows refuses is no longer lost in silence.
+- **A connector's task can show the signs of a spam sign-up in its table.** The new function
+  [`signs`](docs/connector-language.md#signs-of-a-spam-sign-up) (language 27) says when a login has a promotional word, and can
+  compare it with the display name. It never says which word it found, and your AI tool does not get the column.
 - **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
   task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what

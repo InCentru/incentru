@@ -36,6 +36,9 @@ const RecipeJoining = "someone_joining"
 // recipe changing_team.
 const ChangingLanguage = 15
 
+// SignsLanguage is the first language with signs in a column of a step's table.
+const SignsLanguage = 27
+
 // RecipeChanging is the recipe that moves someone to another team: out of the groups a colleague
 // there is not in, and into the ones they lack. incentru compares the two people itself, and gives
 // the steps the ids of the groups on input.person:
@@ -476,12 +479,18 @@ func ReadsInput(expr, key string) bool {
 
 var (
 	quotedText = regexp.MustCompile(`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`)
+	signsCall  = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])signs\s*\(`)
 	nowWord    = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])now\b`)
 )
 
 // ReadsNow says a step's expression reads the time, now.
 func ReadsNow(expr string) bool {
 	return nowWord.MatchString(quotedText.ReplaceAllString(expr, "''"))
+}
+
+// ReadsSigns says a step's expression calls signs, for the signs of a spam sign-up.
+func ReadsSigns(expr string) bool {
+	return signsCall.MatchString(quotedText.ReplaceAllString(expr, "''"))
 }
 
 func checkSteps(m Module, t Task) error {
