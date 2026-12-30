@@ -118,7 +118,7 @@ func TestASessionStaysReadableAfterItsValuesAreGone(t *testing.T) {
 	if d, err = ops.Session(ctx, id); err != nil || d.Purposes[0].Text != "Look at [name 1]" {
 		t.Fatalf("%+v, %v", d.Purposes, err)
 	}
-	if err := ops.ClearSessions(ctx, id); err != nil {
+	if _, err := ops.ClearSessions(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ops.Session(ctx, id); err == nil || sessions.Has(ops.directory, id) {

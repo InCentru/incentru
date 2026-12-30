@@ -74,6 +74,9 @@ func (a *Agent) lockRefusal(t *agentv2.Task) (lock, what string) {
 	if _, ok := t.GetKind().(*agentv2.Task_View); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
 		return locks.OrgKey, "opening the run's data to show it on a device"
 	}
+	if _, ok := t.GetKind().(*agentv2.Task_OpenSession); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
+		return locks.OrgKey, "opening the names of an AI session for the organisation"
+	}
 	if _, ok := t.GetKind().(*agentv2.Task_Reseal); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
 		return locks.OrgKey, "moving encrypted data to the current org key"
 	}

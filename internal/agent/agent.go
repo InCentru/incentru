@@ -34,6 +34,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/oversight"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/rules"
@@ -157,6 +158,7 @@ type sentStatus struct {
 // Agent is a running agent.
 type Agent struct {
 	systems    systemsTracker // used only by the connected loop
+	collected  collector
 	files      fileRuns
 	cfg        Config
 	log        *slog.Logger
@@ -205,9 +207,10 @@ type Agent struct {
 	mayHoldOrgKey bool
 
 	// adminsMu guards admins and is taken before mu, never after it.
-	adminsMu sync.Mutex
-	admins   adminState
-	rules    rulesState
+	adminsMu  sync.Mutex
+	admins    adminState
+	rules     rulesState
+	oversight oversightState
 
 	// imports throttles sending the owner's chosen imports; mu guards it.
 	imports importTracker
@@ -236,6 +239,7 @@ func New(cfg Config) *Agent {
 		statuses:    map[uint64]sentStatus{},
 		admins:      adminState{file: cfg.Admins},
 		lastRotated: map[string]rotatedRef{},
+		collected:   collector{terms: oversight.NewSource(cfg.StateDir)},
 	}
 	dir := cfg.FieldClassesDir
 	if dir == "" {
@@ -478,6 +482,7 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 	a.maybeRenew(false)
 	a.maybeSendImports(time.Now(), true)
 	a.maybeSendRecordHeads(time.Now(), true)
+	a.maybeSendSessionRecords(time.Now(), true)
 	if reportSystems {
 		a.maybeSendSystems(time.Now(), true)
 	}
@@ -525,6 +530,7 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 			a.maybeRenew(false)
 			a.maybeSendImports(now, false)
 			a.maybeSendRecordHeads(now, false)
+			a.maybeSendSessionRecords(now, false)
 			if reportSystems {
 				a.maybeSendSystems(now, false)
 			}
@@ -581,7 +587,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// current or earlier.
 		// org-key-retire: the node takes Reseal, which moves sealed data to the current org key,
 		// and RetireOrgKey, which makes it forget an earlier key.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire", "task-file")
+		// session-records: the node takes Oversight, sends SessionRecord to an organisation whose
+		// administrators signed that it collects them, and runs View.sessions and OpenSession.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire", "task-file", "session-records")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -600,6 +608,7 @@ func (a *Agent) hello() *agentv2.Hello {
 		Locks:        a.cfg.Locks.Proto(),
 		AdminKeys:    a.AdminKeysStatus(),
 		Rules:        a.RulesStatus(),
+		Oversight:    a.OversightStatus(),
 	}
 }
 
@@ -782,6 +791,7 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		a.onWelcome(k.Welcome)
 		a.maybeSendImports(time.Now(), true)
 		a.maybeSendRecordHeads(time.Now(), true)
+		a.maybeSendSessionRecords(time.Now(), true)
 	case *agentv2.ControlMessage_OrgKey:
 		a.onOrgKey(k.OrgKey)
 	case *agentv2.ControlMessage_CreateOrgKey:
@@ -797,6 +807,10 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		a.onAdminKeys(k.AdminKeys)
 	case *agentv2.ControlMessage_Rules:
 		a.onRules(k.Rules)
+	case *agentv2.ControlMessage_Oversight:
+		a.onOversight(k.Oversight)
+	case *agentv2.ControlMessage_SessionRecordAck:
+		a.onSessionRecordAck(k.SessionRecordAck)
 	case *agentv2.ControlMessage_ImportResult:
 		a.onImportResult(k.ImportResult)
 	case *agentv2.ControlMessage_UpdateOffer:

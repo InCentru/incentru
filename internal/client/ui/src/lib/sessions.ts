@@ -65,8 +65,34 @@ export interface Call {
   summaries?: Summary[];
 }
 
+/** SessionOrg is what an organisation that collects records has of a session. */
+export interface SessionOrg {
+  name: string;
+  /** "not" is a session that is not collected, though others are. */
+  state: "has" | "waits" | "not";
+  sent?: string;
+  purposes?: SessionPurpose[];
+  steps?: SessionStep[];
+  more?: number;
+  /** Steps left out in the middle. */
+  cut?: number;
+  looks: { name: string; why: string; at: string; values: number }[];
+}
+
+/** Cleared says what became of the sessions somebody deleted. */
+export interface Cleared {
+  /** Records that stay until org has them. Their details are gone. */
+  stay?: number;
+  org?: string;
+}
+
+/** clearedWords says it, or done when nothing stayed. */
+export const clearedWords = (c: Cleared, done: string): string =>
+  c.stay ? tn(c.stay, "The details are deleted. The record of {n} session stays until {org} has received it. Then you can delete it.", "The details are deleted. The records of {n} sessions stay until {org} has received them. Then you can delete them.", { org: c.org || "" }) : done;
+
 export interface SessionDetail extends SessionSummary {
   steps?: SessionStep[];
+  org?: SessionOrg;
   /** How many real values the calls show. */
   shown: number;
   lines: Call[];

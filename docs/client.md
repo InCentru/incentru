@@ -620,6 +620,8 @@ count.
 - **Where**: `ai-sessions/<session id>.log` in the state directory, encrypted with the machine's
   local key. Records are kept for 365 days and 64 MiB at most, and the oldest go first. They are kept also when
   no real details are. **Delete** on a session deletes its record and its details, and so does Delete all.
+- **An organisation can collect it**, without the values, only with a setting its administrators sign. The app then says so
+  on every page. See [When an organisation collects AI session records](oversight.md).
 - **A record, not a proof.** It tells what went through incentru, for the person it is about. Someone who
   can write to the state directory can delete it. The [activity log](#checking-the-records) is the
   one whose entries are chained.

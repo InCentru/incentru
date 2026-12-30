@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "incentru oversight",
+  "description": "Whether an organisation collects records of the AI sessions of some of its people, why, for how long, and who may look at them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "org", "org_name", "number", "created_at", "on"],
+  "properties": {
+    "v": { "type": "integer", "enum": [1], "description": "The version of this format." },
+    "org": { "type": "string", "minLength": 1, "description": "The id of the organisation." },
+    "org_name": { "type": "string", "minLength": 1, "description": "The organisation's name, as the people it is about read it." },
+    "number": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "description": "Grows with every document of the organisation. An older document is refused." },
+    "created_at": { "type": "string", "format": "date-time" },
+    "on": { "type": "boolean", "description": "Records are collected. Then reason, keep_days, covers and look are required. A document with it off holds none of the properties below." },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Why records are collected. The people it is about read it." },
+    "keep_days": { "type": "integer", "minimum": 1, "maximum": 365, "description": "How many days a record is kept. More than 30 takes longer_because." },
+    "longer_because": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Why records are kept for more than 30 days. Only then." },
+    "covers": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The ids of the groups whose people's sessions are collected." },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/RuleGroup" } },
+    "people": { "type": "array", "items": { "$ref": "#/$defs/RulePerson" } },
+    "look": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/RuleWho" }, "description": "Who may look at the records. The person a record is about always may." }
+  },
+  "$defs": {
+    "RuleGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "RulePerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The person's id in the organisation, the one the administrators' list uses." },
+        "name": { "type": "string", "minLength": 1 },
+        "groups": { "type": "array", "items": { "type": "string" }, "description": "The ids of the groups the person is in." },
+        "apps": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z2-7]{52}$" }, "description": "The key fingerprints of the person's paired apps, without spaces. An app belongs to one person." },
+        "nodes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The ids of the person's own computers. An AI session there is this person's." }
+      }
+    },
+    "RuleWho": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "description": "A person or a group, by id.",
+      "properties": {
+        "person": { "type": "string", "minLength": 1 },
+        "group": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

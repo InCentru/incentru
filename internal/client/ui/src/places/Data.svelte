@@ -6,6 +6,7 @@
   import { onMount, tick } from "svelte";
   import { api, apiText, get, post, put } from "../lib/api";
   import { N_, t, tn, locale } from "../lib/i18n";
+  import { clearedWords, type Cleared } from "../lib/sessions";
   import { app, clearCache, refreshOverview, toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
   import type { ImportedRoutine } from "../lib/types";
@@ -122,8 +123,8 @@
     await load();
   });
   const deleteSessions = () => run("sessions", async () => {
-    await api("DELETE", "/api/sessions");
-    toast(t("AI sessions deleted"));
+    const done = await api<Cleared>("DELETE", "/api/sessions");
+    toast(clearedWords(done, t("AI sessions deleted")));
     await load();
   });
   const saveHistory = () => run("history", async () => {

@@ -33,6 +33,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/orgapi"
+	"github.com/InCentru/incentru/internal/oversight"
 	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/repeats"
@@ -85,6 +86,9 @@ type Config struct {
 	// since the values they may hold are not to be kept.
 	Record  *sessions.Writer
 	NoWords bool
+	// Oversight gives the terms the person's organisation collects their session records under, if
+	// it does. The person is told before the session's first call, and only then is it collected.
+	Oversight func() (oversight.Terms, bool)
 	// Link returns the Client's address for line n of the Reveal session.
 	Link func(n int) string
 	// Org returns the client for the organisation's control plane, acting as the person whose
@@ -238,7 +242,10 @@ type server struct {
 	table         *masking.Table
 	// cleanedAt is how many values the table held when the record's words were last gone through.
 	cleanedAt int
-	tasks     int
+	// told is the notice this session began with, and notice its text until an answer carried it.
+	told   *sessions.Told
+	notice string
+	tasks  int
 	// plainIDs are the ids the AI tool got in plain, plainLinks the numbered places in the links it
 	// got (articles/7), and warnedReads the hashes (callHash) of the
 	// reads refused once for the number of a placeholder.
@@ -299,7 +306,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		if slices.Contains(protocolVersions, p.ProtocolVersion) {
 			v = p.ProtocolVersion
 		}
-		instructions := s.instructions()
+		instructions := s.collected() + s.instructions()
 		s.sizes.addStart(instructions)
 		return map[string]any{
 			"protocolVersion": v,
@@ -335,6 +342,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 	case "tools/call":
 		s.sizes.kept = false
 		out, err := s.call(ctx, params)
+		s.noticeOnce(out, err)
 		if !s.sizes.kept { // the next line has the answer's size
 			s.sizes.addAnswer(out, err)
 		}

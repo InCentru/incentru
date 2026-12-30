@@ -30,6 +30,9 @@ const File = "activity.log"
 // MaxSize is the size at which the log moves to File+".1" and starts afresh.
 const MaxSize = 1 << 20
 
+// RevealOrganisation is the Entry.Reveal of a session whose names somebody of the organisation opened.
+const RevealOrganisation = "organisation"
+
 // Entry is one call an AI tool made. Its link ties it to the entry before, so a changed entry
 // shows (see package chain).
 type Entry struct {
@@ -52,7 +55,9 @@ type Entry struct {
 	Summaries int `json:"summaries,omitempty"`
 	// Reveal is set when the person was shown values for real: "session" for an AI session's
 	// calls, "chat" for an AI session shown as its chat, "text" for a pasted text filled in,
-	// "approval" for a change waiting for approval, "job" for a job an AI tool wrote.
+	// "approval" for a change waiting for approval, "job" for a job an AI tool wrote. With
+	// RevealOrganisation somebody of the organisation opened the names of the session Session: Person
+	// is who, and Tool their name.
 	Reveal string `json:"reveal,omitempty"`
 	// Revealed is how many distinct values were shown, never the values.
 	Revealed int `json:"revealed,omitempty"`

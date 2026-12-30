@@ -1395,16 +1395,6 @@ func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.Revea
 	return client.RevealedText{Text: out, Filled: filled, Unknown: unknown}, nil
 }
 
-func (o *nodeOps) ClearSessions(ctx context.Context, id string) error {
-	if id != "" && !reveal.ValidID(id) {
-		return client.Problemf(http.StatusNotFound, "There is no such AI session.")
-	}
-	if err := sessions.Delete(o.directory, id); err != nil {
-		return err
-	}
-	return reveal.Clear(o.directory, id)
-}
-
 func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.SessionsView, error) {
 	if keepHours < 0 || keepHours > local.MaxRevealKeepHours {
 		return client.SessionsView{}, client.Problemf(http.StatusBadRequest, "Keep AI sessions between 0 and %d hours.", local.MaxRevealKeepHours)

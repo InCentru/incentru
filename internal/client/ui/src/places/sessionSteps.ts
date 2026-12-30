@@ -55,6 +55,8 @@ export interface SessionStep {
   approval?: string;
   until?: string;
   expired?: boolean;
+  /** The organisation wasn't told about the system. */
+  untold?: boolean;
   run?: string;
   /** The call in the session's details. */
   line?: number;
@@ -154,7 +156,7 @@ function nameOf(s: SessionStep): string {
   return t("A change");
 }
 
-function row(s: SessionStep): StepRow {
+function row(s: SessionStep, org: string): StepRow {
   const changes = ["tried", "asked", "changed"].includes(s.what);
   return {
     key: "step:" + s.n,
@@ -162,7 +164,7 @@ function row(s: SessionStep): StepRow {
     slab: waits(s) ? "ask" : ["refused", "failed"].includes(s.what) ? "dim" : s.what === "task" && !s.ended ? "wait" : "done",
     name: nameOf(s),
     line: [
-      s.system,
+      s.untold ? t("a system {org} wasn't told about", { org }) : s.system,
       (s.times || 1) > 1 ? tn(s.times!, "{n} time", "{n} times") : "",
       ...outcome(s),
       changes && s.fields?.length ? t("gave: {list}", { list: s.fields.join(", ") }) : "",
@@ -173,8 +175,8 @@ function row(s: SessionStep): StepRow {
   };
 }
 
-/** stepRows are the lines of a record: its steps, those that only prepared folded into one, and what the AI tool said it went on to. */
-export function stepRows(steps: SessionStep[], purposes: SessionPurpose[] = []): StepRow[] {
+/** stepRows are the lines of a record: its steps, those that only prepared folded into one, and what the AI tool said it went on to. org is whose copy of the record it is, if it is one. */
+export function stepRows(steps: SessionStep[], purposes: SessionPurpose[] = [], org = ""): StepRow[] {
   const out: StepRow[] = [];
   const later = purposes.length > 1 ? [...purposes] : [];
   let prep: { row: StepRow; systems: string[] } | null = null;
@@ -189,7 +191,7 @@ export function stepRows(steps: SessionStep[], purposes: SessionPurpose[] = []):
     said(Date.parse(s.at));
     if (s.what !== "prep") {
       prep = null;
-      out.push(row(s));
+      out.push(row(s, org));
       continue;
     }
     if (!prep) {

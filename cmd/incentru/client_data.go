@@ -69,7 +69,7 @@ func (o *nodeOps) Data(ctx context.Context) (client.DataView, error) {
 		switch {
 		case slices.Contains(systemFiles, name):
 			part = &v.Systems
-		case name == reveal.Dir || name == sessions.Dir:
+		case name == reveal.Dir || name == sessions.Dir || name == sessions.SentDir:
 			part = &v.Sessions.DataPart
 		case name == approval.Dir:
 			part = &v.Approvals.DataPart

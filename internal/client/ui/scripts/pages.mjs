@@ -120,6 +120,26 @@ async function lists(page, rows) {
   await page.waitForTimeout(900);
 }
 
+/** collected shows the app as when an organisation collects the records of the AI sessions. */
+async function collected(page) {
+  const json = (body) => ({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route(/\/api\/oversight(\/shown)?$/, (route) => route.fulfill(json({
+    on: true, org: "Example Org", since: ago(9000), reason: "We check how AI tools are used with customer data.", look: ["Lena Hartmann", "Tomasz Zielinski"],
+    keep_days: 90, longer_because: "Our auditors ask for one quarter.", terms: "a", shown: ago(8000) })));
+  await page.route(/\/api\/sessions\/[^/]+$/, async (route) => {
+    const res = await route.fetch();
+    const d = await res.json();
+    const steps = (d.steps || []).map((s) => ({ ...s, approval: undefined, run: undefined, line: undefined, about: s.about.map(({ token }) => ({ token })) }));
+    d.org = { name: "Example Org", state: "has", sent: ago(3), steps, purposes: [{ text: "Unlock [name 1]’s account", at: d.started }],
+      looks: [{ name: "Lena Hartmann", why: "A customer asked who changed this account.", at: ago(2), values: 4 }] };
+    await route.fulfill(json(d));
+  });
+  await page.reload();
+  await page.waitForSelector("h1");
+  await page.waitForTimeout(900);
+  await page.evaluate(() => document.querySelectorAll("main details.fold").forEach((d) => (d.open = true)));
+}
+
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /**
@@ -429,6 +449,8 @@ export function pages(at) {
     }],
     ["waiting-empty", "approvals", (p) => waits(p, [])],
     ["session", at.session],
+    ["activity-collected", "sessions", collected],
+    ["session-collected", at.session, collected],
     ["session-detail", at.session && at.session + "/1"],
     ["systems", "systems"],
     ["system", "connections/staff-directory"],

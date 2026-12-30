@@ -27,6 +27,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
+	"github.com/InCentru/incentru/internal/oversight"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
@@ -217,6 +218,8 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		log.Warn("there will be no record of this session", "error", err)
 	} else {
 		cfg.Record, cfg.NoWords = rec, inForce.NoReveal || local.RevealKeep(data.Settings) <= 0
+		collected := oversight.NewSource(directory)
+		cfg.Oversight = func() (oversight.Terms, bool) { return collectedHere(collected, inForce) }
 	}
 	// Changes wait for approval with the approve_changes lock on, and once the session reads text
 	// from a connection holding outside content. Without a store, the server refuses every change
@@ -263,6 +266,16 @@ func sessionRecord(directory string, store *local.Store, keeper *reveal.Writer) 
 		id = keeper.ID()
 	}
 	return sessions.New(directory, env, id, nil)
+}
+
+// collectedHere are the terms the organisation collects the AI sessions of this computer's person
+// under. With the owner's lock on the organisation's key nothing can be sealed for it, so nothing is
+// collected.
+func collectedHere(src *oversight.Source, inForce locks.Locks) (oversight.Terms, bool) {
+	if inForce.OrgKeyAtLeast(locks.OrgKeyNever) {
+		return oversight.Terms{}, false
+	}
+	return src.Here()
 }
 
 // revealWriter starts the session the Client shows with the real values, or returns nil when

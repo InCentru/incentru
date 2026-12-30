@@ -123,6 +123,28 @@ type Start struct {
 	Tool string `json:"tool,omitempty"`
 	// Person is the id the rules about who may do what give the person of the session.
 	Person string `json:"person,omitempty"`
+	// Told is the notice the AI tool got when the session began, where the person's organisation
+	// collects records of their sessions; nil when it got none.
+	Told *Told `json:"told,omitempty"`
+}
+
+// Told is the notice that an organisation collects the record of a session. Only a session whose
+// record holds it is ever sent.
+type Told struct {
+	// Person is who it is about, and Terms the digest of the terms it told (package oversight).
+	Person string    `json:"person"`
+	Terms  string    `json:"terms"`
+	At     time.Time `json:"at"`
+}
+
+// Look is somebody of the organisation opening the names of a session.
+type Look struct {
+	User string    `json:"user"`
+	Name string    `json:"name,omitempty"`
+	Why  string    `json:"why"`
+	At   time.Time `json:"at"`
+	// Values is how many values they got: 0 when the machine no longer kept any.
+	Values int `json:"values"`
 }
 
 // Purpose is what the AI tool said the session is for. Own is the words as it wrote them, kept
@@ -210,6 +232,7 @@ type Line struct {
 	More     int       `json:"more,omitempty"` // how many steps came after MaxSteps
 	Decision *Decision `json:"decision,omitempty"`
 	Run      *RunEnd   `json:"run,omitempty"`
+	Look     *Look     `json:"look,omitempty"`
 	End      bool      `json:"end,omitempty"`
 }
 
@@ -218,6 +241,7 @@ type Session struct {
 	ID     string `json:"id"`
 	Tool   string `json:"tool"`
 	Person string `json:"person,omitempty"`
+	Told   *Told  `json:"told,omitempty"`
 	// Began is when the session made its first call. Last is when anything was added, and Ended when
 	// the AI tool closed it, if it did.
 	Began    time.Time `json:"began"`
@@ -227,6 +251,9 @@ type Session struct {
 	Steps    []Step    `json:"steps,omitempty"`
 	// More is how many steps came after those in Steps.
 	More int `json:"more,omitempty"`
+	// Looks are the times somebody of the organisation opened the names, oldest first. They are not
+	// part of the session, so Last doesn't count them.
+	Looks []Look `json:"looks,omitempty"`
 }
 
 // Systems are the systems of the session's steps, in the order it first used them.
@@ -496,13 +523,17 @@ func assemble(id string, lines []Line) (Session, error) {
 	decided := map[string]*Decision{}
 	ended := map[string]*RunEnd{}
 	for _, l := range lines {
+		if l.Look != nil {
+			s.Looks = append(s.Looks, *l.Look)
+			continue
+		}
 		if l.At.After(s.Last) {
 			s.Last = l.At
 		}
 		switch {
 		case l.Start != nil:
 			if s.Began.IsZero() {
-				s.Tool, s.Person, s.Began = l.Start.Tool, l.Start.Person, l.At
+				s.Tool, s.Person, s.Told, s.Began = l.Start.Tool, l.Start.Person, l.Start.Told, l.At
 			}
 		case l.Purpose != nil:
 			p, ok := purposes[l.Purpose.N]
@@ -748,6 +779,42 @@ func Delete(stateDir, id string) error {
 		}
 	}
 	return nil
+}
+
+// ForgetWords takes the AI tool's own words out of the record of session id and keeps the rest.
+func ForgetWords(stateDir string, env *secrets.Envelope, id string) error {
+	if !ValidID(id) || env == nil {
+		return ErrNoSession
+	}
+	unlock, err := lock(stateDir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	data, err := os.ReadFile(file(stateDir, id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrNoSession
+	}
+	if err != nil {
+		return err
+	}
+	var b strings.Builder
+	for ref := range strings.Lines(string(data)) {
+		ref = strings.TrimSpace(ref)
+		name, value, err := env.Get(ref)
+		var l Line
+		if err != nil || name != binding(id) || json.Unmarshal([]byte(value), &l) != nil {
+			continue
+		}
+		if l.Purpose != nil && l.Purpose.Own != "" {
+			l.Purpose.Own = ""
+			if ref, err = seal(env, id, l); err != nil {
+				return err
+			}
+		}
+		b.WriteString(ref + "\n")
+	}
+	return fileutil.WriteAtomic(filepath.Join(stateDir, Dir), id+suffix, []byte(b.String()), 0o600)
 }
 
 // Sweep deletes the records nothing was added to for Keep, and the oldest while all of them take

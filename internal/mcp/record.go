@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
@@ -80,7 +81,38 @@ func (s *server) cleanWords(text string) string {
 // begin says whose session it is, for the first line of the record.
 func (s *server) begin() {
 	_, who := s.rulesNow()
-	s.cfg.Record.Begin(sessions.Start{Tool: aiTool(s.client), Person: who.Person})
+	s.cfg.Record.Begin(sessions.Start{Tool: aiTool(s.client), Person: who.Person, Told: s.told})
+}
+
+// collected begins the instructions of a session whose record the person's organisation collects:
+// the user is told before anything else. It is "" for any other session.
+func (s *server) collected() string {
+	s.told, s.notice = nil, ""
+	if s.cfg.Oversight == nil || s.cfg.Record == nil {
+		return ""
+	}
+	t, ok := s.cfg.Oversight()
+	if !ok {
+		return ""
+	}
+	s.told = &sessions.Told{Person: t.Person, Terms: t.Digest, At: time.Now().UTC()}
+	s.notice = t.Notice()
+	return "Before you do anything else, tell the user: \"" + s.notice + "\" "
+}
+
+// noticeOnce adds the notice of collected to the first answer that is no error, for an AI tool
+// that doesn't read the instructions.
+func (s *server) noticeOnce(out any, err error) {
+	m, ok := out.(map[string]any)
+	if s.notice == "" || err != nil || !ok || m["isError"] == true {
+		return
+	}
+	content, ok := m["content"].([]map[string]any)
+	if !ok {
+		return
+	}
+	m["content"] = append(slices.Clip(content), map[string]any{"type": "text", "text": "Tell the user, if you have not: " + s.notice})
+	s.notice = ""
 }
 
 // addStep adds st to the record of the session.

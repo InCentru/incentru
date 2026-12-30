@@ -5652,5 +5652,49 @@
   "few": "{n} modificări așteaptă un acord",
   "other": "{n} de modificări așteaptă un acord"
  },
- "The steps of each session, without any detail, are kept encrypted on this computer for a year.": "Pașii fiecărei sesiuni, fără niciun detaliu, se păstrează criptați pe acest computer timp de un an."
+ "The steps of each session, without any detail, are kept encrypted on this computer for a year.": "Pașii fiecărei sesiuni, fără niciun detaliu, se păstrează criptați pe acest computer timp de un an.",
+ "{org} keeps a record of your AI sessions": "{org} păstrează o evidență a sesiunilor tale AI",
+ "Since": "Din",
+ "In the record": "În evidență",
+ "Which AI tool it was, what it said the session was for, the systems, the steps and the counts. Names and other details are hidden in it.": "Ce instrument AI a fost, ce a spus că urmărește sesiunea, sistemele, pașii și numerele. Numele și celelalte detalii sunt ascunse în ea.",
+ "Not in it": "Nu este în ea",
+ "What you and the AI tool write to each other, the hidden details themselves, and the names of systems {org} wasn't told about.": "Ce vă scrieți tu și instrumentul AI, detaliile ascunse în sine și numele sistemelor despre care {org} nu a fost informată.",
+ "Who can look": "Cine se poate uita",
+ "Kept for": "Se păstrează",
+ "{n} days": {
+  "one": "{n} zi",
+  "few": "{n} zile",
+  "other": "{n} de zile"
+ },
+ "Hidden names": "Numele ascunse",
+ "Somebody who can look can open them only with a reason, and only while this computer still keeps them. You see who did, when and why, on the session.": "Cine se poate uita le poate deschide numai cu un motiv și numai cât timp acest computer le mai păstrează. Vezi în sesiune cine a făcut-o, când și de ce.",
+ "Sessions that began before this are not sent. Open a session to see exactly what {org} has of it.": "Sesiunile începute înainte nu se trimit. Deschide o sesiune ca să vezi exact ce are {org} din ea.",
+ "{org} has this record": "{org} are această evidență",
+ "{org} gets this record": "{org} primește această evidență",
+ "{org} does not get this record": "{org} nu primește această evidență",
+ "See exactly what it has": "Vezi exact ce are",
+ "Sent {when}, encrypted for {org}.": "Trimisă {when}, criptată pentru {org}.",
+ "{n} steps in the middle were left out to keep the record small.": {
+  "one": "{n} pas din mijloc a fost lăsat deoparte, ca evidența să rămână mică.",
+  "few": "{n} pași din mijloc au fost lăsați deoparte, ca evidența să rămână mică.",
+  "other": "{n} de pași din mijloc au fost lăsați deoparte, ca evidența să rămână mică."
+ },
+ "It is sent when this computer is connected and the session pauses. Then you see here exactly what was sent.": "Se trimite când acest computer este conectat și sesiunea face o pauză. Atunci vezi aici exact ce s-a trimis.",
+ "The AI tool was not given the notice that is in force now when this session began, so nothing more of it is sent.": "Instrumentul AI nu a primit la începutul acestei sesiuni anunțul valabil acum, deci nu se mai trimite nimic din ea.",
+ "Who opened the names": "Cine a deschis numele",
+ "{n} details opened": {
+  "one": "{n} detaliu deschis",
+  "few": "{n} detalii deschise",
+  "other": "{n} de detalii deschise"
+ },
+ "the details were no longer kept": "detaliile nu mai erau păstrate",
+ "Nobody has opened the names of this session.": "Nimeni nu a deschis numele din această sesiune.",
+ "Opened the names of an AI session": "A deschis numele dintr-o sesiune AI",
+ "See why": "Vezi de ce",
+ "a system {org} wasn't told about": "un sistem despre care {org} nu a fost informată",
+ "The details are deleted. The records of {n} sessions stay until {org} has received them. Then you can delete them.": {
+  "one": "Detaliile sunt șterse. Evidența a {n} sesiune rămâne până când o primește {org}. Apoi o poți șterge.",
+  "few": "Detaliile sunt șterse. Evidențele a {n} sesiuni rămân până când le primește {org}. Apoi le poți șterge.",
+  "other": "Detaliile sunt șterse. Evidențele a {n} de sesiuni rămân până când le primește {org}. Apoi le poți șterge."
+ }
 }

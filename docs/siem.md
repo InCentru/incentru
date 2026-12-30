@@ -92,7 +92,7 @@ copy. The fields:
 | `refused_by` | `rules` when the rules about who may do what refused the call. |
 | `hidden` | How many values were hidden behind placeholders. |
 | `texts`, `summaries` | How many of those were free texts held back whole, and how many of those went with a summary a local model wrote. |
-| `reveal` | Set when a person was shown values: `session`, `chat`, `text` or `approval`. |
+| `reveal` | Set when a person was shown values: `session`, `chat`, `text` or `approval`. `organisation` when somebody of the organisation opened the names of an AI session: `tool` is then their name. |
 | `revealed` | How many distinct values were shown. |
 | `reach` | Set when the entry records `hosts` and `carried`. |
 | `hosts` | The hosts the connection reaches. |

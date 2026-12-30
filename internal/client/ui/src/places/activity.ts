@@ -378,9 +378,22 @@ export function rows(input: Input): Row[] {
   // The AI tools' own requests: not the app's, not a routine's, not a task's steps (their run has
   // a row) and not the requests a held change records (its decision has a row).
   const entries = (input.log?.entries || []).filter(
-    (e) => !e.restart && !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
+    (e) => !e.restart && e.reveal !== "organisation" && !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
   );
   out.push(...aiRows(entries, input.sessions || [], names, input.since ? ms(input.since) : 0));
+
+  for (const e of input.log?.entries || []) {
+    if (e.reveal !== "organisation") continue;
+    out.push({
+      key: "look:" + e.time + (e.session || ""),
+      kind: "ai",
+      time: e.time,
+      who: e.tool,
+      what: t("Opened the names of an AI session"),
+      detail: e.revealed ? tn(e.revealed, "{n} detail opened", "{n} details opened") : t("the details were no longer kept"),
+      action: e.session ? { label: t("See why"), href: "#sessions/" + encodeURIComponent(e.session) } : undefined,
+    });
+  }
 
   for (const r of input.log?.refusals || []) {
     if (r.restart) {

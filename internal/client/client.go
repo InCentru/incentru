@@ -123,8 +123,13 @@ type Ops interface {
 	// RevealText fills a text from the AI tool in with a session's values, and records that in
 	// the activity log.
 	RevealText(ctx context.Context, id, text string) (RevealedText, error)
-	// ClearSessions deletes one kept session, or all of them when id is "".
-	ClearSessions(ctx context.Context, id string) error
+	// ClearSessions deletes one kept session, or all of them when id is "". Of a session whose record
+	// the organisation collects and doesn't have yet, only the values go.
+	ClearSessions(ctx context.Context, id string) (ClearedSessions, error)
+	// Oversight is what the organisation collects of the AI sessions of this computer's person, and
+	// OversightShown keeps that the app showed them the terms with this digest.
+	Oversight(ctx context.Context) (OversightView, error)
+	OversightShown(ctx context.Context, terms string) error
 	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
 	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
 	// SessionChat is one AI session as the chat it was, read from the AI tool's own chat files
@@ -943,6 +948,60 @@ type SessionStep struct {
 	About []SessionValue `json:"about"`
 	// Expired says the change was not decided in time.
 	Expired bool `json:"expired,omitempty"`
+	// Untold says, in what was sent, that the organisation wasn't told about the step's system.
+	Untold bool `json:"untold,omitempty"`
+}
+
+// ClearedSessions is what became of the sessions somebody deleted.
+type ClearedSessions struct {
+	Cleared bool `json:"cleared"`
+	// Stay is how many records stay until the organisation Org has them; their values are gone.
+	Stay int    `json:"stay,omitempty"`
+	Org  string `json:"org,omitempty"`
+}
+
+// OversightView says that an organisation collects the records of this person's AI sessions.
+type OversightView struct {
+	On     bool      `json:"on"`
+	Org    string    `json:"org,omitempty"`
+	Since  time.Time `json:"since,omitzero"`
+	Reason string    `json:"reason,omitempty"`
+	// Look names who may look at the records.
+	Look          []string `json:"look,omitempty"`
+	KeepDays      int      `json:"keep_days,omitempty"`
+	LongerBecause string   `json:"longer_because,omitempty"`
+	// Terms identifies the terms, and Shown is when the app first showed them.
+	Terms string    `json:"terms,omitempty"`
+	Shown time.Time `json:"shown,omitzero"`
+}
+
+// What an organisation has of a session (SessionOrg.State).
+const (
+	OrgHas   = "has"   // the record as it was sent
+	OrgWaits = "waits" // nothing yet: the record goes there soon
+	OrgNot   = "not"   // nothing, and it stays so: the AI tool did not get the notice of the terms in force
+)
+
+// SessionOrg is what an organisation that collects records has of a session.
+type SessionOrg struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+	// Sent is when it was last sent. Purposes, Steps, More and Cut are what was sent, exactly.
+	Sent     time.Time        `json:"sent,omitzero"`
+	Purposes []SessionPurpose `json:"purposes,omitempty"`
+	Steps    []SessionStep    `json:"steps,omitempty"`
+	More     int              `json:"more,omitempty"`
+	Cut      int              `json:"cut,omitempty"`
+	// Looks are the times somebody opened the names of the session, oldest first.
+	Looks []SessionLook `json:"looks"`
+}
+
+// SessionLook is somebody of the organisation who opened the names of a session.
+type SessionLook struct {
+	Name   string    `json:"name"`
+	Why    string    `json:"why"`
+	At     time.Time `json:"at"`
+	Values int       `json:"values"`
 }
 
 // SessionValue is a placeholder and what it stands for, when that is still kept.
@@ -1015,6 +1074,8 @@ type SessionDetail struct {
 	SessionSummary
 	// Steps are the steps of the session's record, oldest first.
 	Steps []SessionStep `json:"steps,omitempty"`
+	// Org is what an organisation that collects records has of the session; nil without one.
+	Org *SessionOrg `json:"org,omitempty"`
 	// Shown is how many distinct values the calls show.
 	Shown int `json:"shown"`
 	// Lines are the calls with the real values, empty once those are no longer kept.

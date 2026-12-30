@@ -264,7 +264,8 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 	d.SessionSummary = recordSummary(&rec, keep > 0, o.clock())
 	d.SessionSummary.Values = err == nil
 	d.Steps = o.sessionSteps(ctx, &rec, values)
-	return d, nil
+	d.Org, err = o.sessionOrg(ctx, &rec, env)
+	return d, err
 }
 
 // sessionSteps are the steps of a record for the person, in the request's language, with those of

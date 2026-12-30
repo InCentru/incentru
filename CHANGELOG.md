@@ -10,6 +10,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
+  signs a setting for some groups that says why, who can look and for how long. The app then says so on every page, and the AI tool is
+  asked to say it before anything else. The records leave encrypted for the organisation, with placeholders instead of names, and
+  only for sessions that began after the setting arrived. Each session shows exactly what was sent. The names can be opened only
+  with a reason, and you see who did, when and why. See
+  [When an organisation collects AI session records](docs/oversight.md).
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these

@@ -65,6 +65,9 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   for, encrypted with `local.key` (files 0600). That line is kept as the AI tool wrote it, and once more with
   known values and what looks personal hidden; a name that incentru does not know can stay in it. Kept for
   365 days, 64 MiB at most, also when `reveal/` keeps nothing. The setup export leaves it out.
+- `oversight.json`, `oversight-shown.json` and `ai-sessions-sent/<session>.log`: the signed setting of an organisation that
+  [collects these records](oversight.md), when the app showed its terms, and what was last sent of each session, encrypted
+  with `local.key`. They go when the machine leaves the organisation.
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
@@ -147,6 +150,20 @@ the machine goes through.
 - On a person's own computer, the rules decide what incentru does for them and their AI tool. They can still take the
   sign-ins out of their own files. Give such a computer only systems that person may have the sign-in of, and keep the
   others on a server.
+
+### Records an organisation collects
+
+An organisation can [collect the records of its people's AI sessions](oversight.md). The machine decides what leaves:
+
+- Nothing leaves without a document signed by an administrator's device that covers the person the machine belongs to. InCentru Cloud
+  can hold a document back, and the one in force then stays; it can't write one, change one or bring back an older one.
+- Only sessions whose AI tool was given the notice of the terms in force are sent. A session that began before stays here.
+- A record holds placeholders, counts and names of systems the organisation knows, encrypted with the organisation's key and
+  bound to the person and the session. A name the AI tool wrote itself, and that no connected system knows, can stay
+  in the line about what the session was for.
+- The machine checks who looks: the document in force has to name them, and an administrator has to have approved their
+  device. Values are opened only with a reason, for one device, after who, when and why was written down here.
+- Whoever holds the organisation's key can read the records sent under it. The names stay closed to them.
 
 ### Commands typed as root
 
@@ -701,7 +718,9 @@ sample directory and helpdesk with marked values, drives every MCP tool against 
 level that hides the field, and fails if a marker reaches an MCP answer, the server's log,
 `activity.log` or `reveal/` in clear, or the session's record even when opened, or if a credential
 reaches the AI. What a record says of a session, step by step, is checked by
-[`internal/mcp/record_test.go`](../internal/mcp/record_test.go). The masking rules themselves are
+[`internal/mcp/record_test.go`](../internal/mcp/record_test.go). That nothing hidden leaves with a record an
+organisation collects, that nothing leaves without the setting, and who can open the names is checked by
+[`internal/agent/oversight_test.go`](../internal/agent/oversight_test.go). The masking rules themselves are
 tested in [`internal/masking/`](../internal/masking/).
 
 [`TestNodeSystemsKeepsSettingsPrivate`](../internal/agent/systems_test.go) checks the encoded list for

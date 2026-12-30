@@ -9,7 +9,7 @@
   import { saw } from "../lib/saw.svelte";
   import { t, tn } from "../lib/i18n";
   import { markdown } from "../lib/markdown";
-  import { Values, clock, dayLabel, only, rich, sawLine, toolName, type Call, type ChatMessage, type Lookup, type Piece, type RevealedText, type SessionChat, type SessionDetail } from "../lib/sessions";
+  import { Values, clearedWords, clock, dayLabel, only, rich, sawLine, toolName, type Call, type ChatMessage, type Cleared, type Lookup, type Piece, type RevealedText, type SessionChat, type SessionDetail } from "../lib/sessions";
   import { app, toast } from "../lib/store.svelte";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
@@ -19,6 +19,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import Seg from "../parts/Seg.svelte";
   import SessionFields from "../parts/SessionFields.svelte";
+  import SessionOrg from "../parts/SessionOrg.svelte";
   import SessionSteps from "../parts/SessionSteps.svelte";
   import Value from "../parts/Value.svelte";
   import Usage from "../parts/Usage.svelte";
@@ -211,8 +212,8 @@
     if (!(await sure(t("Delete this AI session from this computer?"), t("Delete")))) return;
     busy = true;
     try {
-      await api("DELETE", path);
-      toast(t("The session is deleted."));
+      const done = await api<Cleared>("DELETE", path);
+      toast(clearedWords(done, t("The session is deleted.")));
       location.hash = "#sessions";
     } catch (e) {
       toast((e as Error).message, true);
@@ -268,6 +269,7 @@
       {#if !d.values}{t("The real details of this session are not kept, so its steps show stand-ins.")}{/if}
     </p>
     <SessionSteps rows={steps} more={d.more} ai={saw.ai || !d.values} oncall={d.values ? openCall : undefined} />
+    {#if d.org}<SessionOrg o={d.org} />{/if}
   {:else}
   <SessionFields {id} />
   {#if d.text}<Usage words={sessionWords(d.text)} />{/if}

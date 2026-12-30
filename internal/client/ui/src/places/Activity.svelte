@@ -10,6 +10,8 @@
   import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn, locale } from "../lib/i18n";
+  import { oversight } from "../lib/oversight.svelte";
+  import { clearedWords, type Cleared } from "../lib/sessions";
   import { answers, app, ask, overview, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
   import { inClient, narrow } from "../lib/clients";
@@ -21,6 +23,7 @@
   import ApprovalCard from "../parts/ApprovalCard.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
+  import Terms from "../parts/Terms.svelte";
   import Usage from "../parts/Usage.svelte";
   import { CHIPS, days, pick, requestWords, reason, rows, type ActivityLog, type Chip as Show, type Row, type SessionSummary } from "./activity";
   import { today } from "./waiting";
@@ -218,8 +221,8 @@
   async function deleteAll() {
     if (!(await sure(t("Delete every kept AI session from this computer?"), t("Delete them now")))) return;
     try {
-      await api("DELETE", "/api/sessions");
-      toast(t("Every kept AI session is deleted."));
+      const done = await api<Cleared>("DELETE", "/api/sessions");
+      toast(clearedWords(done, t("Every kept AI session is deleted.")));
       await load();
     } catch (e) {
       toast((e as Error).message, true);
@@ -271,6 +274,7 @@
   </div>
 {/if}
 
+{#if oversight.now && chip === "ai" && !approvalsOnly()}<Terms o={oversight.now} />{/if}
 {#if line && chip === "all"}<p class="today">{line}</p>{/if}
 {#if usage && chip === "all"}<Usage words={usageWords(usage)} copy={usageText(usage)} />{/if}
 
