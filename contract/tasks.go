@@ -544,7 +544,7 @@ func checkSteps(m Module, t Task) error {
 		for at, e := range s.Exprs() {
 			for _, ref := range stepRef.FindAllStringSubmatch(e, -1) {
 				if !earlier[ref[1]] {
-					return fmt.Errorf("%s: %s names steps.%s, which is not an earlier step", where, at, ref[1])
+					return fmt.Errorf("%s: %s names steps.%s: %w", where, at, ref[1], NotEarlierError(ref[1]))
 				}
 			}
 		}

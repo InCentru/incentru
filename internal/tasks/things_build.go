@@ -31,18 +31,25 @@ const (
 func (b *ownBuild) blockStage(ctx context.Context, st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 	st.Def = Def{Title: i18n.F("For each one in a list").English()}
 	each := *s.Each
-	each.Steps = s.Block()
+	if each.Steps = s.Block(); len(s.Each.Steps) == 0 && s.Action == "" {
+		each.Steps = nil // of a draft
+	}
 	st.Each, st.Block = &each, []Stage{}
 	item := st.ListThing(each.Step, each.Table, each.List)
 	if item == nil {
-		return st, noListMsg(b, cmp.Or(each.Step, each.Table), each.List)
+		problem := noListMsg(b, cmp.Or(each.Step, each.Table), each.List)
+		if b.broken(s.Key) {
+			problem = nil // said already
+		}
+		if problem = b.trouble(s.Key, "each", problem); problem != nil {
+			return st, problem
+		}
+		item = &Shape{Open: true}
 	}
-	fields := []string{}
-	for _, w := range each.Where {
-		fields = append(fields, w.Field)
-	}
-	if problem := hasFields(item, fields); problem != nil {
-		return st, problem
+	for i, w := range each.Where {
+		if problem := b.trouble(s.Key, wherePart(i), hasFields(item, []string{w.Field})); problem != nil {
+			return st, problem
+		}
 	}
 	st.facts = st.factsOf(item)
 	in := sees{steps: maps.Clone(st.sees.steps), item: item}
@@ -55,7 +62,7 @@ func (b *ownBuild) blockStage(ctx context.Context, st Stage, s contract.OwnStep)
 	for _, x := range each.Steps {
 		y, problem := b.stage2(ctx, x, in)
 		if problem == nil {
-			problem = b.when(inner, &y)
+			problem = b.trouble(x.Key, "", b.when(inner, &y))
 		}
 		if problem != nil {
 			return st, problem

@@ -169,7 +169,13 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 	if d.Problem != nil {
 		return d
 	}
-	b := ownBuild{e: e, t: t, cs: cs, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}, known: map[string]known{}}
+	return e.buildOwn(ctx, d, t, cs, nil)
+}
+
+// buildOwn is ownDef for a task whose file is right. With draft, it goes on after a problem.
+func (e *Engine) buildOwn(ctx context.Context, d Def, t contract.OwnTask, cs []Conn, draft *draftBuild) Def {
+	d.ID, d.Title, d.Description, d.Own = PrefixOwn+t.ID, t.Name, t.Description, &t
+	b := ownBuild{e: e, t: t, cs: cs, draft: draft, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}, known: map[string]known{}}
 	b.t.Inputs = slices.Clone(t.Inputs) // ask gives a text the type of its detail, and the task stays as it was written
 	t.Walk(func(s contract.OwnStep, _ int) {
 		for _, v := range s.Input {
@@ -179,7 +185,7 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 	all, top := sees{steps: map[string]*Shape{}}, &builder{changed: map[string]bool{}}
 	for _, tb := range t.Tables {
 		x, problem := b.table(ctx, tb)
-		if problem != nil {
+		if problem = b.trouble(tb.Key, "", problem); problem != nil {
 			problem = note(i18n.F("%s: %s", i18n.V(tb.Label), *problem))
 			d.Problems = append(d.Problems, *problem)
 			if d.Problem == nil {
@@ -197,7 +203,7 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 		var problem *i18n.Msg
 		if d.Version2() {
 			if st, problem = b.stage2(ctx, s, all); problem == nil {
-				problem = b.when(top, &st)
+				problem = b.trouble(s.Key, "", b.when(top, &st))
 			}
 			all.steps[s.Key] = st.Gives
 		} else {
@@ -220,6 +226,10 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 		if !d.Version2() {
 			break
 		}
+		if draft != nil {
+			draft.compared(d, st)
+			continue
+		}
 		if problem := d.checkCompared(st); problem != nil {
 			problem = note(i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
 			d.Problems = append(d.Problems, *problem)
@@ -237,7 +247,11 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 	}
 	if d.Problem == nil {
 		if _, _, err := check(givenOnly(d.Inputs, nil), nil, e.cfg.Now()); err != nil {
-			d.Problem = problemOf(err)
+			part := ""
+			if x, ok := err.(*InputError); ok && x.Input != "" {
+				part = "ask." + x.Input
+			}
+			d.Problem = b.trouble("", part, problemOf(err))
 		}
 	}
 	return d
@@ -267,6 +281,8 @@ type ownBuild struct {
 	// inner are the steps of blocks, and known says when what a step gives is known.
 	inner []Stage
 	known map[string]known
+	// draft is set for a task somebody is still writing.
+	draft *draftBuild
 }
 
 func (b *ownBuild) stage(ctx context.Context, s contract.OwnStep) (Stage, *i18n.Msg) {
@@ -624,11 +640,24 @@ func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Se
 func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage, searcher *index.Searcher, jobs *previews) error {
 	done := map[string]*System{}
 	changed := map[string]bool{}
+	look := p.req.look
 	for _, st := range stages {
 		off := st.leftOut(p.req.Steps)
+		if look != nil {
+			if st.Key == look.Step {
+				return look.work(ctx, e, p.scopeOf(done))
+			}
+			if look.broken[st.Key] && !look.around[st.Key] {
+				look.went(note(i18n.F("Finish the steps before this one to see what it comes to.")))
+				continue
+			}
+		}
 		if st.List != nil {
 			s := e.planList(p, st, off, p.scopeOf(done))
 			p.Systems, done[st.Key] = append(p.Systems, s), s
+			if look != nil {
+				look.saw(s)
+			}
 			continue
 		}
 		if st.Block != nil {
@@ -637,6 +666,12 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			if !off {
 				if err := e.planBlock(ctx, p, d, st, s, p.scopeOf(done), searcher, p.Created); err != nil {
 					return err
+				}
+			}
+			if look != nil {
+				look.saw(s)
+				if look.around[st.Key] {
+					return nil // the step is in it
 				}
 			}
 			if s.Things != nil {
@@ -653,7 +688,16 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			s := p.stageSystem(d, st, part, done, changed, off)
 			p.Systems = append(p.Systems, s)
 			if err := e.planStage(ctx, p, s, st.Def, part, done, searcher, jobs); err != nil {
-				return err
+				if look == nil || ctx.Err() != nil {
+					return err
+				}
+				s.Blocked = why(err)
+			}
+			if look != nil {
+				look.saw(s)
+				if out, state := s.output(); state == StateDone {
+					e.found.learn(st.Def, st.Input, out)
+				}
 			}
 			if p.req.beside.asides() && s.LeftOut != nil && s.unmet && st.Def.Changes() {
 				aside := p.stageSystem(d, st, part, done, changed, off)
