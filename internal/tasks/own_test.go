@@ -487,3 +487,42 @@ func TestARequiredQuestionIsNotAnsweredByTheActionsDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestAPersonIsPickedFromTheOneSystemThatUsesTheAnswer(t *testing.T) {
+	step := func(system string, input map[string]contract.OwnValue) Stage {
+		return Stage{Input: input, Def: Def{Parts: []Part{{Conn: Conn{ID: system, Name: system}}},
+			Inputs: []contract.TaskInput{{Key: "who", Type: index.KindPerson}, {Key: "email", Type: "text"}}}}
+	}
+	person := func(system, ask string) Stage {
+		return step(system, map[string]contract.OwnValue{"who": {Ask: ask}})
+	}
+	email := func(system string) Stage {
+		return step(system, map[string]contract.OwnValue{"email": {Formula: "ask.person"}})
+	}
+	own := func(stages ...Stage) Def { return Def{Own: &contract.OwnTask{}, Stages: stages} }
+	read := func(name string) *index.Snapshot {
+		return &index.Snapshot{Conn: name, ConnName: name, Accounts: []index.Account{{ID: "1"}}}
+	}
+	s := &index.Searcher{Snaps: []*index.Snapshot{read("helpdesk"), read("shop"), {Conn: "mail", ConnName: "mail"}}}
+	for name, tc := range map[string]struct {
+		def  Def
+		want string
+	}{
+		"one system":                         {own(person("helpdesk", "person"), person("shop", "other"), person("helpdesk", "person")), "helpdesk"},
+		"several systems":                    {own(person("helpdesk", "person"), Stage{Block: []Stage{person("shop", "person")}}), ""},
+		"as text in another system":          {own(person("helpdesk", "person"), email("shop")), ""},
+		"only as text":                       {own(email("helpdesk")), ""},
+		"no list of people":                  {own(person("mail", "person")), ""},
+		"never listed":                       {own(person("wiki", "person")), ""},
+		"a system's own task":                {Def{Parts: person("helpdesk", "").Def.Parts}, "helpdesk"},
+		"a ready-made task on several":       {Def{Parts: append(person("helpdesk", "").Def.Parts, person("shop", "").Def.Parts...)}, ""},
+		"an action without a list of people": {Def{Parts: person("mail", "").Def.Parts}, ""},
+	} {
+		if got := tc.def.PersonPicksFrom("person", s); got != tc.want {
+			t.Errorf("%s: picks from %q, want %q", name, got, tc.want)
+		}
+	}
+	if got := own(person("helpdesk", "person")).PersonPicksFrom("person", nil); got != "" {
+		t.Errorf("without an index: picks from %q, want any system", got)
+	}
+}

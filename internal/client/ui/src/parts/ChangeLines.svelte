@@ -4,14 +4,14 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import type { ChangeRow } from "../places/changes";
+  import { undoWords, type ChangeRow } from "../places/changes";
   import ChangeFields from "./ChangeFields.svelte";
   import Dot from "./Dot.svelte";
 
   /** What a task will change, one line for each change, with its system beside it. */
   let { rows, label }: { rows: (ChangeRow & { all?: ChangeRow[] })[]; label?: string } = $props();
   /** What an undo does, said once below the lines when it is the same for all of them. */
-  const undoAll = $derived(rows.length > 1 && rows.every((r) => r.undoHow === rows[0].undoHow) ? rows[0].undoHow : undefined);
+  const undoAll = $derived(rows.length > 1 && rows.every((r) => undoWords(r) === undoWords(rows[0])) ? undoWords(rows[0]) : "");
 </script>
 
 <ul class="lines" aria-label={label}>
@@ -20,7 +20,7 @@
       <div class="what">
         <span class="does">{r.does}</span>
         {#if r.note}<span class="quiet">{r.note}</span>{/if}
-        {#if r.undoHow && !undoAll}<span class="quiet">{t("Undo")}: {r.undoHow}</span>{/if}
+        {#if !undoAll && undoWords(r)}<span class="quiet">{undoWords(r)}</span>{/if}
         {#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}
         {#if (r.all?.length || 0) > 1}
           <details class="fold">
@@ -46,7 +46,7 @@
     </li>
   {/each}
 </ul>
-{#if undoAll}<p class="quiet">{t("Undo")}: {undoAll}</p>{/if}
+{#if undoAll}<p class="quiet">{undoAll}</p>{/if}
 
 <style>
   li{align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:nowrap}

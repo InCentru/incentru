@@ -20,7 +20,7 @@
     input: TaskInput;
     value?: unknown;
     id: string;
-    /** The one system a person or thing is picked from; without it, all of them. */
+    /** The one system a thing is picked from; without it, all of them. For a person, the input says it. */
     system?: string;
     /** Something to say about what is filled in, such as that it is already in use. */
     note?: { text: string; state: "ok" | "warn" };
@@ -56,7 +56,7 @@
     {:else}<label for={id}>{@render name()}</label>{/if}
   {/if}
   {#if input.pick}
-    <Pick {id} {input} {system} {task} {place} {onchange} bind:value />
+    <Pick {id} {input} system={input.pick === "person" ? input.system : system} {task} {place} {onchange} bind:value />
   {:else if asks}
     <select class="in" {id} value={str(shown)} onchange={(e) => set(e.currentTarget.value === "" ? undefined : e.currentTarget.value === "true")}>
       <option value="">{t("Choose…")}</option>

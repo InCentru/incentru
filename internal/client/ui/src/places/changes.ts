@@ -14,8 +14,10 @@ export interface ChangeRow {
   does: string;
   /** What is known of when or how it is worked out. */
   note?: string;
-  /** What undoing the change does. */
+  /** What undoing the change does, when there is more to say than that incentru can do it. */
   undoHow?: string;
+  /** incentru can take the change back. */
+  back?: boolean;
   /** Each value it sets. */
   rows: PreviewRow[];
   /** It already is so: nothing is changed. */
@@ -42,13 +44,17 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
         const p = item.preview;
         rows.push({
           system: sys.system, does: p?.does || p?.summary || step.title, rows: p?.rows || [], note: step.own ? yours() : undefined,
-          undoHow: item.same ? undefined : p?.undo_how, problem, same: item.same || undefined,
+          undoHow: item.same ? undefined : p?.undo_how, back: (!item.same && step.undo === "yes") || undefined,
+          problem, same: item.same || undefined,
         });
       }
     }
   }
   return rows;
 }
+
+/** undoWords say how a change is undone, or that incentru can take it back. */
+export const undoWords = (r: ChangeRow): string => (r.undoHow ? `${t("Undo")}: ${r.undoHow}` : r.back ? t("can be taken back") : "");
 
 /** split parts the values incentru read now, where they differ, from the others a change sends. A value that is empty now and stays so says nothing. */
 export function split(rows?: PreviewRow[] | null): { read: PreviewRow[]; sent: PreviewRow[] } {
@@ -75,7 +81,7 @@ export function perSystem(rows: ChangeRow[]): (ChangeRow & { all: ChangeRow[] })
     const undoHow = [...new Set(all.map((r) => r.undoHow).filter(Boolean))].join(" ") || undefined;
     const says = [...new Set(all.map((r) => r.does))];
     const more = says.length - MANY;
-    return { system, does: [...says.slice(0, MANY), ...(more > 0 ? [tn(more, "and {n} more", "and {n} more")] : [])].join(" · "), rows: [], problem, undoHow, all };
+    return { system, does: [...says.slice(0, MANY), ...(more > 0 ? [tn(more, "and {n} more", "and {n} more")] : [])].join(" · "), rows: [], problem, undoHow, back: all.every((r) => r.back) || undefined, all };
   });
   return [...out.filter((r) => r.problem), ...out.filter((r) => !r.problem)];
 }

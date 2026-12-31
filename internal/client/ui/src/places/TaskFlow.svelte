@@ -277,10 +277,16 @@
   /** What already is as the task would make it, with who it is about when it is for several. */
   const same = $derived(plan ? byPerson(plan.systems).flatMap((g) => changes(g.systems).filter((r) => r.same).map((r) => ({ ...r, note: [g.name, already(r)].filter(Boolean).join(" · "), rows: [] }))) : []);
   const through = $derived(plan ? lists(plan.systems) : []);
-  const nothing = $derived(!!plan && !plan.report && !plan.changes && same.length > 0 && !rows.length && !through.length);
+  const nothing = $derived(!!plan && !plan.report && !plan.changes && !plan.brake);
   /** isLacking says a step is about someone or something left empty before, so it does not run. */
   const isLacking = (st: TaskFormStep) => lacking(st, (k) => filled(values[k]));
   const notOn = $derived((plan?.systems || []).filter((s) => s.left_out));
+  /** The one reason why nothing changes, said in the heading. With several, or with things to show, they stand below it. */
+  const reason = $derived.by(() => {
+    if (!nothing || rows.length || same.length || through.length || plan!.cut?.length) return "";
+    const all = new Set([...notOn.map((s) => s.left_out!), ...(plan!.blocked || []), ...(plan!.not_known || [])]);
+    return all.size === 1 ? [...all][0] : "";
+  });
   const left = $derived(plan ? leftOut(plan.systems) : []);
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
 
@@ -414,6 +420,7 @@
         // What is there now was not seen yet, so an earlier yes is not for it.
         if (over || plan.brake || rows.length || through.length || plan.blocked?.length) return;
       }
+      if (!plan.changes && !over) return;
       const one = which === "first" || which === "one";
       progress.start(await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined, over_brake: over || undefined }));
       triedOne = one;
@@ -535,7 +542,7 @@
   <ErrorBox text={error} />
   <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
 {:else if form}
-  <PageHeader {back} title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")}>
+  <PageHeader {back} title={form.title} line={form.description || (form.changes && step !== 3 && !(step === 2 && nothing) ? t("Nothing changes until you say yes.") : "")}>
     {#if recipe && step === stops[0]}<Button onclick={how}>{reading ? t("Close") : t("How it works")}</Button>{/if}
     {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
     {#if added && keeps() && !offering && (step === 0 || (step === 2 && plan?.report) || (step === 3 && run && over(run)))}<Button onclick={() => (offering = true)}>{t("Offer it to everybody")}</Button>{/if}
@@ -737,7 +744,8 @@
   {:else if step === 2 && plan}
     <section class="panel">
       {#if plan.brake}<h2 class="problem"><Dot state="warn" />{plan.brake}</h2>
-      {:else if !plan.report}<h2>{nothing ? t("Nothing to change") : plan.summary || count(plan)}</h2>{/if}
+      {:else if nothing}<h2>{reason ? t("Nothing will change: {reason}", { reason }) : t("Nothing will change")}</h2>
+      {:else if !plan.report}<h2>{plan.summary || count(plan)}</h2>{/if}
       {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
       {#if backIn}<p class="quiet">{t("What you left out is in the list again.")}</p>{/if}
       {#if plan.report}
@@ -752,8 +760,6 @@
             {#if g.name}<h3>{g.name}</h3>{/if}
             <ChangeLines rows={g.rows} label={g.name || t("What changes")} />
           {/each}
-        {:else if !nothing && !through.length}
-          <p>{t("Nothing needs to change.")}</p>
         {/if}
         {#each through as s, i (i)}
           <h3>{s.stage_title}</h3>
@@ -763,7 +769,7 @@
           {#if !nothing}<h3>{t("Already so")}</h3>{:else}<p class="quiet">{t("It already is as this task would make it.")}</p>{/if}
           <ChangeLines rows={same} label={t("Already so")} />
         {/if}
-        {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
+        {#if plan.at && !nothing}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
         {#if through.length && plan.results?.length}
           <details class="fold more">
@@ -773,27 +779,25 @@
         {:else}
           {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
         {/if}
-        {@render stopped(plan)}
+        {#if !reason}{@render stopped(plan)}{/if}
       {/if}
-      {#if !plan.report && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}
-      {#if !plan.report}
+      {#if !plan.report && plan.changes && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}
+      {#if !plan.report && plan.changes}
         {@const undo = undoing(plan.systems)}
         {#if undo === "all"}<p class="quiet">{t("You can undo each change from Activity for 30 days.")}</p>
         {:else if undo === "some"}<p class="quiet">{t("You can undo some of the changes from Activity for 30 days. The others can't be undone from here.")}</p>
-        {:else if !permanent(plan.systems) && plan.changes}<p class="quiet">{t("These changes can't be undone from here.")}</p>{/if}
+        {:else if !permanent(plan.systems)}<p class="quiet">{t("These changes can't be undone from here.")}</p>{/if}
       {/if}
       <div class="buttons">
         <Button disabled={busy || leaving} onclick={() => show(chooses ? 1 : 0)}>{t("Back")}</Button>
         {#if plan.report}
           {@render keepIt(plan)}
           <Button kind="primary" href={back.href}>{t("Done")}</Button>
-        {:else if nothing}
-          <Button href={back.href}>{t("Done")}</Button>
         {:else if plan.brake}
           <Button disabled={busy || leaving} onclick={toCheck}>{busy ? t("Reading…") : t("Read the list again")}</Button>
           <Button kind="quiet" disabled={busy || leaving || !!plan.blocked?.length} onclick={anyway}>{t("Do it anyway")}</Button>
-        {:else}
-          <Button kind="primary" disabled={busy || leaving || !!plan.blocked?.length || !plan.changes} onclick={() => start()}>
+        {:else if !nothing}
+          <Button kind="primary" disabled={busy || leaving || !!plan.blocked?.length} onclick={() => start()}>
             {plan.at || (later && at) ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}

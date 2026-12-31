@@ -340,12 +340,13 @@ const form = (more: object) => ({
   steps_by_system: [{ system: "Shop", steps: [{ id: "do", title: "Look at an order", optional: false, on: true, changes: false }] }],
   inputs: [{ key: "id", label: "Order", type: "order", pick: "order", kinds: ["order"], required: true }], ...more,
 });
-const open = async (f: ReturnType<typeof form>, from = "", plan: object = {}) => {
+const open = async (f: ReturnType<typeof form>, from = "", plan: object = {}, run: object = {}) => {
   app.route = { name: "task", arg: f.id, hash: `#task/${f.id}` };
   app.from = from;
   const results = [{ label: f.title, columns: ["", ""], rows: [["Number", "1001"], ["Placed", "2026-01-05"]], parts: [{ label: "Items", columns: ["Name"], rows: [["Mug"]], links: ["thing/aaaabbbbccccdddd"] }] }];
   client({
     [`/api/tasks/${encodeURIComponent(f.id)}`]: f, "/api/routines/ready": [], "/api/find": { groups: [{ key: "order", kind: "order", label: "Orders", items: [{ kind: "order", id: "1001", title: "Order 1001", system: "Shop" }] }] },
+    "/api/tasks/run": run,
     [`/api/tasks/${encodeURIComponent(f.id)}/preview`]: { id: "p", report: true, changes: 0, expires: "2099-01-01T00:00:00Z", systems: [], results, ...plan },
   });
   return show(TaskFlow);
@@ -430,11 +431,60 @@ test("an undo note that is the same for every change is shown once", async () =>
 test("when nothing would change, the check step says so and offers no change", async () => {
   const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("not locked", "not locked", true));
   await click(page, "Next: check the changes");
-  expect(page.querySelector("h2")!.textContent).toBe("Nothing to change");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change");
   expect(page.textContent).toContain("Account: not locked");
   expect(page.textContent).not.toContain("Make the");
   expect(page.textContent).not.toContain("undo");
-  expect([...page.querySelectorAll(".buttons button, .buttons a")].map((b) => b.textContent!.trim())).toEqual(["Back", "Done"]);
+  expect([...page.querySelectorAll(".buttons button, .buttons a")].map((b) => b.textContent!.trim())).toEqual(["Back"]);
+});
+
+test("Check says why the person would be left out and only offers Back", async () => {
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", {
+    report: false, results: [], changes: 0,
+    systems: [{ system: "helpdesk", stage_title: "Suspend a user", left_out: "Martin Kovac has no account in helpdesk.", steps: [] }],
+  });
+  await click(page, "Next: check the changes");
+  const check = page.querySelector(".panel")!;
+  expect(check.querySelector("h2")?.textContent).toBe("Nothing will change: Martin Kovac has no account in helpdesk.");
+  expect(check.textContent?.trim().replace(/\s+/g, " ")).toMatch(/^Nothing will change: Martin Kovac has no account in helpdesk\.\s*Back$/);
+  expect([...check.querySelectorAll("button, a")].map((b) => b.textContent!.trim())).toEqual(["Back"]);
+});
+
+test("several reasons why nothing changes stand below the heading", async () => {
+  const out = (system: string) => ({ system, left_out: `Martin Kovac has no account in ${system}.`, steps: [] });
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 0, systems: [out("helpdesk"), out("shop")] });
+  await click(page, "Next: check the changes");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change");
+  for (const system of ["helpdesk", "shop"]) expect(page.textContent).toContain(`Martin Kovac has no account in ${system}.`);
+});
+
+test("a list whose things are all left out can still be taken back", async () => {
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 0,
+    systems: [{ system: "helpdesk", stage_title: "Suspend each", steps: [], things: { id: "l", of: 2, counts: [{ state: "left_out", words: "left out", n: 2 }], left_out: 2 } }] });
+  await click(page, "Next: check the changes");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change");
+  expect(page.textContent).toContain("Take all");
+  expect(page.textContent).not.toContain("Make the");
+});
+
+test.each([[undefined, "can be taken back", "Undo:"], ["The welcome email goes out again.", "Undo: The welcome email goes out again.", "can be taken back"]])(
+  "a change incentru can take back, with the integration's own words %j", async (undo_how, said, unsaid) => {
+    const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 1, summary: "1 change in 1 system",
+      systems: [{ system: "helpdesk", steps: [{ id: "s", title: "Suspend", changes: true, on: true, undo: "yes", items: [{ id: "i", state: "planned", preview: { does: "Suspend Ada", undo_how, rows: [] } }] }] }] });
+    await click(page, "Next: check the changes");
+    expect(page.querySelector(".lines")!.textContent).toContain(said);
+    expect(page.querySelector(".lines")!.textContent).not.toContain(unsaid);
+  });
+
+test("the finished task leaves out the confirmation reminder", async () => {
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("locked", "unlocked", false), {
+    id: "run", state: "done", systems: [],
+  });
+  await click(page, "Next: check the changes");
+  expect(page.textContent).toContain("Nothing changes until you say yes.");
+  await click(page, "Make the change");
+  expect(page.querySelector(".panel h2")?.textContent?.trim()).toBe("Done.");
+  expect(page.textContent).not.toContain("Nothing changes until you say yes.");
 });
 
 test("what is not in the list can be typed", async () => {

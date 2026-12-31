@@ -79,7 +79,8 @@ export async function focused() {
   await new Promise((ok) => requestAnimationFrame(ok));
   const e = document.activeElement;
   if (!e || e === document.body) return null;
-  e.dataset.reached ??= String(document.querySelectorAll("[data-reached]").length);
+  // Counted up, not read off the page: a list that closes takes its numbered buttons with it.
+  e.dataset.reached ??= String((window.reached = (window.reached || 0) + 1));
   const s = getComputedStyle(e);
   const b = (e.type === "file" ? e.parentElement : e).getBoundingClientRect();
   const name = (e.getAttribute("aria-label") || e.textContent || e.id || e.tagName).trim().replace(/\s+/g, " ").slice(0, 40);

@@ -373,6 +373,40 @@ func (d Def) Alone() bool {
 		slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword })
 }
 
+// PersonPicksFrom is the one system whose people the input key takes, or "" when it takes people of
+// any: several systems use the answer, no step takes it as a person of its system, or the system's
+// list of people is not known.
+func (d Def) PersonPicksFrom(key string, s *index.Searcher) string {
+	parts, account := d.Parts, true
+	if d.Own != nil {
+		parts, account = nil, false
+		for _, st := range d.AllStages() {
+			if !slices.Contains((contract.OwnStep{Input: st.Input, If: st.If, List: st.List}).Asks(), key) {
+				continue
+			}
+			if len(st.Def.Parts) == 0 {
+				return ""
+			}
+			parts = append(parts, st.Def.Parts...)
+			// A step that takes the answer as text, such as one that makes an account, takes anyone.
+			account = account || slices.ContainsFunc(st.Def.Inputs, func(in contract.TaskInput) bool {
+				return in.Type == index.KindPerson && st.Input[in.Key].Ask == key
+			})
+		}
+	}
+	if !account || len(parts) == 0 {
+		return ""
+	}
+	conn := parts[0].Conn
+	if slices.ContainsFunc(parts, func(p Part) bool { return p.Conn.Name != conn.Name }) {
+		return ""
+	}
+	if read, refused := snapOf(s, conn).PeopleRead(); !read || refused {
+		return ""
+	}
+	return conn.Name
+}
+
 // PicksFrom is the one connection the own task's input picks a thing from, or "" when it can
 // be from any: a person is the same in all of them.
 func (d Def) PicksFrom(key string) string {

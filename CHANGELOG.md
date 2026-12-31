@@ -52,6 +52,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   old names of such columns needs the new ones. incentru can't recognise a list of names only: name it in the new setting
   **Spreadsheets without column headings**. See [Column names](docs/spreadsheets.md#column-names).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
+- **A task that works in one system offers only the people of that system.** It says so when the person you look for has no account
+  there. When nothing would change, the check says so once, with the reason. A change incentru can undo by itself says "can be
+  taken back", and no longer names an action to run.
 - **The app no longer opens to nothing.** The file `incentru-tray` from the releases page is only InCentru's window. Opened alone,
   it now opens the InCentru you have installed, or says that the rest is missing and where to get it. It no longer takes the installed
   app's place in the applications menu. When incentru does not start or answer, the window says why, with **Try again** and
