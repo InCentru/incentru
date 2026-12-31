@@ -42,3 +42,28 @@ func TestIndexListsARecordKindMoreThanOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAFindLooksForAName(t *testing.T) {
+	const actions = `"actions":{"list":{"read_only":true,"input_schema":{"type":"object","properties":{"search":{"type":"string"}}}},"add":{}}`
+	module := func(language, find string) string {
+		return `{"key":"x","kind":"declarative","base_url":"conn.base","language":` + language + `,` + actions +
+			`,"index":{"kinds":[{"kind":"person","label":"People","action":"list","rows":"out","fields":{"id":"row.id","email":"row.mail"},"find":` + find + `}]}}`
+	}
+	if _, err := Parse([]byte(module("29", `{"input":{"search":"'*' + q + '*'"}}`))); err != nil {
+		t.Fatal(err)
+	}
+	for find, want := range map[string]string{
+		`{"input":{"search":"'q'"}}`:                "no input reads q",
+		`{"input":{"search":"conn.q"}}`:             "no input reads q",
+		`{"input":{"name":"q"}}`:                    `has no input "name"`,
+		`{"action":"add","input":{"search":"q"}}`:   "changes things",
+		`{"action":"other","input":{"search":"q"}}`: `no action "other"`,
+	} {
+		if _, err := Parse([]byte(module("29", find))); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", find, err, want)
+		}
+	}
+	if _, err := Parse([]byte(module("28", `{"input":{"search":"q"}}`))); err == nil || !strings.Contains(err.Error(), `an index entry's find needs "language": 29`) {
+		t.Errorf("in language 28: %v", err)
+	}
+}

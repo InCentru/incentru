@@ -89,7 +89,7 @@ func TestIncentruAloneWithNoScreenExplainsTheServer(t *testing.T) {
 		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 	if !strings.Contains(headlessText(false), "incentru server install") ||
-		!strings.Contains(headlessText(true), "incentru server status") {
+		!strings.Contains(headlessText(true), asAdmin("incentru server status")) {
 		t.Fatal("the text does not say what to run next")
 	}
 	if hasDesktop("linux", func(k string) string { return map[string]string{"SSH_TTY": "/dev/pts/0"}[k] }) ||

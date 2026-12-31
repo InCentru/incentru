@@ -15,6 +15,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.
+- **Commands with `sudo` work wherever incentru is installed.** When incentru is in your own folder, it shows how to install
+  it for the whole machine first, and `incentru server install` no longer starts a service from a program in a person's folder.
+  See [Servers](docs/servers.md).
 - **The app says what incentru is doing, on every page.** A line at the foot of the menu names what runs and how far it
   is, such as “Reading Staff directory, 11,366 people so far”. It opens a pane with what runs now, what just ended and
   what comes next, and a button to stop what can be stopped without harm.
@@ -101,6 +104,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
   who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
   gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
+- **Ask the systems themselves for somebody their lists don't have yet.** Through the [Client API](docs/client.md#asking-the-systems-for-a-name),
+  every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
+  is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
+  (language 29), see [Index](docs/connector-language.md#index).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

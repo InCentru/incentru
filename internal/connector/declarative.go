@@ -1084,6 +1084,8 @@ func env() (*cel.Env, error) {
 			// the group whose members are listed.
 			cel.Variable("row", dyn),
 			cel.Variable("out", dyn),
+			// q is the text an index entry's find looks for.
+			cel.Variable("q", cel.StringType),
 			cel.Variable("group", cel.MapType(cel.StringType, dyn)),
 			// steps is a task's: each earlier step's {ok, ran, out}.
 			cel.Variable("steps", cel.MapType(cel.StringType, dyn)),

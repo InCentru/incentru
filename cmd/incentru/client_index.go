@@ -109,13 +109,27 @@ func webURL(raw string) string {
 	return u.String()
 }
 
+// newIn says that a thing is not in snap's list yet, or nothing.
+func newIn(snap *index.Snapshot, kind, entry, id string) []client.FindNew {
+	made, ok := snap.New(kind, entry, id)
+	if !ok {
+		return nil
+	}
+	return []client.FindNew{{System: snap.ConnName, Made: made}}
+}
+
 func personItem(p *index.Person) client.FindItem {
-	return client.FindItem{Kind: index.KindPerson, ID: p.ID, Title: p.Name, Detail: p.Email, Systems: p.Systems()}
+	it := client.FindItem{Kind: index.KindPerson, ID: p.ID, Title: p.Name, Detail: p.Email, Systems: p.Systems()}
+	for _, r := range p.Accounts {
+		it.New = append(it.New, newIn(r.Snap, index.KindPerson, "", r.Account.ID)...)
+	}
+	return it
 }
 
 func groupItem(snap *index.Snapshot, g *index.Group) client.FindItem {
 	return client.FindItem{Kind: index.KindGroup, ID: g.ID, Ref: index.ThingRef(snap.Conn, index.KindGroup, g.ID),
-		Title: cmp.Or(g.Name, g.ID), Detail: g.Email, URL: webURL(g.URL), System: snap.ConnName}
+		Title: cmp.Or(g.Name, g.ID), Detail: g.Email, URL: webURL(g.URL), System: snap.ConnName,
+		New: newIn(snap, index.KindGroup, "", g.ID)}
 }
 
 func findItem(ctx context.Context, registry *connector.Registry, h index.Hit) client.FindItem {
@@ -136,7 +150,8 @@ func findItem(ctx context.Context, registry *connector.Registry, h index.Hit) cl
 
 func recordItem(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, r *index.Record) client.FindItem {
 	it := client.FindItem{Kind: r.Kind, ID: r.ID, Ref: index.EntryRef(snap.Conn, r.Kind, r.Entry, r.ID), Title: cmp.Or(r.Title, r.ID),
-		State: r.State, Open: r.Open, URL: webURL(r.URL), System: snap.ConnName, Updated: cmp.Or(r.Updated, r.Created)}
+		State: r.State, Open: r.Open, URL: webURL(r.URL), System: snap.ConnName, Updated: cmp.Or(r.Updated, r.Created),
+		New: newIn(snap, r.Kind, r.Entry, r.ID)}
 	if len(r.Facts) > 0 {
 		it.Detail = moduleText(ctx, registry, snap, r.Facts[0].Label) + ": " + r.Facts[0].Value
 	}

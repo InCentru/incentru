@@ -109,7 +109,7 @@ func (o *nodeOps) Node(ctx context.Context) (client.NodeView, error) {
 		v.Command = "incentru up --state-dir " + o.directory
 	case forRoot():
 		v.Problem = i18n.Tc(ctx, "This Client runs as the administrator. Install the system service instead.")
-		v.Command = "sudo incentru server install"
+		v.Command = asAdmin("incentru server install")
 	case !state.Enrolled():
 		v.Problem = i18n.Tc(ctx, "Join an organisation first.")
 	}
@@ -186,7 +186,7 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 	}
 	if o.systemDir() {
 		return client.Overview{}, client.Problemf(http.StatusConflict,
-			"A system service keeps incentru running here. An administrator removes it with `sudo incentru server uninstall --purge`.")
+			"A system service keeps incentru running here. An administrator removes it with `%s`.", asAdmin("incentru server uninstall --purge"))
 	}
 	// The background node serves the default state directory only, so a Client on another
 	// directory leaves it alone.

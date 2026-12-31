@@ -63,7 +63,7 @@ func (c *Cache) Searcher(only func(conn string) bool) (*Searcher, error) {
 // SearcherOf returns the searcher over what sees allows: for a connection, whether it is there at
 // all and which kinds of its things.
 func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, error) {
-	stamps := c.Store.Stamps()
+	stamps := c.Store.Known()
 	ids := slices.Sorted(maps.Keys(stamps))
 	var b strings.Builder
 	var use []string
@@ -92,7 +92,7 @@ func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, err
 	}
 	var snaps []*Snapshot
 	for _, id := range use {
-		s, err := c.Store.Load(id)
+		s, err := c.Store.Current(id)
 		if err != nil || s == nil {
 			continue // sealed under another key, or gone since: left out
 		}

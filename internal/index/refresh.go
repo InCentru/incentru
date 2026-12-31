@@ -209,7 +209,7 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 
 func (r *Refresher) staleSnapshots(ids map[string]bool) []string {
 	var out []string
-	for id := range r.Store.Stamps() {
+	for id := range r.Store.Known() {
 		if !ids[id] {
 			out = append(out, id)
 		}
@@ -489,6 +489,12 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 	if err := r.Store.Save(next); err != nil {
 		r.setStatus(c, st, StateFailed, err.Error())
 		return err
+	}
+	if err := r.Store.settleFound(next, func(kind, entry string) (bool, bool) {
+		all, ok := whole[listed{kind, entry}]
+		return ok, all
+	}, start); err != nil {
+		r.log().Warn("what was found by asking a system could not be settled", "connection", c.Name, "error", err)
 	}
 	if err := r.Store.saveValues(c, values, keepValues); err != nil {
 		r.log().Warn("the counts of field values could not be saved", "connection", c.Name, "error", err)

@@ -9,7 +9,7 @@
 # service you use.
 #   service_macos.sh <dir>
 set -eu
-incentru=$1/incentru
+source_binary=$1/incentru
 state="/Library/Application Support/incentru"
 log=/Library/Logs/incentru/server.log
 if [ -e "$state" ]; then
@@ -17,12 +17,16 @@ if [ -e "$state" ]; then
 	exit 1
 fi
 work=$(mktemp -d)
+bin=$(sudo mktemp -d /private/tmp/incentru.XXXXXXXX)
+sudo chmod 755 "$bin"
+incentru=$bin/incentru
 secret=$work/secret
 finish() {
 	sudo "$incentru" server uninstall --purge || true
-	sudo rm -rf "$work"
+	sudo rm -rf "$work" "$bin"
 }
 trap finish EXIT
+sudo install -m 755 "$source_binary" "$incentru"
 fail() {
 	echo "FAILED: $*" >&2
 	exit 1

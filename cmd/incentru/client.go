@@ -403,6 +403,11 @@ type nodeOps struct {
 
 	indexMu    sync.Mutex
 	indexCache *index.Cache
+	// asks are the names asked of the systems themselves, by id. askTime is how long each system has
+	// to answer; 0 is askTime.
+	asksMu  sync.Mutex
+	asks    map[string]*systemAsk
+	askTime time.Duration
 	// access is who has access to what, worked out for accessKey.
 	access    *access.Table
 	accessKey accessKey

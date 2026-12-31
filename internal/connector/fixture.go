@@ -35,7 +35,8 @@ import (
 //
 // A fixture with index lists the index entry with that label, every page of it, and
 // expect.rows are the rows it must give, in order: each names only the standard fields, facts
-// and links it checks, with null for one the row must not have.
+// and links it checks, with null for one the row must not have. With a query too, the entry's find
+// looks for that instead.
 type fixture struct {
 	Op         string            `json:"op"`
 	Action     string            `json:"action"`
@@ -169,6 +170,13 @@ func runFixture(ctx context.Context, conn Connector, m *Module, f fixture) strin
 		}
 		read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
 			return conn.Invoke(ctx, Call{Action: action, Input: input, Connection: connection})
+		}
+		if f.Query != "" {
+			if k.Find == nil {
+				return fmt.Sprintf("the index entry %q has no find", f.Index)
+			}
+			rows, err = FindIndex(ctx, k, indexSettings(m, connection, f.Secrets), f.Query, read)
+			break
 		}
 		_, err = ListIndex(ctx, k, indexSettings(m, connection, f.Secrets), time.Time{}, read, func(page []IndexRow) bool {
 			rows = append(rows, page...)
