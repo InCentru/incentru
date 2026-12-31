@@ -345,6 +345,12 @@ func TestAFileFromElsewhereLetsNoPasswordIntoAMessage(t *testing.T) {
 	if err != nil || look.Task.Messages["m"].Passwords || len(look.Warnings) != 1 || !strings.Contains(look.Problem, "phone or in person") {
 		t.Fatalf("%v %q %q", err, look.Problem, look.Warnings)
 	}
+	long := look.Task
+	long.Messages = map[string]contract.OwnMessage{"m": {Name: "Long", Texts: map[string]contract.OwnWords{"en": {Subject: "Hello", Text: strings.Repeat("a", 2000) + " {ask.pin}"}}}}
+	raw, _ := json.Marshal(long)
+	if x, err := ops.OpenOwnTask(t.Context(), string(raw), nil); err != nil || len(x.Messages) != 1 || !strings.HasSuffix(x.Messages[0].Texts[0].Text, " «Starting password»") {
+		t.Errorf("a long message does not name its values: %v %+v", err, x.Messages)
+	}
 	if _, err := ops.SaveOwnTask(t.Context(), "", "", look.Task, nil); statusOf(err) != http.StatusBadRequest {
 		t.Errorf("kept without the choice: %v", err)
 	}

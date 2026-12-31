@@ -182,6 +182,48 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 	}
 }
 
+func TestOpenTaskFileNamesFieldsFromEachComparisonList(t *testing.T) {
+	r := exampleOrg(t)
+	look, err := r.ops.OpenOwnTask(context.Background(), `{"version":2,"name":"Update matching accounts",
+	 "systems":{"dir":{"integration":"ldap"}},
+	 "steps":[
+	  {"key":"people","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	  {"key":"accounts","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	  {"key":"diff","list":{"do":"compare","first":{"step":"people","list":"rows","by":"dn"},
+	   "second":{"step":"accounts","list":"rows","by":"dn"}}},
+	  {"key":"loop","each":{"step":"diff","list":"same","steps":[
+	   {"key":"first","system":"dir","action":"modify","input":{"dn":{"item":"first.dn"},
+	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}},
+	   {"key":"second","system":"dir","action":"modify","input":{"dn":{"item":"second.dn"},
+	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}}
+	  ]}},
+	  {"key":"kept","list":{"do":"keep","step":"diff","list":"same","fields":["second.dn"]}},
+	  {"key":"one","system":"dir","action":"modify","each":{"step":"kept","list":"items"},"input":{"dn":{"item":"second.dn"},
+	   "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}},
+	  {"key":"alone","each":{"step":"people","list":"rows","steps":[
+	   {"key":"change","system":"dir","action":"modify","input":{"dn":{"item":"dn"},
+	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}}
+	  ]}}
+	 ]}`, nil)
+	if err != nil || look.Problem != "" || len(look.Steps) != 7 || len(look.Steps[3].Steps) != 2 {
+		t.Fatalf("opening the task: %v %+v", err, look)
+	}
+	for _, x := range []struct {
+		step client.OwnTaskStep
+		want string
+	}{
+		{look.Steps[3].Steps[0], "“Dn” from the first list of the comparison"},
+		{look.Steps[3].Steps[1], "“Dn” from the second list of the comparison"},
+		{look.Steps[5], "“Dn” from the second list of the comparison"},
+		{look.Steps[6].Steps[0], "“Dn” of each one"},
+	} {
+		detail := client.TaskDetail{Label: "Full name (DN)", Kind: "from", Says: x.want}
+		if !slices.Contains(x.step.Details, detail) {
+			t.Errorf("want %+v among %+v", detail, x.step.Details)
+		}
+	}
+}
+
 func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	ctx := context.Background()
 	vars := standaloneEnv(t)
