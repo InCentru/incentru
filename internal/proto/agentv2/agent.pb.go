@@ -4842,7 +4842,8 @@ func (*Task_MarketTasks) isTask_Kind() {}
 //	 "undo":"yes|partly|no","problems":[{"step","text"}]}
 //
 // For an `every` step, "system" is empty and "systems" lists the matching short names. DESCRIBE
-// accepts candidate systems without credentials. It omits extra systems that match no step.
+// accepts candidate systems without credentials. It omits extra systems that match no step or
+// whose integration is not installed.
 // A step without a match is a problem.
 //
 // The counts object has keys "things", "made", "changed", "turned_off", "removed", "already",
@@ -4891,8 +4892,9 @@ type TaskFile struct {
 	// One for each entry of the file's `systems` (optional for DESCRIBE). A step with `every`
 	// and no `systems` runs on all matching entries here, including named systems. It matches
 	// the word and any `work` filter against installed integrations. A step with `systems` runs
-	// only on those named. With `every`, at most 200 connections, each once. Outside DESCRIBE,
-	// each extra connection must match a step. START and UNDO take the same selection.
+	// only on those named. DESCRIBE takes any number of candidates. For the others, a file with
+	// `every` takes at most 200 connections, each once, and each extra one must match a step.
+	// START and UNDO take the same selection as the CHECK.
 	Systems []*TaskSystem `protobuf:"bytes,4,rep,name=systems,proto3" json:"systems,omitempty"`
 	// Input key to value, with value references resolved against Task.scope.
 	AnswersJson []byte `protobuf:"bytes,5,opt,name=answers_json,json=answersJson,proto3" json:"answers_json,omitempty"`

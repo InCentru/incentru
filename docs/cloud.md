@@ -153,12 +153,13 @@ A node with `task-file-every` can run a step on [every system that has a task fo
 word](tasks.md#every-system-that-can). The task page chooses the connections for the run.
 To find matches, send the candidate integrations and a different short name for each
 connection with DESCRIBE. No credentials are needed. The node lists the matching names
-for each step, taking account of its `work` filter.
+for each step, taking account of its `work` filter. It leaves out candidates whose integration is not installed.
 
 For the check, send the chosen connections, up to 200, each once. Include the systems named
 in the file. A step with `every` uses all matching connections in that selection, including
 named systems, unless the step lists its own `systems`. Keep the same short names and
-connections when starting, continuing or undoing the run.
+connections when starting, continuing or undoing the run. A run that started can still be
+undone when one of its integrations no longer has a task for the word.
 
 A check reads the systems and shows what would change. The node keeps the plan in memory for
 30 minutes. If the plan is gone when the run starts, the node checks again. If the changes

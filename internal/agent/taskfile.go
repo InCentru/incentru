@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -231,6 +232,10 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 	}
 	if r != nil && f.Op == agentv2.TaskFile_OP_CHECK {
 		return failed(agentv2.ErrorCode_ERROR_CODE_CONFLICT, "This run already started.", 0, true)
+	}
+	// A run that started keeps its connections, also when an integration no longer has the word.
+	if name := in.unused(); r == nil && name != "" {
+		return fileBad(fmt.Sprintf("No step of this task runs on %s.", name))
 	}
 	req := tasks.Request{}
 	if f.Op != agentv2.TaskFile_OP_UNDO && (r == nil || !r.Over() && len(r.Plan.Passwords) > 0) {

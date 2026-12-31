@@ -67,7 +67,7 @@ func (a *Agent) fileInput(ctx context.Context, f *agentv2.TaskFile) (*fileInput,
 		}
 		systems[short] = sys
 	}
-	if len(in.every) > 0 && len(systems) > tasks.MaxSystems {
+	if len(in.every) > 0 && len(systems) > tasks.MaxSystems && f.Op != agentv2.TaskFile_OP_DESCRIBE {
 		return nil, fmt.Errorf("Choose at most %d systems at once.", tasks.MaxSystems)
 	}
 	ids := map[string]bool{}
@@ -77,6 +77,9 @@ func (a *Agent) fileInput(ctx context.Context, f *agentv2.TaskFile) (*fileInput,
 		integration := cmp.Or(sys.GetConnector(), target.Integration)
 		c, ok := a.cfg.Registry.Get(integration)
 		if !ok {
+			if !named && f.Op == agentv2.TaskFile_OP_DESCRIBE {
+				continue // a candidate that cannot match
+			}
 			return nil, fmt.Errorf("The integration %s is not installed here.", integration)
 		}
 		id := sys.GetConnection().GetId()
@@ -111,15 +114,18 @@ func (a *Agent) fileInput(ctx context.Context, f *agentv2.TaskFile) (*fileInput,
 		}
 	}
 	in.def, err = tasks.New(tasks.Config{Conns: in.connections}).OwnDef(ctx, file)
-	if allowExtra && err == nil && in.def.Problem == nil && f.Op != agentv2.TaskFile_OP_DESCRIBE {
-		used := in.def.Systems()
-		for _, c := range in.conns {
-			if _, named := file.Systems[c.Name]; !named && !slices.Contains(used, c.Name) {
-				return nil, fmt.Errorf("No step of this task runs on %s.", c.Name)
-			}
+	return in, err
+}
+
+// unused is a connection beyond the file's named systems that no step runs on, or "".
+func (in *fileInput) unused() string {
+	used := in.def.Systems()
+	for _, c := range in.conns {
+		if _, named := in.file.Systems[c.Name]; !named && !slices.Contains(used, c.Name) {
+			return c.Name
 		}
 	}
-	return in, err
+	return ""
 }
 
 func (in *fileInput) connections() ([]tasks.Conn, error) { return slices.Clone(in.conns), nil }
@@ -180,7 +186,7 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 			for _, x := range p.Task.Steps {
 				add(p.Conn.Name, x.Action)
 				if x.WaitDays > 0 {
-					problem(s.Key, "A node cannot wait for another day between steps.")
+					problem(s.Key, fmt.Sprintf("A node cannot wait for another day between steps, as the task on %s does.", p.Conn.Name))
 				}
 			}
 		}
