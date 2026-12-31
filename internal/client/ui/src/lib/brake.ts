@@ -45,6 +45,10 @@ export function uncovered(takesAway: Kind[], rules: StopRule[] | undefined, own:
   return takesAway.filter((kind) => !all.some((r) => (!r.of || r.of === kind) && amount(r) !== undefined && (!isShare(r) || through)));
 }
 
+/** bounded says a rule stops the task at a number of changes of any kind. */
+export const bounded = (rules: StopRule[] | undefined, own: StopRule[]): boolean =>
+  (rules?.length ? rules : own).some((r) => !r.of && !isShare(r) && amount(r) !== undefined);
+
 /** brakeProblem is what is still to say before a routine with this task can be saved. */
 export function brakeProblem(brake: Pick<TaskBrake, "takes_away" | "rules">, rules: StopRule[] | undefined, through: boolean, scheduled: boolean): string {
   if (rules?.some((r) => isWrong(r, through))) return t("Write a whole number for when the task stops. A part of the list is from 1 to 100.");

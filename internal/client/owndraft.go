@@ -18,6 +18,8 @@ type OwnDraftOps interface {
 	// OwnTaskExamples works out what a value comes to for the first things it is made for. It only
 	// reads.
 	OwnTaskExamples(ctx context.Context, t contract.OwnTask, of OwnTaskExampleOf) (OwnTaskExamples, error)
+	// OwnTaskAnswers asks the model of a step about the first things it is for. It changes nothing.
+	OwnTaskAnswers(ctx context.Context, t contract.OwnTask, of OwnTaskAnswersOf) (OwnTaskAnswers, error)
 	// OwnTaskInWords keeps a copy of the task for the person's AI tool, without the people in it, with
 	// what it should do otherwise. id is the task's, or "" for one that is not saved.
 	OwnTaskInWords(ctx context.Context, id, words string, t contract.OwnTask) (OwnTaskWords, error)
@@ -55,9 +57,11 @@ type OwnTaskPlace struct {
 	Form  string `json:"form,omitempty"`
 	Title string `json:"title,omitempty"`
 	// Watch says what a step that checks watches looks for.
-	Watch   []string `json:"watch,omitempty"`
-	System  string   `json:"system,omitempty"`
-	Changes bool     `json:"changes,omitempty"`
+	Watch []string `json:"watch,omitempty"`
+	// Model says what the model a step asks gets to see.
+	Model   string `json:"model,omitempty"`
+	System  string `json:"system,omitempty"`
+	Changes bool   `json:"changes,omitempty"`
 	// Gives is what it found or made, and Item what is known of each thing it goes through.
 	Gives *OwnTaskShape `json:"gives,omitempty"`
 	Item  *OwnTaskShape `json:"item,omitempty"`
@@ -126,6 +130,33 @@ type OwnTaskExample struct {
 	Why   string   `json:"why,omitempty"`
 }
 
+// OwnTaskAnswersOf is a step whose model is asked. Inputs answer the task's questions, and Tables
+// holds the rows of its tables as pasted text, for these answers only.
+type OwnTaskAnswersOf struct {
+	Step   string            `json:"step"`
+	Inputs map[string]any    `json:"inputs"`
+	Tables map[string]string `json:"tables"`
+}
+
+// OwnTaskAnswers are what a model answers about the first things.
+type OwnTaskAnswers struct {
+	Rows []OwnTaskAnswer `json:"rows"`
+	// Of is how many things there are in all, and Note why there are no rows.
+	Of   int    `json:"of"`
+	Note string `json:"note,omitempty"`
+	// Questions says how many questions went to which model.
+	Questions string `json:"questions,omitempty"`
+}
+
+// OwnTaskAnswer is the answer about one thing. NotSure says why there is none to go by, and Why why
+// the model was not asked.
+type OwnTaskAnswer struct {
+	Name    string     `json:"name,omitempty"`
+	Shown   *TaskShown `json:"shown,omitempty"`
+	NotSure string     `json:"not_sure,omitempty"`
+	Why     string     `json:"why,omitempty"`
+}
+
 // OwnTaskWords is a task handed to an AI tool with what it should do otherwise.
 type OwnTaskWords struct {
 	ID string `json:"id"`
@@ -156,6 +187,18 @@ func (s *Server) ownDraftRoutes(mux *http.ServeMux) {
 		}
 		answer(w, s, call(func() (OwnTaskExamples, error) {
 			return s.ops.OwnTaskExamples(r.Context(), in.Task, in.OwnTaskExampleOf)
+		}))
+	})
+	mux.HandleFunc("POST /api/own-tasks/answers", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Task contract.OwnTask `json:"task"`
+			OwnTaskAnswersOf
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (OwnTaskAnswers, error) {
+			return s.ops.OwnTaskAnswers(r.Context(), in.Task, in.OwnTaskAnswersOf)
 		}))
 	})
 	mux.HandleFunc("POST /api/own-tasks/words", func(w http.ResponseWriter, r *http.Request) {

@@ -107,6 +107,7 @@
         {#if s.if?.length}<ul class="each">{#each s.if as c, i (i)}<li>{c}</li>{/each}</ul>{/if}
         {#if s.list?.length}<ul class="each">{#each s.list as l, i (i)}<li>{l}</li>{/each}</ul>{/if}
         {#if s.watch?.length}<ul class="each">{#each s.watch as w, i (i)}<li>{w}</li>{/each}</ul>{/if}
+        {#if s.asks?.length}<ul class="each">{#each s.asks as a, i (i)}<li>{a}</li>{/each}</ul>{/if}
         {#if s.each?.length}<ul class="each">{#each s.each as e, i (i)}<li>{e}</li>{/each}</ul>{/if}
         {#if s.parts?.length}
           <ul class="parts">

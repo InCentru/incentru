@@ -143,6 +143,9 @@ To let the routine go by the answers alone, say so for this task with `trust_ans
 - When a run would change more, it waits for you.
 - A lock that asks for your OK still does.
 
+In the app, turn off **Ask me first** and tick **Go by the model's answers without asking me** under the task. It starts with a limit of
+20 changes, which you can change.
+
 ## When the computer was asleep
 
 A scheduled routine that was due while the computer slept, or while incentru was not running, runs

@@ -352,8 +352,10 @@ type TaskPlan struct {
 	// Cut says which steps go through only the first items of a longer list.
 	Cut []string `json:"cut,omitempty"`
 	// NotKnown says how many things were left out because a fact about them is not known.
-	NotKnown []string    `json:"not_known,omitempty"`
-	Results  []TaskShown `json:"results,omitempty"`
+	NotKnown []string `json:"not_known,omitempty"`
+	// Questions says how many questions the task asked which model while it was checked.
+	Questions string      `json:"questions,omitempty"`
+	Results   []TaskShown `json:"results,omitempty"`
 	// Page is the report's page, for a report with a period: figures compared with the period
 	// before.
 	Page *ReportPage `json:"page,omitempty"`
@@ -471,9 +473,11 @@ type TaskRun struct {
 	// Cut says which steps go through only the first items of a longer list.
 	Cut []string `json:"cut,omitempty"`
 	// NotKnown says how many things were left out because a fact about them is not known.
-	NotKnown []string    `json:"not_known,omitempty"`
-	Results  []TaskShown `json:"results,omitempty"`
-	CanUndo  bool        `json:"can_undo"`
+	NotKnown []string `json:"not_known,omitempty"`
+	// Questions says how many questions the task asked which model while it was checked.
+	Questions string      `json:"questions,omitempty"`
+	Results   []TaskShown `json:"results,omitempty"`
+	CanUndo   bool        `json:"can_undo"`
 	// About are the people and things the run was given.
 	About []TaskAbout `json:"about,omitempty"`
 	// Passwords says what became of the first passwords the run made: "ready" to be shown once

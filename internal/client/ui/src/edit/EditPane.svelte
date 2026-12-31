@@ -50,6 +50,7 @@
       if (at!.part.startsWith("each")) return t("What it goes through");
       if (at!.part === "if") return t("Only if");
       if (step.list) return t("What it does with the list");
+      if (step.ask_model) return t("Ask a model");
       return stepName(e, step.key);
     }
     return at?.part === "stop_if" ? t("When it is too much") : at?.part === "result" ? t("Result") : t("Name");
@@ -81,6 +82,7 @@
       out.push({ part: "run", label: t("Does"), words: all.action.words });
       if (all.system) out.push({ part: "system", label: t("System"), words: all.system.words });
     }
+    if (s.ask_model) out.push({ part: "ask_model", label: t("Asks"), words: all.question.words });
     if (s.watch) out.push({ part: "run", label: t("Does"), words: all.topics.words });
     if (s.each || (runs(s) && !inside)) out.push({ part: "each", label: t("For each of"), words: s.each ? Object.values(eachSentence(e, s).parts).map((w) => w.words).join(" · ") : t("Once") });
     out.push({ part: "if", label: t("Only if"), words: conditions(s) });

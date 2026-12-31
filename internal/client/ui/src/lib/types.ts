@@ -947,6 +947,8 @@ export interface OwnTaskFile {
   steps: OwnTaskFileStep[];
   /** When the task would change too much: version 2. */
   stop_if?: StopRule[];
+  /** The most questions to a model in one check: version 2. */
+  most_questions?: number;
   /** The columns of the table of what the task did: version 2. */
   result?: { of?: string[]; columns: { name: string; value: OwnTaskValue }[] };
 }
@@ -1019,6 +1021,8 @@ export interface TaskBrake {
   /** What its last runs suggest. */
   suggested: StopRule[];
   runs: BrakeRun[];
+  /** What it changes depends on what a model answers. */
+  asks_model?: boolean;
 }
 
 export interface OwnTaskFileStep {
@@ -1037,6 +1041,8 @@ export interface OwnTaskFileStep {
   choices?: Record<string, boolean>;
   /** The topics of the watches it checks. */
   watch?: string[];
+  /** The question it puts to a model: version 2. */
+  ask_model?: OwnTaskAsk;
   /** The conditions it runs under. */
   if?: OwnTaskIf[];
   /** What it does with a list, without a system. */
@@ -1044,6 +1050,30 @@ export interface OwnTaskFileStep {
   /** The step runs once for each thing in a list, or for those that meet every condition. With steps, those run in order for each. */
   each?: { step?: string; table?: string; list?: string; only?: string; where?: OwnTaskWhere[]; steps?: OwnTaskFileStep[] };
   input?: Record<string, OwnTaskValue>;
+}
+
+/** OwnTaskAsk is a question to a model about some values, with one kind of answer: choose, fields or write. */
+export interface OwnTaskAsk {
+  question: string;
+  look_at: { name: string; value: OwnTaskValue }[];
+  choose?: OwnTaskChoice[];
+  fields?: { key: string; label: string; kind: "text" | "number" | "date" | "yes_no" | "choice"; choose?: OwnTaskChoice[] }[];
+  write?: { most?: number };
+}
+
+/** OwnTaskChoice is an answer a model can choose, and what it means to it. */
+export interface OwnTaskChoice {
+  value: string;
+  means?: string;
+}
+
+/** OwnTaskAnswers are what the model of a step answers about the first things. */
+export interface OwnTaskAnswers {
+  rows: { name?: string; shown?: TaskShown; not_sure?: string; why?: string }[];
+  of: number;
+  note?: string;
+  /** How many questions went to which model. */
+  questions?: string;
 }
 
 /** OwnTaskListAt is a list an earlier step gave, or a table of the task. */
@@ -1137,6 +1167,8 @@ export interface OwnTaskPlace {
   title?: string;
   /** What a step that checks watches looks for, in words. */
   watch?: string[];
+  /** What the model a step asks gets to see, in words. */
+  model?: string;
   system?: string;
   changes?: boolean;
   gives?: OwnTaskShape;
@@ -1269,6 +1301,8 @@ export interface OwnTaskLookStep {
   list?: string[];
   /** What a step that checks watches looks for. */
   watch?: string[];
+  /** What a step that asks a model asks, how it answers and what the model sees. */
+  asks?: string[];
   /** What it goes through, one after another, then each condition. */
   each?: string[];
   details: { label: string; kind: "always" | "ask" | "from" | "text" | "formula"; says: string }[];
@@ -1305,6 +1339,8 @@ export interface TaskPlan {
   cut?: string[];
   /** How many things were left out because a fact about them is not known. */
   not_known?: string[];
+  /** How many questions it asked which model while it was checked. */
+  questions?: string;
   /** Why the plan changes more than the task's rules allow: it runs only with over_brake. */
   brake?: string;
   over?: BrakeOver;
@@ -1388,6 +1424,8 @@ export interface TaskRun {
   cut?: string[];
   /** How many things were left out because a fact about them is not known. */
   not_known?: string[];
+  /** How many questions it asked which model while it was checked. */
+  questions?: string;
   results?: TaskShown[];
   can_undo: boolean;
   /** The people and things the run was given. */
@@ -1522,7 +1560,7 @@ export interface WhenFound {
 export interface Do {
   check?: { watches: string[] };
   tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[]; level?: "" | "urgent" | "rest"; via?: string[] };
-  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean>; stop_if?: StopRule[] };
+  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean>; stop_if?: StopRule[]; trust_answers?: boolean };
   /** Saves or emails the table of what the task before it did. */
   result?: { save?: string; email?: boolean; to?: string[]; format?: "csv" | "xlsx"; as_they_are?: boolean };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };

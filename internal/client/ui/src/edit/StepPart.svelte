@@ -17,6 +17,7 @@
   import Conditions from "./Conditions.svelte";
   import Lists from "./Lists.svelte";
   import ListWork from "./ListWork.svelte";
+  import ModelPart from "./ModelPart.svelte";
   import Value from "./Value.svelte";
 
   /** One part of a step, to choose it anew. */
@@ -129,6 +130,8 @@
   {/key}
 {:else if part.startsWith("list")}
   <ListWork {e} {step} />
+{:else if part !== "if" && step.ask_model}
+  <ModelPart {e} {step} ask={step.ask_model} {all} />
 {:else if part.startsWith("each")}
   <Lists {e} step={step.key} at={step.each} label={t("For each of")} part="each" {inBlock} onpick={(at) => edit((s) => {
     const { steps } = s.each || {};

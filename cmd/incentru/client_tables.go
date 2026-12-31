@@ -118,6 +118,7 @@ func (o *nodeOps) TaskBrake(ctx context.Context, id string) (client.TaskBrake, e
 	if err != nil {
 		return v, taskProblem(ctx, err)
 	}
+	v.AsksModel = d.AsksModel()
 	v.TakesAway = append(v.TakesAway, d.TakesAway()...)
 	if d.Own != nil {
 		for _, r := range d.Own.StopIf {

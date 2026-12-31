@@ -197,6 +197,8 @@ type OwnTaskStep struct {
 	List []string `json:"list,omitempty"`
 	// Watch says what a step that checks watches looks for.
 	Watch []string `json:"watch,omitempty"`
+	// Asks says what a step that asks a model asks, how it answers and what the model sees.
+	Asks []string `json:"asks,omitempty"`
 	// Each says what the step goes through, one after another, then each condition on it.
 	Each []string `json:"each,omitempty"`
 	// Details are what it is given, and Parts the steps of a task of several.

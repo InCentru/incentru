@@ -559,6 +559,9 @@ See what it answers before you keep the task, for a few real things. Nothing is 
 incentru tasks answers own:sort-new-tickets sort
 ```
 
+In the app, add a step and choose **Ask a model**, which is there once a model is connected. Its pane says what that model gets to see,
+and **See its answer** asks it. It is never asked while you write.
+
 **When it changes something, the yes is yours.** `incentru tasks run` shows the answers and asks. `--yes` alone is not enough: add
 `--accept-answers`. A routine asks first too, unless you [let it go by the answers](routines.md#a-task-that-asks-a-model). An AI tool can write
 such a task, but only you can run it.
