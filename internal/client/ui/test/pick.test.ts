@@ -60,3 +60,35 @@ test("it stops looking once the field is gone", async () => {
   await later(10000);
   expect(fetched).toHaveBeenCalledTimes(1);
 });
+
+test.each(["helpdesk", ""])("a person picker offers accounts in its system scope %j", async (system) => {
+  const here = { kind: "person", id: "p1", title: "Lina Kovac", systems: ["helpdesk"] };
+  const away = { kind: "person", id: "p2", title: "Martin Kovac", systems: ["shop"] };
+  const fetch = vi.fn(async (path: string) => {
+    const params = new URL(path, "http://localhost").searchParams;
+    const items = (params.has("system") ? [here] : [here, away]).filter((item) =>
+      item.title.toLowerCase().includes((params.get("q") || "").toLowerCase()));
+    return Response.json({ groups: [{ kind: "person", items }] });
+  });
+  vi.stubGlobal("fetch", fetch);
+  drawn = mount(Pick, { target: document.body, props: {
+    id: "who", system, input: { key: "who", label: "Who", type: "person", pick: "person" } as TaskInput,
+  } });
+  const field = document.querySelector("input")!;
+  field.focus();
+  async function search(name: string) {
+    field.value = name;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await later(300);
+  }
+  await search("Kovac");
+  expect(document.querySelector("ul")?.textContent).toContain(here.title);
+  expect(document.querySelector("ul")?.textContent?.includes(away.title)).toBe(!system);
+  await search("Martin");
+  if (system) {
+    expect(document.querySelector("ul")).toBeNull();
+    expect(document.body.textContent).toContain("Martin Kovac has no account in helpdesk.");
+  } else {
+    expect(document.querySelector("ul")?.textContent).toContain(away.title);
+  }
+});

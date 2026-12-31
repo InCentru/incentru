@@ -39,10 +39,15 @@
   let looked = $state(false);
   let filling = $state(false); // a system is listed for the first time, so more may turn up
   let error = $state("");
+  let missingAccount = $state("");
   let open = $state(false);
   let typing = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(timer));
+  let search = 0;
+  onDestroy(() => {
+    search++;
+    clearTimeout(timer);
+  });
 
   const byHand = $derived(typing || (typeof value === "string" && value !== ""));
   const chosen = $derived((Array.isArray(value) ? value : value && typeof value === "object" ? [value] : []) as FindItem[]);
@@ -51,26 +56,34 @@
 
   function typed() {
     clearTimeout(timer);
+    looked = false;
     timer = setTimeout(look, 250);
   }
   const inside = $derived(task && input.within && filled(place) ? `&task=${encodeURIComponent(task)}&input=${encodeURIComponent(input.key)}&within=${encodeURIComponent(JSON.stringify(sent({ ...input, pick: "other" }, place)))}` : "");
   $effect(() => {
     void inside; // what was found is for another place
+    void system;
     found = [];
     looked = false;
+    missingAccount = "";
   });
   async function look() {
     const q = text.trim();
+    const scope = system;
+    const seq = ++search;
     const at = inside;
+    const current = () => seq === search && q === text.trim() && scope === system && at === inside;
+    missingAccount = "";
     if (!q && !system) {
       found = [];
       looked = false;
       return;
     }
-    const where = system ? `&system=${encodeURIComponent(system)}` : "";
+    const where = scope ? `&system=${encodeURIComponent(scope)}` : "";
+    const query = `&kinds=${encodeURIComponent(kindsOf(input).join(","))}&q=${encodeURIComponent(q)}`;
     try {
-      const got = await get<FindResult>(`/api/find?limit=${FIRST}${where}&kinds=${encodeURIComponent(kindsOf(input).join(","))}&q=${encodeURIComponent(q)}${at}`);
-      if (q !== text.trim() || at !== inside) return;
+      const got = await get<FindResult>(`/api/find?limit=${FIRST}${where}${query}${at}`);
+      if (!current()) return;
       found = (got.groups || []).filter((g) => inList(g.kind, g.label, input.list)).flatMap((g) => g.items);
       looked = !!q;
       filling = got.filling;
@@ -78,9 +91,20 @@
       if (filling && looked && open && !offered.length) {
         clearTimeout(timer);
         timer = setTimeout(look, 2000);
+      } else if (scope && q && !at && input.pick === "person" && !found.length && !filling) {
+        looked = false;
+        const elsewhere = await get<FindResult>(`/api/find?limit=${FIRST}${query}`).catch(() => undefined);
+        if (!current()) return;
+        looked = true;
+        if (!elsewhere || elsewhere.filling) return;
+        const name = q.toLowerCase();
+        const people = (elsewhere.groups || []).flatMap((g) => g.items).filter((i) => i.kind === "person" && i.systems?.length && !i.systems.includes(scope));
+        const exact = people.filter((i) => i.title.toLowerCase() === name || i.detail?.toLowerCase() === name);
+        const meant = exact.length ? exact : people;
+        if (meant.length === 1) missingAccount = t("{name} has no account in {system}.", { name: meant[0].title, system: scope });
       }
     } catch (e) {
-      error = (e as Error).message;
+      if (current()) error = (e as Error).message;
     }
   }
   function enter() {
@@ -175,7 +199,7 @@
           {/each}
         </ul>
       {:else if looked}
-        <p class="quiet">{filling ? t("incentru is still listing what is in your systems. What it finds shows up here by itself.") : t("Nothing found. Try another name.")}</p>
+        <p class="quiet">{filling ? t("incentru is still listing what is in your systems. What it finds shows up here by itself.") : missingAccount || t("Nothing found. Try another name.")}</p>
       {/if}
       {#if error}<p class="bad">{error}</p>{/if}
     {/if}

@@ -12,6 +12,15 @@ import (
 
 var _ Previewer = (*Declarative)(nil)
 
+// runToUndo is how to undo a change whose action names the one that undoes it, without a note.
+func runToUndo(action i18n.Msg) i18n.Msg { return i18n.F("Run \"%s\" to undo it.", action) }
+
+// IsRunToUndo says how only names the action that undoes a change, and is not a note of the
+// integration's own.
+func IsRunToUndo(how *i18n.Msg) bool {
+	return how != nil && !how.Module && how.Key == runToUndo(i18n.Msg{}).Key
+}
+
 // PreviewPlan is the plan for showing action's change before it runs, from the action's
 // "preview", "undo" and "undo_note" keys. It is nil when the action has none of them.
 //
@@ -28,7 +37,7 @@ func (d *Declarative) PreviewPlan(action string, input map[string]any) *PreviewP
 	switch {
 	case op.Undo.Action != "":
 		plan.Undo = UndoYes
-		plan.SetUndo(i18n.F("Run \"%s\" to undo it.", d.actionName(op.Undo.Action)))
+		plan.SetUndo(runToUndo(d.actionName(op.Undo.Action)))
 	case op.Undo.Never:
 		plan.Undo = UndoNo
 		plan.SetUndo(i18n.F("This can't be undone."))

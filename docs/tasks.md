@@ -16,8 +16,12 @@ from sales". An id shows only when incentru knows no name for it. Under the sent
 now and after, where incentru read it from the system; **Details** lists what else is sent. What
 already is so, such as unlocking someone who isn't locked, is listed under **Already so**: it is not
 counted and not sent. incentru looks again when the task runs, and makes the change after all if it no
-longer is so. When everything already is so, the step says **Nothing to change** and has no button to
-run it.
+longer is so. When nothing would change, the step says **Nothing will change** with the reason, such as
+"Martin Kovac has no account in helpdesk", and has no button to run it.
+
+A question for a person offers only the people of one system when every step that uses the answer works
+there and incentru knows who has an account in it. With steps in several systems, it offers the people
+of all of them.
 
 A step that repeats for each item of a list, such as each group of a person, does so for at most 200.
 When the list is longer, the check and the result say how many are included, such as "only the first
