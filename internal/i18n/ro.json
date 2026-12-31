@@ -4837,6 +4837,8 @@
  "From %s": "Din %s",
  "It asks you something first, so it can only be tried once you run it. You see everything it does before anything changes.": "Te întreabă ceva mai întâi, așa că o poți încerca abia când o rulezi. Vezi tot ce face înainte să se schimbe ceva.",
  "The things in the list have no %s.": "Elementele din listă nu au %s.",
+ "This list holds the row itself. Use %s instead of %s.": "Lista aceasta conține chiar rândul. Folosește %s în loc de %s.",
+ "%s is what the system already has, so writing it changes nothing. For the value in the other list, use %s.": "%s este ceea ce sistemul are deja, așa că scrierea ei nu schimbă nimic. Pentru valoarea din cealaltă listă, folosește %s.",
  "%s from “%s”": "%s din „%s”",
  "Keeps the first of those with the same %s": "Îl păstrează pe primul dintre cele cu același %s",
  "%s can only be a fixed text or an answer: a value put into it could change what it does. Give the values apart.": "%s poate fi numai un text fix sau un răspuns: o valoare pusă în el ar putea schimba ce face. Dă valorile separat.",

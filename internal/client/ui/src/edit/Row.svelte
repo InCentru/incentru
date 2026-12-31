@@ -31,6 +31,7 @@
 
   const on = $derived(e.chosen?.step === step && (step !== "" || e.chosen.part === first));
   const wrong = $derived(e.problemsOf(step, step ? undefined : first));
+  const warning = $derived(wrong[0] || (step ? e.warningsOf(step)[0] : undefined));
   let row = $state<HTMLElement>();
 
   function keys(ev: KeyboardEvent) {
@@ -61,7 +62,7 @@
   <Slab state={on ? "run" : wrong.length ? "wait" : "done"} />
   <span class="says">{#if before?.length}<span class="quiet">{t("Only if")}{" "}</span>{#each before as w, i (i)}{#if i}{t(" and ")}{/if}<Sentence {e} {step} text={"{w}"} parts={{ w }} />{/each}<span class="quiet">{": "}</span>{/if}<Sentence {e} {step} {text} {parts} /></span>
   <span class="count">{count}</span>
-  {#if wrong.length}<span class="wrong">{wrong[0].says}</span>{:else if unread}<span class="unread">{unread}</span>{/if}
+  {#if warning}<span class="wrong">{warning.says}</span>{:else if unread}<span class="unread">{unread}</span>{/if}
 </div>
 
 <style>

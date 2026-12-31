@@ -1109,6 +1109,8 @@ export interface OwnTask {
 /** OwnTaskDraft is what is wrong with a task on its way, and what each of its steps and tables gives. */
 export interface OwnTaskDraft {
   problems: OwnTaskProblem[] | null;
+  /** What is probably not meant. The task can run with it. */
+  warnings?: OwnTaskProblem[];
   steps: Record<string, OwnTaskPlace>;
   tables: Record<string, OwnTaskPlace>;
   /** The parts AI tools do not get as they are, such as "result.0". */
@@ -1241,6 +1243,8 @@ export interface OwnTaskLook {
   /** The routines it suggests, which nobody turned on. The expressions are as the file has them. */
   whens?: { name: string; description?: string; when: string; if?: string; systems?: string[]; details: OwnTaskLookStep["details"]; asks?: string[] }[];
   problem?: string;
+  /** What is probably not meant. The task can run with it. */
+  warnings?: string[];
 }
 
 export interface OwnTaskLookStep {
