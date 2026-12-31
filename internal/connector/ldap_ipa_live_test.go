@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -108,4 +109,61 @@ func firstRDN(t *testing.T, dn string) string {
 		t.Fatal(err)
 	}
 	return d.RDNs[0].Attributes[0].Value
+}
+
+// A new group is one FreeIPA counts among its own, and it can be deleted and put back.
+func TestLDAPGroupsAgainstFreeIPA(t *testing.T) {
+	uri := os.Getenv("INCENTRU_TEST_IPA")
+	if uri == "" {
+		t.Skip("INCENTRU_TEST_IPA is not set")
+	}
+	conn := map[string]any{"uri": uri, "bind_dn": "uid=admin,cn=users,cn=accounts,dc=example,dc=test",
+		"bind_password": "Test-Admin-Pass1", "base_dn": "dc=example,dc=test"}
+	do := func(action string, in map[string]any) map[string]any {
+		t.Helper()
+		out, err := NewLDAP().Invoke(t.Context(), Call{Action: action, Input: in, Connection: conn})
+		if err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		return out
+	}
+	const dn = "cn=web-team,cn=groups,cn=accounts,dc=example,dc=test"
+	_, _ = NewLDAP().Invoke(t.Context(), Call{Action: "delete", Input: map[string]any{"dn": dn}, Connection: conn})
+	check := func(when string) {
+		t.Helper()
+		out := do("search", map[string]any{"filter": "(&(objectClass=ipaUserGroup)(cn=web-team))", "attributes": []any{"gidNumber", "ipaUniqueID", "member"}})
+		entries := out["entries"].([]any)
+		if len(entries) != 1 {
+			t.Fatalf("%s: %v", when, out)
+		}
+		attrs := entries[0].(map[string]any)["attributes"].(map[string]any)
+		text := strings.ToLower(fmt.Sprint(attrs))
+		if len(attrs) != 3 || strings.Contains(text, "autogenerate") || strings.Contains(text, "[-1]") || !strings.Contains(text, "uid=admin,") {
+			t.Errorf("%s: %v", when, attrs)
+		}
+	}
+	made := do("create_group", map[string]any{"name": "web-team", "members": []any{"admin"}})
+	if made["dn"] != dn {
+		t.Fatalf("made %v", made)
+	}
+	check("made")
+	groups := do("list_user_groups", map[string]any{"dn": "admin"})
+	if text := fmt.Sprint(groups["groups"]); !strings.Contains(text, dn) || strings.Contains(text, "cn=compat") {
+		t.Errorf("the groups of admin are %s", text)
+	}
+	members := do("list_group_members", map[string]any{"group_dn": "web-team"})
+	if text := fmt.Sprint(members["members"]); members["count"] != 1 || !strings.Contains(text, "login:admin") {
+		t.Errorf("the members are %s", text)
+	}
+	ending := do("list_passwords_ending", map[string]any{"days": 36500, "with_ended": true})
+	if text := fmt.Sprint(ending["accounts"]); strings.Count(text, "login:admin") != 1 {
+		t.Errorf("the passwords that end are %v", ending)
+	}
+	gone := do("delete_group", map[string]any{"group_dn": "web-team", "with_members": true})
+	back := do("put_back", map[string]any{"dn": gone["dn"], "id": gone["id"], "before": gone["before"]})
+	if fmt.Sprint(back["missing"]) != "[]" {
+		t.Errorf("put back %v", back)
+	}
+	check("put back")
+	do("delete", map[string]any{"dn": dn})
 }

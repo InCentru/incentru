@@ -370,7 +370,7 @@ func matches(e *entry, f *ber.Packet) bool {
 		return true
 	}
 	values := func(name string) []string {
-		if strings.EqualFold(name, "dn") || strings.EqualFold(name, "distinguishedName") {
+		if strings.EqualFold(name, "dn") || strings.EqualFold(name, "distinguishedName") || strings.EqualFold(name, "entryDN") {
 			return []string{e.dn}
 		}
 		if a := e.get(name); a != nil {
@@ -461,6 +461,14 @@ func (d *Directory) add(op *ber.Packet) (uint16, string) {
 		e.set(name, vals)
 		if !strings.EqualFold(name, "userPassword") && !strings.EqualFold(name, "objectClass") {
 			shown = append(shown, name+"="+strings.Join(vals, "|"))
+		}
+	}
+	// The entry's own name is one of its values, given or not.
+	if parsed, err := ldap.ParseDN(dn); err == nil && len(parsed.RDNs) > 0 {
+		for _, a := range parsed.RDNs[0].Attributes {
+			if e.get(a.Type) == nil {
+				e.set(a.Type, []string{a.Value})
+			}
 		}
 	}
 	if e.get("userPassword") != nil {
@@ -559,7 +567,7 @@ func (d *Directory) rename(op *ber.Packet) (uint16, string) {
 		parent = text(sup)
 	}
 	newDN := newRDN + "," + parent
-	if d.find(newDN) >= 0 {
+	if at := d.find(newDN); at >= 0 && at != i {
 		return ldap.LDAPResultEntryAlreadyExists, "an entry has that name already"
 	}
 	e := d.entries[i].clone()
@@ -578,8 +586,17 @@ func (d *Directory) rename(op *ber.Packet) (uint16, string) {
 		}
 		e.set(name, append(vals, value))
 	}
+	below, was := ","+normDN(e.dn), len(normRDNs(e.dn))
 	e.dn = newDN
 	d.entries[i] = e
+	for j, x := range d.entries {
+		if j != i && strings.HasSuffix(normDN(x.dn), below) {
+			rdns := strings.Split(x.dn, ",")
+			x = x.clone()
+			x.dn = strings.Join(rdns[:len(rdns)-was], ",") + "," + newDN
+			d.entries[j] = x
+		}
+	}
 	d.log("directory: moved %s to %s", dn, newDN)
 	return ldap.LDAPResultSuccess, ""
 }

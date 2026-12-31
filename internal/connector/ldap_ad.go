@@ -16,6 +16,7 @@ import (
 // adMaxLen is the longest value AD accepts for an attribute (its schema rangeUpper), in characters.
 var adMaxLen = map[string]int{
 	"cn":                         64,
+	"ou":                         64,
 	"givenname":                  64,
 	"sn":                         64,
 	"initials":                   6,
@@ -65,6 +66,15 @@ func adPrecheck(call Call) []string {
 		}
 		attrs := map[string]any{"givenName": p.first, "sn": p.last, "sAMAccountName": p.login, "mail": p.email}
 		return adProblems("CN="+ldap.EscapeDN(p.name), []string{"user"}, attrs)
+	case "create_group":
+		name, err := newName(in, "name")
+		if err != nil {
+			return nil // the action reports it itself
+		}
+		return adProblems("CN="+ldap.EscapeDN(name), []string{"group"}, map[string]any{"sAMAccountName": name, "description": in["description"]})
+	case "create_folder", "rename_folder":
+		name, _ := newName(in, "name")
+		return adProblems("", nil, map[string]any{"ou": name, "description": in["description"]})
 	}
 	return nil
 }

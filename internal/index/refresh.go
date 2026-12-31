@@ -904,7 +904,8 @@ func truth(v any) bool {
 func Time(v any) time.Time { return when(v) }
 
 // when reads a time written as RFC 3339 (with or without a colon in the offset), a date, a directory's time
-// (20260105090000Z, RFC 4517 §3.3.13), or seconds or milliseconds since 1970.
+// (20260105090000Z, RFC 4517 §3.3.13), seconds or milliseconds since 1970, or steps of 100 ns since
+// 1601, as Active Directory writes them, where the largest number stands for no time.
 func when(v any) time.Time {
 	switch x := v.(type) {
 	case string:
@@ -921,6 +922,12 @@ func when(v any) time.Time {
 	case float64:
 		if x <= 0 || math.IsInf(x, 0) || math.IsNaN(x) {
 			return time.Time{}
+		}
+		if x >= 1e16 {
+			if x > 2.65e18 { // the year 9999
+				return time.Time{}
+			}
+			return time.Unix(int64(x)/1e7-11644473600, 0).UTC()
 		}
 		if x > 1e12 {
 			return time.UnixMilli(int64(x)).UTC()

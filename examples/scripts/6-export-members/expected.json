@@ -1,7 +1,4 @@
 {
-  "missing": [
-    "The task needs to follow nested groups."
-  ],
   "start": [
     {
       "system": "staff-directory",
@@ -36,12 +33,7 @@
     }
   ],
   "run": {
-    "input": {
-      "groups": [
-        "engineering",
-        "sales"
-      ]
-    }
+    "rows": "groups.txt"
   },
   "saved": {
     "columns": [
@@ -51,43 +43,11 @@
     "rows": [
       [
         "engineering",
-        "hana.sato@example.org"
-      ],
-      [
-        "engineering",
-        "ines.duarte@example.org"
-      ],
-      [
-        "engineering",
-        "jonas.berg@example.org"
-      ],
-      [
-        "engineering",
-        "mei.chen@example.org"
-      ],
-      [
-        "engineering",
-        "omar.haddad@example.org"
-      ],
-      [
-        "engineering",
-        "tomas.rivera@example.org"
+        "omar.haddad@example.org, tomas.rivera@example.org, mei.chen@example.org, jonas.berg@example.org, hana.sato@example.org, ines.duarte@example.org"
       ],
       [
         "sales",
-        "amara.okafor@example.org"
-      ],
-      [
-        "sales",
-        "daniel.mensah@example.org"
-      ],
-      [
-        "sales",
-        "felix.novak@example.org"
-      ],
-      [
-        "sales",
-        "priya.nair@example.org"
+        "priya.nair@example.org, amara.okafor@example.org, felix.novak@example.org, daniel.mensah@example.org"
       ]
     ]
   }

@@ -63,6 +63,8 @@ keycloak/disable_user turned_off
 keycloak/group_remove_member removed
 keycloak/remove_realm_role removed
 ldap/delete removed
+ldap/delete_folder removed
+ldap/delete_group removed
 ldap/disable turned_off
 ldap/group_remove_member removed
 matrix/deactivate_user turned_off

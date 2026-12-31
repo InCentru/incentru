@@ -530,6 +530,54 @@ except `empty`: an account is never picked because nobody knows when it last sig
 were left out for that, and when the directory doesn't keep a fact for anybody. The `discover` tool tells an AI tool
 which facts a directory keeps, where they are read from and how exact they are.
 
+### Who is in a group of a directory
+
+Active Directory, OpenLDAP, 389 Directory Server and FreeIPA keep groups in different ways. These actions of the
+directory work the same on all of them:
+
+- **List who is in a group** also gives the people in the groups inside it, and through which group each one got there.
+- **List somebody's groups** does the same from the person's side.
+- **Set exactly who is in a group** takes everybody who should be in it, and works out who joins and who leaves. **Add
+  and remove several group members** takes only those who change. Either is one step and one change to approve, for up to
+  10,000 people, and the check names who joins and who leaves.
+
+Write a person or a group as its DN, login, email address or name. When a name is unknown, or more than one entry has it,
+nobody is added or taken out, and the answer names it. This step makes the people of a [table](#tables) the only members:
+
+```json
+{"key": "set", "system": "dir", "action": "set_group_members", "input": {
+  "group_dn": {"always": "cn=engineering,ou=groups,dc=example,dc=org"},
+  "members": {"from": {"step": "staff", "value": "items.email", "take": "all"}}}}
+```
+
+An empty list is refused unless `allow_empty` is on. Many directories don't allow a group without members, and then the
+last one stays. **Undo** takes out who joined and puts back who left, and leaves later changes by others alone.
+
+In Active Directory, the people who have a group as their main group (`primaryGroupID`) are listed too, but can't be taken
+out of it this way. Members from other domains are listed by their DN only. In a directory of Linux accounts, a group
+that only stands as `gidNumber` on a person is not counted.
+
+### Groups, folders and accounts of a directory
+
+These also work the same on Active Directory, OpenLDAP, 389 Directory Server and FreeIPA, and each change can be undone:
+
+- **Make a group** makes it like the directory's other groups and puts it where most of them are, unless you say where.
+  Many directories need at least one member from the start.
+- **Change what a group is for** sets its description. **Delete a group** leaves its members in the directory, and
+  refuses a group that has members unless `with_members` is on. Undo makes it again, with its members and in the groups
+  it was in. In Active Directory it is the same group with its rights. Elsewhere it is a new one with the same details, and
+  pictures and passwords don't come back.
+- **Make a folder**, **Rename a folder** and **Delete an empty folder** work on organizational units, given by name or DN.
+  Renaming a folder changes the DN of everybody in it. Where the directory doesn't follow that in its groups by itself,
+  incentru does, and `links_left` counts the entries it could not change. The folder that the connection works in, and the
+  one with its own sign-in account, can't be renamed or deleted.
+- **List accounts nobody uses**, **List passwords that end soon** and **List locked accounts** give the accounts with
+  their dates. A directory that doesn't keep a date lists nobody and has `is_kept` false, with the reason in `why_not`, and
+  `no_date` counts the accounts without one. In Active Directory the last sign-in can be 14 days behind.
+- **List what was deleted** and **Restore what was deleted** are for Active Directory, which keeps deleted people, groups
+  and folders for some months. With its recycle bin on, everything comes back. Without it, an account comes back turned off,
+  with no password, groups or most of its details, and the answer says so.
+
 ### Conditions, formulas and several steps for each thing
 
 With `"version": 2` a task can do what a short script does: go through the rows of a file, look each one up, make

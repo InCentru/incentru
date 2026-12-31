@@ -28,6 +28,7 @@ const (
 	factLockedOut    = "locked_out"
 	factPwChanged    = "pw_changed"
 	factPwMustChange = "pw_must_change"
+	factPwEnds       = "pw_ends"
 	factEndDate      = "end_date"
 	factCreatedAt    = "created_at"
 )
@@ -96,6 +97,15 @@ var ldapFacts = []ldapFact{
 		{attr: "pwdReset", exact: "It says that somebody else set the password. A password that is only too old doesn't count."}, // ppolicy, 389
 		{attr: "passwordExpirationTime"}, // 389
 	}, shownBy: []string{"pwdChangedTime"}},
+	{name: factPwEnds, title: "Password ends", words: "when a password ends", from: []factSource{
+		{attr: "msDS-UserPasswordExpiryTimeComputed"}, // ad
+		{attr: "krbPasswordExpiration"},               // ipa
+		{attr: "passwordExpirationTime"},              // 389
+		{attr: policyOf, exact: "It is known only for accounts whose entry names its password policy, and not for those on the default one."}, // ppolicy
+		{attr: "shadowMax", exact: "It gives the day only, and only programs that know this attribute follow it."},                            // shadow
+		{attr: "pwdChangedTime", adds: true},   // ppolicy
+		{attr: "shadowLastChange", adds: true}, // shadow
+	}, shownBy: []string{"userAccountControl"}},
 	{name: factEndDate, title: "End date", words: "an account's end date", from: []factSource{
 		{attr: "accountExpires"},                                // ad
 		{attr: "krbPrincipalExpiration"},                        // ipa
@@ -114,6 +124,37 @@ var ldapFacts = []ldapFact{
 var ipaMarks = []string{"krbPrincipalName", "ipaUniqueID", "objectClass"}
 
 const dsMark = "nsUniqueId"
+
+// policyOf names the password policy of an account in OpenLDAP. The policy says how long a password
+// lasts, in seconds, in policyAge.
+const (
+	policyOf  = "pwdPolicySubentry"
+	policyAge = "pwdMaxAge"
+)
+
+// computedAttrs are worked out by the directory for each answer, so no search can look for them.
+var computedAttrs = set("msds-user-account-control-computed", "msds-userpasswordexpirytimecomputed")
+
+// policyAges reads how long passwords last by the policies accounts name, each policy once.
+type policyAges map[string]string
+
+// facts are the facts of an entry read with factAttributes, with the end of a password its policy sets.
+func (p policyAges) facts(c ldapReader, e *ldap.Entry, now time.Time) map[string]any {
+	dn := e.GetEqualFoldAttributeValue(policyOf)
+	if dn == "" {
+		return factsOf(e, now)
+	}
+	age, read := p[dn]
+	if !read {
+		if policy := readEntry(c, dn, policyAge); policy != nil {
+			age = policy.GetEqualFoldAttributeValue(policyAge)
+		}
+		p[dn] = age
+	}
+	with := &ldap.Entry{DN: e.DN, Attributes: slices.Clone(e.Attributes)}
+	with.Attributes = append(with.Attributes, ldap.NewEntryAttribute(policyAge, []string{age}))
+	return factsOf(with, now)
+}
 
 // ipaNotKept are the facts a FreeIPA directory can't be trusted on, and why. Each server counts for
 // itself, so an old date there can belong to somebody who signed in today on another one.
@@ -215,6 +256,26 @@ func (a account) day(name string) time.Time {
 		return time.Time{}
 	}
 	return time.Unix(n*24*60*60, 0).UTC()
+}
+
+// after is the time in one attribute and the seconds in another together; 0 seconds is no end.
+func (a account) after(start, seconds string) time.Time {
+	t := a.generalized(start)
+	n, _ := a.number(seconds)
+	if t.IsZero() || n <= 0 || n > 9e9 {
+		return time.Time{}
+	}
+	return known(t.Add(time.Duration(n) * time.Second))
+}
+
+// shadowEnd is the day a password lasts to by the shadow attributes. 99999 days stand for no end.
+func (a account) shadowEnd() time.Time {
+	changed := a.day("shadowLastChange")
+	days, _ := a.number("shadowMax")
+	if changed.IsZero() || days <= 0 || days >= 99999 {
+		return time.Time{}
+	}
+	return known(changed.AddDate(0, 0, int(days)))
 }
 
 // known drops the times that stand for "no time": 1970 and everything before.
@@ -334,6 +395,7 @@ func (a account) activeDirectory() map[string]any {
 	out := map[string]any{
 		factLastSignIn: asDate(signIn),
 		factPwChanged:  asDate(a.windows("pwdLastSet")),
+		factPwEnds:     asDate(a.windows("msDS-UserPasswordExpiryTimeComputed")),
 		factEndDate:    asDate(a.windows("accountExpires")),
 		factCreatedAt:  asDate(firstTime(a.generalized("whenCreated"), a.generalized("createTimestamp"))),
 		factTurnedOff:  nil, factLockedOut: nil, factPwMustChange: nil,
@@ -365,6 +427,7 @@ func (a account) ipa() map[string]any {
 		factTurnedOff:    a.yes("nsAccountLock"),
 		factPwChanged:    asDate(a.generalized("krbLastPwdChange")),
 		factPwMustChange: nil,
+		factPwEnds:       asDate(a.generalized("krbPasswordExpiration")),
 		factEndDate:      asDate(a.generalized("krbPrincipalExpiration")),
 		factCreatedAt:    asDate(a.generalized("createTimestamp")),
 	}
@@ -397,6 +460,7 @@ func (a account) other() map[string]any {
 		factLockedOut:    nil,
 		factPwChanged:    asDate(firstTime(a.generalized("pwdUpdateTime"), a.generalized("pwdChangedTime"), a.day("shadowLastChange"))),
 		factPwMustChange: a.yes("pwdReset"),
+		factPwEnds:       asDate(firstTime(a.generalized("passwordExpirationTime"), a.after("pwdChangedTime", policyAge), a.shadowEnd())),
 		factEndDate:      asDate(earliestTime(a.generalized("pwdEndTime"), a.day("shadowExpire"))),
 		factCreatedAt:    asDate(a.generalized("createTimestamp")),
 	}
@@ -482,8 +546,7 @@ func (k *keptNames) look(ctx context.Context, open func() (ldapReader, error), b
 	started := time.Now()
 	for _, name := range names {
 		low := strings.ToLower(name)
-		// The directory works this one out for each answer, so no search can look for it.
-		if _, done := k.has[low]; done || low == "msds-user-account-control-computed" || low == "objectclass" {
+		if _, done := k.has[low]; done || computedAttrs[low] || low == "objectclass" {
 			continue
 		}
 		if time.Since(started) > factLooks || ctx.Err() != nil {
@@ -534,7 +597,7 @@ func (k *keptNames) sources(f ldapFact) (from []factSource, kept, sure bool) {
 		if has {
 			from = append(from, s)
 		}
-		sure = sure && (asked || s.attr == "msDS-User-Account-Control-Computed")
+		sure = sure && (asked || computedAttrs[strings.ToLower(s.attr)])
 	}
 	kept = slices.ContainsFunc(from, func(s factSource) bool { return !s.adds })
 	for _, name := range f.shownBy {

@@ -1035,27 +1035,46 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | Action | | What it does |
 |---|---|---|
 | `add` (Add an entry) | changes | Creates a new entry with the given object classes and attributes. |
+| `change_group_members` (Add and remove several group members) | changes | Adds and removes several people and groups at once, up to 10,000. Nothing changes when a name is unknown or not clear. Who already is as asked stays so. |
 | `clone` (Clone an entry) | changes | Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups. |
+| `compare_group_members` (Compare a group with a list) | reads | Says who would join and who would leave a group, without changing anything: for a list of everybody who should be in it (members), or for people to add and to remove. |
+| `create_folder` (Make a folder) | changes | Makes a folder (organizational unit) for people, groups and other folders. |
+| `create_group` (Make a group) | changes | Makes a group of the same kind and in the same place as the directory's other groups, with its members if you give them. Nothing is made when a member is unknown or not clear. |
 | `create_person` (Make an account for a person) | changes | Creates a person's account with a first password. With a colleague, it goes in the same place and gets the same department, company, manager and address, never their groups. The person chooses a new password at the first sign-in where the directory asks for one (must_change). |
 | `delete` (Delete an entry) | changes | Deletes one entry. |
+| `delete_folder` (Delete an empty folder) | changes | Deletes a folder (organizational unit) with nothing in it. |
+| `delete_group` (Delete a group) | changes | Deletes a group. Its members stay in the directory. A group that has members is deleted only when with_members says so. |
 | `disable` (Disable an account) | changes | Disables a directory account. |
 | `enable` (Enable an account) | changes | Enables a directory account. |
 | `find_available` (Find an available value) | reads | Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added. |
 | `group_add_member` (Add a group member) | changes | Adds an entry to a group. Nothing changes when it is already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes an entry from a group. Nothing changes when it is not a member. |
+| `list_deleted` (List what was deleted) | reads | Lists the people, groups and folders deleted from Active Directory that can still be restored. Other directories don't keep them, and is_kept is false. |
+| `list_group_members` (List who is in a group) | reads | Lists who is in a group, with the people in the groups inside it, each once and with the shortest way they got there. |
+| `list_locked_accounts` (List locked accounts) | reads | Lists the accounts that are locked now after too many failed sign-ins. Where the directory doesn't say, is_kept is false and nobody is listed. |
+| `list_passwords_ending` (List passwords that end soon) | reads | Lists the accounts that are on and whose password ends within some days, with the day, by the directory's own password rules. Where the directory doesn't keep them, is_kept is false and nobody is listed. |
+| `list_unused_accounts` (List accounts nobody uses) | reads | Lists the accounts whose last sign-in is more than some days ago, on any type of directory. Where the directory doesn't keep the last sign-in, is_kept is false and nobody is listed. |
+| `list_user_groups` (List somebody's groups) | reads | Lists the groups a person or a group is in, directly and through other groups, each once and with the shortest way to it. |
 | `modify` (Modify an entry) | changes | Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change. |
 | `move` (Move an entry) | changes | Moves an entry into another container, keeping its name. |
+| `put_back` (Put back what was deleted) | changes | Makes a deleted group or folder again from what its deletion gave: its details, the members that still exist and the groups it was in. |
+| `rename_folder` (Rename a folder) | changes | Renames a folder (organizational unit). The full name of everything in it changes with it, and groups keep their members. |
+| `rename_folder_back` (Give a folder its old name) | changes | Gives a renamed folder its old name again, with everything in it. |
 | `restore` (Restore entry attributes) | changes | Puts back the values from Modify an entry if the entry has not changed. An empty list removes the attribute. Passwords cannot be restored. |
+| `restore_deleted` (Restore what was deleted) | changes | Restores a person, group or folder deleted from Active Directory. Without its recycle bin, the password, groups and most details don't come back, and not_back says which. |
+| `restore_group_members` (Put back who was in a group) | changes | Takes out who joined a group and puts back who left it, as a change of its members gave them. Later changes by others stay. |
 | `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned. |
+| `set_group_members` (Set exactly who is in a group) | changes | Makes a list of people and groups the only members of a group: adds who is missing and takes out everybody else, together, up to 10,000 at once. Nothing changes when a name on the list is unknown or not clear. |
 | `set_password` (Set a password) | changes | Sets the password of an account. The password is not returned. |
 | `unlock` (Unlock an account) | changes | Clears the lock an account gets after too many failed sign-ins, on Active Directory, 389 Directory Server, FreeIPA and OpenLDAP with ppolicy. |
+| `update_group` (Change what a group is for) | changes | Sets the description of a group. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `after`, `attributes`, `before`, `end_date`, `last_sign_in`, `pw_changed`, `rows`, `value`
-- identifier: `attribute`, `dn`, `group_dn`, `login`, `member_dn`, `new_dn`
+- personal: `after`, `attributes`, `before`, `email`, `end_date`, `joins`, `last_sign_in`, `leaves`, `name`, `old_name`, `pw_changed`, `pw_ends`, `rows`, `unclear`, `unknown`, `value`
+- identifier: `attribute`, `dn`, `group_dn`, `id`, `joined`, `left`, `login`, `member_dn`, `missing`, `new_dn`, `was_in`, `way`
 - text: `comment`, `description`, `info`
-- organisational: `changed`, `created_at`, `created`, `deleted`, `departmentnumber`, `employeetype`, `how_exact`, `locked_out`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `not_kept`, `o`, `ou`, `pw_must_change`, `replayed_memberships`, `restored`, `tries`, `turned_off`, `why_not`
+- organisational: `all_checked`, `changed`, `count`, `created_at`, `created`, `deleted_at`, `deleted`, `departmentnumber`, `direct`, `employeetype`, `how_exact`, `is_kept`, `keeps_all`, `kind`, `links_fixed`, `links_left`, `locked_out`, `members`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `no_date`, `not_back`, `not_kept`, `o`, `ou`, `pw_must_change`, `replayed_memberships`, `restored`, `same_entry`, `stays`, `tries`, `turned_off`, `why_not`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
 - recommended preset for new connections: `hide-people`

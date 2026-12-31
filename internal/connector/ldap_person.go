@@ -256,7 +256,7 @@ func personEntry(c *ldap.Conn, conn map[string]any, base string, p newPerson, li
 		// Its first group gives administrator rights, which are never copied.
 		return attrs, classes, nil
 	}
-	uid, err := nextUID(c, base, shape.GetEqualFoldAttributeValue("uidNumber"))
+	uid, err := nextNumber(c, base, "uidNumber", "user", shape.GetEqualFoldAttributeValue("uidNumber"))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -313,21 +313,21 @@ func adminGID(c ldapReader, base, gid string) bool {
 	})
 }
 
-// nextUID is the number after the highest user number in the directory. The numbers systems keep
+// nextNumber is the number after the highest user or group number in the directory, which attr holds. The numbers systems keep
 // for nobody, 65533 to 65535, and those above 31 bits do not count.
-func nextUID(c *ldap.Conn, base, like string) (string, error) {
+func nextNumber(c *ldap.Conn, base, attr, of, like string) (string, error) {
 	res, err := c.SearchWithPaging(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
-		"(uidNumber=*)", []string{"uidNumber"}, nil), 500)
+		"("+attr+"=*)", []string{attr}, nil), 500)
 	if err != nil {
-		e := ldapError("search for a free user number", err)
+		e := ldapError("search for a free "+of+" number", err)
 		e.NoSideEffects = true
 		return "", e
 	}
-	of, _ := strconv.Atoi(like)
+	near, _ := strconv.Atoi(like)
 	high := 999
 	for _, e := range res.Entries {
-		n, err := strconv.Atoi(e.GetEqualFoldAttributeValue("uidNumber"))
-		if err != nil || n >= 65533 && n <= 65535 || n >= 1<<31-2 || n > 65535 && of < 65533 {
+		n, err := strconv.Atoi(e.GetEqualFoldAttributeValue(attr))
+		if err != nil || n >= 65533 && n <= 65535 || n >= 1<<31-2 || n > 65535 && near < 65533 {
 			continue
 		}
 		high = max(high, n)
@@ -442,19 +442,28 @@ func groupAttr(c ldapReader, conn map[string]any, group, member string) (attr, a
 	if g == nil {
 		return "member", member
 	}
-	classes := g.GetEqualFoldAttributeValues("objectClass")
-	switch {
-	case hasFold(classes, "groupOfNames"), hasFold(classes, "groupOfMembers"):
-		return "member", member
-	case hasFold(classes, "groupOfUniqueNames"):
-		return "uniqueMember", member
-	case hasFold(classes, "posixGroup"):
+	attr = memberAttr(g.GetEqualFoldAttributeValues("objectClass"))
+	if attr == "memberUid" {
 		if e := readEntry(c, member, "uid"); e != nil && e.GetEqualFoldAttributeValue("uid") != "" {
-			return "memberUid", e.GetEqualFoldAttributeValue("uid")
+			return attr, e.GetEqualFoldAttributeValue("uid")
 		}
 		if name, val, ok := strings.Cut(rdnOf(member), "="); ok && strings.EqualFold(strings.TrimSpace(name), "uid") {
-			return "memberUid", strings.TrimSpace(val)
+			return attr, strings.TrimSpace(val)
 		}
+		return "member", member
 	}
-	return "member", member
+	return attr, member
+}
+
+// memberAttr is the attribute a group with these object classes lists its members in.
+func memberAttr(classes []string) string {
+	switch {
+	case hasFold(classes, "groupOfNames"), hasFold(classes, "groupOfMembers"):
+		return "member"
+	case hasFold(classes, "groupOfUniqueNames"):
+		return "uniqueMember"
+	case hasFold(classes, "posixGroup"):
+		return "memberUid"
+	}
+	return "member"
 }
