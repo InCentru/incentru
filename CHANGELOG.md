@@ -60,6 +60,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others
   counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.
+- **See what your AI gets on one of your people.** "See it on one of your records", in Settings under What your AI may see, reads
+  one small page of people, where it asked for up to 1,000 entries and failed on a large directory. Switch between **On this
+  computer** and **Your AI**, and press **Somebody else** for the next person. A system without people shows one of its records. When
+  the system does not answer, refuses the sign-in or is empty, the page says so in plain words, with what to do. The page also
+  shows a change of level at once, where it took seconds.
+- **Photos, certificates and other files in a record are never sent to an AI**, not even with "Show everything". The AI gets a
+  placeholder, with which it can still copy the photo to another account.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares

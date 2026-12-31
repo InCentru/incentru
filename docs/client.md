@@ -308,9 +308,11 @@ The other pages:
     the rule on each of its fields, for that system. The Systems screen links each connection
     here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
   - **What your AI gets**, beside the choices (under them on a narrow screen; **Close** or Escape puts
-    it away, and a button at the top brings it back): a live preview of a record, masked as if it came from the chosen system,
-    next to what the AI would get. "See it on a real record" reads up to 20 records from the system
-    (kept in the page only); otherwise the record is invented. Under Free text, the record's note is shown
+    it away, and a button at the top brings it back): a live preview of a record, as it is on this
+    computer and, with one press, as the AI would get it. "See it on one of your records" reads a few
+    people from the chosen system, or records when it has no people (kept in the page only), and
+    "Somebody else" shows the next one; otherwise the record is invented. When the system gives none, the
+    page says why and what to do. Under Free text, the record's note is shown
     four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
     system. Under it, "Summaries written on this computer" sets up the model that writes summaries
     (see [A local model for summaries](masking.md#a-local-model-for-summaries)). "Use another model

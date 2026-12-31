@@ -174,9 +174,6 @@ func printDoing(directory string, getenv func(string) string, out io.Writer) {
 }
 
 func problemSentence(ctx context.Context, kind string) string {
-	if kind == "failed" {
-		return i18n.Tc(ctx, "The system did not give any records.")
-	}
 	title, fix := problemText(i18n.From(ctx), kind, nil)
 	return strings.TrimSpace(title + " " + fix)
 }

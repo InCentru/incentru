@@ -93,10 +93,15 @@ stops suggestions for that field on that system, including in later chats. You c
 the field by hand. Personal details, identifiers, text people wrote, credentials and fields a
 minimum or an exception keeps hidden are never suggested for sharing.
 
-**See it on a real record.** "See it on a real record" reads up to 20 records from the system with
-one of its actions that only reads and needs no input, and shows one of them next to what the AI
-would get, as you change the toggles. The records stay in the page: they are not saved or logged.
-Without such an action, or before you read any, the preview uses an invented record.
+**See it on one of your records.** The button reads a few whole records from the system, people when the
+system lists them, and shows one of them: **On this computer** as it is, **Your AI** as the AI gets it
+under the choices you see, saved or not. **Somebody else** goes to the next one without asking the
+system again. The records stay in the page: they are not saved or logged. Before you read any, or
+when the system gives none, the preview uses an invented person and says why.
+
+A value that is not text, such as a photo or a certificate, is never sent, not even with Show
+everything: the AI gets a placeholder, with which it can still pass the value on. The preview says
+what the value is and its size, such as "a photo, 6 KB".
 
 ![A record read from the system, next to what the AI gets](images/privacy-preview.png)
 
