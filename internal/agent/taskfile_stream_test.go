@@ -61,7 +61,8 @@ func TestTaskFileOverGRPC(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !slices.Contains(receive().GetHello().GetCapabilities(), "task-file") {
+	caps := receive().GetHello().GetCapabilities()
+	if !slices.Contains(caps, "task-file") || !slices.Contains(caps, "task-file-every") {
 		t.Fatal("no capability")
 	}
 	send(&agentv2.ControlMessage{Kind: &agentv2.ControlMessage_Welcome{Welcome: &agentv2.Welcome{MayHoldOrgKey: true}}})

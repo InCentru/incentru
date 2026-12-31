@@ -27,6 +27,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
+- **A node can run a step with `every`** on each selected connection whose integration has a task for that word.
+  The check shows what would change on each system. See [Task files on a node](docs/cloud.md#task-files-on-a-node).
 - **Write a message once and let a task send it.** A task's file can hold `messages`: a subject and a text in up to six
   languages, also as a formatted mail, with the fields of the list in it. A field is always text in the mail, never code.
   `incentru tasks messages` shows a message with one of your records, sends it to you alone as a test, keeps its earlier
