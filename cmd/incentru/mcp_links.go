@@ -17,8 +17,11 @@ import (
 // Client there. On the directory of a server they open the app paired with it, on the person's
 // computer, where an address of the server's own would lead nowhere.
 type appLinks struct {
-	dir    string
+	dir string
+	// person is who the session over the network belongs to, on a server in an organisation.
 	person string
+	// app is the paired app that signed the AI tool in, on a server on its own.
+	app    string
 	remote bool
 	// startClient starts this computer's Client if it is not running.
 	startClient func()
@@ -33,6 +36,9 @@ func (l appLinks) server() (pairing.ServerInfo, bool) {
 	if l.person != "" {
 		set := rules.NewSource(l.dir).Current()
 		info.Apps = slices.DeleteFunc(info.Apps, func(a pairing.App) bool { return set.App(a.Fingerprint) != l.person })
+	}
+	if l.app != "" {
+		info.Apps = slices.DeleteFunc(info.Apps, func(a pairing.App) bool { return a.Fingerprint != l.app })
 	}
 	return info, true
 }

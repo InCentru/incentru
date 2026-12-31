@@ -56,7 +56,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		return complain(stderr, 1, "%v", err)
 	}
 	defer base.agent.StopFieldClassification()
-	cfg, err := h.session(base, nil)
+	cfg, err := h.session(base, nil, "")
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

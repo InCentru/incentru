@@ -14,10 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/InCentru/incentru/internal/aiaddress"
-
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/aiaddress"
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
@@ -228,10 +227,12 @@ func (h *mcpHost) network(who aiaddress.Principal) (mcp.Config, error) {
 	if err != nil {
 		return mcp.Config{}, err
 	}
-	return h.session(base, &rules.Caller{Person: who.Person})
+	return h.session(base, &rules.Caller{Person: who.Person}, who.App)
 }
 
-func (h *mcpHost) session(base *machine, caller *rules.Caller) (mcp.Config, error) {
+// session gives the set-up of one conversation. Only this computer's own process has no caller; app
+// is the paired app that signed the caller in, if one did.
+func (h *mcpHost) session(base *machine, caller *rules.Caller, app string) (mcp.Config, error) {
 	directory, getenv, log, ctx := h.dir, h.getenv, h.log, h.ctx
 	cfg, store, a := base.cfg, base.store, base.agent
 	inForce, registry := cfg.Locks, cfg.Registry
@@ -261,7 +262,7 @@ func (h *mcpHost) session(base *machine, caller *rules.Caller) (mcp.Config, erro
 
 	if caller != nil {
 		links.person = caller.Person
-		links.remote = true
+		links.app, links.remote = app, true
 		cfg.Caller = caller
 		cfg.Refresh = refreshMasking(directory, store, a, log)
 		cfg.Machine = func(c *mcp.Config) error {

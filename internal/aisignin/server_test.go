@@ -143,3 +143,65 @@ func TestMetadataDialRejectsPrivateNetworks(t *testing.T) {
 		}
 	}
 }
+
+// A mistyped code leaves the person on the page, where the right one still works. The page lets a
+// browser name its own origin with the form, which the server asks for.
+func TestSignInPageTakesASecondTry(t *testing.T) {
+	const origin = "https://office.example.org"
+	s, err := Open(t.TempDir(), origin+"/mcp", func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	const callback = "https://tool.example.org/callback"
+	q := url.Values{"client_id": {s.clientID(client{Name: "<b>Example</b>", Redirects: []string{callback}})}, "response_type": {"code"},
+		"redirect_uri": {callback}, "code_challenge": {digest(strings.Repeat("x", 50))}, "code_challenge_method": {"S256"}}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest("GET", origin+"/authorize?"+q.Encode(), nil))
+	if w.Header().Get("Referrer-Policy") != "same-origin" || !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'none'") {
+		t.Fatalf("headers: %v", w.Header())
+	}
+	page := w.Body.String()
+	if strings.Contains(page, "<b>Example") || !strings.Contains(page, "tool.example.org") {
+		t.Fatalf("the page: %s", page)
+	}
+	id := regexp.MustCompile(`name="request" value="([^"]+)"`).FindStringSubmatch(page)[1]
+	cookie := w.Result().Cookies()[0]
+	try := func(code string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", origin+"/authorize", strings.NewReader(url.Values{"request": {id}, "code": {code}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", origin)
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w
+	}
+	if w := try("WRONG234"); w.Code != 400 || !strings.Contains(w.Body.String(), "That code is wrong") || !strings.Contains(w.Body.String(), id) {
+		t.Fatalf("a wrong code: %d %s", w.Code, w.Body)
+	}
+	if w := try(strings.ToLower(s.Code("laptop"))); w.Code != 303 {
+		t.Fatalf("the right code after it: %d", w.Code)
+	}
+	if w := try("WRONG234"); w.Code != 400 || strings.Contains(w.Body.String(), "<form") {
+		t.Fatalf("a request that is over: %d %s", w.Code, w.Body)
+	}
+}
+
+// Whoever finds the address can't make the server write to its disk by revoking made-up tokens.
+func TestRevokingAnUnknownTokenWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir, "https://office.example.org/mcp", func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "server", file)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", "https://office.example.org/revoke", strings.NewReader("token=made-up"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	if _, err := os.Stat(path); w.Code != 200 || err == nil {
+		t.Fatalf("status %d, the file was written: %v", w.Code, err == nil)
+	}
+}

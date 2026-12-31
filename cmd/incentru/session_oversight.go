@@ -118,8 +118,14 @@ func (o *nodeOps) sentSteps(ctx context.Context, steps []sessions.OutStep) []cli
 	return out
 }
 
+// personalSessions reports whether ctx may see only the sessions recorded as its own person's. On
+// a person's own computer every session is theirs, also one from before the rules named them.
 func (o *nodeOps) personalSessions(ctx context.Context) bool {
-	return rules.From(ctx).Person != "" || o.rulesInForce() != nil || o.server && enrolled(o.directory)
+	who := rules.From(ctx).Person
+	if o.server {
+		return who != "" || o.rulesInForce() != nil || enrolled(o.directory)
+	}
+	return who != "" && who != o.rulesInForce().Here()
 }
 func (o *nodeOps) ownsSession(ctx context.Context, person string) bool {
 	return !o.personalSessions(ctx) || person != "" && person == rules.From(ctx).Person

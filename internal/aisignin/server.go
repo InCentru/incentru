@@ -30,6 +30,9 @@ func digest(s string) string { sum := sha256.Sum256([]byte(s)); return enc.Encod
 
 const file = "ai-signins.json"
 
+// refreshLife is how long a sign-in lasts without being used.
+const refreshLife = 30 * 24 * time.Hour
+
 type Tool struct {
 	ID   string    `json:"id"`
 	Name string    `json:"name"`
@@ -192,8 +195,9 @@ func bad(w http.ResponseWriter) { send(w, 400, object{"error": "invalid_request"
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src '"+pageStyleHash+"'; frame-ancestors 'none'; base-uri 'none'")
+	// With no-referrer a browser sends "Origin: null" with the page's own form, which is refused.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Frame-Options", "DENY")
 	select {
 	case s.limit <- struct{}{}:
@@ -220,7 +224,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/register" {
 		var c client
-		if json.NewDecoder(r.Body).Decode(&c) != nil || len(c.Redirects) == 0 || len(c.Redirects) > 16 || len(c.Name) > 200 || c.Auth != "" && c.Auth != "none" {
+		if json.NewDecoder(r.Body).Decode(&c) != nil || len(c.Redirects) == 0 || len(c.Redirects) > 16 || len(c.Name) > 200 {
 			bad(w)
 			return
 		}
@@ -230,6 +234,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		// Every client is a public one, whatever way to authenticate it asked for.
 		c.Auth = "none"
 		id := s.clientID(c)
 		send(w, 201, object{"client_id": id, "client_name": c.Name, "redirect_uris": c.Redirects, "token_endpoint_auth_method": "none", "grant_types": []string{"authorization_code", "refresh_token"}, "response_types": []string{"code"}})
@@ -255,13 +260,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/revoke":
 		hash := digest(r.PostForm.Get("token"))
 		for id, g := range s.state.Grants {
-			if g.Refresh == hash || g.Access == hash {
-				delete(s.state.Grants, id)
+			if g.Refresh != hash && g.Access != hash {
+				continue
 			}
-		}
-		if s.save() != nil {
-			w.WriteHeader(500)
-			return
+			delete(s.state.Grants, id)
+			if s.save() != nil {
+				w.WriteHeader(500)
+				return
+			}
 		}
 		w.WriteHeader(200)
 	default:
@@ -269,13 +275,26 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var page = template.Must(template.New("sign-in").Parse(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>incentru</title>
-<main><h1>incentru</h1>{{if .ro}}<p>Permiți aplicației <bdi>{{.name}}</bdi> să folosească sistemele tale? Verifică adresa la care revii.</p>{{else}}<p>Allow <bdi>{{.name}}</bdi> to use your systems? Check where you will return.</p>{{end}}
-<p><strong><bdi>{{.host}}</bdi></strong></p>
-{{if .local}}<p>{{if .ro}}Continuă numai dacă ai pornit conectarea pe acest calculator.{{else}}Continue only if you started sign-in on this computer.{{end}}</p>{{end}}
+// pageStyle is the page's whole style. The policy above allows this text and no other.
+const pageStyle template.CSS = `:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:10vh 1.25rem}main{max-width:26rem;margin:auto}h1{font-size:1.25rem}.to{overflow-wrap:anywhere;border:1px solid;border-radius:6px;padding:.6rem .75rem}label{display:block;margin:1.25rem 0 .75rem}input{display:block;box-sizing:border-box;width:100%;margin-top:.35rem;padding:.6rem .75rem;font:1.25rem ui-monospace,monospace;letter-spacing:.15em;text-transform:uppercase}button{font:inherit;padding:.6rem 1rem}`
+
+var pageStyleHash = func() string {
+	sum := sha256.Sum256([]byte(pageStyle))
+	return "sha256-" + base64.StdEncoding.EncodeToString(sum[:])
+}()
+
+var page = template.Must(template.New("sign-in").Parse(`<!doctype html><html lang="{{if .ro}}ro{{else}}en{{end}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>incentru</title><style>{{.style}}</style>
+<main><h1>{{if .ro}}Conectează un instrument IA{{else}}Connect an AI tool{{end}}</h1>
+{{if .ro}}<p><strong><bdi>{{.name}}</bdi></strong> cere să folosească sistemele acestui server. După ce permiți, revii la:</p>{{else}}<p><strong><bdi>{{.name}}</bdi></strong> asks to use this server's systems. After you allow it, you return to:</p>{{end}}
+<p class="to"><bdi>{{.host}}</bdi></p>
+{{if .local}}<p>{{if .ro}}Adresa este un program de pe acest calculator. Continuă numai dacă tu ai pornit conectarea, chiar acum.{{else}}That is a program on this computer. Continue only if you started this yourself, just now.{{end}}</p>
+{{else}}<p>{{if .ro}}Continuă numai dacă recunoști adresa și ai pornit conectarea de acolo.{{else}}Continue only if you know that address and started this from there.{{end}}</p>{{end}}
 <form action="/authorize" method="post"><input type="hidden" name="request" value="{{.id}}">
-<label>{{if .ro}}Cod din aplicația InCentru{{else}}Code from the InCentru app{{end}} <input name="code" autocomplete="off" required maxlength="8"></label>
-<button>{{if .ro}}Permite accesul{{else}}Allow access{{end}}</button></form></main>`))
+<label>{{if .ro}}Codul din aplicația InCentru{{else}}Code from the InCentru app{{end}}
+<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="8" autofocus{{if .problem}} aria-invalid="true" aria-describedby="problem"{{end}}></label>
+{{if eq .problem "code"}}<p id="problem" role="alert">{{if .ro}}Codul nu este bun sau a expirat. Cere altul în aplicație și încearcă din nou.{{else}}That code is wrong or has expired. Show a new one in the app and try again.{{end}}</p>
+{{else if eq .problem "busy"}}<p id="problem" role="alert">{{if .ro}}Prea multe încercări. Așteaptă un minut și încearcă din nou.{{else}}Too many tries. Wait a minute and try again.{{end}}</p>{{end}}
+<button>{{if .ro}}Permite accesul{{else}}Allow access{{end}}</button></form></main></html>`))
 
 func (s *Server) cookie() string {
 	if strings.HasPrefix(s.issuer, "https:") {
@@ -306,7 +325,6 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 		bad(w)
 		return
 	}
-	dest, _ := url.Parse(redirect)
 	id, secret := rand.Text(), rand.Text()
 	s.mu.Lock()
 	for k, a := range s.requests {
@@ -322,12 +340,21 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	s.requests[digest(id+secret)] = request{c, redirect, challenge, q.Get("state"), "", time.Now().Add(10 * time.Minute)}
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: s.cookie(), Value: secret, Path: "/", MaxAge: 600, HttpOnly: true, Secure: strings.HasPrefix(s.issuer, "https:"), SameSite: http.SameSiteStrictMode})
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	name := c.Name
+	show(w, r, 200, id, request{client: c, redirect: redirect}, "")
+}
+
+// show writes the page that asks for the code. problem is why the last one was not taken:
+// "code", "busy" or "".
+func show(w http.ResponseWriter, r *http.Request, status int, id string, a request, problem string) {
+	dest, _ := url.Parse(a.redirect)
+	name := a.client.Name
 	if name == "" {
 		name = dest.Host
 	}
-	_ = page.Execute(w, object{"id": id, "name": name, "host": dest.Host, "local": loopback(dest.Hostname()), "ro": strings.HasPrefix(r.Header.Get("Accept-Language"), "ro")})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_ = page.Execute(w, object{"id": id, "name": name, "host": dest.Host, "local": loopback(dest.Hostname()), "problem": problem,
+		"style": pageStyle, "ro": strings.HasPrefix(r.Header.Get("Accept-Language"), "ro")})
 }
 func (s *Server) confirm(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(s.cookie())
@@ -345,15 +372,16 @@ func (s *Server) confirm(w http.ResponseWriter, r *http.Request) {
 		s.minute = time.Now()
 		s.attempts = 0
 	}
+	id := r.PostForm.Get("request")
 	if s.attempts >= 30 {
-		w.WriteHeader(429)
+		show(w, r, 429, id, a, "busy")
 		return
 	}
 	s.attempts++
 	k := digest(strings.ToUpper(strings.TrimSpace(r.PostForm.Get("code"))))
 	c, ok := s.codes[k]
 	if !ok || time.Now().After(c.until) || !s.full(c.app) {
-		bad(w)
+		show(w, r, 400, id, a, "code")
 		return
 	}
 	delete(s.codes, k)
@@ -424,6 +452,11 @@ func (s *Server) token(w http.ResponseWriter, q url.Values) {
 			invalid()
 			return
 		}
+		for old, at := range g.Used {
+			if now.Sub(at) > refreshLife {
+				delete(g.Used, old)
+			}
+		}
 		g.Used[hash] = now
 		g.Previous = hash
 	default:
@@ -435,7 +468,7 @@ func (s *Server) token(w http.ResponseWriter, q url.Values) {
 	g.Refresh = digest(refresh)
 	g.Last = now
 	g.Expires = now.Add(time.Hour)
-	g.Until = now.Add(30 * 24 * time.Hour)
+	g.Until = now.Add(refreshLife)
 	if s.save() != nil {
 		delete(s.state.Grants, g.ID)
 		w.WriteHeader(500)

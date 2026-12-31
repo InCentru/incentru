@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/pairing"
@@ -128,6 +129,29 @@ func TestSessionHistoryBelongsToThePerson(t *testing.T) {
 	}
 	if _, e := ops.Session(rules.As(t.Context(), "ben"), ids["ben"]); e != nil {
 		t.Fatal(e)
+	}
+}
+
+// On a person's own computer every session is theirs, also one from before the rules named them.
+func TestOwnComputerKeepsSessionsFromBeforeTheRules(t *testing.T) {
+	ops, _ := enrolledOps(t)
+	id := approval.NewID()
+	w, _ := recordFor(t, ops, id)
+	w.Begin(sessions.Start{Tool: "Example"})
+	step(t, w, sessions.Step{What: sessions.Asked, System: "demo", Action: "echo"})
+	if err := w.End(); err != nil {
+		t.Fatal(err)
+	}
+	signRulesFor(t, ops.directory, 1, []contract.RulePerson{{ID: "priya", Name: "Priya Nair", Nodes: []string{"agt_1"}}, {ID: "tomas", Name: "Tomas Berg"}},
+		contract.Rule{System: "demo", Who: contract.RuleWho{Person: "priya"}, Level: contract.LevelChange})
+	for person, want := range map[string]int{"priya": 1, "tomas": 0} {
+		if list, err := ops.Sessions(rules.As(t.Context(), person)); err != nil || len(list.Sessions) != want {
+			t.Errorf("%s sees %d sessions, want %d: %v", person, len(list.Sessions), want, err)
+		}
+	}
+	ops.server = true // on a server, a session without a person is nobody's
+	if list, err := ops.Sessions(rules.As(t.Context(), "priya")); err != nil || len(list.Sessions) != 0 {
+		t.Errorf("on a server: %+v %v", list, err)
 	}
 }
 

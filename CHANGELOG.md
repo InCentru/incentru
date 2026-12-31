@@ -19,7 +19,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   with `incentru settings ai-address --url https://incentru.example.org/mcp`. Sign in with a paired app
   or through InCentru Cloud. Each person gets their own tools, approvals and private session values.
   `incentru doctor` checks the address from the server.
-
 - **Commands with `sudo` work wherever incentru is installed.** When incentru is in your own folder, it shows how to install
   it for the whole machine first, and `incentru server install` no longer starts a service from a program in a person's folder.
   See [Servers](docs/servers.md).
