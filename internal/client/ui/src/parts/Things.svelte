@@ -170,13 +170,14 @@
             {/if}
             <button type="button" class="name" aria-expanded={open === x.n} onclick={() => toggle(x)}>
               <span>{x.name || t("Number {n}", { n: x.n })}</span>
-              {#if x.problem}<span class="note">{x.problem}</span><Why detail={x.detail} />{/if}
+              {#if x.problem}<span class="note">{x.problem}</span>{/if}
             </button>
             <span class="state"><Dot state={thingDot(x.state)} />{x.words}</span>
             {#if onundo && of && x.can_undo}
               <Button kind="quiet" label={t("Undo: {step}", { step: x.name })} onclick={() => onundo({ of, things: [x.n] })}>{t("Undo")}</Button>
             {/if}
           </div>
+          {#if x.problem && x.detail}<div class="inside"><Why detail={x.detail} /></div>{/if}
           {#if open === x.n && detail}
             {@const systems = (detail.systems || []).filter((s) => !s.off && !s.left_out)}
             {@const rows = before(x.state) ? changes(systems) : []}

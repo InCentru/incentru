@@ -32,6 +32,7 @@
   import TaskLook from "./TaskLook.svelte";
   import Things from "./Things.svelte";
   import UndoRun from "./UndoRun.svelte";
+  import Wait from "./Wait.svelte";
 
   let { id, change, bare = false, onanswer, onloaded }: {
     id: string;
@@ -326,6 +327,7 @@
               {#if may && !c.routine}<Button kind="quiet" disabled={busy} onclick={() => (telling = true)}>{t("Tell it something")}</Button>{/if}
             </div>
           {/if}
+          <Wait on={busy} what={t("Sending your answer")} />
           <p class="sub">{leftWords}</p>
         {:else if undoUntil}
           {#if undoing}<UndoRun run={c.result!.run!} onclose={() => ((undoing = false), void load())} />
@@ -365,7 +367,8 @@
       </div>
     </details>
   </article>
-{:else if error}<ErrorBox text={error} />{/if}
+{:else if error}<ErrorBox text={error} />
+{:else}<Wait what={t("Opening this change")} />{/if}
 
 <style>
   .ask{display:flex;flex-direction:column;gap:20px;min-width:0}

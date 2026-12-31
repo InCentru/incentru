@@ -15,6 +15,7 @@
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   const id = app.route.arg || "";
   const path = `/api/clients/${encodeURIComponent(id)}`;
@@ -113,6 +114,7 @@
 {:else}
   <PageHeader title={who?.name || t("Client")} line={who && tn(who.systems.length, "{n} system", "{n} systems")} />
   {#if failed.load}<ErrorBox text={failed.load} />{/if}
+  <Wait on={!who && !failed.load} what={t("Opening this client")} />
 {/if}
 
 {#if who}

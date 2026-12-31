@@ -59,6 +59,8 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   if (!res.ok) {
     const err = new ApiError(data?.error || t("Something went wrong. Try again."));
     err.status = res.status;
+    // The same words can come again for another reason, or for none that is known.
+    details.delete(err.message);
     if (data?.detail) {
       err.detail = data.detail;
       details.set(err.message, data.detail);

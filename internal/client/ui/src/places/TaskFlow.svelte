@@ -568,7 +568,7 @@
           {#if file.problem}<ErrorBox text={file.problem} />{/if}
           {#if keeps()}<div class="buttons"><Button onclick={() => copy(file!)}>{t("Make it mine")}</Button></div>{/if}
         {:else if openError}<ErrorBox text={openError} />
-        {:else}<p class="quiet">{t("Looking…")}</p>{/if}
+        {:else}<Wait what={t("Opening this task")} />{/if}
       </section>
     {/if}
     {#if !form.written && form.look && step === 0}<section class="panel">

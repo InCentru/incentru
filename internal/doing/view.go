@@ -17,7 +17,7 @@ type View struct {
 	Now      []Entry                         `json:"now"`
 	Just     []Ended                         `json:"just"`
 	Next     []Due                           `json:"next"`
-	// Read is when the last of the lists was read, once every one of them has been. It is zero
+	// Read is when the list read longest ago was read, so every other one is newer. It is zero
 	// while one waits for its first reading.
 	Read time.Time `json:"read,omitzero"`
 }

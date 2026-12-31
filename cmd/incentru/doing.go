@@ -83,11 +83,12 @@ func (o *nodeOps) StopDoing(ctx context.Context, id string) error {
 	return nil
 }
 
-// allRead is when the last list was read, or zero while one has never been, or none is kept.
-func (o *nodeOps) allRead() (last time.Time) {
+// allRead is since when every list has been read at least once: the time of the one read longest
+// ago. It is zero while one has never been read, or none is kept.
+func (o *nodeOps) allRead() (oldest time.Time) {
 	conns, err := indexConns(o.directory, o.locksFile, o.getenv)()
 	if err != nil {
-		return last
+		return oldest
 	}
 	statuses := index.NewStore(o.directory, nil).Statuses()
 	for _, c := range conns {
@@ -98,11 +99,11 @@ func (o *nodeOps) allRead() (last time.Time) {
 		if at.IsZero() {
 			return at
 		}
-		if at.After(last) {
-			last = at
+		if oldest.IsZero() || at.Before(oldest) {
+			oldest = at
 		}
 	}
-	return last
+	return oldest
 }
 
 // nextWork uses the same schedules as the engines. An on-demand check has no exact start time.

@@ -15,6 +15,7 @@
   import Ask from "./Ask.svelte";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   let { title, changes, onanswer }: { title: string; changes: Approval[]; onanswer: () => Promise<void> | void } = $props();
 
@@ -109,6 +110,7 @@
       <Button disabled={busy || !chosen.length} onclick={() => choose("reject")}>{t("Refuse")}</Button>
       {#if unseen}<span class="quiet">{tn(unseen, "Look at {n} more first", "Look at {n} more first")}</span>{/if}
     </div>
+    <Wait on={busy} what={t("Sending your answer")} />
     <p class="sub">{timeLeft(soonest)}</p>
   {/if}
 </article>

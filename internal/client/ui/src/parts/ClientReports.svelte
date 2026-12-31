@@ -13,6 +13,7 @@
   import ErrorBox from "./ErrorBox.svelte";
   import ReportPage from "./ReportPage.svelte";
   import SaveCopy from "./SaveCopy.svelte";
+  import Wait from "./Wait.svelte";
 
   /** The reports a run made, a line for each client: to see, to save and to send again. */
   let { run = $bindable() }: { run: RoutineRun } = $props();
@@ -47,6 +48,7 @@
           {#if r.page}<Button disabled={!!sending || run.state === "running"} label={t("Send {name} its report again", { name: r.name })} onclick={() => send(r.client)}>{sending === r.client ? t("Working…") : t("Send again")}</Button>{/if}
           {#if r.copy}<SaveCopy source={{ list: r.copy }} label={t("Save the report without names")} />{/if}
         </div>
+        <Wait on={sending === r.client} what={t("Sending {name} its report", { name: r.name })} />
       </details>
     </li>
   {/each}

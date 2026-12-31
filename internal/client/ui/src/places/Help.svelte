@@ -133,7 +133,7 @@
           </div>
           {#if problems[key]}<ErrorBox text={problems[key]} />{/if}
           {#if working === key && progress}<p class="quiet" role="status">{progress}</p>
-          {:else}<Wait on={working === key} what={item.text} kinds={["test", "install", "list"]} />{/if}
+          {:else}<Wait on={working === key} what={t("Putting this right")} kinds={["test", "install", "list"]} />{/if}
         {/each}
       </div>
     {/each}

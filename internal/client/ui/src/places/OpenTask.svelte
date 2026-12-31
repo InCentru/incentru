@@ -13,6 +13,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   // A task's file holds at most 64 KB: a larger one is not read at all.
   const MOST = 64 * 1024;
@@ -21,6 +22,7 @@
   let chosen = $state<Record<string, string>>({});
   let error = $state("");
   let busy = $state(false);
+  let waits = $state(""); // what busy is for, in words
   let sample = $state.raw<OwnTaskSample>();
   /** Why the task cannot be tried, or "". */
   let cannot = $state("");
@@ -42,6 +44,7 @@
   }
   async function read() {
     busy = true;
+    waits = t("Reading the file");
     error = "";
     sample = undefined;
     cannot = "";
@@ -64,6 +67,7 @@
       return;
     }
     busy = true;
+    waits = t("Trying it on the first one. Nothing changes.");
     error = "";
     try {
       sample = await post<OwnTaskSample>("/api/own-tasks/sample", { task: look.task });
@@ -76,6 +80,7 @@
   async function add() {
     if (!look) return;
     busy = true;
+    waits = t("Adding this task");
     error = "";
     try {
       const saved = await post<OwnTask>("/api/own-tasks", { task: look.task });
@@ -96,6 +101,7 @@
   <input id="file" type="file" accept=".json,application/json" onchange={open} disabled={busy} />
 </div>
 {#if error}<ErrorBox text={error} />{/if}
+{#if !look}<Wait on={busy} what={waits} />{/if}
 
 {#if look}
   {#if look.systems.length}
@@ -132,6 +138,7 @@
     {/if}
     {#if look.problem}<span class="quiet">{look.problem}</span>{/if}
   </div>
+  <Wait on={busy} what={waits} />
 {/if}
 
 <style>

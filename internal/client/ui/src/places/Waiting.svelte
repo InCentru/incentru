@@ -229,6 +229,7 @@
       {#if need.button}<Button kind="primary" href={need.button.href} onclick={need.left ? takeAway : undefined}>{need.button.label}</Button>{/if}
       {#if need.item?.fix}{@render fixButton(need.key, need.item, need.item.fix, true)}{/if}
       {#if need.item?.more}{@render fixButton(need.key, need.item, need.item.more, false)}{/if}
+      {#if need.item}{@const item = need.item}<Wait on={!!busy && [item.fix, item.more].some((f) => f && busy === need.key + f.action)} what={t("Putting this right")} kinds={["test", "list", "install"]} />{/if}
       {#if need.seen}
         {@const run = need.seen}
         <Button disabled={!!busy} onclick={() => gotIt(need.key, run)}>{busy === need.key ? t("Working…") : t("Got it")}</Button>

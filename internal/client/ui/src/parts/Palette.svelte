@@ -235,7 +235,7 @@
         {/each}
         {#snippet go()}
           <span class="tiny"><Slab state={people.length ? "run" : "dim"} /></span>
-          <span class="title">{people.length ? tn(people.length, "Choose what to do for this person", "Choose what to do for these {n} people") : looked ? t("None of them was found") : t("Looking…")}</span>
+          <span class="title">{people.length ? tn(people.length, "Choose what to do for this person", "Choose what to do for these {n} people") : looked ? t("None of them was found") : t("Looking in your systems")}</span>
         {/snippet}
         <div class="last">{@render option("go", !people.length || !looked, go)}</div>
       {:else}

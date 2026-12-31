@@ -11,6 +11,7 @@
   import { type From, type Rows, rowsOf, targets, textOf } from "../places/tables";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   /** The rows a person gives for a table: a file or pasted, and which column is which. */
   let { task, table, rows = $bindable() }: { task: string; table: TaskTable; rows?: Rows } = $props();
@@ -68,6 +69,7 @@
       <Button disabled={busy} onclick={() => (pasting = true)}>{t("Paste rows")}</Button>
     {/if}
   </div>
+  <Wait on={busy} what={t("Reading the rows")} kinds={["file"]} />
   {#if pasting && !rows}
     <div class="field">
       <label for={"paste-" + table.key}>{t("Paste rows")}</label>

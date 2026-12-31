@@ -514,8 +514,8 @@ and what is due next. The Client, the server and AI sessions share this informat
 The Client API requires a full session and, where rules are in force, permission to manage the machine.
 
 In the app, the line at the foot of the menu says what runs and how far it is, on every page. When several
-things run, it names the one that began last and says how many more there are. When nothing runs, it says when
-everything was last read. Press it for **What incentru is doing**: what runs now, for whom and since when, with
+things run, it names the one that began last and says how many more there are. When nothing runs, it says since when
+everything has been read. Press it for **What incentru is doing**: what runs now, for whom and since when, with
 **Stop** where stopping does no harm, what just ended, and what comes next by itself.
 A page that waits for more than a moment says the same: what for, in which system and how far.
 
@@ -526,7 +526,8 @@ A page that waits for more than a moment says the same: what for, in which syste
   `system`. A list counts rows read so far. A task counts the current step, a task
   for a list its rows, and an update of integrations the current one. A `total` appears only when known.
   `of` names what is counted: `person`, `group`, `thing`, `row` or `step`.
-- `read` is when the last of the lists was read. It is missing while one has never been read.
+- `read` is when the list read longest ago was read, so every other one is newer. It is missing while one has
+  never been read.
 - Send `{"id":"…"}` to `POST /api/doing/stop` to request cancellation of a stoppable entry.
   To read a stopped list again, use the usual `POST /api/index/refresh` with `{"system":"…"}`.
   Lists that were read whole before the stop are kept, and the one it was at is read from its start.

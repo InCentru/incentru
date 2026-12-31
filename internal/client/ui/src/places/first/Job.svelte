@@ -13,6 +13,7 @@
   import { jobs, type Job } from "../firstrun";
   import Row from "./Row.svelte";
   import { first, take } from "./state.svelte";
+  import Wait from "../../parts/Wait.svelte";
 
   let { onnext, onback }: { onnext: () => void; onback: () => void } = $props();
   let ready = $state.raw<ReadyRoutine[]>([]);
@@ -65,6 +66,7 @@
     {#snippet picture()}<Slab state="dim" />{/snippet}
   </Row>
 </div>
+<Wait on={loading} what={t("Reading the tasks of your systems")} />
 <div class="buttons">
   <Button kind="primary" disabled={!chosen && !old} onclick={() => (old ? picker?.click() : onnext())}>{old ? t("Choose the script") : chosen?.kind === "none" ? t("Go on") : t("Start with this")}</Button>
   <Button kind="quiet" onclick={onback}>{t("Back")}</Button>

@@ -12,6 +12,7 @@
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   let { server, mine, onclose, oncopied }: { server: PairedServer; mine: MySetup; onclose: () => void; oncopied?: () => void } = $props();
 
@@ -92,6 +93,7 @@
       <Button kind="primary" disabled={busy} onclick={copy}>{busy ? t("Copying…") : t("Copy it")}</Button>
       <Button kind="quiet" disabled={busy} onclick={onclose}>{t("Not now")}</Button>
     </div>
+    <Wait on={busy} what={t("Copying your setup to {name}", { name: server.name })} />
   {/if}
 </section>
 

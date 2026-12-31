@@ -1731,6 +1731,8 @@ export interface CheckUpGroup {
 export interface CheckUpView extends CheckUpSummary {
   state: "running" | "done" | "failed";
   problem?: string;
+  /** The technical text behind it, when there is one. */
+  detail?: string;
   groups: CheckUpGroup[];
   fixed: string[];
   skipped: string[];
@@ -1878,7 +1880,7 @@ export interface Doing {
   now: Work[] | null;
   just: Ended[] | null;
   next: Due[] | null;
-  /** When the last of the lists was read, once all of them have been. */
+  /** When the list read longest ago was read, once all of them have been. */
   read?: string;
 }
 

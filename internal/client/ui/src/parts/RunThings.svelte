@@ -11,6 +11,7 @@
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   /** How far a run that goes through a list is, with what stops it, goes on with it or undoes it. */
   let { run, onrun, undo = $bindable() }: {
@@ -66,7 +67,7 @@
 </script>
 
 {#if !over(run) && run.state !== "scheduled"}
-  <div class="far" role="status">
+  <div class="far">
     <progress max={far.of} value={far.done} aria-label={t("Progress")}></progress>
     <p class="quiet">{t("{n} of {of} finished", { n: n(far.done), of: n(far.of) })}</p>
   </div>
@@ -89,6 +90,7 @@
   {#if run.state === "paused"}<Button kind="primary" disabled={busy} onclick={goOn}>{t("Go on")}</Button>{/if}
   {#if run.can_undo && !undo && (over(run) || run.state === "paused")}<Button disabled={busy} onclick={() => (undo = { of: "all" })}>{t("Undo all")}</Button>{/if}
 </div>
+<Wait on={busy && !!undo} what={t("Taking the changes back")} kinds={["undo"]} />
 
 <style>
   .far{display:flex;flex-direction:column;gap:6px}

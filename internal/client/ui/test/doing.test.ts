@@ -117,3 +117,12 @@ test("a problem keeps its technical text under Details", async () => {
   expect(document.querySelector("details")!.textContent).toContain("HTTP 422");
   expect(document.querySelector("[role=alert]")!.textContent).not.toContain("HTTP 422");
 });
+
+test("the same words without a technical text show none from before", async () => {
+  const answers = [{ error: "Try again.", detail: "HTTP 503" }, { error: "Try again." }];
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(answers.shift()), { status: 502 }));
+  await api("GET", "/api/x").catch(() => {});
+  await api("GET", "/api/x").catch(() => {});
+  show(ErrorBox, { text: "Try again." });
+  expect(document.querySelector("details")).toBeNull();
+});

@@ -14,6 +14,7 @@
   import Dot from "./Dot.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import ListRows from "./ListRows.svelte";
+  import Wait from "./Wait.svelte";
 
   /** A list that runs or ran: how far it is, its result to save, and undoing it. */
   let { list = $bindable(), buttons = [] }: { list: ListView; buttons?: { label: string; href: string }[] } = $props();
@@ -21,6 +22,7 @@
   const path = () => `/api/lists/${encodeURIComponent(list.id)}`;
   let error = $state("");
   let busy = $state(false);
+  let saving = $state(false);
   let undo = $state.raw<{ rows: number[]; name: string }>();
   // The first result has the passwords, and incentru forgets them then: the file stays in this page,
   // so it can be saved again.
@@ -70,7 +72,9 @@
   });
   const save = () => act(async () => {
     const secret = !!list.passwords;
-    const f = (list.state !== "undone" && withPasswords) || (await post<CopyFile>(path() + "/result", { format: list.format || "xlsx" }));
+    saving = true;
+    const f = (list.state !== "undone" && withPasswords) || (await post<CopyFile>(path() + "/result", { format: list.format || "xlsx" }).finally(() => (saving = false)));
+    saving = false;
     saveFile(f);
     if (secret) {
       withPasswords = f;
@@ -86,7 +90,7 @@
 {#if error}<ErrorBox text={error} />{/if}
 <section class="panel">
   {#if working(list)}
-    <h2 role="status">{list.state === "undoing" ? tn(reached, "{n} row undone", "{n} rows undone") : t("{done} of {n}", { done: reached, n: list.total })}</h2>
+    <h2>{list.state === "undoing" ? tn(reached, "{n} row undone", "{n} rows undone") : t("{done} of {n}", { done: reached, n: list.total })}</h2>
     {#if list.state === "running"}<progress max={list.total} value={reached} aria-label={t("Rows done")}></progress>{/if}
     {#if list.failed}<p class="problem"><Dot state="bad" />{tn(list.failed, "{n} row didn't work", "{n} rows didn't work")}</p>{/if}
     <p class="quiet">{t("You can leave this page: it goes on while incentru is open.")}</p>
@@ -113,6 +117,7 @@
       {#if list.can_undo && !undo}<Button disabled={busy} onclick={() => (undo = { rows: [], name: "" })}>{tn(list.can_undo, "Undo {n} row", "Undo {n} rows")}</Button>{/if}
       {#each buttons as b (b.href)}<Button href={b.href}>{b.label}</Button>{/each}
     </div>
+    <Wait on={saving} what={t("Making the file")} />
   {/if}
 </section>
 {#if list.rows?.length && ran(list)}<ListRows rows={list.rows} onundo={list.can_undo ? undoRow : undefined} disabled={busy} />{/if}

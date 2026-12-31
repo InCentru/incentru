@@ -30,7 +30,7 @@ export interface EmailFound {
   told?: boolean;
 }
 
-export interface EmailProblem { title: string; fix?: string; page?: string }
+export interface EmailProblem { title: string; fix?: string; page?: string; detail?: string }
 
 /** EmailAdded is what POST /api/email/add set up; nothing when there is a problem. */
 export interface EmailAdded {

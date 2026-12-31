@@ -107,7 +107,7 @@
       {#if added.read}<p>{t("incentru can read this mailbox. Reading leaves messages unread.")}</p>{/if}
     </div>
     {#if added.read_problem}
-      <ErrorBox text={[t("Reading the mailbox is not set up."), added.read_problem.title, added.read_problem.fix].filter(Boolean).join(" ")} />
+      <ErrorBox text={[t("Reading the mailbox is not set up."), added.read_problem.title, added.read_problem.fix].filter(Boolean).join(" ")} detail={added.read_problem.detail} />
       {#if added.read_problem.page}<p>{@render page(added.read_problem.page)}</p>{/if}
     {/if}
     {#if !bare}<div class="buttons">
@@ -175,7 +175,7 @@
             <label class="tick"><input type="checkbox" bind:checked={tell} /><span>{t("Tell me here about what can't wait, and send the morning summary")}</span></label>
           {/if}
           {#if trouble}
-            <ErrorBox text={[trouble.title, trouble.fix].filter(Boolean).join(" ")} />
+            <ErrorBox text={[trouble.title, trouble.fix].filter(Boolean).join(" ")} detail={trouble.detail} />
             {#if trouble.page && trouble.page !== found.page}<p>{@render page(trouble.page)}</p>{/if}
           {/if}
           <div class="buttons"><Button kind="primary" type="submit" disabled={!!busy || !password}>{busy === "add" ? t("Signing in…") : t("Set up email")}</Button></div>

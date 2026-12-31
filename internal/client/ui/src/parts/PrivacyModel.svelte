@@ -9,11 +9,12 @@
   import { toast } from "../lib/store.svelte";
   import { p, schedulePreview } from "../places/privacy.svelte";
   import Button from "./Button.svelte";
+  import ErrorBox from "./ErrorBox.svelte";
   import Value from "./PrivacyValue.svelte";
   import Wait from "./Wait.svelte";
 
   interface Choice { id: string; name: string; size_gb: number; recommended?: boolean; installed?: string[] }
-  interface Job { phase: string; name?: string; total?: number; done?: number; note?: string; problem?: string; tried?: unknown; sample?: string; took_ms?: number }
+  interface Job { phase: string; name?: string; total?: number; done?: number; note?: string; problem?: string; detail?: string; tried?: unknown; sample?: string; took_ms?: number }
   interface Setup {
     job?: Job;
     apps?: { id: string; name: string; running?: boolean; download?: string }[];
@@ -146,7 +147,7 @@
     {@const job = setup.job}
     {#if job.phase === "download"}
       <progress max={job.total || 1} value={job.done || 0} aria-label={t("Download")}></progress>
-      <p aria-live="polite">{job.total ? t("Downloading {model}: {done} of {total} GB", { model: job.name || "", done: gb(job.done), total: gb(job.total) }) : t("Starting the download of {model}…", { model: job.name || "" })}</p>
+      <p>{job.total ? t("Downloading {model}: {done} of {total} GB", { model: job.name || "", done: gb(job.done), total: gb(job.total) }) : t("Starting the download of {model}…", { model: job.name || "" })}</p>
       <div><Button disabled={busy} onclick={cancel}>{t("Cancel")}</Button></div>
     {:else}
       <progress aria-label={t("Trying the model")}></progress>
@@ -174,7 +175,7 @@
     <p class="quiet">{t("Using LM Studio? Turn on its local server, then check again.")}</p>
     {@render manual()}
   {:else}
-    {#if setup?.job?.phase === "failed"}<p role="alert">{setup.job.problem}</p>{/if}
+    {#if setup?.job?.phase === "failed"}<ErrorBox text={setup.job.problem || ""} detail={setup.job.detail} />{/if}
     {#if rec}
       <p>
         {#if has(rec)}{t("{app} is on this computer and already has {model}.", { app: app.name, model: rec.name })}
