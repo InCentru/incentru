@@ -123,7 +123,7 @@
     await e.check(true);
     if (e.failed) return;
     e.reveal();
-    toast(e.problems.length ? wrongs(e.problems.length) : t("Nothing is wrong. It can run."));
+    toast(e.problems.length ? wrongs(e.problems.length) : e.draft?.warnings?.[0]?.says || t("Nothing is wrong. It can run."));
   }
 
   /** put makes the task another one, as one change. */

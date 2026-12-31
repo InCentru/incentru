@@ -165,6 +165,9 @@ func noListMsg(b *ownBuild, step, list string) *i18n.Msg {
 
 func hasFields(item *Shape, fields []string) *i18n.Msg {
 	for _, f := range fields {
+		if problem := item.sideless(splitPath(f), ""); problem != nil {
+			return problem
+		}
 		if item.at(splitPath(f)) == nil {
 			return note(i18n.F("The things in the list have no %s.", i18n.V(f)))
 		}
@@ -199,6 +202,11 @@ func (b *ownBuild) nameOf(step string) i18n.Msg {
 // names checks that the values a detail or a condition names can be there.
 func (b *ownBuild) names(st Stage, v contract.OwnValue) *i18n.Msg {
 	for _, r := range v.Reads() {
+		if r.Path[0] == values.NameItem {
+			if problem := st.sees.item.sideless(r.Path[1:], values.NameItem+"."); problem != nil {
+				return problem
+			}
+		}
 		if r.Path[0] != values.NameItem && r.Path[0] != values.NameSteps || st.Place(r.Path) != nil {
 			continue
 		}
