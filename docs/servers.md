@@ -13,6 +13,8 @@ curl -fsSL https://get.incentru.com | sudo sh
 sudo incentru server install
 ```
 
+On Arch Linux, you can replace the first line with `sudo pacman -U ./incentru_linux_amd64.pkg.tar.zst` after downloading the [package](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.pkg.tar.zst). Use `arm64` instead of `amd64` on Arm servers.
+
 The first line installs incentru for the whole machine. Leave it out when a package installed it. The second one installs incentru as a service, starts it and starts it again after a restart. On Windows, install InCentru with its setup, then run the second one from a terminal opened as administrator, without `sudo`.
 
 | | Linux | macOS | Windows |
@@ -200,7 +202,7 @@ It downloads the latest release, checks its signature, puts it in the state fold
 
 `sudo incentru server status` says which version the service runs. Without `sudo` it can only show the version of the installed program, which may be older. The command exits with code 0 when the service runs, 3 when it is stopped or not installed, and 4 when systemd can't be asked, as may happen without `sudo` on a machine without D-Bus.
 
-On Linux, a newer deb or rpm package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. The script installs `/usr/local/bin/incentru`; when the service runs another program, such as the package's `/usr/bin/incentru`, the script leaves the service alone and says how to update it. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
+On Linux, a newer Debian, RPM or Arch Linux package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. The script installs `/usr/local/bin/incentru`; when the service runs another program, such as the package's `/usr/bin/incentru`, the script leaves the service alone and says how to update it. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
 
 ## Your own incentru on the same machine
 

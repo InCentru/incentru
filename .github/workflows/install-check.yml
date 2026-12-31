@@ -2,7 +2,7 @@
 #
 # Installs a published release from every channel on clean machines and checks that the installed
 # incentru reports the expected version: the install script on Linux distributions and macOS, the
-# deb and rpm packages (and their apps-menu entry), Homebrew, the macOS disk image, the container
+# Linux packages (and their apps-menu entry), Homebrew, the macOS disk image, the container
 # image on amd64 and arm64, the Windows setup (run silently) and the Windows binary.
 # It also checks the cosign signatures of checksums.txt and the image.
 name: Install check
@@ -65,6 +65,8 @@ jobs:
         include:
           - { image: "debian:12", install: "apt-get update -qq && apt-get install -y -qq curl ca-certificates && curl -fsSLO \"$RELEASE/incentru_linux_amd64.deb\" && apt-get install -y ./incentru_linux_amd64.deb" }
           - { image: "fedora:41", install: "curl -fsSLO \"$RELEASE/incentru_linux_amd64.rpm\" && dnf install -y ./incentru_linux_amd64.rpm" }
+          - image: archlinux:latest
+            install: curl -fsSLO "$RELEASE/incentru_linux_amd64.pkg.tar.zst" && pacman -U --noconfirm ./incentru_linux_amd64.pkg.tar.zst
     container: ${{ matrix.image }}
     steps:
       - run: ${{ matrix.install }}
