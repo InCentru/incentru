@@ -12,7 +12,7 @@
  "Pair an app with full rights, which shows the code to sign in with.": "Asociază o aplicație cu drepturi depline, care arată codul de autentificare.",
  "People sign in at %s.": "Autentificarea se face la %s.",
  "Address for AI tools": "Adresa pentru instrumentele IA",
- "Use a code only on this server’s sign-in page. It works once for ten minutes.": "Folosește codul doar pe pagina de autentificare a acestui server. Este valabil zece minute, o singură dată.",
+ "Use a code only on this server’s sign-in page. It works once, within ten minutes.": "Folosește codul doar pe pagina de autentificare a acestui server. Merge o singură dată, în cel mult zece minute.",
  "Show a code": "Arată un cod",
  "Reading what this action does": "Citește ce face această acțiune",
  "Asking InCentru Cloud to add this computer": "Cere InCentru Cloud să adauge acest computer",

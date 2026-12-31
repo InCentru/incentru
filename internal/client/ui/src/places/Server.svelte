@@ -301,7 +301,7 @@
                 <Button onclick={() => copyAddress(ai[s.id].url)}>{t("Copy")}</Button>
               </div>
               {#if ai[s.id].owner}
-                <p>{t("Use a code only on this server’s sign-in page. It works once for ten minutes.")}</p>
+                <p>{t("Use a code only on this server’s sign-in page. It works once, within ten minutes.")}</p>
                 <div class="buttons">
                   <Button onclick={() => showCode(s)}>{t("Show a code")}</Button>
                   {#if codes[s.id]}<code aria-live="polite">{codes[s.id]}</code>{/if}
