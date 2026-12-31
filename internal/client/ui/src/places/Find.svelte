@@ -199,6 +199,7 @@
   function soonAsk(want: string) {
     if (!canAsk || !nothing || askOf === want) return;
     askSoon = true;
+    clearTimeout(askTimer);
     askTimer = setTimeout(() => askThem(want, canAsk), STILL);
   }
   function stopAsking() {
@@ -383,7 +384,7 @@
   const countWords = $derived(
     !res || !total ? "" : people && !things.length ? tn(total, "{count} person", "{count} people", { count: n(total) }) : things.length === 1 && !people ? `${n(total)} ${things[0].label.toLocaleLowerCase(locale())}` : t("{n} found", { n: n(total) }),
   );
-  const oneName = $derived(!!called && !!people && inAll > 1 && !res?.closest && rows.length === Math.min(inAll, rows.length) && new Set(rows.map((r) => plain(r.title))).size === 1);
+  const oneName = $derived(!!called && !!people && inAll > 1 && !res?.closest && rows.length >= inAll && new Set(rows.map((r) => plain(r.title))).size === 1);
   const peopleHead = $derived(
     forWhom ? t("For whom? Choose one, or tick several.") : oneName ? tn(inAll, "{count} person has this name", "{count} people have this name", { count: n(inAll) }) : above.length || does.length || goes.length ? t("People") : "",
   );

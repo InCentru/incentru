@@ -252,7 +252,7 @@ export function loadPage(): Promise<void> | undefined {
 }
 
 // What the page under Find was like: it is put back when Find closes.
-let under: { title: string; side: Side | null; at: number; focus: HTMLElement | null } | null = null;
+let under: { side: Side | null; at: number; focus: HTMLElement | null } | null = null;
 function uncover(): void {
   app.over = false;
   under = null;
@@ -261,10 +261,9 @@ function uncover(): void {
 /** cover puts Find over the page. */
 function cover(): void {
   if (app.over) return;
-  under = { title: app.title, side: app.side, at: window.scrollY, focus: document.activeElement as HTMLElement | null };
+  under = { side: app.side, at: window.scrollY, focus: document.activeElement as HTMLElement | null };
   app.over = true;
   app.side = null;
-  app.title = t(SCREENS.find.title);
   void loadPage();
   window.scrollTo(0, 0);
 }
@@ -274,7 +273,6 @@ async function back(): Promise<void> {
   const was = under;
   uncover();
   app.side = was?.side || null;
-  app.title = was?.title || t(SCREENS[app.route.name].title);
   await tick();
   window.scrollTo(0, was?.at || 0);
   if (!app.side) (was?.focus?.isConnected && was.focus !== document.body ? was.focus : document.getElementById("title"))?.focus({ preventScroll: true });
@@ -298,7 +296,10 @@ export async function go(): Promise<void> {
   if (next.name === "find") {
     if (next.arg !== null) finding.text = next.arg;
     // With no page under it yet, that is Tasks.
-    if (!app.routeId) app.routeId++;
+    if (!app.routeId) {
+      app.routeId++;
+      app.title = t(SCREENS[app.route.name].title);
+    }
     if (app.over) void loadPage();
     else cover();
     return;

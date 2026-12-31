@@ -33,6 +33,8 @@
   const part = $derived(partOf(app.route));
   const Page = $derived(part && pageOf(part));
   const Find = $derived(app.over ? pageOf("find") : undefined);
+  // The page under Find may still get its own title meanwhile.
+  const title = $derived(app.over ? t(SCREENS.find.title) : app.title);
   let main = $state<HTMLElement>();
 
   // An AI tool or a routine can ask for a change while any screen is open, and the menu says so.
@@ -90,7 +92,7 @@
 </script>
 
 <svelte:head>
-  <title>{(waiting ? `(${waiting}) ` : "") + (app.title && app.phase === "in" ? `${app.title} · ` : "") + "incentru"}</title>
+  <title>{(waiting ? `(${waiting}) ` : "") + (title && app.phase === "in" ? `${title} · ` : "") + "incentru"}</title>
 </svelte:head>
 <svelte:window onkeydown={keys} ondragover={(e) => { if (takes(e)) e.preventDefault(); }} ondrop={drop} />
 
@@ -106,7 +108,7 @@
       {#if serverApprovesOnly()}<ServerBar />{/if}
       <!-- Where the menu is too narrow for the words, they stand here. -->
       {#if oversight.now && !approvalsOnly()}<a class="kept" href="#sessions">{t("{org} keeps a record of your AI sessions", { org: oversight.now.org })}</a>{/if}
-      {#if app.over}{#if Find}<Find />{:else}<Opening part="find" title={t("Find")} />{/if}{/if}
+      {#if app.over}{#if !mayOpen("find")}<NotForYou title={t("Find")} />{:else if Find}<Find />{:else}<Opening part="find" title={t("Find")} />{/if}{/if}
       <!-- The page under Find keeps what was typed and opened in it. -->
       <div class="page" hidden={app.over}>
       {#if !open}<NotForYou title={t(screen.title)} />

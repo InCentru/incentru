@@ -5,7 +5,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { get } from "../lib/api";
-  import { t, tn } from "../lib/i18n";
+  import { locale, t, tn } from "../lib/i18n";
   import { belongs, type Hit, idOf, offWords, pageOfItem } from "../lib/palette";
   import { setPicked } from "../lib/picked";
   import { to } from "../lib/router";
@@ -108,7 +108,7 @@
         </div>
         {#if main}<div><Button kind="primary" href={to("task", main.id)} onclick={() => setPicked(main.id, it)}>{main.label}</Button></div>{/if}
         {#if facts.length}<dl>{#each facts as f, i (i)}<dt>{f.label}</dt><dd>{f.value}</dd>{/each}</dl>{/if}
-        {#if members && held}<p>{members.label}: {held.toLocaleString()} <button type="button" class="link" onclick={() => onsearch(t("who is in {group}", { group: it.title }))}>{t("Show its people")}</button></p>{/if}
+        {#if members && held}<p>{members.label}: {held.toLocaleString(locale())} <button type="button" class="link" onclick={() => onsearch(t("who is in {group}", { group: it.title }))}>{t("Show its people")}</button></p>{/if}
         {#if who}
           <section><h3>{t("Accounts")}</h3>
             <ul>{#each who.accounts as a (a.system + "/" + a.id)}<li><span class="cut">{a.system}</span><span class="state"><Dot state={a.on ? "ok" : "none"} />{on(a, !!offWords(it))}</span></li>{/each}</ul>
