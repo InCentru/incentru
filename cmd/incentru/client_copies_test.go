@@ -59,3 +59,37 @@ func TestPersonCopyHoldsNoNameAndOpensBack(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCopyOfChosenPeopleHoldsOnlyThem(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog()}
+	ctx := context.Background()
+	id := func(q string) string {
+		res, err := ops.Find(ctx, q, nil, nil, 0, client.FindFor{})
+		if err != nil || len(res.Groups) == 0 {
+			t.Fatalf("find %s: %v %+v", q, err, res)
+		}
+		return res.Groups[0].Items[0].ID
+	}
+	src := client.CopySource{Find: &client.CopyFind{People: []string{id("mei chen"), "gone"}}}
+	f, err := ops.SaveCopy(ctx, client.CopySave{Source: src, Format: "csv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := base64.StdEncoding.DecodeString(f.Data)
+	if strings.Contains(string(raw), "Mei") {
+		t.Fatalf("the copy holds a name: %q", raw)
+	}
+	o, err := ops.OpenCopy(ctx, client.CopyOpenAsk{Name: f.Name, Data: f.Data, File: true})
+	if err != nil || len(o.Sections) != 1 || len(o.Sections[0].Rows) == 0 {
+		t.Fatalf("open: %v %+v", err, o)
+	}
+	for _, row := range o.Sections[0].Rows {
+		if !strings.Contains(strings.ToLower(strings.Join(row, " ")), "mei") {
+			t.Fatalf("somebody who was not chosen: %v", row)
+		}
+	}
+	if _, err := ops.PreviewCopy(ctx, client.CopySource{Find: &client.CopyFind{}}); err == nil {
+		t.Fatal("a copy of nothing was made")
+	}
+}

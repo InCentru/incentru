@@ -83,7 +83,7 @@ test("on Systems it counts the connected ones and says that the others are updat
 
 test("without updates, and for who does not manage incentru, there is nothing", async () => {
   await open();
-  const deed = () => local(example(), "update every").flatMap((g) => g.hits).find((h) => h.act === "update");
+  const deed = () => local(example(), "update every").does.find((h) => h.act === "update");
   expect(deed()?.detail).toBe("2 integrations have a newer version");
   rights.now = { rules: true, named: true };
   await settle();

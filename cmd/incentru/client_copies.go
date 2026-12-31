@@ -351,7 +351,7 @@ func (o *nodeOps) thingCopy(ctx context.Context, cs *copyState, m *copies.Masker
 }
 
 func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker, c *copies.Copy, f client.CopyFind) error {
-	if strings.TrimSpace(f.Q) == "" && len(f.Systems) == 0 {
+	if strings.TrimSpace(f.Q) == "" && len(f.Systems) == 0 && len(f.People) == 0 {
 		return client.Problemf(http.StatusBadRequest, "Search for something first.")
 	}
 	s, registry, err := o.searcher(ctx)
@@ -359,12 +359,29 @@ func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker,
 		return err
 	}
 	c.Title = cmp.Or(strings.TrimSpace(f.Q), strings.Join(f.Systems, ", "))
-	c.Sheet = &copies.Sheet{Title: i18n.Tc(ctx, "Search: %s", m.Text(c.Title))}
+	title := i18n.Tc(ctx, "Search: %s", m.Text(c.Title))
+	if len(f.People) > 0 {
+		c.Title = i18n.Tc(ctx, "People you chose")
+		title = c.Title
+	}
+	c.Sheet = &copies.Sheet{Title: title}
 	if s == nil {
 		return nil
 	}
+	var groups []index.ResultGroup
+	if len(f.People) > 0 {
+		chosen := index.ResultGroup{Key: index.KindPerson, Kind: index.KindPerson}
+		for _, id := range f.People[:min(len(f.People), maxCopyHits)] {
+			if p := s.People.ByID[id]; p != nil {
+				chosen.Hits = append(chosen.Hits, index.Hit{Kind: index.KindPerson, Person: p})
+			}
+		}
+		groups = append(groups, chosen)
+	} else {
+		groups = s.Search(f.Q, index.Options{Kinds: f.Kinds, Systems: f.Systems, List: true, Limit: maxCopyHits, SplitOther: true, Words: findWords(ctx, registry)})
+	}
 	sys := i18n.Tc(ctx, "System")
-	for _, g := range s.Search(f.Q, index.Options{Kinds: f.Kinds, Systems: f.Systems, List: true, Limit: maxCopyHits, SplitOther: true, Words: findWords(ctx, registry)}) {
+	for _, g := range groups {
 		var cols columns
 		cols.add("system", sys)
 		var rows []map[string]string

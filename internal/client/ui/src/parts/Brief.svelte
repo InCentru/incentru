@@ -5,7 +5,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, browse, type Side } from "../lib/store.svelte";
+  import { answers, find, inSystem, type Side } from "../lib/store.svelte";
   import { names } from "../lib/when";
   import { look } from "../places/first/begin";
   import { homeRows } from "../places/systems";
@@ -37,7 +37,7 @@
   {#if system}<p class="state"><Dot state={system.dot} />{system.words}</p>{/if}
   <div class="buttons">
     <Button kind="primary" href={to("connections", side.id)}>{t("Open its page")}</Button>
-    <Button href="#find" onclick={() => browse(side.id)}>{t("See what is in it")}</Button>
+    <Button onclick={() => find(inSystem(side.id))}>{t("See what is in it")}</Button>
     <Button href={to("tasks", side.id)}>{t("What it can do")}</Button>
   </div>
 {:else}
