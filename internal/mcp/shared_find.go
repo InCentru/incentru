@@ -147,6 +147,12 @@ func (q findQuery) shared(ctx context.Context, store *index.Store) ([]*findMatch
 	if err != nil || json.Unmarshal(raw, &host) != nil || host.Port < 1 || host.Port > 65535 || host.ID == "" {
 		return nil, false
 	}
+	// A process that was stopped leaves the file behind, and its port may be another program's by
+	// now. The lock is free then.
+	if unlock, err := fileutil.TryLock(filepath.Join(store.State, findFile+".lock")); err == nil {
+		unlock()
+		return nil, false
+	}
 	dial := net.Dialer{Timeout: time.Second}
 	c, err := dial.DialContext(ctx, "tcp4", "127.0.0.1:"+strconv.Itoa(host.Port))
 	if err != nil {

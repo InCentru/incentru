@@ -4,8 +4,11 @@
 package contract
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -31,6 +34,9 @@ const RefLanguage = 18
 // WithinLanguage is the declarative language version a module needs for an index entry's within,
 // and for an input's x-within.
 const WithinLanguage = 19
+
+// FindLanguage is the declarative language version a module needs for an index entry's find.
+const FindLanguage = 29
 
 // MinIndexEvery and MaxIndexEvery bound an index entry's every.
 const (
@@ -62,6 +68,9 @@ type IndexKind struct {
 	Action string `json:"action"`
 	// Input is the action's input, each value a CEL expression with conn bound.
 	Input map[string]string `json:"input,omitempty"`
+	// Find looks for things of this entry by name, so that one the list does not have yet can be
+	// asked for. Without it the system is not asked.
+	Find *IndexFind `json:"find,omitempty"`
 	// Rows is a CEL list of the listed items, with out bound.
 	Rows string `json:"rows"`
 	// Next pages through the list.
@@ -84,6 +93,46 @@ type IndexKind struct {
 	Links []IndexLink `json:"links,omitempty"`
 	// Members lists one group's members, for a group kind whose rows do not carry them.
 	Members *IndexMembers `json:"members,omitempty"`
+}
+
+// IndexFind is the read action that looks for things of an entry by name. It is asked once, and
+// only its first answer counts.
+type IndexFind struct {
+	// Action is the key of a read-only action of the module: the entry's own when empty.
+	Action string `json:"action,omitempty"`
+	// Input is the whole input of that call, each value a CEL expression with conn and q bound: q
+	// is the text to look for, words apart by one space. One of them has to read q.
+	Input map[string]string `json:"input"`
+	// Rows is a CEL list with out bound: the entry's own when empty. Its rows are shaped as those
+	// of the list, since the entry's fields, facts and links read them.
+	Rows string `json:"rows,omitempty"`
+}
+
+// readsQ finds q read as a name of its own in an expression, not as a key of something.
+var readsQ = regexp.MustCompile(`(^|[^\w.'"])q($|[^\w'"])`)
+
+// FindAction is the key of the action that looks for a name, or "" when the entry has none.
+func (k *IndexKind) FindAction() string {
+	if k.Find == nil {
+		return ""
+	}
+	return cmp.Or(k.Find.Action, k.Action)
+}
+
+// checkFind refuses a find that could not look for a name.
+func (m *Module) checkFind(where string, k *IndexKind) error {
+	known, _ := m.InputSchema(k.FindAction())["properties"].(map[string]any)
+	reads := false
+	for _, key := range slices.Sorted(maps.Keys(k.Find.Input)) {
+		if _, ok := known[key]; !ok {
+			return fmt.Errorf("%s: action %q has no input %q", where, k.FindAction(), key)
+		}
+		reads = reads || readsQ.MatchString(k.Find.Input[key])
+	}
+	if !reads {
+		return fmt.Errorf("%s: no input reads q, the text to look for", where)
+	}
+	return nil
 }
 
 // IndexFact is a labelled key fact: a CEL value with row bound, shown as text.
@@ -213,6 +262,14 @@ func (m *Module) checkIndex() error {
 		seen[entry{k.Kind, k.Label}] = true
 		if err := readAction(where, k.Action); err != nil {
 			return err
+		}
+		if k.Find != nil {
+			if err := readAction(where+".find", k.FindAction()); err != nil {
+				return err
+			}
+			if err := m.checkFind(where+".find", k); err != nil {
+				return err
+			}
 		}
 		known := k.KnownFields()
 		for f := range k.Fields {

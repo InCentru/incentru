@@ -14,22 +14,18 @@ button between dark and light, and **Settings**. The app looks like your compute
 button, and then keeps your choice on this computer. **Settings**, **This app**, **Colours** has the way
 back to **Like this computer**.
 
-- **Find or do** opens over any page with its button at the top of the menu or with **Ctrl K** (⌘K on a
-  Mac). It lists the people and things of all your systems, your tasks, what your systems can do, and
-  every page and setting.
-  - The arrows choose, Enter opens a person, a thing, a system or a task beside the page you are on, and
-    Ctrl+Enter opens its own page. Escape closes.
+- **Find or do** opens the page **Find** with its button at the top of the menu or with **Ctrl K** (⌘K on a Mac). It
+  finds the people and things of all your systems, your tasks, what your systems can do, and every page and setting.
+  - Write a name, or what you mean: "contractors in finance", "new password for mei". Find says what it understood and
+    what would narrow it (see [Find people and things](find.md)).
+  - The arrows choose, and the chosen row stands beside the list with what can be done. Enter opens its page,
+    Ctrl+Enter ticks a person, and Escape goes back to where you were.
   - Paste several names at once, one on each line or parted by semicolons or commas. incentru looks for each one,
     asks you who is meant when several fit, and leads on to what can be done for all of them.
   - The names you look for and find stay in memory. They are never written to the disk or the address.
-
-  ![Find or do, open over Tasks](images/app-find-or-do.png)
-- **Find**, the page behind the box, shows everything found by kind. It also
-  finds what you can do, such as "refund". Each
-  person, group and thing has a page of its own (see [Find people and things](find.md)). A page or
-  a list of results can be saved without names, to send to someone (see
-  [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
-  any text you paste, for any chat, email or forum, and puts the names back in the answer.
+  - Each person, group and thing has a page of its own. A page or a list of results can be saved without names, to
+    send to someone (see [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
+    any text you paste, for any chat, email or forum, and puts the names back in the answer.
 - **Waiting for you** holds all that needs you, and the menu says how many things that is, as the tray does:
   - the changes that wait for your OK, the newest first, with the real names. Showing the names is
     recorded as a reveal, and under `no_reveal` no names are shown;
@@ -539,6 +535,27 @@ A page that waits for more than a moment says the same: what for, in which syste
 
 Only work with a live writer appears. The descriptions use setup names and can include words typed in
 Find. They contain no rows, action arguments or system replies. This view is not available through MCP.
+
+## Asking the systems for a name
+
+The lists Find reads can be an hour old or more. When nothing in them fits a name, Find asks
+the systems themselves, all at the same time. The Client API does it with:
+
+- `POST /api/find/ask` with `{"q":"ana popescu"}` starts it and answers at once. `systems` can name the
+  ones to ask; without it, every system the person may see is asked. Of a longer search, only the name is
+  asked for: `query` says what.
+- The answer has an `id`, a `revision`, `done`, and each of the `systems` with its `state`: `asking`,
+  `found`, `none`, `failed` or `cannot`, for a system whose integration does not say how to look for a name
+  ([`find`](connector-language.md#index)). `what` and `says` are sentences to show, `took_ms` is how
+  long the answer took and `problem` says why a system did not answer. Each system has 8 seconds, and
+  one that is silent does not hold up the others.
+- `GET /api/find/ask/{id}?after=<revision>` waits up to 20 seconds for the next answer.
+  `POST /api/find/ask/{id}/stop` with `{}` stops it.
+- What a system names is in its list from then on. `GET /api/find` marks it with `new`: the system, and in
+  `made` when it was made, if the system says so. The mark goes when the list is next read.
+
+The questions are also in `GET /api/doing` while they are under way. An AI tool's `find` never asks the
+systems: it has their own actions for that.
 
 ## Health and help
 

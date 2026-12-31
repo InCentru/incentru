@@ -245,7 +245,7 @@ func (o *nodeOps) lookAtTable(ctx context.Context, e *tasks.Engine, t contract.O
 		if i := slices.IndexFunc(d.Tables, func(x tasks.TableDef) bool { return x.Key == tb.Key }); i >= 0 && d.Tables[i].Source != nil {
 			def = d.Tables[i].Source.Def
 		}
-		st := o.lookAtStep(ctx, t, contract.OwnStep{Key: tb.Key, System: tb.From.System, Action: tb.From.Action, Input: tb.From.Input}, def, map[string]string{}, nil)
+		st := o.lookAtStep(ctx, t, contract.OwnStep{Key: tb.Key, System: tb.From.System, Action: tb.From.Action, Input: tb.From.Input}, def, map[string]string{}, nil, nil, o.anyModule(d))
 		where := strings.Join(st.Systems, ", ")
 		if where == "" {
 			where = t.Systems[tb.From.System].Integration

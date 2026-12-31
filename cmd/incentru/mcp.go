@@ -145,9 +145,10 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	if env != nil {
 		// Without a local key, nothing was ever indexed here, and runs are not kept.
-		// Tasks, previews and searches without a running app may need a
-		// full local searcher. Keep it only for closely spaced calls.
-		cfg.Index = &index.Cache{Store: index.NewStore(directory, env), Idle: 15 * time.Second}
+		// Tasks, previews and searches without a running app need a searcher here. It takes much
+		// memory with a large directory and about a second to build, so it stays between calls
+		// that follow each other and goes when the session is left alone.
+		cfg.Index = &index.Cache{Store: index.NewStore(directory, env), Idle: time.Minute}
 		taskCfg.Index = func(ctx context.Context) (*index.Searcher, error) {
 			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
 		}

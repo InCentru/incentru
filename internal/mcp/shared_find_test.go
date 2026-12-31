@@ -5,6 +5,8 @@ package mcp
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,6 +118,34 @@ func TestSharedFindAppliesListPermissionsBeforeLinkingAndReadsRefreshes(t *testi
 		t.Fatal(err)
 	}
 	check("Ann Updated")
+}
+
+func TestSharedFindLeavesAPortNobodyHoldsAlone(t *testing.T) {
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := index.NewStore(t.TempDir(), env)
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var reached atomic.Bool
+	go func() {
+		if c, err := ln.Accept(); err == nil {
+			reached.Store(true)
+			c.Close()
+		}
+	}()
+	raw := fmt.Sprintf(`{"Port":%d,"ID":"gone"}`, ln.Addr().(*net.TCPAddr).Port)
+	if err := os.WriteFile(filepath.Join(store.State, findFile), []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	q := findQuery{Words: "Ann", Limit: 10, Visible: map[string]index.Kinds{"c1": nil}}
+	if _, ok := q.shared(t.Context(), store); ok || reached.Load() {
+		t.Fatal("asked a program that took over the port of a stopped one")
+	}
 }
 
 func TestSharedFindRequiresTheSameKeyAndStateDirectory(t *testing.T) {

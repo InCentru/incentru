@@ -42,6 +42,28 @@ func TestFindUnderstandsPlainWords(t *testing.T) {
 		}
 	}
 
+	for _, c := range []context.Context{ctx, i18n.WithLang(ctx, "ro")} {
+		start, err := ops.FindStart(c)
+		if err != nil || len(start.Requests) != maxRequests {
+			t.Fatalf("requests: %v %q", err, start.Requests)
+		}
+		for i, q := range start.Requests {
+			if res := find(c, q); res.Total == 0 || (len(res.Tasks) > 0) != (i == maxRequests-1) {
+				t.Errorf("the request %q finds %d and the tasks %+v", q, res.Total, res.Tasks)
+			}
+		}
+		for _, sys := range start.Systems {
+			for _, k := range sys.Kinds {
+				if res := find(c, k.Query); res.Total != k.Count {
+					t.Errorf("%q finds %d, not the %d %s in %s", k.Query, res.Total, k.Count, k.Label, sys.System)
+				}
+			}
+		}
+	}
+	if res := find(ctx, "disabled accounts"); res.Rows[0].Off == nil || len(res.Rows[0].About) == 0 {
+		t.Errorf("a person's row: %+v", res.Rows[0])
+	}
+
 	res := find(ctx, "set a new password for mei chen")
 	if len(res.Tasks) == 0 || res.Tasks[0].Input == "" || len(res.Tasks[0].For) != 1 || res.Tasks[0].For[0].Title != "Mei Chen" {
 		t.Fatalf("the task and the person: %+v", res.Tasks)
@@ -58,10 +80,13 @@ func TestFindUnderstandsPlainWords(t *testing.T) {
 	}
 
 	mei := find(ctx, "mei chen").Rows[0]
-	if _, err := ops.Person(ctx, mei.ID, 0); err != nil {
+	if _, err := ops.Person(ctx, mei.ID, 0, false); err != nil {
 		t.Fatal(err)
 	}
-	if start, err = ops.FindStart(ctx); err != nil || !slices.ContainsFunc(start.Opened, func(x client.FindItem) bool { return x.ID == mei.ID }) {
+	if _, err := ops.Person(ctx, find(ctx, "disabled accounts").Rows[0].ID, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	if start, err = ops.FindStart(ctx); err != nil || len(start.Opened) != 1 || !slices.ContainsFunc(start.Opened, func(x client.FindItem) bool { return x.ID == mei.ID }) {
 		t.Fatalf("opened: %v %+v", err, start.Opened)
 	}
 }

@@ -196,15 +196,15 @@ func (f *fieldClasses) declare(id, key string, classes map[string]connector.Fiel
 }
 
 // learn reads connection id's schema when its connector can and it was not read in the last hour,
-// or, with every set, by any process on the node in that time. It adds the fields the schema lists
-// to the catalogue. A failure is logged and keeps what was learned
+// or, with every set, by any process on the node in that time; with every below 0 it never does. It
+// adds the fields the schema lists to the catalogue. A failure is logged and keeps what was learned
 // before.
 func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[string]any) {
 	if f == nil {
 		return
 	}
 	f.note(id, key)
-	if id == "" || f.reg == nil {
+	if id == "" || f.reg == nil || f.every < 0 {
 		return
 	}
 	c, ok := f.reg.Get(key)

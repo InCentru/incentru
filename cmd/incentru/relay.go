@@ -75,7 +75,7 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer, gete
 			return complain(stderr, 1, "%v", err)
 		}
 		fmt.Fprintf(stdout, "Give this relay key to the servers that may use the relay:\n\n    %s\n\n", st.Key())
-		fmt.Fprintf(stdout, "On each server:\n\n    %s\n", asAdmin("incentru server relay "+st.Key().String()))
+		fmt.Fprintf(stdout, "On each server:\n\n    %s\n", remoteAdmin("incentru server relay "+st.Key().String()))
 		return 0
 	}
 	if *renew {

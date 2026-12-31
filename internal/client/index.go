@@ -15,17 +15,26 @@ import (
 // IndexOps are what the Client asks of the index of people and things kept on this machine.
 type IndexOps interface {
 	// Find searches every kind of thing in every system, grouped by kind.
+	// in.From leaves out the best hits, for what comes after them.
 	Find(ctx context.Context, q string, kinds, systems []string, limit int, in FindFor) (FindResult, error)
+	// AskSystems asks the systems themselves for a name, all at once, and returns before they
+	// answer; none in systems means every one. What they name goes into the lists Find reads.
+	AskSystems(ctx context.Context, q string, systems []string) (FindAsk, error)
+	// SystemsAsked is how far that is. Given the revision of the answer before, it waits for the
+	// next change.
+	SystemsAsked(ctx context.Context, id, after string) (FindAsk, error)
+	// StopAsking stops it. What was found by then stays in the lists.
+	StopAsking(ctx context.Context, id string) (FindAsk, error)
 	// FindStart is what a search page shows before anything is typed.
 	FindStart(ctx context.Context) (FindStart, error)
 	// Person is one person's accounts and things across the systems, with at most limit things
-	// of each kind; 0 means 5.
-	Person(ctx context.Context, id string, limit int) (PersonView, error)
+	// of each kind; 0 means 5. With peek it does not count as opened.
+	Person(ctx context.Context, id string, limit int, peek bool) (PersonView, error)
 	// SplitPerson takes back every answer that two of the person's accounts are one person's.
 	SplitPerson(ctx context.Context, id string) (PersonView, error)
 	// Thing is one group or thing, with what it points at and what points at it, at most limit
-	// of each; 0 means 5.
-	Thing(ctx context.Context, ref string, limit int) (ThingView, error)
+	// of each; 0 means 5. With peek it does not count as opened.
+	Thing(ctx context.Context, ref string, limit int, peek bool) (ThingView, error)
 	// SamePerson saves whether the people id and other are the same person.
 	SamePerson(ctx context.Context, id, other string, same bool) (PersonView, error)
 	// IndexStatus is where each system's list stands.
@@ -44,6 +53,8 @@ type IndexOps interface {
 type FindResult struct {
 	Groups  []FindGroup `json:"groups"`
 	Filling bool        `json:"filling"`
+	// Behind is set while a change of a list is still being taken in: ask again soon.
+	Behind bool `json:"behind,omitempty"`
 	// Conditions are what was understood, in the order it was typed.
 	Conditions []FindCondition `json:"conditions,omitempty"`
 	// Total counts everything that fits, and Rows are the best of it, of every kind, in order.
@@ -57,6 +68,55 @@ type FindResult struct {
 	// old each system's list is, as they do when nothing is found at all.
 	Closest bool       `json:"closest,omitempty"`
 	Lists   []FindList `json:"lists,omitempty"`
+}
+
+// The states of a system that is asked for a name.
+const (
+	AskAsking = "asking"
+	AskFound  = "found"
+	AskNone   = "none"
+	AskFailed = "failed"
+	// AskCannot is a system whose integration does not say how to ask for a name. It is not asked.
+	AskCannot = "cannot"
+)
+
+// FindAsk is a name asked of the systems themselves.
+type FindAsk struct {
+	ID string `json:"id"`
+	// Query is the name asked for: what was typed without the words around the name.
+	Query string `json:"query"`
+	// Done says that every system answered or ran out of time.
+	Done     bool   `json:"done"`
+	Revision string `json:"revision"`
+	// Found and New count what the systems named so far, as in each system's answer.
+	Found   int         `json:"found"`
+	New     int         `json:"new"`
+	Systems []FindAsked `json:"systems"`
+}
+
+// FindAsked is one system's part of it.
+type FindAsked struct {
+	System    string `json:"system"`
+	Connector string `json:"connector"`
+	State     string `json:"state"`
+	// What is what is being asked, and Says what came of it, in the Client's language.
+	What string `json:"what,omitempty"`
+	Says string `json:"says,omitempty"`
+	// Problem says in a sentence why the system did not answer, or not all of it.
+	Problem string `json:"problem,omitempty"`
+	// Found counts what the system named, and New what of it its list did not have.
+	Found int `json:"found"`
+	New   int `json:"new"`
+	// TookMS is how long the answer took, and Read when the system's list was last read.
+	TookMS *int64    `json:"took_ms,omitempty"`
+	Read   time.Time `json:"read,omitzero"`
+}
+
+// FindNew says that a system named the thing when it was asked and its list does not have it yet,
+// and when the thing was made, when the system says so.
+type FindNew struct {
+	System string    `json:"system"`
+	Made   time.Time `json:"made,omitzero"`
 }
 
 // FindMeaning is what a piece of a search means.
@@ -117,6 +177,11 @@ type FindStart struct {
 	// Opened are the people and things the person opened lately, the last one first.
 	Opened  []FindItem `json:"opened"`
 	Filling bool       `json:"filling"`
+	// Behind is as in FindResult.
+	Behind bool `json:"behind,omitempty"`
+	// Requests are searches as somebody would say them, made of what the systems hold. Each finds
+	// something.
+	Requests []string `json:"requests"`
 }
 
 // FindSystem is a system with what its list holds.
@@ -145,13 +210,17 @@ type FindGroup struct {
 	More  int        `json:"more,omitempty"`
 	// Systems are the systems the hits are in, those not among the items included.
 	Systems []string `json:"systems,omitempty"`
+	// Query is the search for this kind only, when words can say it.
+	Query string `json:"query,omitempty"`
 }
 
 // FindFor is the task's input that a search picks a thing for, and what is filled in for the input
-// that holds what the thing is inside. Only things inside that are found.
+// that holds what the thing is inside. Only things inside that are found. From is how many of the
+// best hits of each kind to leave out.
 type FindFor struct {
 	Task, Input string
 	Within      any
+	From        int
 }
 
 // FindItem is one person, group or thing.
@@ -172,6 +241,13 @@ type FindItem struct {
 	Updated time.Time `json:"updated,omitzero"`
 	// Facts are up to two in which it differs from the others found with the same name.
 	Facts []Fact `json:"facts,omitempty"`
+	// About are up to four facts that say where a person belongs, such as a department and an
+	// office, Off the systems where their account is turned off, and Seen when they last signed in.
+	About []Fact    `json:"about,omitempty"`
+	Off   []string  `json:"off,omitempty"`
+	Seen  time.Time `json:"seen,omitzero"`
+	// New are the systems it was just found in and whose lists don't have it yet.
+	New []FindNew `json:"new,omitempty"`
 }
 
 // PersonView is one person across the systems.
@@ -185,9 +261,13 @@ type PersonView struct {
 	// Things are the things that point at the person (tickets they raised, files they own,
 	// orders they placed), by system and kind.
 	Things []PersonThings `json:"things"`
-	// Maybe are people with the same name, who may be the same person.
-	Maybe   []FindItem `json:"maybe"`
-	Noticed []Noticed  `json:"noticed"`
+	// Maybe are people with the same name in other systems, who may be the same person.
+	Maybe []FindItem `json:"maybe"`
+	// About is what says where the person belongs, as in a search. Namesakes counts everybody else
+	// with the name.
+	About     []Fact    `json:"about,omitempty"`
+	Namesakes int       `json:"namesakes,omitempty"`
+	Noticed   []Noticed `json:"noticed"`
 }
 
 // PersonAccount is one of a person's accounts.
@@ -308,6 +388,8 @@ type KindCount struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label"`
 	Count int    `json:"count"`
+	// Query is the search that lists them, when words can say it.
+	Query string `json:"query,omitempty"`
 }
 
 // IndexEdit changes a system's list.
@@ -355,24 +437,51 @@ func (s *Server) indexRoutes(mux *http.ServeMux) {
 			systems = []string{v}
 		}
 		limit, _ := strconv.Atoi(q.Get("limit"))
-		in := FindFor{Task: q.Get("task"), Input: q.Get("input")}
+		from, _ := strconv.Atoi(q.Get("from"))
+		in := FindFor{Task: q.Get("task"), Input: q.Get("input"), From: max(from, 0)}
 		if v := q.Get("within"); v != "" && json.Unmarshal([]byte(v), &in.Within) != nil {
 			http.Error(w, "within is not JSON", http.StatusBadRequest)
 			return
 		}
 		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit, in) }))
 	})
+	mux.HandleFunc("POST /api/find/ask", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Q       string   `json:"q"`
+			Systems []string `json:"systems"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (FindAsk, error) { return s.ops.AskSystems(r.Context(), in.Q, in.Systems) }))
+	})
+	mux.HandleFunc("GET /api/find/ask/{id}", func(w http.ResponseWriter, r *http.Request) {
+		// A page that waits for an answer does not keep the Client from closing.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		defer context.AfterFunc(s.closing, cancel)()
+		answer(w, s, call(func() (FindAsk, error) {
+			return s.ops.SystemsAsked(ctx, r.PathValue("id"), r.URL.Query().Get("after"))
+		}))
+	})
+	mux.HandleFunc("POST /api/find/ask/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (FindAsk, error) { return s.ops.StopAsking(r.Context(), r.PathValue("id")) }))
+	})
 	mux.HandleFunc("GET /api/find/start", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (FindStart, error) { return s.ops.FindStart(r.Context()) }))
 	})
 	mux.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id"), itemsWanted(r)) }))
+		answer(w, s, call(func() (PersonView, error) {
+			return s.ops.Person(r.Context(), r.PathValue("id"), itemsWanted(r), r.URL.Query().Has("peek"))
+		}))
 	})
 	mux.HandleFunc("POST /api/people/{id}/split", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (PersonView, error) { return s.ops.SplitPerson(r.Context(), r.PathValue("id")) }))
 	})
 	mux.HandleFunc("GET /api/things/{ref}", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (ThingView, error) { return s.ops.Thing(r.Context(), r.PathValue("ref"), itemsWanted(r)) }))
+		answer(w, s, call(func() (ThingView, error) {
+			return s.ops.Thing(r.Context(), r.PathValue("ref"), itemsWanted(r), r.URL.Query().Has("peek"))
+		}))
 	})
 	mux.HandleFunc("POST /api/people/{id}/same", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

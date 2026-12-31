@@ -103,8 +103,9 @@ type OwnTaskLook struct {
 	Result []string       `json:"result,omitempty"`
 	// Whens are the routines it suggests.
 	Whens []OwnTaskWhen `json:"whens,omitempty"`
-	// Problem says why it cannot be added as it is.
-	Problem string `json:"problem,omitempty"`
+	// Problem says why it cannot be added as it is, and Warnings what is probably not meant.
+	Problem  string   `json:"problem,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // OwnTaskWhen is a routine the task suggests. When says what starts it, and If, Systems and Details hold

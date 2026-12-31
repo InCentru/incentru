@@ -650,3 +650,102 @@ func TestWhichReasonsQuoteAValue(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyOneListGivesTheRowItself(t *testing.T) {
+	row := &Shape{Open: true}
+	gives := compareShape(contract.OwnList{}, row, row)
+	b := &ownBuild{}
+	for _, list := range []string{"only_first", "only_second"} {
+		st := Stage{sees: sees{item: gives.thing([]string{list})}}
+		for _, v := range []contract.OwnValue{{Item: "first.dn"}, {Text: "{item.second.dn}"}, {Formula: "lower(item.second.dn)"}} {
+			if m := b.names(st, v); m == nil || !strings.Contains(m.English(), "Use item.dn") {
+				t.Errorf("%s: %v gives %v", list, v, m)
+			}
+		}
+		if m := b.names(st, contract.OwnValue{Item: "dn"}); m != nil {
+			t.Error(m)
+		}
+	}
+	for _, list := range []string{"different", "same"} {
+		st := Stage{sees: sees{item: gives.thing([]string{list})}}
+		if m := b.names(st, contract.OwnValue{Item: "second.dn"}); m != nil {
+			t.Error(m)
+		}
+	}
+}
+
+// The rows only one list has are still that when another step kept some of them.
+func TestASideOfARowOnlyOneListHas(t *testing.T) {
+	for steps, want := range map[string]string{
+		`{"key":"few","list":{"do":"filter","step":"diff","list":"only_second","where":[{"field":"second.about","is":"not_empty"}]}}`:                                                           "Use about instead of second.about",
+		`{"key":"few","each":{"step":"diff","list":"only_second","where":[{"field":"second.about","is":"not_empty"}],"steps":[ADD]}}`:                                                           "Use about instead of second.about",
+		`{"key":"few","list":{"do":"filter","step":"diff","list":"only_second","where":[{"field":"about","is":"not_empty"}]}},{"key":"all","each":{"step":"few","list":"items","steps":[ADD]}}`: "Use item.name instead of item.second.name",
+	} {
+		add := `{"key":"add","system":"dir","action":"create","input":{"name":{"item":"second.name"}}}`
+		doc := tableTask(staffTable, `{"key":"groups","system":"dir","action":"rows"},
+		{"key":"diff","list":{"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"groups","list":"rows","by":"name"}}},`+strings.Replace(steps, "ADD", add, 1))
+		e, _ := newTeams().tables(t, doc)
+		d, err := e.def(context.Background(), PrefixOwn+"x")
+		if err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), want) {
+			t.Errorf("%s: %v %v", steps, err, d.Problem)
+		}
+	}
+}
+
+func TestWritingAComparedValueBackToItsSystem(t *testing.T) {
+	const (
+		diff   = `"second":{"step":"groups","list":"rows","by":"name"},"fields":["name",{"first":"name","second":"about"}]`
+		table  = `"first":{"table":"staff","by":"login"},` + diff
+		system = `"first":{"step":"groups","list":"rows","by":"about"},` + diff
+	)
+	change := func(about string) string {
+		return `{"key":"update","system":"dir","action":"change","input":{"id":{"item":"second.name"},"about":` + about + `}}`
+	}
+	call := func(action, who string) string {
+		return `{"key":"` + action + `","system":"dir","action":"` + action + `","input":{"id":{"text":"a1"},"who":{"item":"` + who + `"}}}`
+	}
+	for title, tc := range map[string]struct {
+		lists, steps string
+		warns        bool
+	}{
+		"its own value":                {table, change(`{"item":"second.about"}`), true},
+		"its own value in a text":      {table, change(`{"text":"{item.second.about}"}`), true},
+		"its own value in a formula":   {table, change(`{"formula":"item.second.about"}`), true},
+		"made into another value":      {table, change(`{"formula":"lower(item.second.about)"}`), false},
+		"a part of a text":             {table, change(`{"text":"was {item.second.about}"}`), false},
+		"the other value":              {table, change(`{"item":"first.name"}`), false},
+		"the field it is matched by":   {table, change(`{"item":"second.name"}`), false},
+		"both lists of one system":     {system, change(`{"item":"second.about"}`), false},
+		"only taken away":              {table, `{"key":"out","system":"dir","action":"delete","input":{"id":{"item":"second.about"}}}`, false},
+		"used for something new":       {table, `{"key":"make","system":"dir","action":"create","input":{"name":{"item":"second.about"}}}`, false},
+		"given again":                  {table, call("join", "second.about"), true},
+		"changed from one to the next": {table, call("join", "first.name") + "," + change(`{"item":"second.about"}`), false},
+	} {
+		t.Run(title, func(t *testing.T) {
+			doc := withStop(strings.TrimSuffix(tableTask(staffTable, `{"key":"groups","system":"dir","action":"rows"},
+			{"key":"diff","list":{"do":"compare",`+tc.lists+`}},
+			{"key":"fix","each":{"step":"diff","list":"different","steps":[`+tc.steps+`]}}`), "}")+"STOP}", `{"more_than":3}`)
+			if tc.lists == system {
+				doc = strings.Replace(doc, `"tables":[`+staffTable+`],`, "", 1)
+			}
+			e, _ := newTeams().tables(t, doc)
+			d, err := e.def(context.Background(), PrefixOwn+"x")
+			if err != nil || d.Problem != nil {
+				t.Fatalf("%v %v", err, d.Problem)
+			}
+			draft, err := e.Draft(context.Background(), *d.Own)
+			if err != nil || len(draft.Problems) != 0 {
+				t.Fatalf("%v %v", err, draft.Problems)
+			}
+			for _, def := range []Def{d, draft.Def} {
+				ws := def.ComparisonWarnings()
+				if !tc.warns && len(ws) == 0 {
+					continue
+				}
+				if !tc.warns || len(ws) != 1 || !strings.HasPrefix(ws[0].Part, "input.") || !strings.HasPrefix(ws[0].Msg.English(), "item.second.about is") || !strings.Contains(ws[0].Msg.English(), "use item.first.name") {
+					t.Errorf("warnings: %+v", ws)
+				}
+			}
+		})
+	}
+}

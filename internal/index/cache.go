@@ -20,18 +20,53 @@ import (
 type Cache struct {
 	Store *Store
 	// Idle, when positive, releases searchers after this long without a lookup.
-	Idle   time.Duration
-	expiry *time.Timer
+	Idle time.Duration
 
-	mu sync.Mutex
+	// making is held while a searcher is built, which takes seconds with many thousands of people,
+	// and mu only while kept or ahead is looked at.
+	making sync.Mutex
+	mu     sync.Mutex
 	// kept are the latest searchers, the last used one last: people who may see different things
 	// get different ones.
 	kept []keptSearcher
+	// ahead is set while Recent has a searcher built.
+	ahead bool
+	// expiry waits to release the searchers, when Idle is set.
+	expiry *time.Timer
 }
 
 type keptSearcher struct {
-	key string
-	s   *Searcher
+	wanted
+	s *Searcher
+}
+
+// wanted is what a searcher is made of.
+type wanted struct {
+	key   string           // names all of it
+	links string           // names the decisions about who is one person
+	kinds map[string]Kinds // the connections, and what may be seen of each
+	found map[string]int64 // when something was last found by asking, by connection
+}
+
+// serves reports whether a searcher made of w may still answer for next: it shows nothing that
+// next does not allow and lacks no decision and nothing found by asking since. Only its lists may
+// be older.
+func (w wanted) serves(next wanted) bool {
+	if w.links != next.links {
+		return false
+	}
+	for id, k := range w.kinds {
+		now, ok := next.kinds[id]
+		if !ok || (k == nil) != (now == nil) || !maps.Equal(k, now) {
+			return false
+		}
+	}
+	for id, at := range next.found {
+		if w.found[id] != at {
+			return false
+		}
+	}
+	return true
 }
 
 // maxKept is how many searchers a Cache keeps.
@@ -68,15 +103,47 @@ func (c *Cache) Searcher(only func(conn string) bool) (*Searcher, error) {
 // SearcherOf returns the searcher over what sees allows: for a connection, whether it is there at
 // all and which kinds of its things.
 func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, error) {
-	stamps := c.Store.Stamps()
-	ids := slices.Sorted(maps.Keys(stamps))
+	return c.make(c.want(sees))
+}
+
+// Recent is SearcherOf without a wait: when only a list changed, it returns the searcher from
+// before that change and true, and builds the new one meanwhile.
+func (c *Cache) Recent(sees func(conn string) (Kinds, bool)) (s *Searcher, behind bool, err error) {
+	w := c.want(sees)
+	if s := c.has(w.key); s != nil {
+		return s, false, nil
+	}
+	c.mu.Lock()
+	for i := len(c.kept) - 1; i >= 0 && s == nil; i-- {
+		if c.kept[i].serves(w) {
+			s = c.kept[i].s
+		}
+	}
+	if s != nil && !c.ahead {
+		c.ahead = true
+		go func() {
+			_, _ = c.make(w)
+			c.mu.Lock()
+			c.ahead = false
+			c.mu.Unlock()
+		}()
+	}
+	c.mu.Unlock()
+	if s != nil {
+		return s, true, nil
+	}
+	s, err = c.make(w)
+	return s, false, err
+}
+
+// want is what the searcher over what sees allows is made of now.
+func (c *Cache) want(sees func(conn string) (Kinds, bool)) wanted {
+	stamps := c.Store.Known()
+	w := wanted{kinds: map[string]Kinds{}, found: map[string]int64{}}
 	var b strings.Builder
-	var use []string
-	kinds := map[string]Kinds{}
-	for _, id := range ids {
+	for _, id := range slices.Sorted(maps.Keys(stamps)) {
 		if k, ok := sees(id); ok {
-			use = append(use, id)
-			kinds[id] = k
+			w.kinds[id] = k
 			fmt.Fprintf(&b, "%s@%d", id, stamps[id].UnixNano())
 			if k != nil {
 				fmt.Fprintf(&b, "%q", slices.Sorted(maps.Keys(k)))
@@ -84,43 +151,75 @@ func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, err
 			b.WriteByte(';')
 		}
 	}
-	if info, err := os.Stat(filepath.Join(c.Store.dir(), linksFile)); err == nil {
-		fmt.Fprintf(&b, "links@%d", info.ModTime().UnixNano())
+	for id, at := range c.Store.stamps(foundExt) {
+		if _, ok := w.kinds[id]; ok {
+			w.found[id] = at.UnixNano()
+		}
 	}
-	key := b.String()
+	if info, err := os.Stat(filepath.Join(c.Store.dir(), linksFile)); err == nil {
+		w.links = fmt.Sprintf("links@%d", info.ModTime().UnixNano())
+	}
+	w.key = b.String() + w.links
+	return w
+}
+
+// has is the kept searcher with the key key, or nil.
+func (c *Cache) has(key string) *Searcher {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.Idle > 0 {
-		defer c.expireAfterIdle()
+	i := slices.IndexFunc(c.kept, func(k keptSearcher) bool { return k.key == key })
+	if i < 0 {
+		return nil
 	}
-	if i := slices.IndexFunc(c.kept, func(k keptSearcher) bool { return k.key == key }); i >= 0 {
-		k := c.kept[i]
-		c.kept = append(slices.Delete(c.kept, i, i+1), k)
-		return k.s, nil
+	k := c.kept[i]
+	c.kept = append(slices.Delete(c.kept, i, i+1), k)
+	c.expireAfterIdle()
+	return k.s
+}
+
+// make returns the searcher made of w, and builds it when it is not kept.
+func (c *Cache) make(w wanted) (*Searcher, error) {
+	if s := c.has(w.key); s != nil {
+		return s, nil
+	}
+	c.making.Lock()
+	defer c.making.Unlock()
+	if s := c.has(w.key); s != nil {
+		return s, nil
 	}
 	var snaps []*Snapshot
-	for _, id := range use {
-		s, err := c.Store.Load(id)
+	for _, id := range slices.Sorted(maps.Keys(w.kinds)) {
+		s, err := c.Store.Current(id)
 		if err != nil || s == nil {
 			continue // sealed under another key, or gone since: left out
 		}
-		snaps = append(snaps, s.Only(kinds[id]))
+		snaps = append(snaps, s.Only(w.kinds[id]))
 	}
 	decisions, err := c.Store.Decisions()
 	if err != nil {
 		decisions = nil
 	}
 	s := NewSearcher(snaps, decisions)
-	c.kept = append(c.kept, keptSearcher{key: key, s: s})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// The one it takes the place of would only take up memory.
+	c.kept = slices.DeleteFunc(c.kept, func(k keptSearcher) bool {
+		return len(k.kinds) == len(w.kinds) && maps.EqualFunc(k.kinds, w.kinds, func(a, b Kinds) bool { return (a == nil) == (b == nil) && maps.Equal(a, b) })
+	})
+	c.kept = append(c.kept, keptSearcher{wanted: w, s: s})
 	if len(c.kept) > maxKept {
 		c.kept = slices.Delete(c.kept, 0, 1)
 	}
+	c.expireAfterIdle()
 	return s, nil
 }
 
 // expireAfterIdle runs with mu held. A timer already waiting for mu must
 // leave a more recent lookup's searchers alone.
 func (c *Cache) expireAfterIdle() {
+	if c.Idle <= 0 {
+		return
+	}
 	if c.expiry != nil {
 		c.expiry.Stop()
 	}

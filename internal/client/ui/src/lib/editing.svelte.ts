@@ -252,6 +252,10 @@ export class Editing {
   problemsOf(step: string, part?: string): OwnTaskProblem[] {
     return this.problems.filter((p) => (p.step || "") === step && (part === undefined || within(p, part)));
   }
+  /** warningsOf are what is probably not meant in a part, or in any part of the step. */
+  warningsOf(step: string, part?: string): OwnTaskProblem[] {
+    return (this.draft?.warnings || []).filter((p) => (p.step || "") === step && (part === undefined || within(p, part)));
+  }
   place(key: string): OwnTaskPlace | undefined {
     return this.draft?.steps[key] || this.draft?.tables[key];
   }

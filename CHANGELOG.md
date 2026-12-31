@@ -15,6 +15,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.
+- **Commands with `sudo` work wherever incentru is installed.** When incentru is in your own folder, it shows how to install
+  it for the whole machine first, and `incentru server install` no longer starts a service from a program in a person's folder.
+  See [Servers](docs/servers.md).
 - **The app says what incentru is doing, on every page.** A line at the foot of the menu names what runs and how far it
   is, such as “Reading Staff directory, 11,366 people so far”. It opens a pane with what runs now, what just ended and
   what comes next, and a button to stop what can be stopped without harm.
@@ -24,6 +27,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
+- **See where a task gets each detail.** When you open a task file in the app, a step that uses a field from
+  each row names the field. For a row from a comparison, it also says which list the field comes from.
 - **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**
   to edit a copy. Nothing is saved until you choose **Save**. You can turn on a routine your task suggests from its page.
 - **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
@@ -83,6 +88,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   shows a change of level at once, where it took seconds.
 - **Photos, certificates and other files in a record are never sent to an AI**, not even with "Show everything". The AI gets a
   placeholder, with which it can still copy the photo to another account.
+- **The task check catches a mix-up between the two lists of a comparison.** For rows only one list has, it points to
+  `item.dn` instead of `item.second.dn`. For rows that differ, it warns when a step gives a system the value it already has,
+  and names the field on the other side.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares
@@ -103,6 +111,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
   who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
   gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
+- **Find is one page that shows what it understood.** The box in the menu and Ctrl K open the same page, and Escape goes back to where
+  you were. Before you type, it shows what is in each system and what is worth a look. While you type, it shows how it read your
+  words, what would narrow the list, and the chosen person beside it with what can be done for them. Tick several people to do
+  something for all of them, or to copy them without names. When nobody is found, it says how old the lists are and asks the
+  systems. See [Find in the app](docs/find.md#find-in-the-app).
+- **Find answers at once while the lists are read again**, also with tens of thousands of people. After each list was read, the next
+  search could take seconds.
+- **A person's page has a main button only when a task fits how their accounts are now.** "Unlock an account" stood first for
+  everybody. People who only share a name, each with an account in the same system, are no longer offered as "Maybe the same person".
+- **Ask the systems themselves for somebody their lists don't have yet.** In Find, and through the [Client API](docs/client.md#asking-the-systems-for-a-name),
+  every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
+  is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
+  (language 29), see [Index](docs/connector-language.md#index).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

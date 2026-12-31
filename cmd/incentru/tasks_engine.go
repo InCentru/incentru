@@ -203,22 +203,44 @@ func taskConns(store *local.Store, directory, locksFile string, getenv func(stri
 
 // seenIndex is the searcher over what the person in ctx may see of the index, by the rules in force.
 func seenIndex(ctx context.Context, cache *index.Cache, in *rules.Source, conns func() ([]tasks.Conn, error)) (*index.Searcher, error) {
+	sees, err := seenKinds(ctx, in, conns)
+	if err != nil {
+		return nil, err
+	}
+	if ctx.Value(typingKey{}) != nil {
+		s, _, err := cache.Recent(sees)
+		return s, err
+	}
+	return cache.SearcherOf(sees)
+}
+
+type typingKey struct{}
+
+// whileTyping marks what is done for somebody who is typing: a list from a moment ago does for it,
+// and nothing waits for the change of one to be taken in.
+func whileTyping(ctx context.Context) context.Context {
+	return context.WithValue(ctx, typingKey{}, true)
+}
+
+// seenKinds tells which lists of a connection the person in ctx may see, and false when they may
+// not know of it.
+func seenKinds(ctx context.Context, in *rules.Source, conns func() ([]tasks.Conn, error)) (func(id string) (index.Kinds, bool), error) {
 	set := in.Current()
 	if set == nil {
-		return cache.Searcher(nil)
+		return func(string) (index.Kinds, bool) { return nil, true }, nil
 	}
 	cs, err := conns()
 	if err != nil {
 		return nil, err
 	}
 	who, now := rules.From(ctx), time.Now()
-	return cache.SearcherOf(func(id string) (index.Kinds, bool) {
+	return func(id string) (index.Kinds, bool) {
 		i := slices.IndexFunc(cs, func(c tasks.Conn) bool { return c.ID == id })
 		if i < 0 {
 			return nil, who.Machine || who.Itself // kept from a connection that is gone
 		}
 		return set.Kinds(who, id, cs[i].Module(), now)
-	})
+	}, nil
 }
 
 // runDue starts the tasks whose time has come, every minute and soon after the computer wakes,
