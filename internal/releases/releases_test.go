@@ -20,12 +20,12 @@ import (
 func TestTheTableSaysWhatThisSourceReads(t *testing.T) {
 	table := releases.Built()
 	first := table[0]
-	if first.Contract != contract.Version || first.Language != contract.LanguageVersion || first.Host != contract.HostVersion {
-		t.Errorf("internal/releases/releases.json starts with %s: contract %d, language %d, host %d, and this source reads contract %d, language %d, host %d.\n"+
+	if first.Contract != contract.Version || first.Language != contract.LanguageVersion || first.Host != contract.HostVersion || first.MaxFiles != marketplace.MaxFiles {
+		t.Errorf("internal/releases/releases.json starts with %s: contract %d, language %d, host %d, file limit %d.\n"+
 			"Never change the row of a published release. If the first row is %q, change its numbers. If not, add this row above it:\n"+
-			`  {"version": %q, "contract": %d, "language": %d, "host": %d, "connectors": []},`,
-			first.Version, first.Contract, first.Language, first.Host, contract.Version, contract.LanguageVersion, contract.HostVersion,
-			releases.Next, releases.Next, contract.Version, contract.LanguageVersion, contract.HostVersion)
+			`  {"version": %q, "contract": %d, "language": %d, "host": %d, "max_files": %d, "connectors": []},`,
+			first.Version, first.Contract, first.Language, first.Host, first.MaxFiles,
+			releases.Next, releases.Next, contract.Version, contract.LanguageVersion, contract.HostVersion, marketplace.MaxFiles)
 	}
 	var listed []string
 	for _, r := range table {
@@ -73,7 +73,7 @@ func TestTheTableFollowsTheChangelog(t *testing.T) {
 func TestPublicAndSince(t *testing.T) {
 	table, err := releases.Parse([]byte(`[
 		{"version": "next", "contract": 1, "language": 14, "host": 2, "connectors": ["c"]},
-		{"version": "0.9.0", "contract": 1, "language": 13, "host": 1, "connectors": ["b"]},
+		{"version": "0.9.0", "contract": 1, "language": 13, "host": 1, "max_files": 1000, "connectors": ["b"]},
 		{"version": "0.3.0", "contract": 1, "language": 2, "host": 1, "connectors": ["a"]}]`))
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +87,8 @@ func TestPublicAndSince(t *testing.T) {
 		want string
 	}{
 		{marketplace.Release{Kind: contract.KindDeclarative, Contract: 1, Language: 2}, "0.3.0"},
+		{marketplace.Release{Kind: contract.KindDeclarative, Contract: 1, Language: 2, Files: make([]marketplace.File, 200)}, "0.3.0"},
+		{marketplace.Release{Kind: contract.KindDeclarative, Contract: 1, Language: 2, Files: make([]marketplace.File, 201)}, "0.9.0"},
 		{marketplace.Release{Kind: contract.KindDeclarative, Contract: 1, Language: 3}, "0.9.0"},
 		{marketplace.Release{Kind: contract.KindDeclarative, Contract: 1, Language: 14}, ""},
 		{marketplace.Release{Kind: contract.KindDeclarative, Contract: 2, Language: 1}, ""},

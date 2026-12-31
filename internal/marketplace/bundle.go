@@ -23,8 +23,8 @@ import (
 const (
 	// MaxBundle is the largest bundle, compressed or not.
 	MaxBundle = 40 << 20
-	// MaxFiles is the most files a bundle holds.
-	MaxFiles = 200
+	// MaxFiles is the most files a bundle or installed integration holds, including fixtures.
+	MaxFiles = 1_000
 )
 
 // Pack makes the bundle of the module whose directory is dir: connector.json, its logo,

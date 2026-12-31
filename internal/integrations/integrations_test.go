@@ -56,6 +56,80 @@ func TestInstallVerifiesAndLoads(t *testing.T) {
 	}
 }
 
+func withFixtures(t *testing.T, files int) fstest.MapFS {
+	t.Helper()
+	mod := testmarket.Module(t, helpdesk, "1.0.0")
+	fixture := &fstest.MapFile{Data: []byte(`{"action":"list_tickets","connection":{"base_url":"{{target}}"},
+		"secrets":{"api_token":"t"},"responses":[{"path":"/api/tickets","body":{"tickets":[]}}],
+		"expect":{"output":{"count":0}}}`)}
+	for i := 0; len(mod) < files; i++ {
+		mod[fmt.Sprintf("tests/list-%d.json", i)] = fixture
+	}
+	return mod
+}
+
+func TestInstallWithManyFixtures(t *testing.T) {
+	mod := withFixtures(t, 400)
+	m := testmarket.New(t)
+	pub := m.Publish(t, mod)
+	m.PublishIndex(1, nil, pub)
+	signed, dev := t.TempDir(), t.TempDir()
+	if _, err := Install(t.Context(), source(t, m), signed, "example_helpdesk", ""); err != nil {
+		t.Fatal(err)
+	}
+	from := t.TempDir()
+	if err := os.CopyFS(from, mod); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := InstallDev(dev, from); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{signed, dev} {
+		if got, errs := Load(dir, m.Keys); len(got) != 1 || len(errs) != 0 {
+			t.Fatalf("load %s: %v", dir, errs)
+		}
+		files, err := readTree(filepath.Join(dir, "example_helpdesk"))
+		if err != nil || len(files) != len(mod) {
+			t.Fatalf("installed %d of %d files: %v", len(files), len(mod), err)
+		}
+	}
+}
+
+func TestIntegrationFileLimit(t *testing.T) {
+	m := testmarket.New(t)
+	mod := withFixtures(t, marketplace.MaxFiles)
+	pub := m.Publish(t, mod)
+	m.PublishIndex(1, nil, pub)
+	dir := t.TempDir()
+	if _, err := Install(t.Context(), source(t, m), dir, "example_helpdesk", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, errs := Load(dir, m.Keys); len(got) != 1 || len(errs) != 0 {
+		t.Fatalf("load at the file limit: %v", errs)
+	}
+	want := fmt.Sprintf("at most %d files", marketplace.MaxFiles)
+	over := m.PublishWith(t, mod, func(r *marketplace.Release) {
+		extra := r.Files[len(r.Files)-1]
+		extra.Path = "tests/extra.json"
+		r.Files = append(r.Files, extra)
+	})
+	m.PublishIndex(2, nil, over)
+	if _, err := Install(t.Context(), source(t, m), t.TempDir(), "example_helpdesk", ""); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("marketplace install: %v", err)
+	}
+	mod["tests/extra.json"] = mod["tests/list-0.json"]
+	if _, _, err := marketplace.Pack(mod, nil); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("pack: %v", err)
+	}
+	from := t.TempDir()
+	if err := os.CopyFS(from, mod); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := InstallDev(t.TempDir(), from); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("folder install: %v", err)
+	}
+}
+
 // A signed release whose undo can't get its input is installed: everything but that undo works.
 // A folder someone is writing is refused, so they see it before they release.
 func TestInstallWithAnUndoThatCannotRun(t *testing.T) {

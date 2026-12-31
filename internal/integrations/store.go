@@ -199,6 +199,8 @@ func Digest(c connector.Connector) string {
 	return hex.EncodeToString(connector.NewRegistry(c).Declared()[0].GetDigest())
 }
 
+var errTooManyFiles = fmt.Errorf("an integration holds at most %d files", marketplace.MaxFiles)
+
 // readTree reads every file under dir except InstalledFile. It refuses anything that is not a
 // regular file or a directory, such as a link.
 func readTree(dir string) (fstest.MapFS, error) {
@@ -222,7 +224,7 @@ func readTree(dir string) (fstest.MapFS, error) {
 			return nil
 		}
 		if len(out) >= marketplace.MaxFiles {
-			return errors.New("it holds too many files")
+			return errTooManyFiles
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {
@@ -268,6 +270,9 @@ func Read(dir, key string) (Installation, bool) {
 func write(dir, key string, fsys fs.FS, files []string, in Installation) error {
 	if !ValidKey(key) {
 		return fmt.Errorf("%q is not a connector key", key)
+	}
+	if len(files) > marketplace.MaxFiles {
+		return errTooManyFiles
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

@@ -145,8 +145,10 @@ func (r *Release) Check() error {
 	case r.Bundle.Name != BundleName(r.Key, r.Version) || !hexSHA256.MatchString(r.Bundle.SHA256) ||
 		r.Bundle.Size <= 0 || r.Bundle.Size > MaxBundle:
 		return fmt.Errorf("the bundle entry is not well formed")
-	case len(r.Files) == 0 || len(r.Files) > MaxFiles:
-		return fmt.Errorf("the release lists %d files", len(r.Files))
+	case len(r.Files) == 0:
+		return fmt.Errorf("the release lists no files")
+	case len(r.Files) > MaxFiles:
+		return fmt.Errorf("the release lists %d files, but a bundle holds at most %d files", len(r.Files), MaxFiles)
 	case !hexSHA256.MatchString(r.Digest):
 		return fmt.Errorf("the digest is not a hex SHA-256")
 	}

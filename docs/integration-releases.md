@@ -47,6 +47,14 @@ names the commit, and holds the hash of every file in the bundle.
 
 The bundle is reproducible: its entries are sorted, and carry no times, owners or modes of their own.
 
+A bundle holds at most 1,000 files, including test fixtures. The files together can take up to
+40 MiB. The same limits apply to the files installed from a folder. The compressed bundle also
+has a limit of 40 MiB.
+
+incentru 0.5.0 and earlier accept at most 200 files. Before publishing a larger bundle, make sure
+the integration requires an incentru release that supports it. Older clients check every release
+in the marketplace index and reject the entire index if even one release exceeds their limit.
+
 The release document (schema `incentru-integration-release/1`):
 
 ```json
@@ -163,13 +171,13 @@ version, and `-table FILE` reads another table of releases.
 
 ### Which incentru runs what
 
-`internal/releases/releases.json` has a row for each release of incentru, newest first: the versions
-of the connector contract, the declarative language and the WebAssembly host API it reads, and the
-bundled connectors that came with it. The site reads the table at the public release's tag. The
-tests fail until the table is right:
+`internal/releases/releases.json` has a row for each release of incentru, newest first. It lists
+the versions of the connector contract, the declarative language and the WebAssembly host API
+that release reads, its file limit (`max_files`, 200 when absent) and the connectors it bundles.
+The site reads the table at the public release's tag. Tests check the table against the code.
 
-- When a version grows or a connector is bundled, change the row `next`, or add it on top. Never
-  change the row of a published release.
+- When a version or the file limit grows or a connector is bundled, change the row `next`, or add
+  it on top. Never change the row of a published release.
 - When a release is prepared, rename `next` to its version. Without a `next` row, add a row for the
   release, with no connectors when it bundles no new ones.
 
