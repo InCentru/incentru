@@ -77,6 +77,10 @@ type Config struct {
 	// Watches resolves topics on the connections, those the caller may use, to the parts to check
 	// against the rules and a read of those watches.
 	Watches func(context.Context, *Engine, []Conn, *rules.Source, []string) ([]Part, ReadWatches)
+	// ModelView, when set, gives what a model that runs elsewhere may see. Without it a task asks only a
+	// model that runs here, as ModelHere says; nil is RunsHere.
+	ModelView ModelView
+	ModelHere func(Conn) bool
 	// Rules, when set, says who may do what: the engine shows and runs only what the rules in force
 	// allow to the caller in a context (package rules).
 	Rules *rules.Source

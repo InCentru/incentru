@@ -39,6 +39,8 @@ type Stage struct {
 	List  *contract.OwnList
 	Watch []string // the topics it checks
 	watch ReadWatches
+	// Model is what the step asks a model. Input are then the values the model looks at.
+	Model *contract.OwnModelAsk
 	// Block are the steps that run for each thing in the list of Each.
 	Block []Stage
 	// Whole is the list of the output that has to be read to its end: see System.Whole.
@@ -709,7 +711,7 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			if st.Key == look.Step && look.words != nil {
 				return look.message(ctx, e, p, d, st, p.scopeOf(done), done)
 			}
-			if st.Key == look.Step {
+			if st.Key == look.Step && look.answers == nil {
 				return look.work(ctx, e, p.scopeOf(done))
 			}
 			if look.broken[st.Key] && !look.around[st.Key] {
@@ -722,6 +724,20 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			p.Systems, done[st.Key] = append(p.Systems, s), s
 			if look != nil {
 				look.saw(s)
+			}
+			continue
+		}
+		if st.Model != nil {
+			if look != nil && look.answers != nil && st.Key == look.Step {
+				return look.answer(ctx, e, p, d, st, off, p.scopeOf(done), done)
+			}
+			s := e.planModel(ctx, p, d, st, off, p.scopeOf(done), done)
+			p.Systems, done[st.Key] = append(p.Systems, s), s
+			if look != nil {
+				look.saw(s)
+			}
+			if s.NotSure != nil && p.in != nil {
+				return nil // the whole thing is left alone
 			}
 			continue
 		}

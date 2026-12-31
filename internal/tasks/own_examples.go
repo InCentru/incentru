@@ -74,17 +74,19 @@ type looking struct {
 	before *i18n.Msg       // what went wrong before the step
 	names  []string        // the things in hand
 	words  *lookingWords   // set when a message is looked for, and not what a value comes to
-	of     int
-	out    *Examples
+	// answers is set when the answers of a model are asked for.
+	answers *lookingAnswers
+	of      int
+	out     *Examples
 }
 
 // Examples works out what the value comes to now. The task can be unfinished, as long as what the
 // value needs is there. It only reads.
 func (e *Engine) Examples(ctx context.Context, t contract.OwnTask, of ExampleOf) (Examples, error) {
-	return e.examples(ctx, t, of, nil)
+	return e.examples(ctx, t, of, nil, nil)
 }
 
-func (e *Engine) examples(ctx context.Context, t contract.OwnTask, of ExampleOf, words *lookingWords) (Examples, error) {
+func (e *Engine) examples(ctx context.Context, t contract.OwnTask, of ExampleOf, words *lookingWords, answers *lookingAnswers) (Examples, error) {
 	out := Examples{Counts: map[string]map[string]int{}, Unread: map[string]*i18n.Msg{}}
 	draft, err := e.Draft(ctx, t)
 	if err != nil {
@@ -96,7 +98,7 @@ func (e *Engine) examples(ctx context.Context, t contract.OwnTask, of ExampleOf,
 	for i := range d.Inputs {
 		d.Inputs[i].Required = false
 	}
-	l := &looking{ExampleOf: of, around: map[string]bool{}, broken: map[string]bool{}, out: &out, words: words}
+	l := &looking{ExampleOf: of, around: map[string]bool{}, broken: map[string]bool{}, out: &out, words: words, answers: answers}
 	for _, p := range draft.Problems {
 		if p.Step != "" && !strings.HasPrefix(p.Part, "input.") && p.Part != "used" && p.Part != "stop" {
 			l.broken[p.Step] = true
@@ -120,7 +122,7 @@ func (e *Engine) examples(ctx context.Context, t contract.OwnTask, of ExampleOf,
 		}
 		d.Stages = d.Stages[:at+1]
 	}
-	if of.Compare != "" || words != nil {
+	if of.Compare != "" || words != nil || answers != nil {
 		for _, t := range d.Tables {
 			if text := of.Tables[t.Key]; t.From == nil && text != "" {
 				tables[t.Key] = TableGiven{Text: text}
@@ -368,6 +370,9 @@ func (e *Engine) lookBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 	}
 	if l.words != nil {
 		return e.lookWords(ctx, p, d, st, s, sc, rows)
+	}
+	if l.answers != nil {
+		return e.lookAnswers(ctx, p, d, st, s, sc, rows)
 	}
 	l.of = rows.Len()
 	id := sc.rowID(st.Each.Step, st.Each.Table, st.Each.List)

@@ -501,6 +501,71 @@ It looks at how things are now, and at the last 24 hours for what changed. Runni
 a routine about the same watch still tells you. AI tools get how many
 findings there are and the topic of each, not what they say. An enrolled node does not run these steps.
 
+### Ask a model
+
+With `"version": 2`, a step with `ask_model` puts one question to a language model you have connected, such as the
+[language model](connectors.md#llm) integration, and gives its answer to later steps. This task tags new tickets by what they are
+about and drafts an answer to each as an internal note:
+
+```json
+{
+  "version": 2,
+  "name": "Sort new tickets",
+  "most_questions": 100,
+  "systems": {"desk": {"integration": "zendesk"}, "model": {"integration": "llm"}},
+  "steps": [
+    {"key": "new", "system": "desk", "action": "search_tickets", "input": {"status": {"always": "new"}}},
+    {"key": "each", "each": {"step": "new", "list": "tickets", "steps": [
+      {"key": "sort", "system": "model", "ask_model": {
+        "question": "What is this ticket about?",
+        "look_at": [{"name": "Subject", "value": {"item": "subject"}}],
+        "choose": [{"value": "access", "means": "Accounts and permissions"}, {"value": "device", "means": "Laptops and phones"}]}},
+      {"key": "draft", "system": "model", "ask_model": {
+        "question": "Write a short, friendly first answer.",
+        "look_at": [{"name": "Subject", "value": {"item": "subject"}}, {"name": "About", "value": {"from": {"step": "sort", "value": "answer"}}}],
+        "write": {"most": 800}}},
+      {"key": "tag", "system": "desk", "action": "tag_tickets",
+        "input": {"ticket_ids": {"formula": "[number(item.ticket_id)]"}, "tags": {"formula": "[steps.sort.answer]"}}},
+      {"key": "note", "system": "desk", "action": "update_ticket",
+        "input": {"ticket_id": {"item": "ticket_id"}, "comment": {"from": {"step": "draft", "value": "answer"}}, "public": {"always": false}}}
+    ]}}
+  ]
+}
+```
+
+- `system`: the model that is asked. `question`: what to answer, up to 2,000 characters, always the same words.
+- `look_at`: the 1 to 10 values the model gets, each with a `name`. Nothing else of the record goes to it.
+- One of three kinds of answer:
+  - `choose`: one of 2 to 30 values. `means` explains a value to the model. The step gives `answer`.
+  - `fields`: 1 to 10 named fields, each with a `key`, a `label` and a `kind`: `text`, `number`, `date`, `yes_no`, or `choice` with
+    its own `choose`. The step gives each field under its key. A field the model can't find is empty.
+  - `write`: a text of at most `most` characters: 1,500 without it, 5,000 at most. The step gives `answer`.
+- **Not sure means left alone.** An answer that doesn't fit is asked for once more. When the second doesn't fit either, or the model
+  says it isn't sure, nothing is done for that thing and the result lists it as not sure, with the reason. Outside an `each` step, the
+  whole task stops before it changes anything.
+- **The text it reads is data.** The model gets no tools and can't start anything: it only answers. What an answer can lead to is what
+  the task's steps say. See [Tasks that ask a model](security-model.md#tasks-that-ask-a-model).
+- **What the model sees.** A model on this computer or its network, by the address of its connection (`localhost` or a private IP address),
+  sees the values. Any other gets stand-ins such as `[email 1]`, unless you
+  [let that kind of value go to it](masking.md#models-that-tasks-ask).
+- **It is asked during the check, before anything changes**, so you see each answer and what it leads to, and the run does exactly
+  that. A question can't be about something that is only known after a change.
+- **`most_questions`** is the limit for one check: 100 without it, 1,000 at most. A task that would need more does nothing and says
+  so. Asking again counts. The result says how many questions went to which model.
+
+See what it answers before you keep the task, for a few real things. Nothing is changed:
+
+```sh
+incentru tasks answers own:sort-new-tickets sort
+```
+
+**When it changes something, the yes is yours.** `incentru tasks run` shows the answers and asks. `--yes` alone is not enough: add
+`--accept-answers`. A routine asks first too, unless you [let it go by the answers](routines.md#a-task-that-asks-a-model). An AI tool can write
+such a task, but only you can run it.
+
+It can't be used with [**Do it for a list**](#do-it-for-a-list): let the task go through a table instead. An enrolled node does not
+run these steps.
+
 ### Everyday facts of an account
 
 Each type of directory keeps the last sign-in, a lock or an end date in a field of its own, written its own way.
@@ -1063,6 +1128,9 @@ incentru keeps each row's number, name and what happened, and for each row that 
 spreadsheet. The spreadsheet stays in memory for a day, so
 that the result can be saved, or until incentru stops. The [tables](#tables) of a task are kept encrypted until its run
 is over, or for a day when it doesn't run.
+
+The answers of a [model](#ask-a-model) are kept encrypted for 48 hours, so that the same question about the same values isn't asked again,
+and what you said yes to is what is done. An answer used again still counts for the limit.
 
 To say what is usual, incentru keeps how many things the last 60 runs of a task changed. For
 [only what is new or changed](#only-what-is-new-or-changed), it keeps hashes of the rows that are done, no values. Both are

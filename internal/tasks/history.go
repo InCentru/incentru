@@ -115,10 +115,14 @@ func (s *Store) editNote(dir, name string, v any, edit func()) error {
 
 // dropOldNotes removes the notes about tasks that have not run for long.
 func (s *Store) dropOldNotes(now time.Time) {
-	for _, dir := range []string{countsDir, seenDir, besideNotes} {
+	for _, dir := range []string{countsDir, seenDir, besideNotes, answersDir} {
+		keep := notesFor
+		if dir == answersDir {
+			keep = answersFor
+		}
 		entries, _ := os.ReadDir(filepath.Join(s.State, Dir, dir))
 		for _, e := range entries {
-			if i, err := e.Info(); err == nil && now.Sub(i.ModTime()) > notesFor {
+			if i, err := e.Info(); err == nil && now.Sub(i.ModTime()) > keep {
 				_ = os.Remove(s.notePath(dir, e.Name()))
 			}
 		}

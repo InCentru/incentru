@@ -635,6 +635,29 @@ A [step with `every`](tasks.md#every-system-that-can) finds its systems when it 
   unless you tick them, and leaves out a system whose groups incentru could not read in full.
 - **A system you may not see is not named**, neither in the task nor in what it says when something is missing.
 
+### Tasks that ask a model
+
+A [step that asks a model](tasks.md#ask-a-model) puts text other people wrote, such as a ticket, before a language model. What such text can
+do is limited:
+
+- **The model only answers.** It gets no tools and no way to call incentru. The task's steps are fixed, so a text that asks for a
+  password reset gets a category or a draft, or no sure answer.
+- **The answer has to fit.** One of the values in the list, a field of its kind, or a text up to the set length. Anything else is
+  asked for once more, then the thing is left alone. Invisible characters are removed from a text.
+- **A person says yes** to what the answers lead to. A routine does without only when you said so for that task, with a limit on how many
+  things one run changes.
+- **A model elsewhere gets stand-ins** for each value you have not allowed for it. It can use a stand-in it was given
+  in its answer, and incentru fills the value back in. One it wasn't given becomes `[hidden]`.
+
+What still gets through:
+
+- **The text can steer the answer.** It can talk the model into the wrong one of the allowed values, and a draft or a text field is
+  text that somebody else may have steered. Read a draft before it goes to anyone, and don't let an answer decide something that can't be undone.
+- **A model on this computer or its network sees the values as they are.** incentru goes by the connection's address: `localhost` or a
+  private IP address. When the program at that address passes questions on to another service, incentru can't tell.
+- **Names and secrets in free text are found by looking for them**, as in [other free text](masking.md#free-text). One that nothing recognises goes to a
+  model elsewhere when you allow texts for it. Without that, the whole text is hidden.
+
 ## What incentru does not protect against
 
 - **A compromised machine or account.** Whoever controls the account that runs `incentru`, root, or

@@ -234,7 +234,7 @@ func (c *Client) askJSON(ctx context.Context, system, text string, maxTokens int
 		}
 		answer, err = c.ask(ctx, body)
 	}
-	if answer.FinishReason == "length" && !json.Valid(jsonObject(answer.Message.Content)) {
+	if answer.FinishReason == "length" && !json.Valid(JSONObject(answer.Message.Content)) {
 		body["max_tokens"] = max(4000, maxTokens+2000)
 		answer, err = c.ask(ctx, body)
 		if err != nil {
@@ -308,9 +308,9 @@ func (c *Client) ask(ctx context.Context, body map[string]any) (*chatChoice, err
 // thinkEnd closes the thinking some servers leave in the answer.
 const thinkEnd = "</think>"
 
-// jsonObject finds the JSON object in an answer, past any thinking at its start. Thinking that
+// JSONObject finds the JSON object in an answer, past any thinking at its start. Thinking that
 // never ends holds no answer, even when there is JSON in it.
-func jsonObject(content string) []byte {
+func JSONObject(content string) []byte {
 	content = strings.TrimSpace(content)
 	for strings.HasPrefix(content, "<think>") {
 		_, rest, ok := strings.Cut(content, thinkEnd)
@@ -370,7 +370,7 @@ func (c *Client) ClassifyFields(ctx context.Context, fields map[string]string) (
 	if err != nil {
 		return nil, err
 	}
-	obj := jsonObject(content)
+	obj := JSONObject(content)
 	if obj == nil {
 		return nil, errors.New("the model did not answer with JSON")
 	}
@@ -393,7 +393,7 @@ func (c *Client) ClassifyFields(ctx context.Context, fields map[string]string) (
 // code fences and words around it do not matter, and a string where a list belongs is a list
 // of one.
 func Parse(content string) (masking.Draft, error) {
-	obj := jsonObject(content)
+	obj := JSONObject(content)
 	if obj == nil {
 		return masking.Draft{}, errors.New("the model did not answer with JSON")
 	}

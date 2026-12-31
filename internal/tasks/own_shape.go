@@ -33,6 +33,8 @@ type Shape struct {
 	Fact *Fact
 	// Mine says incentru made the value: it says nothing a system holds.
 	Mine bool
+	// Listed says the value is one of a fixed list the task holds.
+	Listed bool
 	// SumOf is what a sum adds up: the sum is whoever's those values are.
 	SumOf *Shape
 	// Looked says it is a whole thing looked up in another list, which may not have had it.

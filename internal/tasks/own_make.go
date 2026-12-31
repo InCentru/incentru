@@ -397,6 +397,8 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 			switch {
 			case s.Watch != nil:
 				name = "check"
+			case s.AskModel != nil:
+				name = "ask"
 			case s.List != nil:
 				name = s.List.Do
 			case s.Each != nil && len(s.Each.Steps) > 0:
@@ -679,6 +681,19 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			s.Choices[slots[slot]+"/"+key] = on
 		}
 		s.Input = details(def, st.Input)
+		if st.AskModel != nil {
+			m := *st.AskModel
+			var of Def
+			for i, l := range m.LookAt {
+				of.Inputs = append(of.Inputs, contract.TaskInput{Key: contract.LookKey(i), Label: l.Name})
+			}
+			looks := details(of, m.Looks())
+			m.LookAt = slices.Clone(m.LookAt)
+			for i := range m.LookAt {
+				m.LookAt[i].Value = looks[contract.LookKey(i)]
+			}
+			s.AskModel = &m
+		}
 		if st.Message != nil {
 			u := *st.Message
 			if u.Use = messages[u.Use]; u.Language != nil {
@@ -764,6 +779,9 @@ func namesSomebody(s contract.OwnStep, own func(any) bool) bool {
 	if s.List != nil && slices.ContainsFunc(s.List.Where, func(w contract.OwnWhere) bool { return own(w.Value) }) {
 		return true
 	}
+	if s.AskModel != nil && modelNames(*s.AskModel, own) {
+		return true
+	}
 	formula := func(text string) bool {
 		f, err := values.ParseFormula(text)
 		return err != nil || slices.ContainsFunc(f.Texts, func(t string) bool { return own(t) })
@@ -771,7 +789,7 @@ func namesSomebody(s contract.OwnStep, own func(any) bool) bool {
 	if s.List != nil && slices.ContainsFunc(s.List.Lists(), func(x contract.OwnSide) bool { return x.Formula != "" && formula(x.Formula) }) {
 		return true
 	}
-	for _, v := range s.Input {
+	for _, v := range s.Details() {
 		if v.Text != "" {
 			parts, _ := values.ParseText(v.Text)
 			if slices.ContainsFunc(parts, func(p values.TextPart) bool { return p.Path == nil && own(p.Words) }) {
@@ -783,6 +801,16 @@ func namesSomebody(s contract.OwnStep, own func(any) bool) bool {
 		}
 	}
 	return false
+}
+
+// modelNames says own finds something in the fixed texts of a question to a model.
+func modelNames(m contract.OwnModelAsk, own func(any) bool) bool {
+	choices := func(list []contract.OwnChoice) bool {
+		return slices.ContainsFunc(list, func(c contract.OwnChoice) bool { return own(c.Value) || own(c.Means) })
+	}
+	return own(m.Question) || choices(m.Choose) ||
+		slices.ContainsFunc(m.LookAt, func(l contract.OwnLook) bool { return own(l.Name) }) ||
+		slices.ContainsFunc(m.Fields, func(f contract.OwnAnswerField) bool { return own(f.Label) || choices(f.Choose) })
 }
 
 // holdsOwn says scan finds something in a text v holds.

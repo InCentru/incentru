@@ -723,6 +723,10 @@ func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 			failed = failed || lost && s.Things == nil
 			continue
 		}
+		if s.Model != nil {
+			s.Next = len(s.Steps) // the answer is that of the check
+			continue
+		}
 		if s.List != nil || s.Watch {
 			failed = e.runListStep(r, s) || failed
 			continue

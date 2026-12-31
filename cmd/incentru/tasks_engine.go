@@ -183,6 +183,8 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		}
 	}
 	cfg.Watches = routines.TaskWatches(cache)
+	cfg.ModelHere = modelRunsHere
+	cfg.ModelView = taskModelView(store, directory, locksFile, getenv, cache)
 	return tasks.New(cfg), nil
 }
 

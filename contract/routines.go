@@ -219,6 +219,9 @@ type DoTask struct {
 	// StopIf says when the task would change too much for the routine, in place of what the task's
 	// own file says.
 	StopIf []OwnStop `json:"stop_if,omitempty"`
+	// TrustAnswers says a person chose that changes made from a model's answers don't wait for an OK.
+	// It needs a rule that stops the task at a number of changes: see BoundsChanges.
+	TrustAnswers bool `json:"trust_answers,omitempty"`
 }
 
 // StepSystem reads an entry of DoTask.Systems that limits one step of a task a person made:

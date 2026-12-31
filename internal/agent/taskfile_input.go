@@ -177,6 +177,9 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 		if s.Recipe != "" {
 			problem(s.Key, "Use actions in this step. A node cannot run a ready-made recipe.")
 		}
+		if s.AskModel != nil {
+			problem(s.Key, "A node cannot ask a model in a task. Run the task on this computer, or use fixed conditions.")
+		}
 		if s.Watch != nil {
 			problem(s.Key, "A node cannot check local watches. Name the systems and use their actions in this step.")
 		}

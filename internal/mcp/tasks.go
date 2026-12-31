@@ -441,6 +441,12 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (result any, 
 			}
 		}()
 	}
+	if d.AsksModel() {
+		answer := s.onlyUserModel(d)
+		given, _ := args["inputs"].(map[string]any)
+		s.taskNotes(answer, d, nil, given, "job")
+		return answer, nil
+	}
 	var rowsFor map[string]tasks.TableGiven
 	// running says the run may ask from outside a call what the AI tool may see.
 	running := &atomic.Bool{}
@@ -860,7 +866,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	for _, sys := range p.Systems {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		m := map[string]any{"connection": sys.Conn}
-		if sys.List != nil || sys.Watch {
+		if sys.List != nil || sys.Watch || sys.Model != nil {
 			delete(m, "connection")
 		}
 		if sys.Stage != "" {
@@ -931,7 +937,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					}
 					item["warnings"] = ws
 				}
-				if (sys.List != nil || sys.Watch) && it.Out != nil {
+				if (sys.List != nil || sys.Watch || sys.Model != nil) && it.Out != nil {
 					item["output"] = s.listShown(sys, p, conns, &taint)
 				} else if !st.Changes && it.Out != nil && carried[sys.Stage] {
 					item["output"] = notShown
@@ -1260,7 +1266,7 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID, "title": st.Title, "state": it.State}
-				if (sys.List != nil || sys.Watch) && it.Out != nil {
+				if (sys.List != nil || sys.Watch || sys.Model != nil) && it.Out != nil {
 					item["output"] = s.listShown(sys, r.Plan, conns, &taint)
 				} else if carried[sys.Stage] {
 					if it.Message != "" || it.Note != nil {
