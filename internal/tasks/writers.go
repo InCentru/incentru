@@ -405,7 +405,7 @@ func (e *Engine) lastWrote(t Scheduled, conns []Conn) *past {
 	}
 	for _, id := range t.Runs {
 		r, err := e.Get(id)
-		if err != nil || !r.Over() || r.Plan == nil {
+		if err != nil || !r.Over() || r.Plan == nil || r.Plan.Task != t.Task {
 			continue
 		}
 		e.pasts.mu.Lock()

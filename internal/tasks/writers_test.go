@@ -76,6 +76,11 @@ func TestAScheduledTaskThatSetsTheSameIsNamed(t *testing.T) {
 	if got := e.Writers(ctx, PrefixOwn+"x").Detail("c1", "a1", "About"); len(got) > 0 {
 		t.Errorf("the task itself: %v", got)
 	}
+	(*on)[0].Task = PrefixOwn + "y"
+	if p := e.lastWrote((*on)[0], nil); p != nil {
+		t.Errorf("a run of another task tells what this one wrote: %+v", p)
+	}
+	(*on)[0].Task = PrefixOwn + "x"
 	(*on)[0].Since = true
 	if got := says("a3"); got != may {
 		t.Errorf("it ran again since: %q", got)

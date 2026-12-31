@@ -88,7 +88,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 	}
 	per := map[string]*hits{}
 	var matched []index.Hit
-	closest := false // the names are only like the one asked for
+	closest, more := false, false // the names are only like the one asked for; more fit than limit
 	var order []string
 	at := func(conn string) *hits {
 		if per[conn] == nil {
@@ -105,6 +105,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		found := searcher.Ask(words, index.Options{Kinds: kinds, Limit: limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)})
 		closest = closest || found.Closest
 		for _, g := range found.Groups {
+			more = more || g.More > 0
 			for _, h := range g.Hits {
 				matched = append(matched, h)
 				switch {
@@ -126,7 +127,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 			}
 		}
 	}
-	if compare, _ := args["compare"].(bool); compare && !closest {
+	if compare, _ := args["compare"].(bool); compare && !closest && !more {
 		out, err := s.compareFound(conns, byID, data.Connections, matched)
 		if out != nil || err != nil {
 			return out, err

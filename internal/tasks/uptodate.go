@@ -176,6 +176,10 @@ func (e *Engine) matched(ctx context.Context, d Def, req Request, prepare Prepar
 		return d, err
 	}
 	about, notes := e.compareAgain(ctx, c, about, right, d.Parts)
+	// A thing that has another name or key now can be one of another set of things.
+	if right, err = rightSide(about, name); err != nil {
+		return d, err
+	}
 
 	var parts []Part
 	for _, p := range d.Parts {

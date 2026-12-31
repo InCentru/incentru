@@ -175,6 +175,10 @@ func TestFindComparesOnlyWhatOneNameFits(t *testing.T) {
 	if isErr || !strings.HasPrefix(text, "[") || strings.Count(text, `"connection"`) != 3 {
 		t.Errorf("got %s", text)
 	}
+	text, isErr = resultText(t, session(t, cfg, initialize, call(2, "find", `{"query":"example","compare":true,"limit":1}`))[2])
+	if isErr || !strings.HasPrefix(text, "[") {
+		t.Errorf("with room for one of those that fit: %s", text)
+	}
 }
 
 func TestFindCompareSaysNoMoreOfGroupsThanTheirNamesDo(t *testing.T) {

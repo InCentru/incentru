@@ -258,6 +258,28 @@ func TestUpToDateComparesWhatTheSystemsHaveNow(t *testing.T) {
 	}
 }
 
+func TestUpToDateKeepsToTheSystemThatIsRight(t *testing.T) {
+	snaps := uptodateSnaps()
+	at := snaps[0].At
+	snaps = append(snaps, &index.Snapshot{Conn: "c0", ConnName: "chat", At: at, LastFull: at, Entries: snaps[0].Entries,
+		Groups: []index.Group{{ID: "c-sales", Name: "Sales"}}})
+	e, _ := uptodateEngine(t, teamByList, snaps)
+	// The group of the system that is right has another name now, so it is not the same group any more.
+	e.cfg.Again = func(_ context.Context, conn string, s index.Side) (index.Side, error) {
+		if conn == "c2" && s.Group != nil {
+			g := *s.Group
+			g.Name = "Partners"
+			s.Group = &g
+		}
+		return s, nil
+	}
+	_, err := e.Plan(context.Background(), UpToDate, Request{Inputs: map[string]any{"ref": index.ThingRef("c1", index.KindGroup, "d-sales"), "right": "suite"}}, nil)
+	var bad *InputError
+	if !errors.As(err, &bad) || bad.Input != "right" {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestUpToDateSaysWhatToKnowFirst(t *testing.T) {
 	snaps := uptodateSnaps()
 	from := "HR"

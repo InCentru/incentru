@@ -787,9 +787,6 @@ A task that joins `changing_team` moves someone from the groups of one team to t
 
 - Its inputs are `person` and `colleague`, someone in the new team. incentru compares the two and gives the
   steps four lists of group ids on `input.person`, so a module never works them out itself:
-- [Bring someone up to date](tasks.md#bring-someone-up-to-date) uses the same steps to change the groups of one
-  person, when they read nothing of `input.colleague` and no earlier step. Without them it uses the module's own task that takes a
-  `person` and a group as `add_to` or `remove_from`.
 
   | List | The groups |
   |---|---|
@@ -807,6 +804,9 @@ A task that joins `changing_team` moves someone from the groups of one team to t
 - Both actions should return `"changed": false` when the group already is as asked, name each other in `undo`,
   and have a `preview` that names the group.
 - `after_failure` on the later steps adds the new groups also when one of the old ones can't be left.
+- [Bring someone up to date](tasks.md#bring-someone-up-to-date) uses the same steps to change the groups of one
+  person, when they read nothing of `input.colleague` and no earlier step. Without them it uses the module's own task that takes a
+  `person` and a group as `add_to` or `remove_from`.
 
 A task that joins `report` may only have steps that read: every step shows its result with `show`,
 and the results appear at once. The ready-made reports `helpdesk_report` (Weekly helpdesk report)
