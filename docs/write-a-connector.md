@@ -313,6 +313,9 @@ not have the value: `"off": null` passes when the row leaves `off` out, and fail
 }
 ```
 
+With a `query` as well, such as `"query": "Ada"`, the entry's `find` is asked for that name instead, and
+`expect.rows` are the rows of its answer.
+
 Responses are tried in order and the first that fits answers, so a response with a `query`
 goes before one for the same path without.
 

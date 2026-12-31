@@ -71,3 +71,23 @@ func TestSCIMGroupChangesArePreviewedByName(t *testing.T) {
 		}
 	}
 }
+
+func TestSCIMIsAskedForAName(t *testing.T) {
+	filter := ""
+	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, _ string) {
+		filter = r.URL.Query().Get("filter")
+		_, _ = w.Write([]byte(`{"Resources":[],"totalResults":0}`))
+	})
+	conn := map[string]any{"base_url": f.srv.URL + "/scim/v2", "token": "s1"}
+	for action, want := range map[string]string{
+		"list_users":  `displayName co "a\"b" or userName co "a\"b" or emails.value co "a\"b"`,
+		"list_groups": `displayName co "a\"b"`,
+	} {
+		if f.must(t, "scim", action, conn, map[string]any{"name": `a"b`}); filter != want {
+			t.Errorf("%s: %s", action, filter)
+		}
+		if f.must(t, "scim", action, conn, map[string]any{}); filter != "" {
+			t.Errorf("%s without a name: %s", action, filter)
+		}
+	}
+}

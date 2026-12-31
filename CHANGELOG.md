@@ -99,6 +99,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
   who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
   gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
+- **Ask the systems themselves for somebody their lists don't have yet.** Through the [Client API](docs/client.md#asking-the-systems-for-a-name),
+  every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
+  is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
+  (language 29), see [Index](docs/connector-language.md#index).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

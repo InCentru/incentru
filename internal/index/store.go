@@ -121,11 +121,12 @@ func (s *Store) Load(conn string) (*Snapshot, error) {
 	return &snap, nil
 }
 
-// Remove deletes the connection's snapshot with the counts of its field values, and what the main
+// Remove deletes the connection's snapshot with the counts of its field values, what was found by
+// asking its system, and what the main
 // list of people kept of it.
 func (s *Store) Remove(conn string) error {
 	var errs []error
-	for _, ext := range []string{snapExt, valuesExt} {
+	for _, ext := range []string{snapExt, valuesExt, foundExt} {
 		if err := os.Remove(filepath.Join(s.dir(), conn+ext)); !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
@@ -135,12 +136,18 @@ func (s *Store) Remove(conn string) error {
 
 // Stamps are the snapshot files' modification times by connection id: a cheap way to tell
 // whether a loaded index is still current.
-func (s *Store) Stamps() map[string]time.Time {
+func (s *Store) Stamps() map[string]time.Time { return s.stamps(snapExt) }
+
+func (s *Store) stamps(exts ...string) map[string]time.Time {
 	out := map[string]time.Time{}
 	ents, _ := os.ReadDir(s.dir())
 	for _, e := range ents {
-		if conn, ok := strings.CutSuffix(e.Name(), snapExt); ok {
-			if info, err := e.Info(); err == nil {
+		for _, ext := range exts {
+			conn, ok := strings.CutSuffix(e.Name(), ext)
+			if !ok {
+				continue
+			}
+			if info, err := e.Info(); err == nil && info.ModTime().After(out[conn]) {
 				out[conn] = info.ModTime()
 			}
 		}

@@ -32,6 +32,7 @@ const settle = time.Second
 const (
 	List         = "list"
 	Search       = "search"
+	Ask          = "ask"
 	Test         = "test"
 	Sample       = "sample"
 	File         = "file"
@@ -66,7 +67,7 @@ type record struct {
 
 func (r record) stoppable() bool {
 	switch r.Kind {
-	case List, Search, Test, Sample, File:
+	case List, Search, Ask, Test, Sample, File:
 		return true
 	}
 	return false

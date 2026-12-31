@@ -5,6 +5,7 @@ package connector
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,28 @@ func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 		}
 		if f := rows[0].Fields; f["off"] != c.off || f["admin"] != c.admin || f["last_sign_in"] != c.signedIn {
 			t.Errorf("%s: off %v, admin %v, last sign-in %v, want %v, %v and %v", c.name, f["off"], f["admin"], f["last_sign_in"], c.off, c.admin, c.signedIn)
+		}
+	}
+}
+
+func TestADirectoryIsAskedForANameWithItEscaped(t *testing.T) {
+	for _, k := range Builtin().Module("ldap").Index.Kinds {
+		for kind, want := range map[string]string{
+			"active_directory": `(anr=ana \28x\29\2a\5c)`,
+			"openldap":         `(cn=*\28x\29\2a\5c*)`,
+		} {
+			filter := ""
+			read := func(_ context.Context, _ string, in map[string]any) (map[string]any, error) {
+				filter, _ = in["filter"].(string)
+				return map[string]any{"entries": []any{foundEntry("uid=ana", map[string]any{"cn": "Ana"})}}, nil
+			}
+			rows, err := FindIndex(t.Context(), &k, map[string]any{"directory_type": kind}, `ana (x)*\`, read)
+			if err != nil || len(rows) != 1 || !strings.Contains(filter, want) {
+				t.Errorf("%s, %s: %d rows, %v, asked %s", k.Label, kind, len(rows), err, filter)
+			}
+			if _, err := ldap.CompileFilter(filter); err != nil {
+				t.Errorf("%s, %s: %v", k.Label, kind, err)
+			}
 		}
 	}
 }

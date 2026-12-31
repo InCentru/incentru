@@ -90,6 +90,9 @@ For each system whose connector says how to list it:
 
 Nothing else is copied: no message bodies, no file contents, no passwords.
 
+What a system named when it was [asked for a name](client.md#asking-the-systems-for-a-name) is kept in
+the same way, until its list is read again.
+
 ## Where it is kept
 
 On this computer only, in the `index` folder of incentru's state directory, encrypted with the

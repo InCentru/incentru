@@ -17,6 +17,14 @@ type IndexOps interface {
 	// Find searches every kind of thing in every system, grouped by kind.
 	// in.From leaves out the best hits, for what comes after them.
 	Find(ctx context.Context, q string, kinds, systems []string, limit int, in FindFor) (FindResult, error)
+	// AskSystems asks the systems themselves for a name, all at once, and returns before they
+	// answer; none in systems means every one. What they name goes into the lists Find reads.
+	AskSystems(ctx context.Context, q string, systems []string) (FindAsk, error)
+	// SystemsAsked is how far that is. Given the revision of the answer before, it waits for the
+	// next change.
+	SystemsAsked(ctx context.Context, id, after string) (FindAsk, error)
+	// StopAsking stops it. What was found by then stays in the lists.
+	StopAsking(ctx context.Context, id string) (FindAsk, error)
 	// FindStart is what a search page shows before anything is typed.
 	FindStart(ctx context.Context) (FindStart, error)
 	// Person is one person's accounts and things across the systems, with at most limit things
@@ -58,6 +66,55 @@ type FindResult struct {
 	// old each system's list is, as they do when nothing is found at all.
 	Closest bool       `json:"closest,omitempty"`
 	Lists   []FindList `json:"lists,omitempty"`
+}
+
+// The states of a system that is asked for a name.
+const (
+	AskAsking = "asking"
+	AskFound  = "found"
+	AskNone   = "none"
+	AskFailed = "failed"
+	// AskCannot is a system whose integration does not say how to ask for a name. It is not asked.
+	AskCannot = "cannot"
+)
+
+// FindAsk is a name asked of the systems themselves.
+type FindAsk struct {
+	ID string `json:"id"`
+	// Query is the name asked for: what was typed without the words around the name.
+	Query string `json:"query"`
+	// Done says that every system answered or ran out of time.
+	Done     bool   `json:"done"`
+	Revision string `json:"revision"`
+	// Found and New count what the systems named so far, as in each system's answer.
+	Found   int         `json:"found"`
+	New     int         `json:"new"`
+	Systems []FindAsked `json:"systems"`
+}
+
+// FindAsked is one system's part of it.
+type FindAsked struct {
+	System    string `json:"system"`
+	Connector string `json:"connector"`
+	State     string `json:"state"`
+	// What is what is being asked, and Says what came of it, in the Client's language.
+	What string `json:"what,omitempty"`
+	Says string `json:"says,omitempty"`
+	// Problem says in a sentence why the system did not answer, or not all of it.
+	Problem string `json:"problem,omitempty"`
+	// Found counts what the system named, and New what of it its list did not have.
+	Found int `json:"found"`
+	New   int `json:"new"`
+	// TookMS is how long the answer took, and Read when the system's list was last read.
+	TookMS *int64    `json:"took_ms,omitempty"`
+	Read   time.Time `json:"read,omitzero"`
+}
+
+// FindNew says that a system named the thing when it was asked and its list does not have it yet,
+// and when the thing was made, when the system says so.
+type FindNew struct {
+	System string    `json:"system"`
+	Made   time.Time `json:"made,omitzero"`
 }
 
 // FindMeaning is what a piece of a search means.
@@ -185,6 +242,8 @@ type FindItem struct {
 	About []Fact    `json:"about,omitempty"`
 	Off   []string  `json:"off,omitempty"`
 	Seen  time.Time `json:"seen,omitzero"`
+	// New are the systems it was just found in and whose lists don't have it yet.
+	New []FindNew `json:"new,omitempty"`
 }
 
 // PersonView is one person across the systems.
@@ -381,6 +440,28 @@ func (s *Server) indexRoutes(mux *http.ServeMux) {
 			return
 		}
 		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit, in) }))
+	})
+	mux.HandleFunc("POST /api/find/ask", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Q       string   `json:"q"`
+			Systems []string `json:"systems"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (FindAsk, error) { return s.ops.AskSystems(r.Context(), in.Q, in.Systems) }))
+	})
+	mux.HandleFunc("GET /api/find/ask/{id}", func(w http.ResponseWriter, r *http.Request) {
+		// A page that waits for an answer does not keep the Client from closing.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		defer context.AfterFunc(s.closing, cancel)()
+		answer(w, s, call(func() (FindAsk, error) {
+			return s.ops.SystemsAsked(ctx, r.PathValue("id"), r.URL.Query().Get("after"))
+		}))
+	})
+	mux.HandleFunc("POST /api/find/ask/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (FindAsk, error) { return s.ops.StopAsking(r.Context(), r.PathValue("id")) }))
 	})
 	mux.HandleFunc("GET /api/find/start", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (FindStart, error) { return s.ops.FindStart(r.Context()) }))

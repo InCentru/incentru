@@ -540,6 +540,27 @@ A page that waits for more than a moment says the same: what for, in which syste
 Only work with a live writer appears. The descriptions use setup names and can include words typed in
 Find. They contain no rows, action arguments or system replies. This view is not available through MCP.
 
+## Asking the systems for a name
+
+The lists Find reads can be an hour old or more. For somebody who was added since, the Client API can ask
+the systems themselves, all at the same time:
+
+- `POST /api/find/ask` with `{"q":"ana popescu"}` starts it and answers at once. `systems` can name the
+  ones to ask; without it, every system the person may see is asked. Of a longer search, only the name is
+  asked for: `query` says what.
+- The answer has an `id`, a `revision`, `done`, and each of the `systems` with its `state`: `asking`,
+  `found`, `none`, `failed` or `cannot`, for a system whose integration does not say how to look for a name
+  ([`find`](connector-language.md#index)). `what` and `says` are sentences to show, `took_ms` is how
+  long the answer took and `problem` says why a system did not answer. Each system has 8 seconds, and
+  one that is silent does not hold up the others.
+- `GET /api/find/ask/{id}?after=<revision>` waits up to 20 seconds for the next answer.
+  `POST /api/find/ask/{id}/stop` with `{}` stops it.
+- What a system names is in its list from then on. `GET /api/find` marks it with `new`: the system, and in
+  `made` when it was made, if the system says so. The mark goes when the list is next read.
+
+The questions are also in `GET /api/doing` while they are under way. An AI tool's `find` never asks the
+systems: it has their own actions for that.
+
 ## Health and help
 
 **Help**, in Settings (also `#health`), opens **How incentru is doing**: four rows, each with a tick when all is well and an
