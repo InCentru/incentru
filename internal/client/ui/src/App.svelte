@@ -16,7 +16,6 @@
   import HereOnly from "./parts/HereOnly.svelte";
   import NotForYou from "./parts/NotForYou.svelte";
   import Opening from "./parts/Opening.svelte";
-  import Palette from "./parts/Palette.svelte";
   import Rail from "./parts/Rail.svelte";
   import ServerBar from "./parts/ServerBar.svelte";
   import Side from "./parts/Side.svelte";
@@ -33,6 +32,7 @@
   const setup = $derived(app.route.name === "start" && !onServer() && open);
   const part = $derived(partOf(app.route));
   const Page = $derived(part && pageOf(part));
+  const Find = $derived(app.over ? pageOf("find") : undefined);
   let main = $state<HTMLElement>();
 
   // An AI tool or a routine can ask for a change while any screen is open, and the menu says so.
@@ -61,7 +61,7 @@
 
   // What the person may do can change while a page is shown, and open it.
   $effect(() => {
-    if (app.phase === "in" && open && part && !Page) untrack(loadPage);
+    if (app.phase === "in" && (app.over ? !Find : open && part && !Page)) untrack(loadPage);
   });
   // The other pages load while the window is idle, so opening one does not wait.
   const ahead = $derived(app.phase === "in" ? partsFor(approvalsOnly() ? (name) => name === "approvals" : mayOpen).join() : "");
@@ -106,6 +106,9 @@
       {#if serverApprovesOnly()}<ServerBar />{/if}
       <!-- Where the menu is too narrow for the words, they stand here. -->
       {#if oversight.now && !approvalsOnly()}<a class="kept" href="#sessions">{t("{org} keeps a record of your AI sessions", { org: oversight.now.org })}</a>{/if}
+      {#if app.over}{#if Find}<Find />{:else}<Opening part="find" title={t("Find")} />{/if}{/if}
+      <!-- The page under Find keeps what was typed and opened in it. -->
+      <div class="page" hidden={app.over}>
       {#if !open}<NotForYou title={t(screen.title)} />
       {:else if ["tasks", "routines", "by-hand"].includes(app.route.name)}<Tasks />
       {:else if app.route.name === "person"}<Person id={app.route.arg || ""} />
@@ -114,10 +117,10 @@
       {:else if app.route.name === "start"}<HereOnly />
       {:else if Page}<Page />
       {:else if part}<Opening {part} title={t(screen.title)} />{/if}
+      </div>
     </main>
     {#if !approvalsOnly()}<Side />{/if}
   </div>
-  {#if app.box && !approvalsOnly()}<Palette />{/if}
 {/if}
 <Dialog />
 <Toast />
@@ -126,6 +129,7 @@
   .app{display:flex;min-height:100vh}
   main{--gap:20px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:var(--gap);padding:0 var(--gut) 40px}
   main.setup{padding-top:var(--gap)}
+  .page{display:contents}
   .kept{display:none;padding:10px 0 0;color:var(--t2);font-size:var(--f-2);overflow-wrap:anywhere}
   @media (max-width:1140px){.kept{display:block}}
   .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:8px 12px;border-radius:var(--r);background:var(--ac);color:var(--acx);font-weight:500;text-decoration:none}

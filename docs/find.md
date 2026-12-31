@@ -11,9 +11,19 @@ telling you.
 ![Find: a search for Priya Nair in the demo](images/app-find.png)
 
 Press **Find or do** at the top of the menu, or Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
-address or a few words from a title. What you choose opens beside the page you are on. The last row
-opens the page **Find** with everything found. The buttons
-under the search field show one kind only, such as tickets or orders.
+address, a few words from a title or what you want to do. Escape goes back to the page you were on, as you left it.
+
+**Before you type**, Find shows what is in each system, with counts that lead to it, what is worth a look, such as accounts without a
+second step, and what you opened lately. **Write it as you would say it** has a few searches made from the values of your own systems.
+
+**While you type**:
+
+- **incentru understood** shows how your words were read: a name, a department, a system, a task. Press a piece to take it out.
+- **Narrow to** has what would make the list shorter, with how many are left.
+- Below stand groups and things, what you can do, and people, the best first. Each person has what tells them from others of the same name.
+- The chosen row stands beside the list with its accounts, its facts and what can be done. The arrows choose and Enter opens its page.
+- Tick several people, with the mouse or with Ctrl Enter, to do something for all of them or to save a copy of them without names.
+- Paste several names at once, one on each line or parted by semicolons or commas, and each is looked for.
 
 **Ask in plain words.** Find knows the words your systems use: departments, titles, offices, groups, roles, states
 and the names of the systems themselves. No AI is involved, and nothing leaves this computer.
@@ -35,10 +45,14 @@ A value can be a name too. `Berlin` finds the people called Berlin first, then t
 exactly what you typed comes first, then groups and things whose name starts so, then people, the one who signed in last
 first. When nothing fits, Find gives the closest names, one or two letters off.
 
-Type what you want to do, such as "refund" or "broken links", and Find lists it under **Things you
-can do**: the tasks and every single action of your systems, with the system's name and whether it
-only looks or changes something. Capitals, accents and small words make no difference. This works
-before any system has been looked through.
+**When nobody is found**, Find says how many names it looked through and how old they are, and then asks the systems themselves, for
+somebody who was added since. Each system shows what it answered and how long that took. Whoever is found is in the list from then on.
+Some systems can't be asked for a name; Find says which.
+
+Type what you want to do, such as "refund" or "broken links", and Find lists it under **Do**: the tasks and every single action of
+your systems, with the system's name. Capitals, accents and small words make no difference. This works
+before any system has been looked through. With a name too, as in "new password for mei", choose the person and Enter opens the task
+with them filled in. Nothing runs until you have seen what it would do.
 
 - **A person's page** shows their account in each system: whether it is active, 2-step sign-in, the
   last sign-in, groups, roles and other facts the system gives. Below are the things that point at
@@ -48,9 +62,9 @@ before any system has been looked through.
   at it, and what happened lately.
 
 Above the facts are the tasks that fit: the tasks that ask for a person, or for this kind of thing,
-on a system they are in. Each opens with the person or thing already filled in. An account that is
-turned off, or signs in without a second step, also gets the task meant for that, when its system
-offers one. A system that offers no task for them shows no button. **More you can do** lists the
+on a system they are in. Each opens with the person or thing already filled in. The one that fits
+how an account is now, such as turned off or without a second step, stands first as the main button.
+For most people there is none. A system that offers no task for them shows no button. **More you can do** lists the
 other actions of those systems that take this person or thing. **What happened lately** lists
 the changes noticed in the systems and the tasks run from the app for this person or thing.
 
@@ -60,8 +74,8 @@ put back (see [Share without names](share-without-names.md)).
 
 **Open in** takes you to the account or thing in its own system, when the system says where it is.
 
-While a system is being looked through for the first time, Find says so and shows more by itself when
-it is done. **Look through them now** starts it at once.
+While a system is being looked through for the first time, Find says so, with how far it is, and shows more by
+itself when it is done. **Look through them now** starts it at once.
 
 What you search for stays in the app's memory: it is not in the page's address. The pages of
 people and things have addresses and window titles without names, so your browser's history holds

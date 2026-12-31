@@ -163,6 +163,8 @@ export interface KindCount {
   kind: string;
   label: string;
   count: number;
+  /** The search that lists them. */
+  query?: string;
 }
 
 export interface IndexSystem {
@@ -217,6 +219,12 @@ export interface FindItem {
   label?: string;
   /** The accounts of a person that are meant, where they have several in one system. */
   accounts?: string[];
+  /** What says where a person belongs, the systems where their account is off, and the last sign-in. */
+  about?: Fact[];
+  off?: string[];
+  seen?: string;
+  /** The systems it was just found in and whose lists don't have it yet. */
+  new?: { system: string; made?: string }[];
 }
 
 export interface FindGroup {
@@ -226,11 +234,74 @@ export interface FindGroup {
   items: FindItem[];
   more?: number;
   systems?: string[];
+  /** The search for this kind only. */
+  query?: string;
 }
 
+export interface FindMeaning {
+  what: string;
+  label: string;
+  value: string;
+  key?: string;
+}
+
+/** FindCondition is one thing a search asks for. without is the search with it taken out. */
+export interface FindCondition extends FindMeaning {
+  from: string;
+  without: string;
+  others?: FindMeaning[];
+}
+
+/** FindResult is what was found. An older incentru on a server gives only the groups. */
 export interface FindResult {
   groups: FindGroup[] | null;
   filling: boolean;
+  /** A change of a list is still being taken in: ask again soon. */
+  behind?: boolean;
+  conditions?: FindCondition[];
+  total?: number;
+  /** The best of every kind. */
+  rows?: FindItem[];
+  narrow?: (FindMeaning & { count: number; query: string })[];
+  tasks?: { id: string; title: string; from: string; input?: string; for?: FindItem[]; more?: number }[];
+  /** Nothing fits, and the rows are the closest names. */
+  closest?: boolean;
+  /** When nothing fits: the lists looked through. */
+  lists?: { system: string; read?: string }[];
+}
+
+export interface FindStart {
+  systems: { system: string; read?: string; connector: string; kinds: KindCount[] | null }[];
+  looks: { system: string; keys: string[]; label: string; count: number; query: string }[];
+  opened: FindItem[];
+  filling: boolean;
+  /** A change of a list is still being taken in: ask again soon. */
+  behind?: boolean;
+  requests: string[];
+}
+
+/** FindAsk is a name asked of the systems themselves. */
+export interface FindAsk {
+  id: string;
+  query: string;
+  done: boolean;
+  revision: string;
+  found: number;
+  new: number;
+  systems: FindAsked[];
+}
+
+export interface FindAsked {
+  system: string;
+  connector: string;
+  state: "asking" | "found" | "none" | "failed" | "cannot";
+  what?: string;
+  says?: string;
+  problem?: string;
+  found: number;
+  new: number;
+  took_ms?: number;
+  read?: string;
 }
 
 export interface Fact {
@@ -341,6 +412,9 @@ export interface PersonView {
   things: Pointing[];
   maybe: FindItem[];
   noticed: Noticed[];
+  about?: Fact[];
+  /** How many others have the name. */
+  namesakes?: number;
 }
 
 export interface ThingView {
@@ -1672,7 +1746,7 @@ export interface WatchInfo {
 export interface CopySource {
   person?: string;
   thing?: string;
-  find?: { q: string; kinds?: string[]; systems?: string[] };
+  find?: { q: string; kinds?: string[]; systems?: string[]; people?: string[] };
   list?: string;
   /** report is the plan a report's page was made from. */
   report?: string;

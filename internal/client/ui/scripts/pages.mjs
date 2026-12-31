@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 const button = (page, name) => page.locator("main").getByRole("button", { name }).first();
 const person = (uid) => `uid=${uid},ou=people,dc=example,dc=org`;
 
-/** box opens "Find or do", which every page has. */
+/** box opens Find over any page. */
 const box = (page) => page.keyboard.press("Control+k");
 
 /** dropScript drops an invented script on the window. */
@@ -377,24 +377,26 @@ export function pages(at) {
       });
       await p.waitForTimeout(900);
     }],
-    ["pane-person", "tasks", async (p) => {
-      await box(p);
-      await p.keyboard.type("Priya Nair");
+    ["find", "find"],
+    ["find-chosen", "find", async (p) => {
+      await p.locator("#find").fill("people in chat");
+      await p.waitForTimeout(700);
+      for (const key of ["Control+Enter", "ArrowDown", "Control+Enter"]) await p.keyboard.press(key);
+      await p.waitForTimeout(500);
+    }],
+    ["find-do", "find", async (p) => { await p.locator("#find").fill("new password for mei"); await p.waitForTimeout(900); }],
+    ["find-results", "find", async (p) => { await p.locator("#find").fill("Priya Nair"); await p.waitForTimeout(900); }],
+    ["find-nothing", "find", async (p) => { await p.locator("#find").fill("Zzyzx"); await p.waitForTimeout(6000); }],
+    ["person", "find", async (p) => {
+      await p.locator("#find").fill("Priya Nair");
       await p.waitForTimeout(900);
       await p.keyboard.press("Enter");
       await p.waitForTimeout(900);
     }],
-    ["find", "find"],
-    ["find-results", "find", async (p) => { await p.locator("main input").first().fill("Priya Nair"); await p.waitForTimeout(900); }],
-    ["find-nothing", "find", async (p) => { await p.locator("main input").first().fill("Zzyzx"); await p.waitForTimeout(900); }],
-    ["person", "find", async (p) => {
-      await p.locator("main input").first().fill("Priya Nair");
-      await p.locator("main a", { hasText: "Priya Nair" }).first().click();
-      await p.waitForTimeout(900);
-    }],
     ["thing", "find", async (p) => {
-      await p.locator("main input").first().fill("laptop");
-      await p.locator("main a[href^='#thing']").first().click();
+      await p.locator("#find").fill("laptop");
+      await p.waitForTimeout(900);
+      await p.keyboard.press("Enter");
       await p.waitForTimeout(900);
     }],
     ["people", "people"],

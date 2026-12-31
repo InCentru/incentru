@@ -13,7 +13,7 @@ import { need, partOf } from "./parts.svelte";
 import { parse, SCREENS, type Route } from "./router";
 import { phone } from "./session";
 import { approvalsOnly, choose, mayOpen, rights, viewing, whoseRights, type Chosen, type PairedServer } from "./target.svelte";
-import type { AccessRow, FindGroup, FindResult, Me, Overview, TaskShown } from "./types";
+import type { AccessRow, FindItem, FindResult, FindStart, Me, Overview, TaskShown } from "./types";
 import { holds } from "./unsaved";
 
 /** Side is what the pane beside a page shows. title and line are what is known of it already. */
@@ -45,8 +45,8 @@ export const app = $state({
   from: "",
   /** The title the screen shows, for the window's title. */
   title: "",
-  /** "Find or do" is open. */
-  box: false,
+  /** Find lies over the page of route, which stays as it is underneath. */
+  over: false,
   /** What the pane beside the page shows, or null. It may name a person, so it stays in memory. */
   side: null as Side | null,
   toast: null as { text: string; bad: boolean } | null,
@@ -91,23 +91,28 @@ export function showClient(choice: string): void {
   }
 }
 
-/** Finding is the search and what it found. It holds people's names, so it stays in memory. */
+/**
+ * Finding is the search and what it found, so that coming back from a page finds it as it was. It
+ * holds people's names, so it stays in memory.
+ */
 class Finding {
   text = $state("");
   /** The text the results answer; another one than text means they must be asked for again. */
   asked = $state("");
-  /** The key of the one group shown, or "" for everything. */
-  chip = $state("");
   all = $state.raw<FindResult | null>(null);
-  one = $state.raw<FindGroup | null>(null);
-  /** The system whose things are listed with no search, its kind ("" for all) and the kind's name. */
-  system = $state("");
-  kind = $state("");
-  label = $state("");
+  /** Every row of the longest list so far: the people, or the things when there are only those. */
+  rows = $state.raw<FindItem[]>([]);
+  /** The row chosen, by its id. */
+  chosen = $state("");
+  /** The people ticked, in the order they were. */
+  ticked = $state.raw<FindItem[]>([]);
+  /** What is shown before anything is typed, as it was the last time. */
+  start = $state.raw<FindStart | null>(null);
 
   clear() {
-    this.text = this.asked = this.chip = this.system = this.kind = this.label = "";
-    this.all = this.one = null;
+    this.text = this.asked = this.chosen = "";
+    this.all = null;
+    this.rows = this.ticked = [];
   }
 }
 export const finding = new Finding();
@@ -129,7 +134,10 @@ class Looking {
 }
 export const looking = new Looking();
 // The names searched for and the people ticked are in no address.
-holds(() => looking.ticked.length > 0 || (app.route.name === "find" && !!(finding.text || finding.system)));
+holds(() => looking.ticked.length > 0 || (app.over && !!finding.text) || finding.ticked.length > 0);
+
+/** inSystem is the search for all that is in a system. */
+export const inSystem = (system: string): string => `${t("system")}: ${system}`;
 
 /** find looks for text, on Find. */
 export function find(text: string): void {
@@ -138,20 +146,16 @@ export function find(text: string): void {
   location.hash = "#find";
 }
 
-/** browse lists one system's things of one kind on Find. The address names neither. */
-export function browse(system: string, kind = "", label = ""): void {
-  finding.clear();
-  Object.assign(finding, { system, kind, label });
-  location.hash = "#find";
-}
 
 let cleared = 0;
 export function clearCache(): void {
   cleared++;
   held = {};
   app.side = null;
+  if (under) under.side = null;
   showClient(EVERY);
   finding.clear();
+  finding.start = null;
   looking.clear();
   cache.clear();
 }
@@ -175,8 +179,10 @@ export function view(server: Chosen, page = ""): void {
   held = cache.load();
   picked = pickedBefore();
   finding.clear();
+  finding.start = null;
   looking.clear();
   app.side = null;
+  uncover();
   if (page) {
     replace(page);
     app.from = ""; // that screen was the other one's
@@ -186,7 +192,7 @@ export function view(server: Chosen, page = ""): void {
 
 /** replace shows page in place of the address there is, which Back then skips. */
 export function replace(page: string): void {
-  history.replaceState(null, "", location.pathname + page);
+  history.replaceState(history.state, "", location.pathname + page);
   void go();
 }
 
@@ -240,21 +246,65 @@ export function whileOpen(again: () => void): () => void {
 
 /** loadPage loads the part of the app that has the screen shown, unless it is there or the person may not open it. */
 export function loadPage(): Promise<void> | undefined {
+  if (app.over) return mayOpen("find") ? need("find", () => app.over) : undefined;
   const part = partOf(app.route);
   return part && mayOpen(app.route.name) ? need(part, () => partOf(app.route) === part) : undefined;
 }
 
+// What the page under Find was like: it is put back when Find closes.
+let under: { title: string; side: Side | null; at: number; focus: HTMLElement | null } | null = null;
+function uncover(): void {
+  app.over = false;
+  under = null;
+}
+
+/** cover puts Find over the page. */
+function cover(): void {
+  if (app.over) return;
+  under = { title: app.title, side: app.side, at: window.scrollY, focus: document.activeElement as HTMLElement | null };
+  app.over = true;
+  app.side = null;
+  app.title = t(SCREENS.find.title);
+  void loadPage();
+  window.scrollTo(0, 0);
+}
+
+/** back shows the page under Find again, with what was open there. */
+async function back(): Promise<void> {
+  const was = under;
+  uncover();
+  app.side = was?.side || null;
+  app.title = was?.title || t(SCREENS[app.route.name].title);
+  await tick();
+  window.scrollTo(0, was?.at || 0);
+  if (!app.side) (was?.focus?.isConnected && was.focus !== document.body ? was.focus : document.getElementById("title"))?.focus({ preventScroll: true });
+}
+
+/** leaveFind goes back to where the person was: Tasks, when the app opened with Find. */
+export function leaveFind(): void {
+  if (history.state?.first) replace("#tasks");
+  else history.back();
+}
+
 /** go shows the screen at the window's address. */
 export async function go(): Promise<void> {
-  const before = app.route.hash;
+  const before = app.over ? "#find" : app.route.hash;
+  // Before the first page there is none of the app to go back to.
+  if (!app.routeId) history.replaceState({ ...history.state, first: true }, "");
   let next = parse(location.hash, phone());
   // A link to another server is followed also from a server that only allows approvals.
   if (next.name !== "on") next = parse(location.hash, approvalsOnly());
-  if (next.hash !== location.hash) history.replaceState(null, "", location.pathname + next.hash);
-  if (next.name === "find" && next.arg !== null) {
-    finding.text = next.arg;
-    next.arg = null;
+  if (next.hash !== location.hash) history.replaceState(history.state, "", location.pathname + next.hash);
+  if (next.name === "find") {
+    if (next.arg !== null) finding.text = next.arg;
+    // With no page under it yet, that is Tasks.
+    if (!app.routeId) app.routeId++;
+    if (app.over) void loadPage();
+    else cover();
+    return;
   }
+  if (app.over && under && next.hash === app.route.hash) return back();
+  uncover();
   if (before !== next.hash && !before.startsWith("#on/")) app.from = app.routeId ? before : "";
   app.route = next;
   if (before !== next.hash) app.side = null;
@@ -290,9 +340,17 @@ export async function tryCompany(): Promise<void> {
   void refreshOverview().catch(() => {});
 }
 
-/** search opens "Find or do". */
+/** search opens Find with nothing typed, or goes to its box when it is open. */
 export function search(): void {
-  if (!approvalsOnly()) app.box = true;
+  if (approvalsOnly()) return;
+  if (app.over) {
+    const box = document.getElementById("find") as HTMLInputElement | null;
+    box?.focus();
+    box?.select();
+    return;
+  }
+  finding.clear();
+  location.hash = "#find";
 }
 /** openSide shows a person, a thing or anything else beside the page. */
 export function openSide(what: Side): void {

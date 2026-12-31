@@ -99,7 +99,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
   who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
   gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
-- **Ask the systems themselves for somebody their lists don't have yet.** Through the [Client API](docs/client.md#asking-the-systems-for-a-name),
+- **Find is one page that shows what it understood.** The box in the menu and Ctrl K open the same page, and Escape goes back to where
+  you were. Before you type, it shows what is in each system and what is worth a look. While you type, it shows how it read your
+  words, what would narrow the list, and the chosen person beside it with what can be done for them. Tick several people to do
+  something for all of them, or to copy them without names. When nobody is found, it says how old the lists are and asks the
+  systems. See [Find in the app](docs/find.md#find-in-the-app).
+- **Find answers at once while the lists are read again**, also with tens of thousands of people. After each list was read, the next
+  search could take seconds.
+- **A person's page has a main button only when a task fits how their accounts are now.** "Unlock an account" stood first for
+  everybody. People who only share a name, each with an account in the same system, are no longer offered as "Maybe the same person".
+- **Ask the systems themselves for somebody their lists don't have yet.** In Find, and through the [Client API](docs/client.md#asking-the-systems-for-a-name),
   every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
   is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
   (language 29), see [Index](docs/connector-language.md#index).

@@ -37,11 +37,13 @@ type CopySource struct {
 	CheckUp string `json:"check_up,omitempty"`
 }
 
-// CopyFind is a search as the Find page makes it.
+// CopyFind is a search as the Find page makes it. With People, it is those people, by id, and
+// nothing else.
 type CopyFind struct {
 	Q       string   `json:"q"`
 	Kinds   []string `json:"kinds,omitempty"`
 	Systems []string `json:"systems,omitempty"`
+	People  []string `json:"people,omitempty"`
 }
 
 // CopyCount is how many details of one kind a copy replaces, in words such as "2 names".
