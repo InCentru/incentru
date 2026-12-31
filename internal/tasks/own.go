@@ -43,6 +43,8 @@ type Stage struct {
 	Whole string
 	Gives *Shape
 	sees  sees
+	// Holds is the name of the message the step sends, when each one waits for a person's OK.
+	Holds string
 	// facts are the facts its conditions read: see System.Facts.
 	facts map[string]Fact
 }
@@ -92,6 +94,8 @@ func (p *Plan) Details(s *System) []i18n.Msg {
 	for _, g := range s.Given {
 		if g.Item != "" {
 			out = append(out, i18n.F("%s: %s of each one", i18n.M(g.Label), i18n.V(preview.Humanize(g.Item))))
+		} else if g.Worded != nil && s.Known[g.Key] == nil {
+			out = append(out, i18n.F("%s: from the message %s", i18n.M(g.Label), i18n.V("“"+g.Worded.Name+"”")))
 		} else if (g.Text != "" || g.Formula != "") && s.Known[g.Key] == nil {
 			out = append(out, i18n.F("%s: worked out as %s", i18n.M(g.Label), i18n.V(g.Text+g.Formula)))
 		} else if g.From != nil && s.Known[g.Key] == nil {
@@ -174,7 +178,9 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 
 // buildOwn is ownDef for a task whose file is right. With draft, it goes on after a problem.
 func (e *Engine) buildOwn(ctx context.Context, d Def, t contract.OwnTask, cs []Conn, draft *draftBuild) Def {
-	d.ID, d.Title, d.Description, d.Own = PrefixOwn+t.ID, t.Name, t.Description, &t
+	written := t // d.Own stays as it was written
+	d.ID, d.Title, d.Description, d.Own = PrefixOwn+t.ID, t.Name, t.Description, &written
+	t = t.WithMessages()
 	b := ownBuild{e: e, t: t, cs: cs, draft: draft, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}, known: map[string]known{}}
 	b.t.Inputs = slices.Clone(t.Inputs) // ask gives a text the type of its detail, and the task stays as it was written
 	t.Walk(func(s contract.OwnStep, _ int) {
@@ -220,7 +226,10 @@ func (e *Engine) buildOwn(ctx context.Context, d Def, t contract.OwnTask, cs []C
 			d.Parts = append(d.Parts, x.Def.Parts...)
 		}
 	}
-	d.Stages = b.stages
+	d.Stages, d.Warnings = b.stages, b.warnings
+	for _, k := range t.UnusedMessages() {
+		d.Warnings = append(d.Warnings, DraftProblem{Part: "message." + k, Msg: i18n.F("No step sends the message %s.", i18n.V("“"+t.Messages[k].Name+"”"))})
+	}
 	b.wholeLists()
 	for i, st := range d.Stages {
 		if !d.Version2() {
@@ -283,6 +292,8 @@ type ownBuild struct {
 	known map[string]known
 	// draft is set for a task somebody is still writing.
 	draft *draftBuild
+	// warnings are what is probably not meant, though the task runs with it.
+	warnings []DraftProblem
 }
 
 func (b *ownBuild) stage(ctx context.Context, s contract.OwnStep) (Stage, *i18n.Msg) {
@@ -693,6 +704,9 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 	for _, st := range stages {
 		off := st.leftOut(p.req.Steps)
 		if look != nil {
+			if st.Key == look.Step && look.words != nil {
+				return look.message(ctx, e, p, d, st, p.scopeOf(done), done)
+			}
 			if st.Key == look.Step {
 				return look.work(ctx, e, p.scopeOf(done))
 			}
@@ -776,7 +790,7 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 // the connections a stage before it changes something on, and off says the person turned it off.
 func (p *Plan) stageSystem(d Def, st Stage, part Part, done map[string]*System, changed map[string]bool, off bool) *System {
 	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
-		Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole}
+		Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole, Holds: st.Holds}
 	for _, k := range []string{s.Conn, s.name()} {
 		if on, ok := p.req.Systems[k]; ok && !on {
 			s.Off = true

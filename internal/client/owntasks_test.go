@@ -40,10 +40,10 @@ func TestTheLargestTaskFileCanBeOpened(t *testing.T) {
 		w := h.do("POST", "/api/own-tasks/open", string(body), header)
 		return w.Code, w.Body.String()
 	}
-	if code, body := open(contract.MaxOwnTask); code != http.StatusOK || !strings.Contains(body, "Example Shop") {
+	if code, body := open(contract.MaxOwnFile); code != http.StatusOK || !strings.Contains(body, "Example Shop") {
 		t.Fatalf("a file as large as a task's may be: %d %s", code, body)
 	}
-	if code, _ := open(4 * contract.MaxOwnTask); code != http.StatusRequestEntityTooLarge {
+	if code, _ := open(4 * contract.MaxOwnFile); code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("a file far too large: %d", code)
 	}
 }

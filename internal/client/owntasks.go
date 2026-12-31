@@ -13,12 +13,14 @@ import (
 
 // OwnTaskOps are what the Client asks of the tasks people make themselves.
 type OwnTaskOps interface {
+	MessageOps
 	// ReadyTask opens a ready-made file on the person's systems without saving it.
 	ReadyTask(ctx context.Context, key string) (OwnTaskLook, error)
 	OwnTask(ctx context.Context, id string) (OwnTask, error)
 	// SaveOwnTask keeps a task, new when id is "". A system of the task may be given by its name
-	// alone. written is the id of the task an AI tool wrote that it was made of, or "".
-	SaveOwnTask(ctx context.Context, id, written string, t contract.OwnTask) (OwnTask, error)
+	// alone. written is the id of the task an AI tool wrote that it was made of, or "". messages, when set,
+	// is the Messages of the task that was changed: it is refused when they are others now.
+	SaveOwnTask(ctx context.Context, id, written string, t contract.OwnTask, messages *string) (OwnTask, error)
 	DeleteOwnTask(ctx context.Context, id string) error
 	// OwnTaskFromRuns makes a task of what the runs did, for the editor: it is not kept yet.
 	OwnTaskFromRuns(ctx context.Context, runs []string) (OwnTask, error)
@@ -62,6 +64,9 @@ type OwnTaskOver struct {
 type OwnTask struct {
 	ID   string           `json:"id"`
 	Task contract.OwnTask `json:"task"`
+	// Messages stands for the messages of the task as they are: saving the task sends it back, so that a
+	// message somebody changed meanwhile is not lost.
+	Messages string `json:"messages,omitempty"`
 	// Over is the person's own task that a task an AI tool wrote is a newer version of.
 	Over *OwnTaskOver `json:"over,omitempty"`
 	// Forms are the ids of the forms of what each step runs, for GET /api/tasks/{id}, which
@@ -86,6 +91,8 @@ type OwnTaskFile struct {
 	// for instead. Reworded says a text of the task did, and has stand-ins in their place.
 	Asked    []string `json:"asked"`
 	Reworded bool     `json:"reworded,omitempty"`
+	// Passwords are the messages that could hold a password and cannot in the file: whoever gets it chooses.
+	Passwords []string `json:"passwords,omitempty"`
 }
 
 // OwnTaskLook is all a task's file says, in words.
@@ -101,11 +108,32 @@ type OwnTaskLook struct {
 	Tables []OwnTaskTable `json:"tables,omitempty"`
 	Stops  []string       `json:"stops,omitempty"`
 	Result []string       `json:"result,omitempty"`
+	// Messages are the messages it sends.
+	Messages []OwnTaskMessage `json:"messages,omitempty"`
 	// Whens are the routines it suggests.
 	Whens []OwnTaskWhen `json:"whens,omitempty"`
 	// Problem says why it cannot be added as it is, and Warnings what is probably not meant.
 	Problem  string   `json:"problem,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// OwnTaskMessage is a message the task sends. Hold says each one waits for the person's OK, and Passwords what
+// it means that it may hold a password, or "".
+type OwnTaskMessage struct {
+	Key       string           `json:"key"`
+	Name      string           `json:"name"`
+	Hold      bool             `json:"hold,omitempty"`
+	Passwords string           `json:"passwords,omitempty"`
+	Texts     []OwnTaskWording `json:"texts"`
+}
+
+// OwnTaskWording is a message in one language, with the names of the values in it.
+type OwnTaskWording struct {
+	Language string `json:"language"`
+	Main     bool   `json:"main,omitempty"`
+	Subject  string `json:"subject,omitempty"`
+	Text     string `json:"text"`
+	HTML     bool   `json:"html,omitempty"`
 }
 
 // OwnTaskWhen is a routine the task suggests. When says what starts it, and If, Systems and Details hold
@@ -208,6 +236,7 @@ type OwnTaskSampleValue struct {
 
 func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
 	s.ownDraftRoutes(mux)
+	s.messageRoutes(mux)
 	mux.HandleFunc("GET /api/ready-tasks/{key}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (OwnTaskLook, error) { return s.ops.ReadyTask(r.Context(), r.PathValue("key")) }))
 	})
@@ -219,11 +248,15 @@ func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
 			ID      string           `json:"id"`
 			Written string           `json:"written"`
 			Task    contract.OwnTask `json:"task"`
+			// Messages is what the task had there when it was read.
+			Messages *string `json:"messages"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		answer(w, s, call(func() (OwnTask, error) { return s.ops.SaveOwnTask(r.Context(), in.ID, in.Written, in.Task) }))
+		answer(w, s, call(func() (OwnTask, error) {
+			return s.ops.SaveOwnTask(r.Context(), in.ID, in.Written, in.Task, in.Messages)
+		}))
 	})
 	mux.HandleFunc("DELETE /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (struct{}, error) { return struct{}{}, s.ops.DeleteOwnTask(r.Context(), r.PathValue("id")) }))

@@ -1,21 +1,25 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-package scripts
+// Package secretname tells from the name of a variable, a field or a column whether it holds a password or
+// a key.
+package secretname
 
 import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/masking"
 )
 
-// nameClass says what a name in a script promises about the value beside it.
-type nameClass int
+// Class says what a name promises about the value beside it.
+type Class int
 
 const (
-	plainName  nameClass = iota
-	signInName           // "auth", "cookie", "creds": holds a sign-in when its value is written out
-	secretName           // "password", "db_pass", "apiKey"
+	Plain  Class = iota
+	SignIn       // "auth", "cookie", "creds": holds a sign-in when its value is written out
+	Secret       // "password", "db_pass", "apiKey"
 )
 
 var (
@@ -35,40 +39,55 @@ var (
 		thru through logon login required valid ok error hash label hint rules min max time date locked prefix algorithm index id ids iterator`)
 )
 
-func classOf(name string) nameClass {
+// ClassOf says what the name promises. One that tells something about a password, such as
+// password_expires, is plain.
+func ClassOf(name string) Class {
 	parts := nameParts.FindAllString(strings.ToLower(camel.ReplaceAllString(name, "${1}_$2")), -1)
 	for len(parts) > 1 && len(strings.TrimLeft(parts[len(parts)-1], "0123456789")) == 0 {
 		parts = parts[:len(parts)-1]
 	}
 	if len(parts) == 0 {
-		return plainName
+		return Plain
 	}
 	last := parts[len(parts)-1]
 	if len(parts) > 1 && slices.Contains(aboutSecret, last) {
-		return plainName
+		return Plain
 	}
 	for i, p := range parts {
 		p = strings.TrimRight(p, "0123456789")
 		if slices.Contains(secretWords, p) {
-			return secretName
+			return Secret
 		}
 		for _, end := range secretEnds {
 			if strings.HasSuffix(p, end) && p != "bypass" && p != "compass" && p != "surpass" {
-				return secretName
+				return Secret
 			}
 		}
 		if p == "key" && i > 0 && slices.Contains(keyBefore, parts[i-1]) {
-			return secretName
+			return Secret
 		}
 	}
 	if slices.Contains(signIns, last) {
-		return signInName
+		return SignIn
 	}
-	return plainName
+	return Plain
 }
 
-// kindOf is "key" for what a program signs in with and "password" for the rest.
-func kindOf(name string) string {
+// OfSecret says that the name promises a password or a key itself, and not something about it, such as
+// when it expires.
+func OfSecret(name string) bool {
+	parts := nameParts.FindAllString(strings.ToLower(camel.ReplaceAllString(name, "${1}_$2")), -1)
+	for len(parts) > 1 && slices.Contains([]string{"at", "on", "utc"}, parts[len(parts)-1]) {
+		parts = parts[:len(parts)-1]
+	}
+	if len(parts) == 0 || len(parts) > 1 && slices.Contains(aboutSecret, parts[len(parts)-1]) {
+		return false
+	}
+	return ClassOf(strings.Join(parts, "_")) == Secret || masking.SecretShaped(strings.Join(parts, "_"))
+}
+
+// KindOf is "key" for what a program signs in with and "password" for the rest.
+func KindOf(name string) string {
 	name = strings.ToLower(name)
 	for _, w := range []string{"key", "token", "bearer", "basic", "authorization", "cookie", "session", "sig"} {
 		if strings.Contains(name, w) {

@@ -139,6 +139,14 @@ func taskPlace(path []string) place {
 	switch path[0] {
 	case "name", "description":
 		return placeText
+	case "messages":
+		switch {
+		case len(path) == 3 && last == "name":
+			return placeText
+		case len(path) == 5 && path[2] == "texts":
+			return placeFilled
+		}
+		return placeField
 	case "inputs", "tables":
 		if last == "label" || last == "help" {
 			return placeText
@@ -152,6 +160,9 @@ func taskPlace(path []string) place {
 	}
 	if slices.Contains(path, "always") || slices.Contains(path, "value") && len(path) > 1 && !slices.Contains(path, "from") && !slices.Contains(path, "result") {
 		return placeFixed
+	}
+	if len(path) > 1 && path[len(path)-2] == "message" {
+		return placeField // the details the parts of a message fill in
 	}
 	switch last {
 	case "default", "name":
@@ -266,7 +277,7 @@ func (f *Finder) scan(tree *node, placeOf func(path []string) place) (out []foun
 				add(s, asValue)
 			}
 		case placeFilled:
-			parts, err := values.ParseText(n.text)
+			parts, err := values.ParseTextUpTo(n.text, contract.MaxMessageHTML)
 			if err != nil {
 				add(n.text, asValue)
 			}

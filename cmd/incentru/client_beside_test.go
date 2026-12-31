@@ -141,7 +141,7 @@ func TestANewerVersionOfATaskNamesTheOneItReplaces(t *testing.T) {
 	if err := json.Unmarshal([]byte(strings.Replace(besidePhones, `"name":`, `"script": {"name": "phones.ps1"}, "name":`, 1)), &own); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := r.ops.SaveOwnTask(ctx, "", "", own)
+	saved, err := r.ops.SaveOwnTask(ctx, "", "", own, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestANewerVersionOfATaskNamesTheOneItReplaces(t *testing.T) {
 	if l, err := r.ops.Besides(ctx, tasks.PrefixOwn+saved.ID); err != nil || l.Rewritten != tasks.PrefixWritten+w.ID {
 		t.Fatalf("%v %+v", err, l)
 	}
-	if _, err := r.ops.SaveOwnTask(ctx, saved.ID, w.ID, own); err != nil {
+	if _, err := r.ops.SaveOwnTask(ctx, saved.ID, w.ID, own, nil); err != nil {
 		t.Fatal(err)
 	}
 	if l, err := r.ops.Besides(ctx, tasks.PrefixOwn+saved.ID); err != nil || l.Rewritten != "" || l.Title != "Set the phones" {

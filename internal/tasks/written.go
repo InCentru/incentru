@@ -221,8 +221,12 @@ func (e *Engine) Written() *WrittenStore { return e.cfg.Written }
 // SaveWritten saves the task an AI tool wrote as one of the person's own, as it is or as they
 // changed it, and returns it. A task with the id of a saved one takes its place; without an id it
 // gets a new one.
-func (e *Engine) SaveWritten(id string, t contract.OwnTask) (contract.OwnTask, error) {
-	saved, err := e.cfg.Own.Save(t)
+func (e *Engine) SaveWritten(id string, t contract.OwnTask, seen *string) (contract.OwnTask, error) {
+	who := ""
+	if w, err := e.cfg.Written.Get(id); err == nil {
+		who = w.AITool
+	}
+	saved, err := e.SaveOwn(t, who, seen)
 	if err != nil {
 		return saved, err
 	}

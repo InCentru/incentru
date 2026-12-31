@@ -35,6 +35,8 @@ type Things struct {
 	// Changes is how many changes will be made, or were, and Conns the connections they are in.
 	Changes int      `json:"changes,omitempty"`
 	Conns   []string `json:"conns,omitempty"`
+	// Held is how many messages were left for a person's OK.
+	Held int `json:"held,omitempty"`
 	// Digest stands for all that the things will change, in their order.
 	Digest string `json:"digest,omitempty"`
 	// LeftOut is how many of the things a person left out after the check, and Base the digest from
@@ -87,6 +89,8 @@ type Thing struct {
 	Unmet bool `json:"unmet,omitempty"`
 	// Changes is how many changes it makes, or made.
 	Changes int `json:"changes,omitempty"`
+	// Held is how many messages it left for a person's OK.
+	Held int `json:"held,omitempty"`
 	// Kinds are those changes by their kind.
 	Kinds Kinds `json:"kinds,omitzero"`
 	// Left is set while a person leaves the thing out.
@@ -112,10 +116,11 @@ const (
 	ThingLeftOut = contract.EndedLeftOut
 	ThingFailed  = contract.EndedFailed
 	ThingCheck   = contract.EndedCheck
+	ThingHeld    = contract.EndedHeld
 )
 
 // ThingStates are the states in the order a person reads them: problems first.
-var ThingStates = []string{ThingWrong, ThingFailed, ThingCheck, ThingRunning, ThingUndoing, ThingWillMake, ThingWillChange, ThingMade, ThingChanged,
+var ThingStates = []string{ThingWrong, ThingFailed, ThingCheck, ThingRunning, ThingUndoing, ThingWillMake, ThingWillChange, ThingHeld, ThingMade, ThingChanged,
 	ThingUndone, ThingNotRun, ThingLeftOut, ThingAlready, ThingRead}
 
 // ThingStateMsg says a state in words.
@@ -147,6 +152,8 @@ func ThingStateMsg(state string) i18n.Msg {
 		return i18n.F("Failed")
 	case ThingCheck:
 		return i18n.F("Check it yourself")
+	case ThingHeld:
+		return i18n.F("Kept for your OK")
 	}
 	return i18n.F("Read")
 }
@@ -172,10 +179,12 @@ func (t Thing) ended() string {
 // tally works out the counts of a block from its index.
 func (b *Things) tally(all []Thing) {
 	b.Counts, b.Changes, b.Kinds, b.Touched = map[string]int{}, 0, Kinds{}, Kinds{}
+	b.Held = 0
 	can, not := false, false
 	for _, t := range all {
 		b.Counts[t.State]++
 		b.Changes += t.Changes
+		b.Held += t.Held
 		b.Kinds.add(t.Kinds)
 		b.Touched.add(t.Kinds.once())
 		can = can || t.Undo == "yes" || t.Undo == "part"

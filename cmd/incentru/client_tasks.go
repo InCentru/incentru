@@ -77,6 +77,9 @@ func finishedText(ctx context.Context, r *tasks.Run) string {
 	case r.State == tasks.RunWaiting:
 		body = i18n.Tc(ctx, "A step will run later. Open incentru to see when.")
 	}
+	if n := r.HeldOf(); n > 0 {
+		body += " " + tasks.HeldMsg(n).In(i18n.From(ctx), nil)
+	}
 	if len(r.Made) > 0 {
 		body += " " + i18n.Tc(ctx, "The first passwords are ready: open incentru to see them.")
 	}
@@ -832,6 +835,9 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.noteViews(ctx, r.Plan, r.Plan.Cuts()), NotKnown: o.noteViews(ctx, r.Plan, r.Plan.NotKnown()), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if r.Why != nil {
 		v.Why = r.Why.In(i18n.From(ctx), nil)
+	}
+	if n := r.HeldOf(); n > 0 {
+		v.Held = tasks.HeldMsg(n).In(i18n.From(ctx), nil)
 	}
 	if r.State == tasks.RunAsked {
 		v.WaitsFor = o.waitsFor(r)

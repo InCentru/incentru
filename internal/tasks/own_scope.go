@@ -6,6 +6,7 @@ package tasks
 import (
 	"context"
 	"errors"
+	"html"
 	"maps"
 	"reflect"
 	"slices"
@@ -395,6 +396,9 @@ func tellWorked(v any, visit func(any)) {
 
 // text puts together a text with values in it, for the detail g of the system s.
 func (sc scope) text(e *Engine, g Given, s *System) (both, error) {
+	if g.Worded != nil {
+		return sc.worded(e, g, s)
+	}
 	parts, err := values.ParseText(g.Text)
 	if err != nil {
 		return both{}, err
@@ -447,7 +451,7 @@ func (sc scope) text(e *Engine, g Given, s *System) (both, error) {
 	if !words && len(read) == 1 {
 		return read[0], nil
 	}
-	if g.Query != "" && missing != nil && (words || len(read) == 0) {
+	if g.Query != "" && g.Query != QueryHTML && missing != nil && (words || len(read) == 0) {
 		return both{}, whyNot(i18n.F("%s is empty, and %s needs it.", i18n.V(preview.Humanize(missing[len(missing)-1])), i18n.M(g.Label)))
 	}
 	var out strings.Builder
@@ -463,6 +467,9 @@ func (sc scope) text(e *Engine, g Given, s *System) (both, error) {
 
 // Escaped is a value as it stands in a text with a grammar of its own.
 func Escaped(query, word string) string {
+	if query == QueryHTML {
+		return html.EscapeString(word)
+	}
 	names := map[string]string{contract.QueryLDAP: "ldap_escape", contract.QueryDN: "dn_escape"}
 	if name := names[query]; name != "" {
 		word, _ = values.ApplyTransforms(word, []string{name})

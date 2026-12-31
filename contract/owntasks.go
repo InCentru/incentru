@@ -14,6 +14,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/InCentru/incentru/internal/values"
 )
 
 type OwnScript struct {
@@ -47,7 +49,9 @@ type OwnTask struct {
 	Inputs  []OwnInput           `json:"inputs,omitempty"`
 	// Tables are the tables the task reads before its first step. Version 2.
 	Tables []OwnTable `json:"tables,omitempty"`
-	Steps  []OwnStep  `json:"steps"`
+	// Messages are what the steps send, by the keys the steps name them by. Version 2.
+	Messages map[string]OwnMessage `json:"messages,omitempty"`
+	Steps    []OwnStep             `json:"steps"`
 	// StopIf says when the task would change too much, so that a person has to look at it first, and
 	// Result what the table of what it did has. Version 2.
 	StopIf []OwnStop  `json:"stop_if,omitempty"`
@@ -107,7 +111,9 @@ type OwnStep struct {
 	// Each makes the step run once for each thing in a list an earlier step found.
 	Each  *OwnEach            `json:"each,omitempty"`
 	Input map[string]OwnValue `json:"input,omitempty"`
-	Lines string              `json:"lines,omitempty"`
+	// Message is the message the step sends: it fills in some of its details. Version 2.
+	Message *OwnUse `json:"message,omitempty"`
+	Lines   string  `json:"lines,omitempty"`
 }
 
 // OwnValue is where a detail of a step comes from. Exactly one of them is set.
@@ -127,6 +133,9 @@ type OwnValue struct {
 	// that values.ParseFormula reads. Version 2.
 	Text    string `json:"text,omitempty"`
 	Formula string `json:"formula,omitempty"`
+	// Worded is set besides Text, by WithMessages, for a part of a message: Text is then the one in its
+	// usual language.
+	Worded *OwnWorded `json:"worded,omitempty"`
 }
 
 // OwnFrom is a value in the output of an earlier step, which runs a single action.
@@ -148,7 +157,9 @@ const (
 
 // Limits on an own task.
 const (
+	// MaxOwnTask is the most a task holds without its messages, and MaxOwnFile with them.
 	MaxOwnTask        = 64 << 10
+	MaxOwnFile        = 256 << 10
 	MaxOwnName        = 60
 	MaxOwnDescription = 300
 	MaxOwnLabel       = 80
@@ -176,8 +187,8 @@ func ParseOwnTask(b []byte) (OwnTask, error) {
 // ReadOwnTask is ParseOwnTask without the check of what the file says.
 func ReadOwnTask(b []byte) (OwnTask, error) {
 	var t OwnTask
-	if len(b) > MaxOwnTask {
-		return t, fmt.Errorf("the file is larger than %d KB", MaxOwnTask>>10)
+	if len(b) > MaxOwnFile {
+		return t, fmt.Errorf("the file is larger than %d KB", MaxOwnFile>>10)
 	}
 	if !utf8.Valid(b) {
 		return t, errors.New("the file is not UTF-8 text")
@@ -244,10 +255,8 @@ func checkScript(t OwnTask) error {
 // CheckOwnTask says what is wrong with an own task, as far as the task alone tells: whether the
 // systems have what its steps run is for the machine it is on.
 func CheckOwnTask(t OwnTask) error {
-	if raw, err := json.Marshal(t); err != nil {
+	if err := checkOwnSize(t); err != nil {
 		return err
-	} else if len(raw) > MaxOwnTask {
-		return fmt.Errorf("the task is larger than %d KB", MaxOwnTask>>10)
 	}
 	if err := checkScript(t); err != nil {
 		return err
@@ -315,9 +324,28 @@ func CheckOwnTask(t OwnTask) error {
 	return nil
 }
 
+// checkOwnSize refuses a task that is too large to keep, measured as the file it is kept in.
+func checkOwnSize(t OwnTask) error {
+	raw, err := json.MarshalIndent(t, "", "  ")
+	if err != nil {
+		return err
+	}
+	if len(raw) > MaxOwnFile {
+		return fmt.Errorf("the task is larger than %d KB", MaxOwnFile>>10)
+	}
+	t.Messages = nil
+	if raw, err = json.Marshal(t); err == nil && len(raw) > MaxOwnTask {
+		return fmt.Errorf("the task is larger than %d KB without its messages", MaxOwnTask>>10)
+	}
+	return err
+}
+
 func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
 	if t.Version != 0 {
 		return fmt.Errorf("the version of a task is %d, or is left out", OwnTaskVersion)
+	}
+	if len(t.Messages) > 0 {
+		return fmt.Errorf("messages need \"version\": %d in the task", OwnTaskVersion)
 	}
 	if len(t.Tables) > 0 {
 		return fmt.Errorf("tables need \"version\": %d in the task", OwnTaskVersion)
@@ -392,7 +420,14 @@ func (t OwnTask) asked() map[string]bool {
 			asked[k] = true
 		}
 	}
-	t.Walk(func(s OwnStep, _ int) { add(s.Asks()) })
+	t.WithMessages().Walk(func(s OwnStep, _ int) { add(s.Asks()) })
+	for _, m := range t.Messages {
+		for _, r := range m.Reads() { // also of a message no step sends yet
+			if r.Path[0] == values.NameAsk {
+				asked[r.Path[1]] = true
+			}
+		}
+	}
 	if t.Result != nil {
 		for _, c := range t.Result.Columns {
 			add(OwnStep{Input: map[string]OwnValue{"": c.Value}}.Asks())

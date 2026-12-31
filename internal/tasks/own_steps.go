@@ -114,6 +114,9 @@ func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Sta
 	if problem != nil {
 		return st, b.trouble(s.Key, "run", problem)
 	}
+	if problem := b.trouble(s.Key, "message", b.message(&st, s)); problem != nil {
+		return st, problem
+	}
 	st.facts = st.factsOf(nil)
 	if st.Def.Action {
 		st.Gives = actionShape(st.Def, st.Input)
@@ -307,6 +310,9 @@ func queryOf(d Def, key string) string {
 		return ""
 	}
 	q, _ := a.InputProperty(key)[contract.WordQuery].(string)
+	if q == "" && key == "body_html" {
+		return QueryHTML
+	}
 	return q
 }
 
@@ -314,7 +320,7 @@ func queryOf(d Def, key string) string {
 // what the action does, such as a * that finds everybody.
 func queryFits(in contract.TaskInput, v contract.OwnValue, query string) *i18n.Msg {
 	switch {
-	case query == "" || v.Always != nil || v.Ask != "":
+	case query == "" || query == QueryHTML || v.Always != nil || v.Ask != "":
 	case query == contract.QuerySQL:
 		return note(i18n.F("%s can only be a fixed text or an answer: a value put into it could change what it does. Give the values apart.", i18n.M(in.Label)))
 	case v.Formula != "":
@@ -325,6 +331,9 @@ func queryFits(in contract.TaskInput, v contract.OwnValue, query string) *i18n.M
 
 // single is the value alone that the detail takes, also when it is written as a text, or nil.
 func single(v contract.OwnValue) []string {
+	if v.Worded != nil {
+		return nil // a message is always a text
+	}
 	if v.Text != "" {
 		if parts, err := values.ParseText(v.Text); err != nil || len(parts) != 1 || parts[0].Path == nil {
 			return nil

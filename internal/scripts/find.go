@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/secretname"
 )
 
 const (
@@ -327,7 +328,7 @@ func (s *search) written(e span, kind string) {
 			break
 		}
 		if !asksFor.MatchString(s.text[max(e.start-1, i-60):i]) && !pathRE.MatchString(x) &&
-			!(identifier.MatchString(x) && classOf(x) == secretName) && !named.MatchString(x) {
+			!(identifier.MatchString(x) && secretname.ClassOf(x) == secretname.Secret) && !named.MatchString(x) {
 			s.hide(v, kind, false)
 		}
 		i = max(i, next-1)
@@ -335,7 +336,7 @@ func (s *search) written(e span, kind string) {
 }
 
 // given hides the value of a name that says it is secret.
-func (s *search) given(i int, name string, class nameClass, op string) {
+func (s *search) given(i int, name string, class secretname.Class, op string) {
 	t := s.text
 	for i < len(t) && (t[i] == ' ' || t[i] == '\t') {
 		i++
@@ -346,7 +347,7 @@ func (s *search) given(i int, name string, class nameClass, op string) {
 	if i < s.past {
 		return // a part of a value that is hidden already
 	}
-	kind := kindOf(name)
+	kind := secretname.KindOf(name)
 	if t[i] == '\n' {
 		// A value may be on the next line of a list of settings. Code after "if password:" is none.
 		n := i + len(t[i:]) - len(strings.TrimLeft(t[i:], " \t\r\n"))
@@ -370,7 +371,7 @@ func (s *search) given(i int, name string, class nameClass, op string) {
 			return
 		}
 		s.begun[v.start] = true
-		if class == signInName {
+		if class == secretname.SignIn {
 			lone := strings.EqualFold(name, "key") || strings.HasSuffix(strings.ToLower(name), "key")
 			if lone && !suspicious(x) && len(x) < 16 || strings.ContainsAny(x, " ") && !strings.Contains(x, ":") {
 				return
@@ -390,7 +391,7 @@ func (s *search) given(i int, name string, class nameClass, op string) {
 	if op == "=>" {
 		return // an arrow function, or a name that is not written out
 	}
-	if class == signInName {
+	if class == secretname.SignIn {
 		header := strings.HasPrefix(strings.ToLower(name), "auth") || strings.HasPrefix(strings.ToLower(name), "cookie")
 		if inside && header && op == ":" {
 			if !scheme.MatchString(" " + x + " ") {
@@ -416,7 +417,7 @@ func (s *search) given(i int, name string, class nameClass, op string) {
 			s.secret(v, kind)
 		}
 		s.written(s.expression(i), kind)
-	case member.MatchString(x) && classOf(x[strings.LastIndexByte(x, '.')+1:]) == secretName:
+	case member.MatchString(x) && secretname.ClassOf(x[strings.LastIndexByte(x, '.')+1:]) == secretname.Secret:
 	case strings.HasPrefix(x, "-") && op == "":
 	default:
 		s.secret(v, kind)
@@ -441,7 +442,7 @@ func (s *search) arguments(i int, sure bool) {
 			break
 		}
 		if m := named.FindStringSubmatch(s.text[e.start:e.end]); m != nil {
-			apart = apart || classOf(m[1]) == secretName
+			apart = apart || secretname.ClassOf(m[1]) == secretname.Secret
 		} else {
 			v, next := s.value(e.start)
 			x := s.text[v.start:v.end]
@@ -519,15 +520,15 @@ func (s *search) assignments() {
 	}
 	for _, m := range matches {
 		name, op := t[m[2]:m[3]], t[m[4]:m[5]]
-		if class := classOf(name); class != plainName {
+		if class := secretname.ClassOf(name); class != secretname.Plain {
 			// "set PASS=two words" goes on to the end of the line.
-			if class == secretName && op == "=" && setLine.MatchString(t[max(0, m[2]-40):m[2]]) {
+			if class == secretname.Secret && op == "=" && setLine.MatchString(t[max(0, m[2]-40):m[2]]) {
 				end := m[1] + len(t[m[1]:])
 				if n := strings.IndexAny(t[m[1]:], "\r\n&"); n >= 0 {
 					end = m[1] + n
 				}
 				x := strings.TrimRight(t[m[1]:end], " \t\"")
-				s.secret(span{m[1], m[1] + len(x)}, kindOf(name))
+				s.secret(span{m[1], m[1] + len(x)}, secretname.KindOf(name))
 				continue
 			}
 			s.given(m[1], name, class, op)
@@ -551,7 +552,7 @@ func (s *search) signIns() {
 	}
 	for _, d := range s.options() {
 		name := t[d[2]:d[3]]
-		if classOf(name) != secretName || d[1] >= len(t) {
+		if secretname.ClassOf(name) != secretname.Secret || d[1] >= len(t) {
 			continue
 		}
 		v, _ := s.value(d[1])
@@ -562,35 +563,35 @@ func (s *search) signIns() {
 			continue
 		}
 		if t[d[1]] == '(' {
-			s.written(s.expression(d[1]), kindOf(name))
+			s.written(s.expression(d[1]), secretname.KindOf(name))
 			continue
 		}
-		s.secret(v, kindOf(name))
+		s.secret(v, secretname.KindOf(name))
 	}
 	for _, m := range compared.FindAllStringSubmatchIndex(t, -1) {
-		if name := t[m[2]:m[3]]; classOf(name) == secretName && m[1] < len(t) {
+		if name := t[m[2]:m[3]]; secretname.ClassOf(name) == secretname.Secret && m[1] < len(t) {
 			if v, _ := s.value(m[1]); s.quoted(v) && v.start > m[1] || strings.HasSuffix(strings.TrimSpace(t[m[0]:m[1]]), "<<<") {
-				s.secret(v, kindOf(name))
+				s.secret(v, secretname.KindOf(name))
 			}
 		}
 	}
 	for _, m := range inComment.FindAllStringSubmatchIndex(t, -1) {
-		if _, inside := s.region(m[0]); inside && classOf(t[m[2]:m[3]]) == secretName {
+		if _, inside := s.region(m[0]); inside && secretname.ClassOf(t[m[2]:m[3]]) == secretname.Secret {
 			v, _ := s.value(m[1])
-			s.secret(v, kindOf(t[m[2]:m[3]]))
+			s.secret(v, secretname.KindOf(t[m[2]:m[3]]))
 		}
 	}
 	for _, m := range keyValue.FindAllStringSubmatchIndex(t, -1) {
-		if name := t[m[2]:m[3]]; classOf(name) != plainName && !strings.HasPrefix(name, "-") && m[1] < len(t) {
+		if name := t[m[2]:m[3]]; secretname.ClassOf(name) != secretname.Plain && !strings.HasPrefix(name, "-") && m[1] < len(t) {
 			if v, _ := s.value(m[1]); s.quoted(v) && v.start > m[1] && !scheme.MatchString(t[v.start-1:v.end]) && !strings.Contains(t[v.start:v.end], " ") {
-				s.secret(v, kindOf(name))
+				s.secret(v, secretname.KindOf(name))
 			}
 		}
 	}
 	for _, rule := range []*regexp.Regexp{element, attributes, parameter, defaulted} {
 		for _, m := range rule.FindAllStringSubmatchIndex(t, -1) {
-			if name := t[m[2]:m[3]]; classOf(name) == secretName || rule == parameter && classOf(name) == signInName && !strings.HasSuffix(strings.ToLower(name), "key") {
-				s.secret(span{m[4], m[5]}, kindOf(name))
+			if name := t[m[2]:m[3]]; secretname.ClassOf(name) == secretname.Secret || rule == parameter && secretname.ClassOf(name) == secretname.SignIn && !strings.HasSuffix(strings.ToLower(name), "key") {
+				s.secret(span{m[4], m[5]}, secretname.KindOf(name))
 			}
 		}
 	}
@@ -619,7 +620,7 @@ func (s *search) signIns() {
 		}
 	}
 	for _, m := range inserted.FindAllStringSubmatchIndex(t, -1) {
-		if slices.ContainsFunc(strings.Split(t[m[2]:m[3]], ","), func(c string) bool { return classOf(c) == secretName }) {
+		if slices.ContainsFunc(strings.Split(t[m[2]:m[3]], ","), func(c string) bool { return secretname.ClassOf(c) == secretname.Secret }) {
 			end := min(len(t), m[1]+longest)
 			if n := strings.IndexByte(t[m[1]:end], ';'); n >= 0 {
 				end = m[1] + n

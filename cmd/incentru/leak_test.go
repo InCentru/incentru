@@ -874,7 +874,7 @@ func saveExampleScript(t *testing.T, r *demoRig, name string, raw, spec []byte) 
 	if err != nil || draft.Task.Script == nil || draft.Task.Script.ID != x.ID {
 		t.Fatalf("written task: %v", err)
 	}
-	saved, err := r.ops.SaveOwnTask(ctx, "", written, draft.Task)
+	saved, err := r.ops.SaveOwnTask(ctx, "", written, draft.Task, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

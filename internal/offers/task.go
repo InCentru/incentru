@@ -105,6 +105,11 @@ func checkTask(path string, tree *node, raw []byte, modules Modules) []Problem {
 	if t.Script != nil || len(t.LeftOut) > 0 {
 		fault("script", "it says which script the task was made from: leave script and left_out out")
 	}
+	for k, m := range t.Messages {
+		if m.Passwords {
+			fault("messages."+k, "it lets a password into the message: leave passwords out, so that whoever uses the task chooses that")
+		}
+	}
 	var used []*contract.Module
 	of := map[string]*contract.Module{}
 	for k, s := range t.Systems {
