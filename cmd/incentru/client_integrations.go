@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
@@ -157,6 +158,8 @@ func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (
 	if !integrations.ValidKey(key) {
 		return client.IntegrationResult{}, client.Problemf(http.StatusBadRequest, "%q is not a known integration.", key)
 	}
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Install, System: o.integrationName(key)})
+	defer job.End()
 	o.installMu.Lock()
 	res, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
 	o.installMu.Unlock()
@@ -172,6 +175,16 @@ func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (
 		msg += " " + sentence(res.Note)
 	}
 	return client.IntegrationResult{Result: res, Message: msg}, nil
+}
+
+// integrationName is what the marketplace calls key, or key when it isn't known yet.
+func (o *nodeOps) integrationName(key string) string {
+	if ix, _ := marketSource(o.directory, o.getenv).Cached(); ix != nil {
+		if e, ok := integrations.Entry(ix, key); ok {
+			return firstNonEmpty(e.Name, key)
+		}
+	}
+	return key
 }
 
 // installProblem is why an install failed, in words for the app.

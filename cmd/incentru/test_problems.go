@@ -9,12 +9,13 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
-// classifyFailure names the kind of failure a test reported, from its code and, for the
-// failures to reach the system, from the words of its message: one of contract.ProblemKinds.
+// classifyFailure names the kind of failure a system reported, from its code and from the words of
+// its message: a key of problemTexts.
 func classifyFailure(code agentv2.ErrorCode, message string) string {
 	m := strings.ToLower(message)
 	has := func(words ...string) bool {
@@ -25,8 +26,14 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 		}
 		return false
 	}
+	if has(doing.ErrStopped.Error()) {
+		return "stopped"
+	}
 	switch code {
 	case agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED:
+		if has("http 403", "forbidden", "insufficient access") {
+			return "not_allowed"
+		}
 		return "denied"
 	case agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT:
 		return "invalid"
@@ -38,6 +45,12 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 		return "timeout"
 	}
 	switch {
+	case has("http 403", "forbidden", "insufficient access"):
+		return "not_allowed"
+	case has("http 401", "unauthorized", "invalid credentials"):
+		return "denied"
+	case has("http 429", "too many requests"):
+		return "rate_limited"
 	case has("no such host", "server misbehaving", "name resolution", "nodename nor servname"):
 		return "address_unknown"
 	case has("connection refused", "actively refused"):
@@ -56,9 +69,11 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 	return "failed"
 }
 
-// problemTexts are the plain explanations of each kind of failed test. "{name}" becomes the
+// problemTexts are the shared explanations of problems reaching a system. "{name}" becomes the
 // system's name.
 var problemTexts = map[string]contract.ProblemText{
+	"stopped":     {Title: i18n.T(i18n.English, "Stopped by you."), Fix: i18n.T(i18n.English, "Start it again when you are ready.")},
+	"not_allowed": {Title: i18n.T(i18n.English, "This account is not allowed to do that."), Fix: i18n.T(i18n.English, "Ask the system administrator for access.")},
 	"address_unknown": {Title: i18n.T(i18n.English, "This address could not be found."),
 		Fix: i18n.T(i18n.English, "Check the spelling of the address, such as https://www.example.org.")},
 	"refused": {Title: i18n.T(i18n.English, "Nothing answers at this address."),
@@ -82,7 +97,8 @@ var problemTexts = map[string]contract.ProblemText{
 
 // problemText is the plain explanation of a failed test of kind on a connection of module mod
 // (nil when the connector has none): the module's own text where it has one, incentru's
-// otherwise.
+// otherwise. A module that only explains a refused sign-in explains a missing right with it too:
+// many systems answer both the same way.
 func problemText(lang, kind string, mod *connector.Module) (title, fix string) {
 	t, ok := problemTexts[kind]
 	if !ok {
@@ -91,7 +107,11 @@ func problemText(lang, kind string, mod *connector.Module) (title, fix string) {
 	t.Title, t.Fix = i18n.T(lang, t.Title), i18n.T(lang, t.Fix)
 	name := ""
 	if mod != nil {
-		if own, ok := mod.Connection.Problems[kind]; ok {
+		own, ok := mod.Connection.Problems[kind]
+		if !ok && kind == "not_allowed" {
+			own, ok = mod.Connection.Problems["denied"]
+		}
+		if ok {
 			t.Title, t.Fix = cmp.Or(mod.T(lang, own.Title), t.Title), cmp.Or(mod.T(lang, own.Fix), t.Fix)
 		}
 		name = cmp.Or(mod.Name, mod.Key)

@@ -14,12 +14,14 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -112,6 +114,8 @@ func (u *Updater) Offer(ctx context.Context, o *agentv2.UpdateOffer, fetch Fetch
 	}
 
 	u.log().Info("an update is offered", "from", u.Version, "to", v)
+	ctx, job := doing.Start(ctx, filepath.Dir(u.Store.Dir), doing.Work{Kind: doing.Update, Automatic: true})
+	defer job.End()
 	err := u.fetch(ctx, v, o, fetch)
 	u.done(v, err == nil)
 	if err != nil {

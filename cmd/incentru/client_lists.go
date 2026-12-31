@@ -13,6 +13,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -43,6 +44,8 @@ func (o *nodeOps) ReadList(ctx context.Context, file client.ListFile) (client.Li
 	if err != nil {
 		return client.ListDraft{}, err
 	}
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.File})
+	defer job.End()
 	name, b := file.Name, []byte(file.Text)
 	if file.Data != "" {
 		if b, err = base64.StdEncoding.DecodeString(file.Data); err != nil {
@@ -52,6 +55,9 @@ func (o *nodeOps) ReadList(ctx context.Context, file client.ListFile) (client.Li
 		name = i18n.Tc(ctx, "Pasted rows")
 	}
 	d, err := e.ReadList(ctx, file.Task, name, b, file.Sheet)
+	if doing.Stopped(ctx) {
+		return client.ListDraft{}, stoppedProblem(ctx)
+	}
 	if err != nil {
 		return client.ListDraft{}, listProblem(ctx, err)
 	}

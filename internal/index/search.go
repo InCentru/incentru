@@ -5,6 +5,7 @@ package index
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"slices"
 	"sort"
@@ -145,6 +146,11 @@ type ResultGroup struct {
 
 // Search finds the entries that match every word of q.
 func (s *Searcher) Search(q string, o Options) []ResultGroup {
+	return s.SearchContext(context.Background(), q, o)
+}
+
+// SearchContext lets a person stop a search while it goes through a large list.
+func (s *Searcher) SearchContext(ctx context.Context, q string, o Options) []ResultGroup {
 	words := strings.Fields(Fold(q))
 	if (len(words) == 0 && !o.List) || len(s.entries) == 0 {
 		return nil
@@ -168,7 +174,7 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 	cnt := make([]uint8, len(s.entries))
 	score := make([]int32, len(s.entries))
 	for wi, w := range expanded {
-		s.match(w, func(post []int32, q int32) {
+		s.match(ctx, w, func(post []int32, q int32) {
 			for _, e := range post {
 				if cnt[e] == uint8(wi) {
 					cnt[e]++
@@ -197,6 +203,10 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 		return &groups[len(groups)-1]
 	}
 	for e, c := range cnt {
+		if e%512 == 0 && ctx.Err() != nil {
+			return nil
+		}
+
 		if int(c) != len(expanded) {
 			continue
 		}
@@ -322,10 +332,14 @@ func (s *Searcher) hasPrefix(w string) bool {
 
 // match calls f with the postings of the tokens w matches and how well: 3 for the whole token,
 // 2 for its start, 1 for a token within a typo or two.
-func (s *Searcher) match(w string, f func([]int32, int32)) {
+func (s *Searcher) match(ctx context.Context, w string, f func([]int32, int32)) {
 	i := sort.SearchStrings(s.tokens, w)
 	found := false
 	for j := i; j < len(s.tokens) && strings.HasPrefix(s.tokens[j], w); j++ {
+		if j%512 == 0 && ctx.Err() != nil {
+			return
+		}
+
 		q := int32(2)
 		if s.tokens[j] == w {
 			q = 3
@@ -343,6 +357,10 @@ func (s *Searcher) match(w string, f func([]int32, int32)) {
 	}
 	prev := ""
 	for j, t := range s.tokens {
+		if j%512 == 0 && ctx.Err() != nil {
+			return
+		}
+
 		if len(t) < len(w)-k {
 			continue
 		}

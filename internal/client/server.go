@@ -80,6 +80,8 @@ type Server struct {
 	stateDir string
 	stop     chan struct{}
 	stopOnce sync.Once
+	closing  context.Context // ends when the server starts to shut down
+	close    context.CancelFunc
 
 	mu       sync.Mutex
 	first    string              // the one-time token made at start
@@ -151,6 +153,7 @@ func Start(cfg Config) (*Server, error) {
 		links: map[string]link{}, sessions: map[string]*session{},
 		pair: cfg.Pair, discover: cfg.PairDiscovery, browse: discovery.Browse, serverName: cfg.ServerName, servers: cfg.Servers, appName: cfg.AppName,
 	}
+	s.closing, s.close = context.WithCancel(context.Background())
 	s.loadSessions()
 	if s.first, err = s.newLink(""); err != nil {
 		ln.Close()
@@ -377,6 +380,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	case <-ctx.Done():
 	case <-s.stop:
 	}
+	s.close()
 	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if apps != nil {

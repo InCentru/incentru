@@ -290,7 +290,7 @@ func systems(s State) Area {
 				Text: i18n.T(l, "incentru can't reach %s. Check that it's switched on and that this computer is on the right network.", c.Name),
 				Fix:  &Fix{Label: i18n.T(l, "Try again"), Action: ActionTestSystem},
 				More: &Fix{Label: i18n.T(l, "Change the address"), Link: link}})
-		case c.Problem == "denied":
+		case c.Problem == "denied" || c.Problem == "not_allowed":
 			items = append(items, Item{ID: "system-signin", Subject: c.Name, Problem: true,
 				Text: i18n.T(l, "%s doesn't accept incentru's sign-in. Sign in again and everything that waited carries on.", c.Name),
 				Fix:  &Fix{Label: i18n.T(l, "Sign in to %s", c.Name), Link: link}})
