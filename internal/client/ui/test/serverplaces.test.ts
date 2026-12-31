@@ -73,6 +73,13 @@ test("the compose file is the repository's, on this computer's time", () => {
   expect(copyFor("ls", given, undefined)).toBe("ls");
 });
 
+test("Unix servers use the machine-wide install for the service and pairing", () => {
+  for (const id of ["linux", "macos", "rented"]) {
+    const commands = MACHINES.find((m) => m.id === id)!.steps.flatMap((step) => step.copy ? [step.copy] : []);
+    expect(commands).toEqual(["install", "sudo /usr/local/bin/incentru server install\nsudo /usr/local/bin/incentru server pair"]);
+  }
+});
+
 test("every place has machines, and only product names go untranslated", () => {
   for (const k of PLACE_KEYS) expect(MACHINES.some((m) => m.place === k)).toBe(true);
   expect(isPlace("connect")).toBe(false);

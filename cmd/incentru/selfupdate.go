@@ -329,7 +329,7 @@ func confirmStandalone(directory string, log *slog.Logger) {
 	}
 }
 
-const updateUsage = `Usage: incentru update [--check] [--state-dir DIR] [--locks-file FILE]
+var updateUsage = `Usage: incentru update [--check] [--state-dir DIR] [--locks-file FILE]
 
 Installs the latest signed release for your user, in the state directory: the Client, AI tools
 and these commands run it from their next start. The installed program stays as it is; the
@@ -337,7 +337,7 @@ install script, brew upgrade or a new package still replace it. The app beside i
 and starts again when it is open, unless a package installed it. With --check, it only says whether
 a newer release is out.
 
-On a Linux or macOS server, 'sudo incentru update' updates the service and starts it again.
+On a server, '` + asAdmin("incentru update") + `' updates the service and starts it again.
 `
 
 func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) string) int {

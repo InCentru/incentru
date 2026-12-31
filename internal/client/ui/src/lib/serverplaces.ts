@@ -35,7 +35,8 @@ export interface Machine {
   untried?: boolean;
 }
 
-const SERVICE = "sudo incentru server install\nsudo incentru server pair";
+// The preceding installer puts the command here, even when sudo skips /usr/local/bin.
+const SERVICE = "sudo /usr/local/bin/incentru server install\nsudo /usr/local/bin/incentru server pair";
 const TYPE_IT = N_("Come back here, choose Connect to it, and type this machine's address and the code.");
 
 export const MACHINES: Machine[] = [
