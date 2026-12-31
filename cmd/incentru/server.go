@@ -136,6 +136,15 @@ func parseFlags(flags *flag.FlagSet, args []string) (int, bool) {
 	return 0, true
 }
 
+// The service starts the installed program, even when a staged update runs.
+func installedBinary(getenv func(string) string) (string, error) {
+	binary, err := update.Base(getenv)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(binary)
+}
+
 func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	flags := flag.NewFlagSet("server install", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -153,8 +162,15 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	if runsInContainer() {
 		return complain(stderr, 2, "incentru already runs as a server in this container")
 	}
+	binary, err := installedBinary(getenv)
+	if err != nil {
+		return complain(stderr, 1, "cannot find this binary's path: %v", err)
+	}
+	if !serviceBinary(binary) {
+		return complain(stderr, 2, "the service needs a copy of incentru installed by root for the whole machine. Run these commands:\n%s", asAdmin("incentru server install"))
+	}
 	if !isAdmin() {
-		return complain(stderr, 2, "run 'server install' %s", adminHow)
+		return complain(stderr, 2, "run '%s' %s", asAdmin("incentru server install"), adminHow)
 	}
 	key, err := setupKeyText(*keyText, *keyFile, getenv)
 	if err != nil {
@@ -163,13 +179,6 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	lockText, err := installLocks(*locksFile, getenv)
 	if err != nil {
 		return complain(stderr, 2, "%v", err)
-	}
-	binary, err := update.Base(getenv) // the installed program, also when a staged release runs
-	if err == nil {
-		binary, err = filepath.EvalSymlinks(binary)
-	}
-	if err != nil {
-		return complain(stderr, 1, "cannot find this binary's path: %v", err)
 	}
 	serverName := *name
 	if serverName == "" {
@@ -312,6 +321,11 @@ func withSettings(dir string, getenv func(string) string) func(string) string {
 	}
 }
 
+// Indent both commands when the installer must run first.
+func installInstructions() string {
+	return strings.ReplaceAll(asAdmin("incentru server install"), "\n", "\n  ")
+}
+
 func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	flags := flag.NewFlagSet("server status", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -328,7 +342,7 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	}
 	if !st.Installed {
 		fmt.Fprintln(stdout, i18n.T(i18n.System(), "incentru is not installed as a service on this machine."))
-		fmt.Fprintln(stdout, "  "+asAdmin("incentru server install"))
+		fmt.Fprintln(stdout, "  "+installInstructions())
 		return 3
 	}
 	if st.RunningUnknown && asOwner != nil {

@@ -19,8 +19,9 @@ sudo apt install ./incentru_linux_amd64.deb     # or: sudo dnf install ./…rpm,
 sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
 sudo systemctl enable --now incentru
 
-# or the binary, which installs itself
-sudo ./incentru server install --setup-key inc_...
+# or the binary: put it in a folder of the machine, then let it install the service
+sudo install -m 755 ./incentru /usr/local/bin/incentru
+sudo /usr/local/bin/incentru server install --setup-key inc_...
 
 # or the install script, which downloads and checks the binary first
 curl -fsSL https://get.incentru.com | sudo INCENTRU_SETUP_KEY='inc_...' sh

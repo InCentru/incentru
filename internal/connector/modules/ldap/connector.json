@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 24,
+  "language": 29,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -841,6 +841,14 @@
           "page_size": "1000",
           "page": "''"
         },
+        "find": {
+          "input": {
+            "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user)(anr=' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29') + '))' : '(&' + '(|(&(objectCategory=person)(objectClass=user))(objectClass=inetOrgPerson)(objectClass=posixAccount))' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29').split(' ').map(w, '(|(cn=*' + w + '*)(displayName=*' + w + '*)(uid=*' + w + '*)(mail=*' + w + '*))').join('') + ')'",
+            "facts": "['last_sign_in', 'turned_off', 'created_at']",
+            "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'adminCount', 'title', 'department', 'departmentNumber']",
+            "size_limit": "100"
+          }
+        },
         "next": {"input": "page", "value": "get(out, 'next')"},
         "rows": "get(out, 'entries', [])",
         "fields": {
@@ -848,6 +856,7 @@
           "title": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
           "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
           "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
+          "created": "dyn(get(row, 'facts.created_at'))",
           "off": "dyn(get(row, 'facts.turned_off'))",
           "admin": "get(conn, 'directory_type') == 'active_directory' ? dyn(first(asList(get(row, 'attributes.adminCount'))) == '1') : dyn(null)",
           "last_sign_in": "dyn(get(row, 'facts.last_sign_in'))"
@@ -873,6 +882,13 @@
           "size_limit": "5000",
           "page_size": "100",
           "page": "''"
+        },
+        "find": {
+          "input": {
+            "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectClass=group)(anr=' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29') + '))' : '(&' + '(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29').split(' ').map(w, '(|(cn=*' + w + '*))').join('') + ')'",
+            "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount']",
+            "size_limit": "100"
+          }
         },
         "next": {"input": "page", "value": "get(out, 'next')"},
         "rows": "get(out, 'entries', [])",
