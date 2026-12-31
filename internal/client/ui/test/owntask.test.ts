@@ -275,12 +275,13 @@ test("saving a task with something missing says what", async () => {
 test("a word found on one system creates a step for every system that can", async () => {
   const title = "On every system that can: Turn off an account";
   const word = form("word:disable", "Shop", [], { title: "Turn off an account" });
-  client({ "/api/own-tasks/draft": NOTHING, "/api/tasks": [word], "/api/actions": [], "/api/tasks/word:disable": word });
+  client({ "/api/own-tasks/draft": NOTHING, "/api/tasks": [word, { ...word, id: "recipe:disable" }], "/api/actions": [], "/api/tasks/word:disable": word });
   await edits("new");
   type(pane()!.querySelector<HTMLInputElement>("#pick-step")!, "Turn off");
   await settle();
   const choice = pane()!.querySelector<HTMLButtonElement>(".picker li button")!;
   expect(choice.textContent).toContain(title);
+  expect(pane()!.querySelectorAll(".picker li button")).toHaveLength(1);
   choice.click();
   await checked();
   expect(document.querySelector(".edit .main")!.textContent).toContain(title);

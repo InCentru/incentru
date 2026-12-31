@@ -258,9 +258,6 @@ func anyAccount(t *access.Table, conn string, says func(*access.Cell) bool) bool
 // HasClients says there is a client the systems are kept by.
 func (e *Engine) HasClients() bool { return e.cfg.Clients != nil && len(e.cfg.Clients()) > 0 }
 
-// HasSystems says there is a system to check.
-func (e *Engine) HasSystems(ctx context.Context) bool { return len(e.conns(ctx)) > 0 }
-
 // CheckUps are the check-ups kept on this machine, or nil when nothing can be kept.
 func (e *Engine) CheckUps() *checkup.Store {
 	if e.cfg.Env == nil {

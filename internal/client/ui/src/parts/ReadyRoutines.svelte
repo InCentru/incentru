@@ -77,53 +77,53 @@
 
 {#if error}<ErrorBox text={error} />{/if}
 {#if suggestions || ready.length}
-<Section id="ready" title={suggestions ? t("Routines it suggests") : t("Ready-made routines")}>
-  <ul class="lines">
-    {#each suggestions || ready as r (r.key)}
-      <li>
-        <div class="about">
-          <strong>{r.name}</strong>
-          <span>{r.description}</span>
-          {#if r.suggested}
-            <span>{r.when}</span>
-            {#if r.suggested.if}<span>{t("Only if")} <code>{r.suggested.if}</code></span>{/if}
-            {#if r.suggested.do[0]?.task?.systems?.length}<span>{t("Only on")} {r.suggested.do[0].task.systems.join(", ")}</span>{/if}
-            {#each r.details || [] as d, i (i)}<span>{d.label} · {d.says}</span>{/each}
-            {#if !r.available && r.needs}<span>{r.needs}</span>{/if}
+  <Section id="ready" title={suggestions ? t("Routines it suggests") : t("Ready-made routines")}>
+    <ul class="lines">
+      {#each suggestions || ready as r (r.key)}
+        <li>
+          <div class="about">
+            <strong>{r.name}</strong>
+            <span>{r.description}</span>
+            {#if r.suggested}
+              <span>{r.when}</span>
+              {#if r.suggested.if}<span>{t("Only if")} <code>{r.suggested.if}</code></span>{/if}
+              {#if r.suggested.do[0]?.task?.systems?.length}<span>{t("Only on")} {r.suggested.do[0].task.systems.join(", ")}</span>{/if}
+              {#each r.details || [] as d, i (i)}<span>{d.label} · {d.kind === "ask" ? t("Your answer to “{question}”", { question: d.says }) : d.says}</span>{/each}
+              {#if !r.available && r.needs}<span>{r.needs}</span>{/if}
+            {/if}
+          </div>
+          {#if r.id && (r.on || r.suggested)}
+            <Button href={to("routine", r.id)}>{r.on ? t("On · see it") : t("See it")}</Button>
+          {:else if r.available}
+            <Button onclick={() => open(r)}>{opened === r.key ? t("Close") : t("Turn on")}</Button>
           {/if}
-        </div>
-        {#if r.id && (r.on || r.suggested)}
-          <Button href={to("routine", r.id)}>{r.on ? t("On · see it") : t("See it")}</Button>
-        {:else if r.available}
-          <Button onclick={() => open(r)}>{opened === r.key ? t("Close") : t("Turn on")}</Button>
-        {/if}
-        {#if opened === r.key}
-          <form class="turn-on" onsubmit={(e) => { e.preventDefault(); turnOn(r); }}>
-            {#each r.inputs || [] as i (i.key)}
-              <div class="field">
-                <label for={"ready-" + i.key}>{i.label}</label>
-                {#if i.type === "connection"}
-                  <select class="in" id={"ready-" + i.key} bind:value={values[i.key]}>
-                    <option value="">{t("Choose…")}</option>
-                    {#each answers().connections || [] as c (c.name)}<option value={c.name}>{c.name}</option>{/each}
-                  </select>
-                {:else}
-                  <input class="in" id={"ready-" + i.key} type={i.type === "number" ? "number" : "text"} bind:value={values[i.key]} />
-                {/if}
-                {#if i.help}<span class="quiet">{i.help}</span>{/if}
-              </div>
-            {/each}
-            <div class="switch"><Switch label={t("Ask me first")} bind:on={askFirst} /><span>{t("Ask me before it changes anything")}</span></div>
-            <div class="buttons"><Button kind="primary" type="submit" disabled={busy || !complete(r)}>{t("Turn it on")}</Button></div>
-          </form>
-        {/if}
-      </li>
-    {/each}
-  </ul>
-</Section>
+          {#if opened === r.key}
+            <form class="turn-on" onsubmit={(e) => { e.preventDefault(); turnOn(r); }}>
+              {#each r.inputs || [] as i (i.key)}
+                <div class="field">
+                  <label for={"ready-" + i.key}>{i.label}</label>
+                  {#if i.type === "connection"}
+                    <select class="in" id={"ready-" + i.key} bind:value={values[i.key]}>
+                      <option value="">{t("Choose…")}</option>
+                      {#each answers().connections || [] as c (c.name)}<option value={c.name}>{c.name}</option>{/each}
+                    </select>
+                  {:else}
+                    <input class="in" id={"ready-" + i.key} type={i.type === "number" ? "number" : "text"} bind:value={values[i.key]} />
+                  {/if}
+                  {#if i.help}<span class="quiet">{i.help}</span>{/if}
+                </div>
+              {/each}
+              <div class="switch"><Switch label={t("Ask me first")} bind:on={askFirst} /><span>{t("Ask me before it changes anything")}</span></div>
+              <div class="buttons"><Button kind="primary" type="submit" disabled={busy || !complete(r)}>{t("Turn it on")}</Button></div>
+            </form>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </Section>
+{/if}
 
 {#if !suggestions}<p class="quiet">{t("Routines run while incentru runs on this computer.")} <a href={to("server")}>{t("Run them day and night on a server")}</a></p>{/if}
-{/if}
 
 <style>
   .about{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:1px;padding:3px 0;color:var(--t1);text-decoration:none;overflow-wrap:anywhere}

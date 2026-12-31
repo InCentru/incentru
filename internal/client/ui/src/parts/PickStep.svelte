@@ -30,7 +30,9 @@
   onMount(async () => {
     try {
       const [k, a] = await Promise.all([get<TaskSummary[] | null>("/api/tasks?steps=1"), get<ActionSummary[] | null>("/api/actions")]);
-      tasks = (k || []).filter((x) => !x.own && !x.alone).map((x) =>
+      // A word does all that the ready-made task of the same name does, also in a system connected later.
+      const words = new Set((k || []).filter((x) => x.id.startsWith("word:")).map((x) => "recipe:" + x.id.slice(5)));
+      tasks = (k || []).filter((x) => !x.own && !x.alone && !words.has(x.id)).map((x) =>
         x.id.startsWith("word:") ? { ...x, title: t("On every system that can: {action}", { action: x.title }) } : x,
       );
       actions = (a || []).filter((x) => !x.blocked);

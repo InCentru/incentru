@@ -377,6 +377,17 @@ func TestCopyAndRunSomeoneIsLeaving(t *testing.T) {
 	if f, err := r.ops.TaskForm(ctx, id); err != nil || len(f.Routines) != 1 || f.Routines[0].ID != on.ID || !f.Routines[0].On {
 		t.Fatalf("the routine on the task: %v %+v", err, f.Routines)
 	}
+	if says := form.Routines[0].Details[0].Says; says != "Taken from what starts it" {
+		t.Fatalf("where the person comes from: %q", says)
+	}
+	renamed := *suggestion
+	renamed.ID, renamed.Name = on.ID, "Leavers"
+	if _, err := r.ops.SaveRoutine(ctx, client.RoutineSave{Routine: &renamed}); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := r.ops.TaskForm(ctx, id); err != nil || f.Routines[0].ID != on.ID {
+		t.Fatalf("offers a renamed routine again: %v %+v", err, f.Routines)
+	}
 	r.run(id, "person=mei.chen@example.org", "successor=hana.sato@example.org")
 }
 

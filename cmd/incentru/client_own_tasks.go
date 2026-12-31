@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -533,7 +534,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		}
 	}
 	for _, w := range t.When {
-		look.Whens = append(look.Whens, lookAtWhen(lang, t, w))
+		look.Whens = append(look.Whens, lookAtWhen(ctx, t, w))
 	}
 	for _, in := range t.Inputs {
 		q := client.OwnTaskQuestion{Lines: in.Lines, Label: in.Label, Help: in.Help, Type: in.Type, Required: in.Required}
@@ -692,20 +693,21 @@ func checkWhens(t contract.OwnTask) error {
 }
 
 // lookAtWhen says what a routine the file suggests would do.
-func lookAtWhen(lang string, t contract.OwnTask, w contract.OwnWhen) client.OwnTaskWhen {
+func lookAtWhen(ctx context.Context, t contract.OwnTask, w contract.OwnWhen) client.OwnTaskWhen {
+	lang := i18n.From(ctx)
 	v := client.OwnTaskWhen{Name: w.Name, Description: w.Description, When: routines.WhenWords(w.Routine("")).In(lang, nil),
 		If: w.If, Systems: w.Systems, Details: []client.TaskDetail{}}
 	for _, in := range t.Inputs {
 		if e, ok := w.Input[in.Key]; ok {
-			v.Details = append(v.Details, client.TaskDetail{Label: in.Label, Kind: "formula", Says: e})
+			v.Details = append(v.Details, whenDetail(ctx, in.Label, e, w))
 		}
 	}
 	for _, d := range w.Then {
 		if d.Tell != nil && len(d.Tell.To) > 0 {
-			v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Email to"), Kind: "formula", Says: strings.Join(d.Tell.To, ", ")})
+			v.Details = append(v.Details, whenDetail(ctx, i18n.T(lang, "Email to"), strings.Join(d.Tell.To, ", "), w))
 		}
 		if d.Result != nil && len(d.Result.To) > 0 {
-			v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Its table goes to"), Kind: "formula", Says: strings.Join(d.Result.To, ", ")})
+			v.Details = append(v.Details, whenDetail(ctx, i18n.T(lang, "Its table goes to"), strings.Join(d.Result.To, ", "), w))
 		}
 		if d.Result != nil && d.Result.AsTheyAre {
 			v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Values in its table"), Kind: "from", Says: i18n.T(lang, "The real ones, not stand-ins")})
@@ -715,6 +717,26 @@ func lookAtWhen(lang string, t contract.OwnTask, w contract.OwnWhen) client.OwnT
 		v.Asks = append(v.Asks, a.Label)
 	}
 	return v
+}
+
+// aText is an expression that is only a text, such as 'last_month'.
+var aText = regexp.MustCompile(`^(?:'([^'"\\]*)'|"([^'"\\]*)")$`)
+
+// whenDetail says where a value of a suggested routine comes from: what starts it, an answer
+// given when it is turned on, or a text. Any other expression stays as it is written.
+func whenDetail(ctx context.Context, label, expr string, w contract.OwnWhen) client.TaskDetail {
+	d := client.TaskDetail{Label: label, Kind: "formula", Says: expr}
+	if expr == "item" {
+		d.Kind, d.Says = "from", i18n.Tc(ctx, "Taken from what starts it")
+	} else if m := aText.FindStringSubmatch(expr); m != nil {
+		d.Kind, d.Says = "always", periodLabel(ctx, m[1]+m[2])
+	}
+	for _, a := range w.Asks {
+		if expr == "input."+a.Key {
+			d.Kind, d.Says = "ask", a.Label
+		}
+	}
+	return d
 }
 
 // conditionLabel names the value a condition is on, with the step it comes from.

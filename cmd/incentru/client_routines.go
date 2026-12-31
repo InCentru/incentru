@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -462,7 +463,8 @@ func (o *nodeOps) SeeRoutineRun(ctx context.Context, id string) error {
 	return routineProblem(e.Seen(id))
 }
 
-// suggestedRoutines links a saved task's suggestions to routines the person already set up.
+// suggestedRoutines are the routines a saved task suggests, each with the one the person already
+// made from it.
 func (o *nodeOps) suggestedRoutines(ctx context.Context, id string, t contract.OwnTask) ([]client.ReadyRoutine, error) {
 	e, err := o.routineEngine()
 	if err != nil {
@@ -472,24 +474,36 @@ func (o *nodeOps) suggestedRoutines(ctx context.Context, id string, t contract.O
 	if err != nil {
 		return nil, err
 	}
+	items = slices.DeleteFunc(slices.Clone(items), func(it routines.Item) bool {
+		return len(it.Do) == 0 || it.Do[0].Task == nil || it.Do[0].Task.ID != id || !o.mine(ctx, it.Owner)
+	})
 	var out []client.ReadyRoutine
 	for _, w := range t.When {
 		r := w.Routine(id)
-		look := lookAtWhen(i18n.From(ctx), t, w)
+		look := lookAtWhen(ctx, t, w)
 		s := client.ReadyRoutine{Key: w.Key, Name: w.Name, Description: w.Description, When: look.When, Details: look.Details,
 			Task: id, Inputs: w.Asks, Suggested: &r, Available: e.CanStart(ctx, r)}
 		if !s.Available {
 			s.Needs = i18n.Tc(ctx, "None of your systems offers what this needs yet.")
 		}
-		for _, it := range items {
-			if it.Name == r.Name && len(it.Do) > 0 && it.Do[0].Task != nil && it.Do[0].Task.ID == id && o.mine(ctx, it.Owner) {
-				s.ID, s.On = it.ID, it.On
-				break
-			}
+		if i := madeFrom(items, t.When, w); i >= 0 {
+			s.ID, s.On = items[i].ID, items[i].On
 		}
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// madeFrom finds the routine made from w among those that run its task, or gives -1. One that was
+// renamed is known by what starts it.
+func madeFrom(items []routines.Item, all []contract.OwnWhen, w contract.OwnWhen) int {
+	if i := slices.IndexFunc(items, func(it routines.Item) bool { return it.Name == w.Name }); i >= 0 {
+		return i
+	}
+	return slices.IndexFunc(items, func(it routines.Item) bool {
+		return reflect.DeepEqual(it.When, w.On) &&
+			!slices.ContainsFunc(all, func(x contract.OwnWhen) bool { return x.Name == it.Name })
+	})
 }
 
 func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, error) {

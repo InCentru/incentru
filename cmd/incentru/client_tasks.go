@@ -447,9 +447,9 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 	f.CanSchedule = !password && o.canKeepRuns()
 	f.Suggests, f.Starts = d.Suggests(), d.Starts()
 	if strings.HasPrefix(id, tasks.PrefixOwn) && d.Own != nil && len(d.Own.When) > 0 {
-		f.Routines, err = o.suggestedRoutines(ctx, id, *d.Own)
-		if err != nil {
-			return client.TaskForm{}, err
+		// The task still runs by hand when the routines can't be read.
+		if f.Routines, err = o.suggestedRoutines(ctx, id, *d.Own); err != nil {
+			o.log.Warn("the routines a task suggests could not be read", "error", err)
 		}
 	}
 	if d.Written != nil {
