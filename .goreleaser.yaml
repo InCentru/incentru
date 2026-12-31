@@ -1,4 +1,4 @@
-# Release builds: static binaries for every supported platform, archives, deb and rpm packages
+# Release builds: static binaries for every supported platform, archives, Linux packages
 # with the incentru app and its desktop entry, the app's builds, a multi-arch container image and
 # a Homebrew cask. A tag v* runs it in the release workflow, which first builds the app for Linux
 # and macOS into build/desktop/ (it needs cgo there) and the Windows programs into build/windows/
@@ -67,16 +67,16 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# deb and rpm packages: the binary and the incentru app in /usr/bin, a systemd unit (the same one
+# Linux packages: the binary and the incentru app in /usr/bin, a systemd unit (the same one
 # "incentru service install" writes), a settings file that upgrades leave alone, and the desktop
 # entry with its icons, which puts InCentru in the system's list of apps and opens incentru://
-# links in the app. The app needs GTK 3 and WebKitGTK 4.1, which the packages recommend rather
+# links in the app. The app needs GTK 3 and WebKitGTK 4.1, which deb and rpm recommend rather
 # than require: incentru itself runs without them, and `incentru app` then opens the browser.
 nfpms:
   - id: packages
     package_name: incentru
     ids: [incentru]
-    formats: [deb, rpm]
+    formats: [deb, rpm, archlinux]
     file_name_template: "{{ .PackageName }}_{{ .Os }}_{{ .Arch }}"
     vendor: InCentru
     homepage: https://github.com/InCentru/incentru
@@ -114,6 +114,9 @@ nfpms:
         recommends: [libgtk-3-0, libwebkit2gtk-4.1-0]
       rpm:
         recommends: [gtk3, webkit2gtk4.1]
+    archlinux:
+      scripts:
+        postupgrade: packaging/postinstall.sh
     scripts:
       postinstall: packaging/postinstall.sh
       preremove: packaging/preremove.sh
@@ -174,6 +177,22 @@ release:
   replace_existing_draft: true
   prerelease: auto
   name_template: "v{{ .Version }}"
+  header: |
+    ### Install {{ .Version }}
+
+    | Your computer | Download and open | Or install it with a command |
+    | --- | --- | --- |
+    | **Windows** | [Setup](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_setup_windows_amd64.exe) · [for Arm](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_setup_windows_arm64.exe) | `.\incentru_setup_windows_amd64.exe /S` |
+    | **macOS** | [Disk image](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_macos.dmg) | `curl -fsSL https://get.incentru.com \| sh` |
+    | **Linux, any distribution** | [AppImage](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_amd64.AppImage) · [for Arm](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_arm64.AppImage) | `curl -fsSL https://get.incentru.com \| sh` |
+    | **Debian, Ubuntu** | [Package (.deb)](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_amd64.deb) · [for Arm](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_arm64.deb) | `sudo apt install ./incentru_linux_amd64.deb` |
+    | **Fedora, RHEL** | [Package (.rpm)](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_amd64.rpm) · [for Arm](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_arm64.rpm) | `sudo dnf install ./incentru_linux_amd64.rpm` |
+    | **Arch Linux** | [Package (.pkg.tar.zst)](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_amd64.pkg.tar.zst) · [for Arm](https://github.com/InCentru/incentru/releases/download/{{ .Tag }}/incentru_linux_arm64.pkg.tar.zst) | `sudo pacman -U ./incentru_linux_amd64.pkg.tar.zst` |
+    | **A server** | | `curl -fsSL https://get.incentru.com \| sudo sh`<br>`sudo incentru server install` |
+
+    The `curl` command needs no file and always installs the newest version. Run a command that names a file in the folder where you saved it. The other files on this page are for updates and for checking a download, so you don't need them. More in the [install guide](https://github.com/InCentru/incentru/blob/{{ .Tag }}/docs/install.md).
+
+    ### What is new
   footer: |
     [Code signing policy](https://github.com/InCentru/incentru/blob/main/docs/code-signing.md) · [Privacy](https://github.com/InCentru/incentru/blob/main/docs/privacy.md)
   # The install script is a release file, so releases/latest/download/install.sh resolves.

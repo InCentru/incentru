@@ -8,7 +8,7 @@
 // routines day and night, the index and the tasks, with no account. As a node of InCentru Cloud
 // (Cloud), it runs `incentru up` with the setup key it was given or the identity it enrolled with.
 //
-// On Linux the unit file is the one the deb and rpm packages ship, so a package install and
+// On Linux the unit file is the one the Linux packages ship, so a package install and
 // "incentru server install" leave the same service behind.
 package service
 

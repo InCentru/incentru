@@ -46,7 +46,7 @@ func Find(given string, getenv func(string) string) string {
 		return system
 	}
 	// Everybody else keeps their own state, in their config directory (created owner-only when
-	// first used). System can be there and closed to them: the deb and rpm packages make it for
+	// first used). System can be there and closed to them: the Linux packages make it for
 	// the service's user, also on a computer where the service never runs.
 	if d, err := os.UserConfigDir(); err == nil {
 		return filepath.Join(d, "incentru")
