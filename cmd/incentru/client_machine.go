@@ -119,9 +119,9 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 	v.BackgroundProblem = o.backgroundProblem(i18n.From(ctx))
 	v.Desktop = o.desktop()
 	v.SystemService, v.SystemServiceActive = systemService()
-	v.ServiceCommand = "sudo incentru server install --setup-key '<setup key>'"
+	v.ServiceCommand = asAdmin("incentru server install --setup-key '<setup key>'")
 	if v.SystemService {
-		v.ServiceCommand = "sudo incentru server uninstall"
+		v.ServiceCommand = asAdmin("incentru server uninstall")
 	}
 	return v, nil
 }

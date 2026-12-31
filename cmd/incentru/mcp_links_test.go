@@ -45,7 +45,7 @@ func TestLinksOnAServerOpenThePairedApp(t *testing.T) {
 	if started != 1 {
 		t.Error("a link on a server started a Client there")
 	}
-	if got := links.place("approvals"); !strings.Contains(got, "no app is paired") || !strings.Contains(got, "incentru server pair") {
+	if got := links.place("approvals"); !strings.Contains(got, "no app is paired") || !strings.Contains(got, serverCommand("incentru server pair")) {
 		t.Errorf("with no app paired: %q", got)
 	}
 
@@ -54,7 +54,7 @@ func TestLinksOnAServerOpenThePairedApp(t *testing.T) {
 		t.Errorf("approvals: %q", got)
 	}
 	for _, page := range []string{"sessions", "task"} {
-		if got := links.place(page); !strings.Contains(got, "may only approve changes") || !strings.Contains(got, "incentru server rights NAME full") {
+		if got := links.place(page); !strings.Contains(got, "may only approve changes") || !strings.Contains(got, serverCommand("incentru server rights NAME full")) {
 			t.Errorf("%s, with an app that only approves: %q", page, got)
 		}
 	}

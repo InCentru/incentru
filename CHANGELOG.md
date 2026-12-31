@@ -15,6 +15,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.
+- **Commands with `sudo` work wherever incentru is installed.** When incentru is in your own folder, it shows how to install
+  it for the whole machine first, and `incentru server install` no longer starts a service from a program in a person's folder.
+  See [Servers](docs/servers.md).
 - **The app says what incentru is doing, on every page.** A line at the foot of the menu names what runs and how far it
   is, such as “Reading Staff directory, 11,366 people so far”. It opens a pane with what runs now, what just ended and
   what comes next, and a button to stop what can be stopped without harm.

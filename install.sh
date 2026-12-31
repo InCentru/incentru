@@ -279,3 +279,8 @@ elif [ -n "$opened" ]; then
 fi
 echo "Next: run '${cmd}' to open the Client. Try the demo, add incentru to your AI tool and"
 echo "connect your systems there; or see '${cmd} --help'."
+if [ -n "${HOME:-}" ]; then
+	case "$dir" in
+	"$HOME"/*) echo "For a server, install incentru for the whole machine with: curl -fsSL https://get.incentru.com | sudo sh" ;;
+	esac
+fi

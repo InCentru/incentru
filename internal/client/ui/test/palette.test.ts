@@ -186,7 +186,7 @@ test("people are said to share a name only when all of them are in the list", as
   await open();
   finding.all = { ...finding.all, filling: false, total: 3, conditions: [{ what: "name", label: "", value: "mei", from: "mei", without: "" }],
     groups: [{ key: "person", kind: "person", label: "People", items: [person("m1", "Mei Chen"), person("m2", "Mei Chen")], more: 1 }] };
-  finding.rows = finding.all.groups[0].items;
+  finding.rows = finding.all.groups![0].items;
   finding.text = finding.asked = "mei";
   flushSync();
   expect(document.body.textContent).not.toContain("have this name");
