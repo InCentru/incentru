@@ -42,6 +42,9 @@ type Shape struct {
 	Given string
 	// Column is the column of a file the value comes from, when it is hidden from the AI tool. Path is then "".
 	Column string
+	// Pair says it holds a row of each of two compared lists, in contract.SideFirst and
+	// contract.SideSecond.
+	Pair bool
 	// OneOf are the shapes the value can have, when it is not known which.
 	OneOf []*Shape
 	// singleRow says it is a row only one list of a comparison has: it has no sides.
@@ -107,6 +110,24 @@ func (s *Shape) at(path []string) *Shape {
 
 // At is the shape at the path, written as names with dots between them, or nil.
 func (s *Shape) At(path string) *Shape { return s.at(splitPath(path)) }
+
+// Side is which of two compared lists the value at the path comes from, contract.SideFirst or
+// contract.SideSecond, or "" when it comes from neither.
+func (s *Shape) Side(path string) string {
+	for _, k := range splitPath(path) {
+		for s != nil && s.Items != nil {
+			s = s.Items
+		}
+		if s == nil {
+			return ""
+		}
+		if s.Pair && (k == contract.SideFirst || k == contract.SideSecond) {
+			return k
+		}
+		s = s.at([]string{k})
+	}
+	return ""
+}
 
 // thing is the shape of each thing in the list at the path, or nil when there is no list. A plain
 // value in a list is a thing with one field, contract.PlainThing.
@@ -229,7 +250,7 @@ func listShape(l contract.OwnList, item, in *Shape) *Shape {
 	}
 	switch l.Do {
 	case contract.ListKeep:
-		kept := &Shape{Conn: item.Conn, Path: item.Path, Label: item.Label}
+		kept := &Shape{Conn: item.Conn, Path: item.Path, Label: item.Label, Pair: item.Pair}
 		for _, f := range l.Names() {
 			kept.put(splitPath(f), field(item, f))
 		}

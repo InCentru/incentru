@@ -4171,6 +4171,8 @@
  "Save it as your task": "Salveaz-o ca sarcina ta",
  "Save {name}": "Salvează {name}",
  "Save one to run it again without an AI tool. The others go after 30 days.": "Salvează una ca să o rulezi din nou fără un instrument AI. Celelalte dispar după 30 de zile.",
+ "“%s” from the first list of the comparison": "„%s” din prima listă a comparației",
+ "“%s” from the second list of the comparison": "„%s” din a doua listă a comparației",
  "“%s” of each one": "„%s” de la fiecare",
  "starts with": "începe cu",
  "The day it runs": "Ziua în care rulează",

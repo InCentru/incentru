@@ -502,18 +502,28 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	for _, tb := range t.Tables {
 		names[tb.Key] = tb.Label
 	}
-	var steps func(list []contract.OwnStep, stages []tasks.Stage) []client.OwnTaskStep
-	steps = func(list []contract.OwnStep, stages []tasks.Stage) []client.OwnTaskStep {
+	words := o.anyModule(d)
+	// item is what is known of the thing in hand, for the steps that run for each thing in a list.
+	var steps func(list []contract.OwnStep, stages []tasks.Stage, item *tasks.Shape) []client.OwnTaskStep
+	steps = func(list []contract.OwnStep, stages []tasks.Stage, item *tasks.Shape) []client.OwnTaskStep {
 		out := []client.OwnTaskStep{}
 		for i, st := range list {
 			var stage tasks.Stage
 			if i < len(stages) {
 				stage = stages[i]
 			}
-			v := o.lookAtStep(ctx, t, st, stage.Def, names, all)
+			thing := item
+			if st.Each != nil {
+				thing = stage.ListThing(st.Each.Step, st.Each.Table, st.Each.List)
+			}
+			def := stage.Def
+			if st.Each != nil && len(st.Each.Steps) == 0 && len(stage.Block) == 1 {
+				def = stage.Block[0].Def // the one action it does for each thing
+			}
+			v := o.lookAtStep(ctx, t, st, def, names, all, thing, words)
 			if st.Each != nil && len(st.Each.Steps) > 0 {
 				v.Title, v.Known, v.Systems = i18n.T(lang, "For each one in a list"), true, []string{}
-				v.Steps = steps(st.Each.Steps, stage.Block)
+				v.Steps = steps(st.Each.Steps, stage.Block, thing)
 				v.Changes = slices.ContainsFunc(v.Steps, func(x client.OwnTaskStep) bool { return x.Changes })
 			}
 			names[st.Key] = v.Title
@@ -521,7 +531,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		}
 		return out
 	}
-	look.Steps = steps(t.Steps, d.Stages)
+	look.Steps = steps(t.Steps, d.Stages, nil)
 	for _, tb := range t.Tables {
 		look.Tables = append(look.Tables, o.lookAtTable(ctx, e, t, tb, d))
 	}
@@ -556,7 +566,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	return look, nil
 }
 
-func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contract.OwnStep, d tasks.Def, names map[string]string, stages []tasks.Stage) client.OwnTaskStep {
+func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contract.OwnStep, d tasks.Def, names map[string]string, stages []tasks.Stage, item *tasks.Shape, itemWords func(lang, s string) string) client.OwnTaskStep {
 	lang := i18n.From(ctx)
 	key := st.Action + st.Task + st.Recipe + st.Every
 	v := client.OwnTaskStep{Lines: st.Lines, Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
@@ -651,9 +661,21 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 		}
 	}
 	for _, k := range keys {
-		if item := st.Input[k].Item; item != "" && st.Each != nil {
-			name := field(item).In(lang, texts{lang: lang, module: from.Module()}.fn())
-			v.Details = append(v.Details, client.TaskDetail{Label: detailLabel(tx, form[k], k), Kind: "from", Says: i18n.T(lang, "“%s” of each one", name)})
+		if path := st.Input[k].Item; path != "" {
+			name := preview.Humanize(path)
+			if x := item.At(path); x != nil && x.Label.English() != "" {
+				name = x.Label.In(lang, func(s string) string { return itemWords(lang, s) })
+			} else if st.Each != nil {
+				name = field(path).In(lang, texts{lang: lang, module: from.Module()}.fn())
+			}
+			says := i18n.T(lang, "“%s” of each one", name)
+			switch item.Side(path) {
+			case contract.SideFirst:
+				says = i18n.T(lang, "“%s” from the first list of the comparison", name)
+			case contract.SideSecond:
+				says = i18n.T(lang, "“%s” from the second list of the comparison", name)
+			}
+			v.Details = append(v.Details, client.TaskDetail{Label: detailLabel(tx, form[k], k), Kind: "from", Says: says})
 			continue
 		}
 		v.Details = append(v.Details, o.lookAtDetail(lang, tx, t, k, st.Input[k], form[k], names, stages))
