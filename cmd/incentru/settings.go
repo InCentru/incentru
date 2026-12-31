@@ -21,8 +21,7 @@ import (
 // maxTokenLine bounds the API token read from standard input.
 const maxTokenLine = 4096
 
-const settingsUsage = `
-Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model|organisation-systems|ai-address [options]]
+const settingsUsage = `Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model|organisation-systems|ai-address [options]]
 
 With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are. Whether to tell the organisation

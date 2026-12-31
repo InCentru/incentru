@@ -46,11 +46,15 @@ type mcpHost struct {
 	explicit, org  bool
 	getenv         func(string) string
 	log            *slog.Logger
-	mu             sync.Mutex
-	current        *machine
+	// once says the machine is read once, at start, as this computer's own process does.
+	once    bool
+	mu      sync.Mutex
+	current *machine
 }
 type machine struct {
-	cfg      mcp.Config
+	cfg mcp.Config
+	// keyed says there was a local key, without which nothing is indexed and no run is kept.
+	keyed    bool
 	agent    *agent.Agent
 	store    *local.Store
 	built    time.Time
@@ -59,6 +63,8 @@ type machine struct {
 	changed  func() bool
 }
 
+// build reads the machine. What sessions have in hand stays: the task engine holds their plans,
+// checks and runs, and the index takes a while to open. h.mu is held.
 func (h *mcpHost) build() (*machine, error) {
 	directory, getenv, log, ctx := h.dir, h.getenv, h.log, h.ctx
 	changed := agent.SystemsChanged(directory)
@@ -105,8 +111,7 @@ func (h *mcpHost) build() (*machine, error) {
 	recorder := &activity.Recorder{Dir: directory}
 	cfg := mcp.Config{
 		StateDir: directory,
-
-		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocalDetail,
+		Load:     store.Load, Registry: registry, Locks: inForce, Run: a.RunLocalDetail,
 		Masking: a.Masking(), Log: log,
 		Org: workflowsClient(directory, store),
 		Open: func(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
@@ -130,39 +135,11 @@ func (h *mcpHost) build() (*machine, error) {
 			}
 		},
 	}
-	taskCfg := tasks.Config{
-		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, h.locksFile, getenv, nil) },
-		Run:      a.RunLocalDetail,
-		RunParts: a.RunLocalParts,
-		Activity: cfg.Activity,
-		ReadOnly: func() bool { return inForce.ReadOnly },
-		Own:      ownTasks(directory, h.locksFile),
-		Rules:    inRules,
-		Log:      log,
-		Ended:    recordRunEnds(directory, store, log),
-	}
-	if env != nil {
-		// Without a local key, nothing was ever indexed here, and runs are not kept.
-		// Tasks, previews and searches without a running app need a searcher here. It takes much
-		// memory with a large directory and about a second to build, so it stays between calls
-		// that follow each other and goes when the session is left alone.
-		cfg.Index = &index.Cache{Store: index.NewStore(directory, env), Idle: time.Minute}
-		taskCfg.Index = func(ctx context.Context) (*index.Searcher, error) {
-			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
-		}
-		taskCfg.Events = cfg.Index.Store.AllEvents
-		comparing(&taskCfg, cfg.Index.Store, directory, h.locksFile, getenv, log)
-		taskCfg.Store = tasks.NewStore(directory, env)
-	}
-	if key, err := store.Key(); err == nil {
-		taskCfg.Written = tasks.NewWrittenStore(directory, key)
-		taskCfg.Written.NoValues = func() bool { return inForce.NoReveal }
-		taskCfg.Written.Sweep()
-		cfg.Files = files.New(directory, key)
+	if h.current != nil && h.current.keyed == (env != nil) {
+		cfg.Tasks, cfg.Index, cfg.Files = h.current.cfg.Tasks, h.current.cfg.Index, h.current.cfg.Files
 	} else {
-		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
+		h.engine(&cfg, store, env, inRules)
 	}
-	cfg.Tasks = tasks.New(taskCfg)
 	cfg.UsualJobs = func() []repeats.Job {
 		jobs, err := usualJobs(ctx, directory, cfg.Tasks)
 		if err != nil {
@@ -188,13 +165,70 @@ func (h *mcpHost) build() (*machine, error) {
 		cfg.Approvals = st
 	}
 
-	return &machine{cfg: cfg, agent: a, store: store, built: time.Now(), actions: ownActionsNow(directory), settings: data.Settings, changed: changed}, nil
+	return &machine{cfg: cfg, keyed: env != nil, agent: a, store: store, built: time.Now(), actions: ownActionsNow(directory), settings: data.Settings, changed: changed}, nil
 }
 
+// engine gives cfg the task engine, the index and the files. They follow the machine as it is at
+// each call. h.mu is held, so nothing here may ask for the machine yet.
+func (h *mcpHost) engine(cfg *mcp.Config, store *local.Store, env *secrets.Envelope, inRules *rules.Source) {
+	directory, getenv, log := h.dir, h.getenv, h.log
+	taskCfg := tasks.Config{
+		Conns: func() ([]tasks.Conn, error) { return taskConns(store, directory, h.locksFile, getenv, nil) },
+		Run: func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+			m, err := h.load()
+			if err != nil {
+				return cannotRun(err), ""
+			}
+			return m.agent.RunLocalDetail(ctx, t)
+		},
+		RunParts: func(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (*agentv2.Result, string, bool) {
+			m, err := h.load()
+			if err != nil {
+				return cannotRun(err), "", false
+			}
+			return m.agent.RunLocalParts(ctx, t, each)
+		},
+		Activity: cfg.Activity,
+		ReadOnly: func() bool { m, err := h.load(); return err != nil || m.cfg.Locks.ReadOnly },
+		Own:      ownTasks(directory, h.locksFile),
+		Rules:    inRules,
+		Log:      log,
+		Ended:    recordRunEnds(directory, store, log),
+	}
+	if env != nil {
+		// Without a local key, nothing was ever indexed here, and runs are not kept.
+		// Tasks, previews and searches without a running app need a searcher here. It takes much
+		// memory with a large directory and about a second to build, so it stays between calls
+		// that follow each other and goes when the session is left alone.
+		cfg.Index = &index.Cache{Store: index.NewStore(directory, env), Idle: time.Minute}
+		taskCfg.Index = func(ctx context.Context) (*index.Searcher, error) {
+			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
+		}
+		taskCfg.Events = cfg.Index.Store.AllEvents
+		comparing(&taskCfg, cfg.Index.Store, directory, h.locksFile, getenv, log)
+		taskCfg.Store = tasks.NewStore(directory, env)
+	}
+	if key, err := store.Key(); err == nil {
+		taskCfg.Written = tasks.NewWrittenStore(directory, key)
+		noReveal := cfg.Locks.NoReveal
+		taskCfg.Written.NoValues = func() bool { return noReveal }
+		taskCfg.Written.Sweep()
+		taskCfg.Written.NoValues = func() bool { m, err := h.load(); return err != nil || m.cfg.Locks.NoReveal }
+		cfg.Files = files.New(directory, key)
+	} else {
+		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
+	}
+	cfg.Tasks = tasks.New(taskCfg)
+}
+
+// load gives the machine as it is now.
 func (h *mcpHost) load() (*machine, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	m := h.current
+	if m != nil && h.once {
+		return m, nil
+	}
 	if m != nil && time.Since(m.built) < 30*time.Second && m.actions == ownActionsNow(h.dir) && !m.changed() {
 		l, e := ownerLocks(h.locksFile, h.dir, h.getenv)
 		if e != nil {

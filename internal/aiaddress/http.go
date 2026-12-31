@@ -544,11 +544,27 @@ func (h *handler) listen(w http.ResponseWriter, r *http.Request, s *session, id 
 		w.WriteHeader(429)
 		return
 	}
-	digest, err := s.ToolsDigest(r.Context())
-	if err != nil {
-		w.WriteHeader(503)
-		return
+	type answer struct {
+		digest [32]byte
+		err    error
 	}
+	first := make(chan answer, 1)
+	go func() {
+		d, err := s.ToolsDigest(s.ctx)
+		first <- answer{d, err}
+	}()
+	// The digest waits for the session's running call. After a second the stream opens without it,
+	// and the first check afterwards tells the client, whose list may be older.
+	var now answer
+	select {
+	case now = <-first:
+		if now.err != nil {
+			w.WriteHeader(503)
+			return
+		}
+	case <-time.After(time.Second):
+	}
+	digest := now.digest
 	stream(w)
 	notify := func(method string) {
 		m := object{"jsonrpc": "2.0", "method": "notifications/" + method}

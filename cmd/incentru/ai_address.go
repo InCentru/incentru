@@ -117,6 +117,7 @@ func (o *nodeOps) serveAI(ctx context.Context, pair *pairing.Server, beside bool
 		}
 	}
 	defer stop()
+	failed := ""
 	for {
 		state, err := o.identity()
 		_, data, e := o.open()
@@ -129,10 +130,13 @@ func (o *nodeOps) serveAI(ctx context.Context, pair *pairing.Server, beside bool
 		}
 		if addr.URL != "" && o.ai.active.Load() == nil {
 			a, err := o.startAI(ctx, addr, state.OrgID, pair)
-			if err != nil {
-				o.log.Warn("cannot serve the AI address", "error", err)
-			} else {
+			if err == nil {
 				o.ai.active.Store(a)
+				failed = ""
+			} else if err.Error() != failed {
+				// Tried again at each tick, and logged once.
+				failed = err.Error()
+				o.log.Warn("cannot serve the AI address", "error", err)
 			}
 		}
 		select {

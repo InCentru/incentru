@@ -26,6 +26,16 @@ type client struct {
 	Auth      string   `json:"token_endpoint_auth_method,omitempty"`
 }
 
+// shownName is the client's name as people see it. The client chose it, so it is one short line
+// and cannot push the address below it out of sight.
+func shownName(name string) string {
+	name = strings.Join(strings.Fields(name), " ")
+	if r := []rune(name); len(r) > 64 {
+		name = string(r[:64]) + "…"
+	}
+	return name
+}
+
 func loopback(host string) bool { return host == "localhost" || net.ParseIP(host).IsLoopback() }
 func validRedirect(raw string) bool {
 	u, e := url.Parse(raw)

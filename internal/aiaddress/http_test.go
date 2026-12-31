@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -235,4 +236,82 @@ func TestRequestMetadataAndSubscription(t *testing.T) {
 		removed.Store(true)
 	}
 	t.Fatal("no change sent", sc.Err())
+}
+
+// A call and a stream may last longer than the server gives a client to send its request, and a
+// stream opens while a call runs.
+func TestLongCallsAndStreamsOutliveTheReadTimeout(t *testing.T) {
+	release := make(chan struct{})
+	h, e := New(t.Context(), Config{Dir: t.TempDir(), URL: resource, Verify: func(raw string) (Principal, time.Time, bool) {
+		return Principal{Person: "owner", Grant: "grant", Client: "client"}, time.Now().Add(time.Hour), raw == "access"
+	}, Allowed: func(Principal) bool { return true }, Session: func(Principal) (mcp.Config, error) {
+		return mcp.Config{Registry: connector.NewRegistry(directory{}), Masking: masking.Default(""), Load: func() (local.Data, error) {
+			return local.Data{Connections: []local.Connection{{ID: "c0", Name: "crm", Connector: "people"}}}, nil
+		}, Run: func(ctx context.Context, _ *agentv2.Task) (*agentv2.Result, string) {
+			out := `{"done":true}`
+			select {
+			case <-release:
+			case <-ctx.Done():
+				out = `{"done":false}`
+			}
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(out)}}}, ""
+		}}, nil
+	}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	ts := httptest.NewUnstartedServer(h)
+	ts.Config.ReadTimeout = 300 * time.Millisecond
+	ts.Start()
+	defer ts.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	send := func(method, name string) (*http.Response, error) {
+		params := object{"name": name, "arguments": object{"input": object{}}, "_meta": object{ns + "protocolVersion": modern, ns + "clientInfo": object{"name": "client", "version": "1"}, ns + "clientCapabilities": object{}}, "notifications": object{"toolsListChanged": true}}
+		b, _ := json.Marshal(object{"jsonrpc": "2.0", "id": method, "method": method, "params": params})
+		r, _ := http.NewRequestWithContext(ctx, "POST", ts.URL+"/mcp", strings.NewReader(string(b)))
+		r.Host = "office.example.org"
+		r.Header.Set("Authorization", "Bearer access")
+		r.Header.Set("Mcp-Method", method)
+		if method == "tools/call" {
+			r.Header.Set("Mcp-Name", name)
+		}
+		r.Header.Set("MCP-Protocol-Version", modern)
+		return ts.Client().Do(r)
+	}
+	called := make(chan string, 1)
+	go func() {
+		res, err := send("tools/call", "read_crm__find")
+		if err != nil {
+			called <- err.Error()
+			return
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		called <- string(b)
+	}()
+	time.Sleep(200 * time.Millisecond) // the call runs first
+	res, err := send("subscriptions/listen", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	ended := make(chan struct{})
+	go func() { _, _ = io.Copy(io.Discard, res.Body); close(ended) }()
+	select {
+	case <-ended:
+		t.Fatal("the stream ended")
+	case got := <-called:
+		t.Fatal("the call ended early: ", got)
+	case <-time.After(600 * time.Millisecond):
+	}
+	close(release)
+	if got := <-called; !strings.Contains(got, `done\":true`) {
+		t.Fatal(got)
+	}
+	select {
+	case <-ended:
+		t.Fatal("the stream ended with the call")
+	case <-time.After(200 * time.Millisecond):
+	}
 }

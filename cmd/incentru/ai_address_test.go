@@ -178,10 +178,10 @@ func TestAddressHealthUsesTheConfiguredResource(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer handler.close()
-	if got := o.checkAddress(t.Context(), a.URL); got.Problem {
-		t.Fatal(got.Text)
+	if got := o.checkAddress(t.Context(), a.URL); got.problem {
+		t.Fatal(got.item("en").Text)
 	}
-	if got := o.checkAddress(t.Context(), a.URL+"x"); !got.Problem {
+	if got := o.checkAddress(t.Context(), a.URL+"x"); !got.problem {
 		t.Fatal("accepted another address")
 	}
 }

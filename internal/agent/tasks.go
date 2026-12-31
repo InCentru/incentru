@@ -301,7 +301,7 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	if err != nil {
 		return failed(agentv2.ErrorCode_ERROR_CODE_RESOLUTION, say(err.Error()), 0, true)
 	}
-	ctx, ran := withRunning(ctx, key{task.GetTaskId(), t.assign.GetAttempt()})
+	ctx, ran := withRunning(ctx, key{task.GetTaskId(), t.assign.GetAttempt()}, a.cfg.Recorder)
 	var output map[string]any
 	var branch string
 	var sealedOut map[string]*agentv2.SealedData

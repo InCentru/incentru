@@ -100,10 +100,15 @@ func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result,
 func (r *taskRunner) runParts(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (*agentv2.Result, string, bool) {
 	a, _, err := r.agent()
 	if err != nil {
-		return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{NoSideEffects: true, Error: &agentv2.TaskError{
-			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, "", false
+		return cannotRun(err), "", false
 	}
 	return a.RunLocalParts(ctx, t, each)
+}
+
+// cannotRun is the answer when the machine cannot be read, so nothing was run.
+func cannotRun(err error) *agentv2.Result {
+	return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{NoSideEffects: true, Error: &agentv2.TaskError{
+		Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}
 }
 
 // changesSince gives the changes in the activity log from since on. all says the log still goes

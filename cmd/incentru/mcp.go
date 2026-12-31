@@ -50,8 +50,8 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	directory := stateDir(*l.dir, getenv)
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	h := &mcpHost{ctx: ctx, dir: directory, locksFile: *l.locksFile, getenv: getenv, log: log, explicit: *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""}
-	base, err := h.build()
+	h := &mcpHost{ctx: ctx, dir: directory, locksFile: *l.locksFile, getenv: getenv, log: log, explicit: *l.dir != "" || getenv("INCENTRU_STATE_DIR") != "", once: true}
+	base, err := h.load()
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

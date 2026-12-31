@@ -165,15 +165,17 @@ func refusedError(lock, what string) *connector.Error {
 
 // running ties a refusal made deep in a connector to the task it stopped.
 type running struct {
-	k       key
-	mu      sync.Mutex
-	refused map[locks.Refusal]bool
+	k key
+	// recorder is that of the agent the task runs in.
+	recorder *locks.Recorder
+	mu       sync.Mutex
+	refused  map[locks.Refusal]bool
 }
 
 type runningKey struct{}
 
-func withRunning(ctx context.Context, k key) (context.Context, *running) {
-	r := &running{k: k, refused: map[locks.Refusal]bool{}}
+func withRunning(ctx context.Context, k key, rec *locks.Recorder) (context.Context, *running) {
+	r := &running{k: k, recorder: rec, refused: map[locks.Refusal]bool{}}
 	return context.WithValue(ctx, runningKey{}, r), r
 }
 
@@ -187,10 +189,12 @@ func (r *running) wasRefused() bool {
 }
 
 // RecordRefusal records a refusal made while ctx's task ran, once per task, lock and what. The
-// connector package calls it (connector.SetRefusalHook) when the egress allowlist refuses.
+// connector package calls it (connector.SetRefusalHook) when the egress allowlist refuses. Several
+// agents can run in one process, which has one hook: the refusal goes to the agent of the task.
 func (a *Agent) RecordRefusal(ctx context.Context, lock, what string) {
-	f := locks.Refusal{Lock: lock, What: what}
+	f, recorder := locks.Refusal{Lock: lock, What: what}, a.cfg.Recorder
 	if r, ok := ctx.Value(runningKey{}).(*running); ok {
+		recorder = r.recorder
 		f.TaskID, f.Attempt = r.k.id, r.k.attempt
 		r.mu.Lock()
 		seen := r.refused[f]
@@ -200,5 +204,5 @@ func (a *Agent) RecordRefusal(ctx context.Context, lock, what string) {
 			return
 		}
 	}
-	a.cfg.Recorder.Record(f)
+	recorder.Record(f)
 }

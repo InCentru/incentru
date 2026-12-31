@@ -347,7 +347,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 // "code", "busy" or "".
 func show(w http.ResponseWriter, r *http.Request, status int, id string, a request, problem string) {
 	dest, _ := url.Parse(a.redirect)
-	name := a.client.Name
+	name := shownName(a.client.Name)
 	if name == "" {
 		name = dest.Host
 	}
@@ -427,7 +427,7 @@ func (s *Server) token(w http.ResponseWriter, q url.Values) {
 			invalid()
 			return
 		}
-		g = &grant{Tool: Tool{ID: rand.Text(), Name: a.client.Name}, App: a.app, Client: a.client.ID, Resource: s.resource, Used: map[string]time.Time{}}
+		g = &grant{Tool: Tool{ID: rand.Text(), Name: shownName(a.client.Name)}, App: a.app, Client: a.client.ID, Resource: s.resource, Used: map[string]time.Time{}}
 		s.state.Grants[g.ID] = g
 	case "refresh_token":
 		hash := digest(q.Get("refresh_token"))
