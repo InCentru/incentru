@@ -229,7 +229,7 @@ func TestATaskAnAIToolWroteIsKeptAndSaved(t *testing.T) {
 	if s, err := d.Share(func(s string) string { return s }); err != nil || s.Task.Steps[1].Each == nil || s.Task.Steps[1].Each.Step != "s1" || s.Task.Steps[1].Input["id"].Item != "id" {
 		t.Fatalf("shared: %v %+v", err, s.Task)
 	}
-	saved, err := e.SaveWritten(w.ID, d.Written.Task)
+	saved, err := e.SaveWritten(w.ID, d.Written.Task, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

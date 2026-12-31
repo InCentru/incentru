@@ -54,7 +54,7 @@ func (e *Engine) ReadScriptFile(ctx context.Context, task, name string, b []byte
 	if err != nil {
 		return nil, err
 	}
-	h := &besideHead{Sum: fileSum(d.Own), Who: rules.From(ctx), Beside: Beside{ID: id, Task: d.ID, Kind: BesideFile, State: BesideWaiting, Started: e.cfg.Now()}}
+	h := &besideHead{Sum: besideSum(d.Own), Who: rules.From(ctx), Beside: Beside{ID: id, Task: d.ID, Kind: BesideFile, State: BesideWaiting, Started: e.cfg.Now()}}
 	g, sheets := TableGiven{Text: string(b)}, []string{sheet}
 	if name != "" {
 		h.File = filepath.Base(name)
@@ -287,7 +287,7 @@ func (e *Engine) compareFile(ctx context.Context, id, by string, columns map[str
 	if by != "" {
 		h.By = by
 	}
-	h.Sum = fileSum(d.Own)
+	h.Sum = besideSum(d.Own)
 	return e.startBeside(ctx, h, BesideChecking, func(ctx context.Context) error { return e.compareTable(ctx, d, h, g, chosen) })
 }
 

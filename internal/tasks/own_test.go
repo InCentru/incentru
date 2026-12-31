@@ -31,7 +31,7 @@ const ownModule = `{"contract":1,"key":"KEY","name":"Example KEY","kind":"builti
      "output_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}}}},
   "unnote":{"title":"Remove a note"},
   "send":{"title":"Send a message","undo":"unsend","input_schema":{"type":"object","properties":{
-     "to":{"type":"array","items":{"type":"string"}},"text":{"type":"string"},"data":{"type":"object"}},"required":["text"]}},
+     "to":{"type":"array","items":{"type":"string"}},"text":{"type":"string"},"body_html":{"type":"string"},"data":{"type":"object"}},"required":["text"]}},
   "unsend":{"title":"Take a message back"},
   "off":{"title":"Turn off","input_schema":{"type":"object","properties":{"who":{"type":"string","x-kind":"person"}},"required":["who"]}},
   "reset":{"title":"Reset a password","undo":false,"input_schema":{"type":"object","properties":{"who":{"type":"string"},"password":{"type":"string"}},"required":["who","password"]}}

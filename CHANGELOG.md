@@ -29,6 +29,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   [Every system that can](docs/tasks.md#every-system-that-can).
 - **A node can run a step with `every`** on each selected connection whose integration has a task for that word.
   The check shows what would change on each system. See [Task files on a node](docs/cloud.md#task-files-on-a-node).
+- **Write a message once and let a task send it.** A task's file can hold `messages`: a subject and a text in up to six
+  languages, also as a formatted mail, with the fields of the list in it. A field is always text in the mail, never code.
+  `incentru tasks messages` shows a message with one of your records, sends it to you alone as a test, keeps its earlier
+  versions, and keeps messages until you say they can go. A message that would show a password is refused unless you allow it
+  for that message, and a task you share leaves the names and addresses in its messages out.
 - **See where a task gets each detail.** When you open a task file in the app, a step that uses a field from
   each row names the field. For a row from a comparison, it also says which list the field comes from.
 - **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**

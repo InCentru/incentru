@@ -114,6 +114,10 @@ var routeNeeds = map[string]string{
 	"POST /api/own-tasks/sample": forOwner, "POST /api/own-tasks/open": forOwner,
 	"POST /api/own-tasks/draft": forOwner, "POST /api/own-tasks/examples": forOwner,
 	"POST /api/own-tasks/words": forOwner, "GET /api/own-tasks/words/{id}": forOwner,
+	"PUT /api/own-tasks/{id}/messages/{key}": forOwner, "GET /api/own-tasks/{id}/messages/{key}/versions": forOwner,
+	"POST /api/own-tasks/{id}/messages/{key}/restore": forOwner,
+	"POST /api/messages/look":                         forOwner, "POST /api/messages/test": forOwner,
+	"GET /api/messages/waiting": forOwner, "POST /api/messages/waiting/send": forOwner, "POST /api/messages/waiting/drop": forOwner,
 	"POST /api/offers":       forOwner,
 	"GET /api/written-tasks": forOwner, "GET /api/written-tasks/{id}": forOwner, "DELETE /api/written-tasks/{id}": forOwner,
 

@@ -4,7 +4,6 @@
 package contract
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -15,8 +14,8 @@ import (
 type OwnProblem struct {
 	// Step is the key of the step or the table it is in, or "" for the task itself.
 	Step string
-	// Part is what in it is wrong: "run", "each", "each.where.<n>", "list", "if.<n>" or "input.<key>".
-	// Of the task itself: "name", "description", "steps", "ask.<key>", "stop_if", "when", "result"
+	// Part is what in it is wrong: "run", "each", "each.where.<n>", "list", "message", "if.<n>" or "input.<key>".
+	// Of the task itself: "name", "description", "steps", "ask.<key>", "message.<key>", "stop_if", "when", "result"
 	// or "result.<n>". The numbers count from 0. It is "" for the step as a whole.
 	Part string
 	// Why is one of the DraftWhy words when what is wrong is only that something is not there yet.
@@ -100,8 +99,8 @@ func CheckOwnDraft(t OwnTask) OwnDraft {
 	}
 	if len(d.found) == 0 {
 		// Whatever the rest of the check says.
-		if raw, err := json.Marshal(t); err == nil && len(raw) > MaxOwnTask {
-			_ = o.lacks("", "", DraftTooLarge, CheckOwnTask(t))
+		if err := checkOwnSize(t); err != nil {
+			_ = o.lacks("", "", DraftTooLarge, err)
 		} else {
 			_ = o.wrong("", "", CheckOwnTask(t))
 		}
@@ -121,6 +120,15 @@ func (d *draft) without(t OwnTask) OwnTask {
 		return out
 	}
 	out, _ := t.EditSteps(func(s *OwnStep) error {
+		if u := s.Message; u != nil {
+			gone := bad[[2]string{s.Key, "message"}] || bad[[2]string{"", "message." + u.Use}]
+			for _, key := range u.Fills(t.Messages[u.Use]) {
+				gone = gone || bad[[2]string{s.Key, "input." + key}]
+			}
+			if gone {
+				s.Message = nil
+			}
+		}
 		s.Input = details(s.Key, s.Input)
 		conditions := []OwnCondition{}
 		for i, c := range s.If {
@@ -141,6 +149,8 @@ func (d *draft) without(t OwnTask) OwnTask {
 		}
 		return nil
 	})
+	out.Messages = maps.Clone(t.Messages)
+	maps.DeleteFunc(out.Messages, func(k string, _ OwnMessage) bool { return bad[[2]string{"", "message." + k}] })
 	out.Tables = slices.Clone(t.Tables)
 	for i, tb := range out.Tables {
 		if tb.From != nil {

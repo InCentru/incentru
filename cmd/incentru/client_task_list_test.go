@@ -24,7 +24,7 @@ func TestTheListOfTasksShowsTheLastRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task)
+	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

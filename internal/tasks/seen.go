@@ -133,7 +133,7 @@ func (e *Engine) unseen(p *Plan, d Def, st Stage, rows rowSet) (someRows, *block
 // doneWith says nothing is left to do for the thing until its row changes.
 func (t Thing) doneWith() bool {
 	switch t.State {
-	case ThingMade, ThingChanged, ThingAlready, ThingRead:
+	case ThingMade, ThingChanged, ThingAlready, ThingRead, ThingHeld:
 		return true
 	case ThingLeftOut:
 		return t.Unmet

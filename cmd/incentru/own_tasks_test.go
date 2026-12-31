@@ -135,7 +135,7 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 		Steps: []contract.OwnStep{
 			{Key: "a", System: "s1", Action: "echo", Input: map[string]contract.OwnValue{"message": {Always: "Write to mei.chen@example.org"}}},
 			{Key: "b", System: "s1", Action: "echo", Input: map[string]contract.OwnValue{"message": {Always: "Done"}}}}}
-	saved, err := ops.SaveOwnTask(ctx, "", "", made)
+	saved, err := ops.SaveOwnTask(ctx, "", "", made, nil)
 	if err != nil || saved.Task.Systems["s1"].ID == "" || saved.Task.Systems["s1"].Integration != "echo" {
 		t.Fatalf("saved: %v %+v", err, saved)
 	}
@@ -170,7 +170,7 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 	if list, _ := other.Tasks(ctx, ""); slices.ContainsFunc(list, func(k client.TaskSummary) bool { return k.Own }) {
 		t.Fatal("opening a file added it")
 	}
-	added, err := other.SaveOwnTask(ctx, "", "", look.Task)
+	added, err := other.SaveOwnTask(ctx, "", "", look.Task, nil)
 	if err != nil || added.Task.Systems[look.Systems[0].Key].Name != "two" {
 		t.Fatalf("added: %v %+v", err, added)
 	}
@@ -298,7 +298,7 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if err != nil || len(entries) != 2 || entries[0].Revealed != 2 {
 		t.Fatalf("activity: %+v %v", entries, err)
 	}
-	saved, err := ops.SaveOwnTask(ctx, "", w.ID, draft.Task)
+	saved, err := ops.SaveOwnTask(ctx, "", w.ID, draft.Task, nil)
 	if err != nil || saved.ID == "" {
 		t.Fatalf("saved: %v", err)
 	}
@@ -387,7 +387,7 @@ func TestATaskThatWorksThingsOutIsShownAndTried(t *testing.T) {
 		got.Steps[2].Note == "" || len(got.Steps[2].Values) != 0 {
 		t.Fatalf("tried: %v %+v", err, got)
 	}
-	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task)
+	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

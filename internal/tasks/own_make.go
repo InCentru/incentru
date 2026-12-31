@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -477,6 +478,9 @@ type Shared struct {
 	// for instead. Reworded says the name, the description or a question named somebody.
 	Asked    []string
 	Reworded bool
+	// Passwords are the names of the messages that may no longer hold a password: whoever gets the file
+	// chooses that anew.
+	Passwords []string
 }
 
 // Share is the own task d without anything about this computer or the people it is about: its
@@ -540,6 +544,13 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			return to
 		}
 		return key
+	}
+	messages := map[string]string{}
+	for i, k := range slices.Sorted(maps.Keys(t.Messages)) {
+		messages[k] = "m" + strconv.Itoa(i+1)
+	}
+	if t.Messages = nil; len(messages) > 0 {
+		t.Messages = map[string]contract.OwnMessage{}
 	}
 	details := func(def Def, from map[string]contract.OwnValue) (to map[string]contract.OwnValue) {
 		for _, in := range def.Inputs {
@@ -666,8 +677,43 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			s.Choices[slots[slot]+"/"+key] = on
 		}
 		s.Input = details(def, st.Input)
+		if st.Message != nil {
+			u := *st.Message
+			if u.Use = messages[u.Use]; u.Language != nil {
+				v := *u.Language
+				if v.Ask != "" {
+					v.Ask = inputs[v.Ask]
+				}
+				if v.From != nil {
+					from := *v.From
+					from.Step = steps[from.Step]
+					v.From = &from
+				}
+				u.Language = &v
+			}
+			s.Message = &u
+		}
 		return s, nil
 	}
+	for k, m := range d.Own.Messages {
+		if m.Passwords {
+			out.Passwords = append(out.Passwords, m.Name)
+		}
+		words := m.Texts
+		m.Name, m.Passwords, m.Texts = text(m.Name, contract.MaxOwnName), false, map[string]contract.OwnWords{}
+		for lang, w := range words {
+			part := func(s string) string {
+				return values.RewordText(s, func(s string) string {
+					clean := scan(s)
+					out.Reworded = out.Reworded || clean != s
+					return clean
+				}, renamed)
+			}
+			m.Texts[lang] = contract.OwnWords{Subject: part(w.Subject), Text: part(w.Text), HTML: part(w.HTML)}
+		}
+		t.Messages[messages[k]] = m
+	}
+	slices.Sort(out.Passwords)
 	t.Steps = slices.Clone(t.Steps)
 	for i, st := range t.Steps {
 		var err error

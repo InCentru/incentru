@@ -23,11 +23,15 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/values"
 )
 
 func ownTaskProblem(ctx context.Context, err error) error {
+	if errors.Is(err, tasks.ErrMessagesChanged) {
+		return client.Problemf(http.StatusConflict, "A message of this task was changed meanwhile. Open the task again to see it.")
+	}
 	if errors.Is(err, tasks.ErrFromFile) {
 		return client.Problemf(http.StatusConflict, "This task is written in a file on this computer: change the file.")
 	}
@@ -90,7 +94,7 @@ func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error
 			f.Task.Systems[k] = contract.OwnSystem{Integration: c.Connector, ID: c.ID, Name: c.Name}
 		}
 	}
-	v := client.OwnTask{ID: id, Task: f.Task, Forms: stageForms(d), File: f.Path != ""}
+	v := client.OwnTask{ID: id, Task: f.Task, Messages: tasks.MessagesDigest(f.Task), Forms: stageForms(d), File: f.Path != ""}
 	if d.Problem != nil {
 		v.Problem = d.Problem.In(i18n.From(ctx), nil)
 	}
@@ -136,7 +140,13 @@ func stageForms(d tasks.Def) []string {
 	return out
 }
 
-func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contract.OwnTask) (client.OwnTask, error) {
+func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contract.OwnTask, messages *string) (client.OwnTask, error) {
+	if len(t.Messages) > 0 {
+		// The earlier versions of a message, and those that wait for an OK, are kept sealed.
+		if err := ensureLocalKey(o.directory); err != nil {
+			return client.OwnTask{}, err
+		}
+	}
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.OwnTask{}, err
@@ -163,14 +173,14 @@ func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contrac
 		if e.Written() == nil {
 			return client.OwnTask{}, ownTaskProblem(ctx, tasks.ErrNotFound)
 		}
-		t, err = e.SaveWritten(written, t)
+		t, err = e.SaveWritten(written, t, messages)
 	} else {
-		t, err = e.Own().Save(t)
+		t, err = e.SaveOwn(t, rules.From(ctx).Person, messages)
 	}
 	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
-	return client.OwnTask{ID: t.ID, Task: t, Forms: stageForms(d)}, nil
+	return client.OwnTask{ID: t.ID, Task: t, Messages: tasks.MessagesDigest(t), Forms: stageForms(d)}, nil
 }
 
 func (o *nodeOps) WrittenTasks(ctx context.Context) ([]client.WrittenTask, error) {
@@ -347,7 +357,7 @@ func (o *nodeOps) ShareOwnTask(ctx context.Context, id string) (client.OwnTaskFi
 	if err != nil {
 		return client.OwnTaskFile{}, err
 	}
-	v := client.OwnTaskFile{Name: name + ".json", Text: string(raw) + "\n", Look: look, Asked: []string{}, Reworded: shared.Reworded}
+	v := client.OwnTaskFile{Name: name + ".json", Text: string(raw) + "\n", Look: look, Asked: []string{}, Reworded: shared.Reworded, Passwords: shared.Passwords}
 	for _, label := range shared.Asked {
 		if l := o.anyModule(d)(i18n.From(ctx), label); !slices.Contains(v.Asked, l) {
 			v.Asked = append(v.Asked, l)
@@ -407,7 +417,12 @@ func (o *nodeOps) OpenOwnTask(ctx context.Context, file string, systems map[stri
 	if err != nil {
 		return client.OwnTaskLook{}, client.Problemf(http.StatusBadRequest, "This file is not a task incentru can open: %v", err)
 	}
-	return o.lookAt(ctx, e, t, systems)
+	dropped := dropPasswords(t)
+	look, err := o.lookAt(ctx, e, t, systems)
+	for _, name := range dropped {
+		look.Warnings = append(look.Warnings, i18n.Tc(ctx, "The file lets the message “%s” hold a password. That is yours to choose, so it is off here.", name))
+	}
+	return look, err
 }
 
 func (o *nodeOps) SampleOwnTask(ctx context.Context, t contract.OwnTask) (client.OwnTaskSample, error) {
@@ -532,6 +547,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		return out
 	}
 	look.Steps = steps(t.Steps, d.Stages, nil)
+	look.Messages = o.lookAtMessages(lang, t, names, all)
 	for _, tb := range t.Tables {
 		look.Tables = append(look.Tables, o.lookAtTable(ctx, e, t, tb, d))
 	}
@@ -555,7 +571,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	}
 	t.Systems = systems
 	look.Task = t
-	for _, warning := range d.ComparisonWarnings() {
+	for _, warning := range d.AllWarnings() {
 		look.Warnings = append(look.Warnings, warning.InStep().In(lang, nil))
 	}
 	if look.Problem = missing; missing == "" && d.Problem != nil {
@@ -620,6 +636,9 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 		if !slices.Contains(keys, k) {
 			keys = append(keys, k)
 		}
+	}
+	if st.Message != nil {
+		v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Message"), Kind: "always", Says: t.Messages[st.Message.Use].Name})
 	}
 	for _, c := range st.If {
 		v.If = append(v.If, tasks.ConditionWords(c, o.conditionLabel(lang, t, c, names, stages)).In(lang, nil))
@@ -798,7 +817,7 @@ func (o *nodeOps) fromWords(lang, step, path string, stages []tasks.Stage) strin
 
 // textWords is a text with the values in it named between « and ».
 func (o *nodeOps) textWords(lang, text string, t contract.OwnTask, names map[string]string, stages []tasks.Stage) string {
-	parts, err := values.ParseText(text)
+	parts, err := values.ParseTextUpTo(text, contract.MaxMessageText)
 	if err != nil {
 		return text
 	}
@@ -950,4 +969,42 @@ func sayValue(lang string, v any) string {
 		return preview.Words(v)
 	}
 	return string(raw)
+}
+
+// dropPasswords turns off what lets the messages of a task from elsewhere hold a password, and gives their
+// names: whoever uses the task chooses that.
+func dropPasswords(t contract.OwnTask) []string {
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(t.Messages)) {
+		if m := t.Messages[k]; m.Passwords {
+			m.Passwords = false
+			t.Messages[k] = m
+			out = append(out, m.Name)
+		}
+	}
+	return out
+}
+
+// lookAtMessages says the words of the task's messages.
+func (o *nodeOps) lookAtMessages(lang string, t contract.OwnTask, names map[string]string, stages []tasks.Stage) []client.OwnTaskMessage {
+	var out []client.OwnTaskMessage
+	for _, k := range slices.Sorted(maps.Keys(t.Messages)) {
+		m := t.Messages[k]
+		v := client.OwnTaskMessage{Key: k, Name: m.Name, Hold: m.Hold}
+		if m.Passwords {
+			v.Passwords = passwordsMean(lang)
+		}
+		for _, l := range slices.Sorted(maps.Keys(m.Texts)) {
+			w := m.Texts[l]
+			v.Texts = append(v.Texts, client.OwnTaskWording{Language: l, Main: l == m.Main(), HTML: w.HTML != "",
+				Subject: o.textWords(lang, w.Subject, t, names, stages), Text: o.textWords(lang, w.Text, t, names, stages)})
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// passwordsMean says what it means that a message may hold a password.
+func passwordsMean(lang string) string {
+	return i18n.T(lang, "Everybody who can read this message, now or later, can read the password.")
 }

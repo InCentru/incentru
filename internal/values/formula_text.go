@@ -4,6 +4,7 @@
 package values
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,9 +22,12 @@ var textPlace = regexp.MustCompile(`^(?:today|item(?:\.[A-Za-z0-9_@$-]{1,64}){0,
 
 // ParseText reads a text with values in it: {item.name}, {ask.key}, {steps.key.path} and {today}.
 // {{ and }} are braces.
-func ParseText(text string) ([]TextPart, error) {
-	if utf8.RuneCountInString(text) > MaxText {
-		return nil, errorf("the text is longer than %d characters", MaxText)
+func ParseText(text string) ([]TextPart, error) { return ParseTextUpTo(text, MaxText) }
+
+// ParseTextUpTo is ParseText for a text of at most that many characters.
+func ParseTextUpTo(text string, most int) ([]TextPart, error) {
+	if utf8.RuneCountInString(text) > most {
+		return nil, errorf("the text is longer than %d characters", most)
 	}
 	var parts []TextPart
 	var words strings.Builder
@@ -86,11 +90,19 @@ func JoinText(parts []TextPart) string {
 
 // RenameText is the text with the keys of its steps and questions changed, as RenameFormula does.
 func RenameText(text string, rename func(name, key string) string) string {
-	parts, err := ParseText(text)
+	return RewordText(text, func(s string) string { return s }, rename)
+}
+
+// RewordText is RenameText that also changes the words between the values.
+func RewordText(text string, reword func(words string) string, rename func(name, key string) string) string {
+	parts, err := ParseTextUpTo(text, math.MaxInt)
 	if err != nil {
 		return text
 	}
 	for i, p := range parts {
+		if p.Path == nil {
+			parts[i].Words = reword(p.Words)
+		}
 		if len(p.Path) > 1 && (p.Path[0] == NameSteps || p.Path[0] == NameAsk) {
 			parts[i].Path = slices.Clone(p.Path)
 			parts[i].Path[1] = rename(p.Path[0], p.Path[1])

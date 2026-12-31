@@ -38,7 +38,7 @@ func TestTheAppGivesATableItsRowsAndLeavesSomeOut(t *testing.T) {
 	if !slices.Equal(look.Stops, []string{"Stops when more than 1 would be made, changed or taken away"}) || !slices.Equal(look.Result, []string{"Login"}) {
 		t.Errorf("%v %v", look.Stops, look.Result)
 	}
-	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task)
+	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

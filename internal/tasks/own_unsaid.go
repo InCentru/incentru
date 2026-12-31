@@ -30,6 +30,16 @@ func unsaid(t contract.OwnTask, p contract.OwnProblem) *i18n.Msg {
 		case "ask":
 			i := slices.IndexFunc(t.Inputs, func(q contract.OwnInput) bool { return q.Key == rest })
 			return say(i >= 0 && strings.TrimSpace(t.Inputs[i].Label) == "", i18n.F("Write the question."))
+		case "message":
+			m := t.Messages[rest]
+			if strings.TrimSpace(m.Name) == "" {
+				return say(true, i18n.F("Name the message."))
+			}
+			empty := len(m.Texts) == 0
+			for _, w := range m.Texts {
+				empty = empty || strings.TrimSpace(w.Text) == ""
+			}
+			return say(empty, i18n.F("Write the message."))
 		case "stop_if":
 			return say(slices.ContainsFunc(t.StopIf, func(s contract.OwnStop) bool { return s.MoreThan == nil && s.MoreThanPercent == nil }),
 				i18n.F("Say how many is too much."))
@@ -82,6 +92,8 @@ func unsaid(t contract.OwnTask, p contract.OwnProblem) *i18n.Msg {
 			return unsaidWhere(contract.OwnWhere{})
 		}
 		return unsaidWhere(contract.OwnWhere{Field: "it", Is: c.Is, Value: c.Value})
+	case "message":
+		return say(s.Message != nil && s.Message.Use == "", i18n.F("Choose a message."))
 	case "input":
 		return unsaidValue(s.Input[rest])
 	case "list":

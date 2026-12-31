@@ -165,7 +165,7 @@ func (e *Engine) startBefore(ctx context.Context, task string, given BesideGiven
 	if err != nil {
 		return "", err
 	}
-	h := &besideHead{Sum: fileSum(d.Own), Who: rules.From(ctx), Change: &besideChangeHead{},
+	h := &besideHead{Sum: besideSum(d.Own), Who: rules.From(ctx), Change: &besideChangeHead{},
 		Beside: Beside{ID: id, Task: d.ID, Kind: BesideChange, ScriptAt: at, Started: e.cfg.Now()}}
 	if err := e.keepGiven(id, d, BesideGiven{Inputs: given.Inputs, Tables: given.Tables}); err != nil {
 		besideFiles{e.cfg.Store}.drop(id)
@@ -871,7 +871,7 @@ func (a *besideAfter) entries(visit func(i int, x besideEntry) error) error {
 func (a *besideAfter) compare(ctx context.Context, d Def) error {
 	h := a.h
 	a.failed = map[string]bool{}
-	if fileSum(d.Own) != h.Sum {
+	if besideSum(d.Own) != h.Sum {
 		h.Why = append(h.Why, i18n.F("The task was changed after you pressed Before."))
 	}
 	if h.AfterStart.Sub(h.BeforeDone) > besideOld {

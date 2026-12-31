@@ -557,6 +557,7 @@ func TestTaskFileRejectsUnsupportedStepsWithoutRunningThem(t *testing.T) {
 		`{"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","recipe":"leaver","systems":["desk"]}]}`,
 		`{"version":2,"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","every":"announcement","systems":["desk"],"input":{"message":{"always":"Hello"}}}]}`,
 		strings.Replace(blockFile, `"columns"`, `"from":{"result":{"task":"own:previous"}},"columns"`, 1),
+		`{"version":2,"name":"Example","systems":{"desk":{"integration":"desk"}},"messages":{"m":{"name":"Hello","hold":true,"texts":{"en":{"text":"Hello"}}}},"steps":[{"key":"send","system":"desk","action":"note","message":{"use":"m","text":"id"}}]}`,
 	} {
 		s := testFileStream(t, file)
 		got := s.op(t, agentv2.TaskFile_OP_DESCRIBE, false)

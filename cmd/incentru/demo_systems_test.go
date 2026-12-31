@@ -350,7 +350,7 @@ func TestCopyAndRunSomeoneIsLeaving(t *testing.T) {
 	if err != nil || look.Problem != "" || look.Task.Name != "Someone is leaving" || len(look.Steps) != 1 || len(look.Steps[0].Parts) < 2 {
 		t.Fatalf("open: %v %s %s", err, look.Problem, look.Task.Name)
 	}
-	saved, err := r.ops.SaveOwnTask(ctx, "", "", look.Task)
+	saved, err := r.ops.SaveOwnTask(ctx, "", "", look.Task, nil)
 	if err != nil || saved.Forms[0] != "word:someone_leaving" {
 		t.Fatalf("save: %v %v", err, saved.Forms)
 	}

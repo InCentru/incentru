@@ -44,6 +44,10 @@ const noValuesKept = `Not run: this machine keeps no value behind a placeholder,
 	`For a detail of a step, let the job ask for it: "inputs":[{"key":"who","label":"Who","type":"text"}] in the job, {"ask":"who"} in the step, ` +
 	`and the placeholder in ` + "`inputs`" + ` of run_task.`
 
+// passwordInMessage is the answer for a job that lets a password into a message.
+const passwordInMessage = "Not run: only the user can let a message hold a password, in the incentru app. Leave passwords out of the message. " +
+	"Better: the password is given by phone or in person, or the system asks for a new one at the first sign-in. Nothing was read or changed."
+
 // writeExample is a job of version 2 that makes what is missing and changes what is there.
 const writeExample = `{"version":2,"name":"Groups from a file","steps":[
  {"key":"rows","system":"files","action":"rows","input":{"file":{"always":"groups.csv"}}},
@@ -78,6 +82,7 @@ With "version":2 a job can decide and compute:
 - {"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"list","list":"users","by":"uid"},"fields":["title"]}: compare (by/formula, fields) gives only_first, only_second (item.uid), different, same (item.first.uid) and counts. To act on only_second, set stop_if.
 - tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (several values, split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
 - "stop_if":[{"more_than":20,"of":"removed"},{"more_than_percent":10}] asks the user before the job changes more; of is made, changed, turned_off or removed.
+- "messages":{"welcome":{"name":"Welcome","language":"en","texts":{"en":{"subject":"Hello {item.first}","text":"...","html":"optional"}}}}: a mail, sent by a step with "message":{"use":"welcome"}. "language":{"item":"lang"} beside use picks the text; "hold":true: the user sends each. No passwords.
 - from without take needs one value: a search that finds two changes neither.
 - A hidden field may go whole into a text or detail. An order, sum or formula that looks into it, or matching it with a plain field or by more than fixed text, leaves the job to the user.
 - Answer "checking": make the same call again.
@@ -363,6 +368,11 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if err := contract.CheckOwnTask(t); err != nil {
 		return nil, nil, invalid("the job: %s", err)
 	}
+	for _, m := range t.Messages {
+		if m.Passwords {
+			return nil, refuse(sessions.WhyInput, passwordInMessage), nil
+		}
+	}
 	for k := range w.Results {
 		if !slices.ContainsFunc(t.Steps, func(x contract.OwnStep) bool { return x.Key == k }) {
 			return nil, nil, invalid("the job: results names %q, which is not a step", k)
@@ -447,9 +457,10 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	return run, nil, nil
 }
 
-// comparisonNotes tells the AI tool which values are probably from the wrong side of a comparison.
+// comparisonNotes tells the AI tool what is probably not meant in the job, such as a value from the wrong
+// side of a comparison.
 func (s *server) comparisonNotes(answer map[string]any, d tasks.Def) {
-	for _, warning := range d.ComparisonWarnings() {
+	for _, warning := range d.AllWarnings() {
 		addNote(answer, warning.InStep().Map(s.table.HideKnown).English())
 	}
 }
@@ -730,7 +741,52 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 	if err != nil || answer != nil {
 		return t, false, answer, err
 	}
+	if t.Messages, answer, err = s.fillMessages(t, stages, words, reveal); err != nil || answer != nil {
+		return t, false, answer, err
+	}
 	return t, onlyUser, nil, nil
+}
+
+// fillMessages fills in the placeholders in the words of the job's messages: each must be allowed for
+// every system a step sends the message through.
+func (s *server) fillMessages(t contract.OwnTask, stages map[string]tasks.Stage, words func(string, int) string,
+	reveal func(tasks.Stage, any) (any, map[string]any, error)) (map[string]contract.OwnMessage, map[string]any, error) {
+	out := maps.Clone(t.Messages)
+	for key, m := range out {
+		var through []tasks.Stage
+		t.Walk(func(x contract.OwnStep, _ int) {
+			if x.Message != nil && x.Message.Use == key {
+				through = append(through, stages[x.Key])
+			}
+		})
+		fill := func(tok string) (any, map[string]any, error) {
+			var v any = tok
+			for _, st := range through {
+				var answer map[string]any
+				var err error
+				if v, answer, err = reveal(st, tok); err != nil || answer != nil {
+					return nil, answer, err
+				}
+			}
+			return v, nil, nil
+		}
+		m.Name, m.Texts = words(m.Name, contract.MaxOwnName), maps.Clone(m.Texts)
+		for lang, w := range m.Texts {
+			for _, part := range []struct {
+				text  *string
+				query string
+			}{{&w.Subject, ""}, {&w.Text, ""}, {&w.HTML, tasks.QueryHTML}} {
+				full, answer, err := fillText(*part.text, part.query, fill)
+				if err != nil || answer != nil {
+					return nil, answer, err
+				}
+				*part.text = full
+			}
+			m.Texts[lang] = w
+		}
+		out[key] = m
+	}
+	return out, nil, nil
 }
 
 // plainNumbers is v as JSON gives it: its numbers as float64.
@@ -954,6 +1010,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 	}
 	addCuts(out, p)
 	if r != nil {
+		s.addWaiting(out, r)
 		out["run"], out["state"] = r.ID, r.State
 		if r.State == tasks.RunRunning {
 			out["note"] = "still running: read it later with task_result"

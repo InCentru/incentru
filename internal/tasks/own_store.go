@@ -107,7 +107,7 @@ func ReadOwnFile(path string) (contract.OwnTask, error) {
 		return contract.OwnTask{}, err
 	}
 	defer h.Close()
-	b, err := io.ReadAll(io.LimitReader(h, contract.MaxOwnTask+1))
+	b, err := io.ReadAll(io.LimitReader(h, contract.MaxOwnFile+1))
 	if err != nil {
 		return contract.OwnTask{}, err
 	}

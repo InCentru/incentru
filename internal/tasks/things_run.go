@@ -199,6 +199,9 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 	s.Things.tally(all)
 	left := slices.ContainsFunc(all, Thing.todo)
 	err = e.cfg.Store.saveIndex(s.Things.ID, all)
+	if !left {
+		e.forgetThings(s)
+	}
 	bad := s.Things.Counts[ThingFailed]+s.Things.Counts[ThingCheck] > 0
 	g.mu.Unlock()
 	switch {
@@ -273,6 +276,7 @@ func (e *Engine) leaveThings(g *hand, s *System) {
 	defer g.mu.Unlock()
 	s.Things.tally(all)
 	_ = e.cfg.Store.saveIndex(s.Things.ID, all)
+	e.forgetThings(s)
 }
 
 // cutThing ends a thing that was in hand when its run ended.
@@ -349,6 +353,7 @@ func (e *Engine) runThing(ctx context.Context, g *hand, r *Run, s *System, sc sc
 	if t.Lost {
 		t.State = RunFailed
 	}
+	t.forgetPasswords()
 	if err := e.save(t); err != nil {
 		e.cfg.Log.Warn("a thing of a task run could not be saved", "run", g.root.ID, "thing", line.N, "err", err)
 	}
@@ -379,7 +384,7 @@ func (r *Run) again() {
 
 // lineOf says how the run of a thing ended.
 func lineOf(r *Run, line Thing) Thing {
-	line.Changes, line.Kinds, line.Undo = 0, r.ranKinds(), undoOf(r)
+	line.Changes, line.Held, line.Kinds, line.Undo = 0, 0, r.ranKinds(), undoOf(r)
 	line.Why, line.Text = failure(r)
 	makes, same, could, check, lost := false, false, false, false, 0
 	var left *i18n.Msg
@@ -389,6 +394,7 @@ func lineOf(r *Run, line Thing) Thing {
 		}
 		if b := s.Things; b != nil {
 			line.Changes += b.Changes
+			line.Held += b.Held
 			makes = makes || b.Counts[ThingMade] > 0
 			same = same || b.Counts[ThingAlready] > 0
 			lost += b.Counts[ThingFailed] + b.Counts[ThingCheck]
@@ -405,6 +411,8 @@ func lineOf(r *Run, line Thing) Thing {
 				case it.State == StateStopped:
 					check, line.Why, line.Text = true, it.Note, ""
 				case it.State != StateDone:
+				case it.Held != "":
+					line.Held++
 				case it.Unchanged:
 					same = true
 				default:
@@ -426,6 +434,8 @@ func lineOf(r *Run, line Thing) Thing {
 		line.State = ThingMade
 	case line.Changes > 0:
 		line.State = ThingChanged
+	case line.Held > 0:
+		line.State = ThingHeld
 	case same:
 		line.State = ThingAlready
 	case could || r.Plan.HasBlock():

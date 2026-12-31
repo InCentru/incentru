@@ -1292,6 +1292,7 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	}
 	out := map[string]any{"run": r.ID, "task": r.Plan.Task, "state": r.State, "steps": steps}
 	addCuts(out, r.Plan)
+	s.addWaiting(out, r)
 	switch {
 	case r.State == tasks.RunRunning:
 		out["note"] = "still running: read it later with task_result"
@@ -1305,6 +1306,13 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		out["note"] = "the first passwords it made are for the user only: they see them in the incentru app, or set new ones"
 	}
 	return withTaint(out, taint)
+}
+
+// addWaiting says how many messages of the run wait for the user.
+func (s *server) addWaiting(out map[string]any, r *tasks.Run) {
+	if n := r.HeldOf(); n > 0 {
+		out["waiting_messages"] = fmt.Sprintf("%d not sent yet: only the user can send them, in the incentru app", n)
+	}
 }
 
 // taintedBy sets *taint to the first output, read from a connection holding outside content,

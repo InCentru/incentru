@@ -106,6 +106,9 @@ type Plan struct {
 	Report bool `json:"report,omitempty"`
 	// Passwords are the keys of the inputs that are passwords.
 	Passwords []string `json:"passwords,omitempty"`
+	// MessagePasswords are the passwords the messages of the plan have in them because a person chose
+	// so. They are kept only until the run is over.
+	MessagePasswords []string `json:"message_passwords,omitempty"`
 	// Made are the keys of the inputs whose password incentru makes when the plan runs.
 	Made []string `json:"made,omitempty"`
 	// Person is who the task makes accounts for, when it does.
@@ -230,6 +233,8 @@ type System struct {
 	// read to its end, and CutAt how many things were read when that did not work.
 	Whole string `json:"whole,omitempty"`
 	CutAt int    `json:"cut_at,omitempty"`
+	// Holds is the name of the message the step sends, when each one waits for a person's OK.
+	Holds string `json:"holds,omitempty"`
 	// Things is what a block does for each thing in its list. Conn is empty then, too.
 	Things *Things `json:"things,omitempty"`
 	// Answers are those a text or a formula needs that is worked out when the step runs.
@@ -349,6 +354,9 @@ type Item struct {
 	UndoInput  map[string]any `json:"undo_input,omitempty"`
 	// Unchanged is set when the action said it changed nothing, so there is nothing to undo.
 	Unchanged bool `json:"unchanged,omitempty"`
+	// Held is the id of the message the item left for a person's OK (HeldMessage). It is then Unchanged:
+	// nothing was sent.
+	Held string `json:"held,omitempty"`
 
 	// bind is Input as Binding compares it, when Input was worked out from the time.
 	bind map[string]any
@@ -609,6 +617,11 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if err != nil {
 		return nil, err
 	}
+	return e.planDef(ctx, d, req, prepare)
+}
+
+// planDef is Plan for a task that was found already.
+func (e *Engine) planDef(ctx context.Context, d Def, req Request, prepare Prepare) (*Plan, error) {
 	p, err := e.plan(ctx, d, req, prepare, planFrom{searcher: e.searcher(ctx), conns: e.conns})
 	if err != nil {
 		return nil, err
@@ -749,20 +762,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	}
 	jobs.run(ctx, planTime(max(len(req.Each), len(jobs.jobs))))
 	// The person sees a password they typed as such, never its value.
-	values := p.passwordValues()
-	for _, s := range p.Systems {
-		for _, st := range s.Steps {
-			for _, it := range st.Items {
-				if it.Preview != nil && len(values) > 0 {
-					b, _ := json.Marshal(it.Preview)
-					var v any
-					_ = json.Unmarshal(b, &v)
-					b, _ = json.Marshal(redact(v, values))
-					_ = json.Unmarshal(b, it.Preview)
-				}
-			}
-		}
-	}
+	p.hidePreviews()
 	if d.Written != nil {
 		p.markAnyway()
 	}
@@ -1620,6 +1620,9 @@ func (p *Plan) Binding() []any {
 			if len(sys.If) > 0 {
 				b["if"] = sys.If
 			}
+			if sys.Holds != "" {
+				b["holds"] = true
+			}
 			if sys.List != nil {
 				b["list"] = sys.List
 			}
@@ -1649,6 +1652,9 @@ func (p *Plan) Binding() []any {
 			b := map[string]any{"id": st.ID, "later": st.Later, "items": items}
 			if len(st.each) > 0 {
 				b["each"] = st.each
+			}
+			if sys.Holds != "" {
+				b["holds"] = true
 			}
 			out = append(out, b)
 		}

@@ -103,7 +103,7 @@ const (
 	MaxOwnTableBytes = 50 << 20
 )
 
-var ownEnded = []string{EndedMade, EndedChanged, EndedAlready, EndedRead, EndedLeftOut, EndedFailed, EndedCheck}
+var ownEnded = []string{EndedMade, EndedChanged, EndedAlready, EndedRead, EndedLeftOut, EndedFailed, EndedCheck, EndedHeld}
 
 // Table is the task's table with the key.
 func (t OwnTask) Table(key string) (OwnTable, bool) {

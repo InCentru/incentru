@@ -450,6 +450,8 @@ type TaskRun struct {
 	// Failed says a step failed, also while the state is still "waiting" for other steps.
 	Failed  bool   `json:"failed,omitempty"`
 	Summary string `json:"summary"`
+	// Held says how many messages the run left for the person's OK.
+	Held string `json:"held,omitempty"`
 	// WaitsFor names who has to give their OK before the run starts, while its state is "asked".
 	WaitsFor string `json:"waits_for,omitempty"`
 	// Why says why the run is paused, and CanStop that it can stop between two things of a list.

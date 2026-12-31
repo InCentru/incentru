@@ -209,6 +209,8 @@ type Def struct {
 	File     string
 	Problem  *i18n.Msg
 	Problems []i18n.Msg
+	// Warnings are what is probably not meant in it, though it runs.
+	Warnings []DraftProblem
 	// Written is set, besides Own, on a task an AI tool wrote and nobody saved.
 	Written *Written
 }
