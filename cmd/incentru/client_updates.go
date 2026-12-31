@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
@@ -54,6 +55,8 @@ func (o *nodeOps) IntegrationUpdates(ctx context.Context, refresh bool) (client.
 	ix := keptIndex(o.directory)
 	busy := v.Run.State != "" && v.Run.State != client.UpdateDone
 	if !busy && (refresh || o.mayLook(src, data.Settings.UpdateCheckOff)) {
+		ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Check, Automatic: !refresh})
+		defer job.End()
 		fetch, cancel := context.WithTimeout(ctx, refreshWait)
 		got, st, err := src.Index(fetch)
 		cancel()
@@ -175,6 +178,9 @@ func (o *nodeOps) UpdateIntegrations(ctx context.Context, key string) (client.Up
 // updateAll updates every integration with a newer version, or only the one named, then tests the
 // systems that use what changed.
 func (o *nodeOps) updateAll(ctx context.Context, only string) {
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Integrations})
+	defer job.End()
+
 	u := &o.updates
 	edit := func(f func(r *client.UpdateRun)) {
 		u.mu.Lock()
@@ -218,6 +224,7 @@ func (o *nodeOps) updateAll(ctx context.Context, only string) {
 		if ctx.Err() != nil {
 			return
 		}
+		job.Step(s.Name, "", i+1, len(list))
 		edit(func(r *client.UpdateRun) { r.At, r.Of, r.Name = i+1, len(list), s.Name })
 		one := client.UpdateOffer{Key: s.Key, Name: s.Name, From: s.Current, To: s.Offered}
 		updated, err := o.updateOne(ctx, src, ix, s)
@@ -235,6 +242,7 @@ func (o *nodeOps) updateAll(ctx context.Context, only string) {
 	}
 	if len(changed) > 0 {
 		edit(func(r *client.UpdateRun) { r.State = client.UpdateTesting })
+		job.Step("", "", 0, 0)
 		broken := o.testUsing(ctx, changed)
 		edit(func(r *client.UpdateRun) {
 			r.Broken = append(slices.Clone(r.Broken), broken...)

@@ -48,6 +48,7 @@ const (
 
 // routeNeeds is what each API route needs under rules. One that isn't here is refused then.
 var routeNeeds = map[string]string{
+	"GET /api/doing": forManager, "POST /api/doing/stop": forManager,
 	// The app itself.
 	"POST /api/session": forAll, "POST /api/link": forAll, "POST /api/stop": forAll,
 	"GET /api/app": forAll, "POST /api/app/approve": forPerson, "POST /api/app/shortcuts": forAll,

@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -355,6 +356,8 @@ func (o *nodeOps) Sample(ctx context.Context, name string) (client.SampleView, e
 		return v, nil
 	}
 
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Sample, System: c.Name})
+	defer job.End()
 	started := time.Now()
 	reading, cancel := context.WithTimeout(ctx, o.sampleWait())
 	defer cancel()
@@ -399,6 +402,9 @@ func (o *nodeOps) Sample(ctx context.Context, name string) (client.SampleView, e
 	v.TookMS = took.Milliseconds()
 	switch {
 	case err != nil:
+		if doing.Stopped(ctx) {
+			return client.SampleView{}, stoppedProblem(ctx)
+		}
 		if ctx.Err() != nil {
 			return client.SampleView{}, ctx.Err()
 		}

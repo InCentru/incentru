@@ -38,6 +38,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/index"
@@ -927,8 +928,14 @@ func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (cl
 // test tests c and, when it works, counts what the target describes of itself. saved says that c is
 // one of data's connections, which then keeps the settings the test found.
 func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data, c local.Connection, saved bool) (client.TestResult, error) {
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Test, System: c.Name})
+	defer job.End()
+
 	now := time.Now().UTC()
 	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
+	if doing.Stopped(ctx) {
+		return client.TestResult{}, stoppedProblem(ctx)
+	}
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
 		problem, title, hint := describeFailure(i18n.From(ctx), o.directory, o.locksFile, o.getenv, c.Connector, failed)
@@ -949,6 +956,9 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 		if json.Unmarshal(raw, &described) == nil {
 			found = discoverEntities(described)
 		}
+	}
+	if doing.Stopped(ctx) {
+		return client.TestResult{}, stoppedProblem(ctx)
 	}
 	lang := i18n.From(ctx)
 	res := client.TestResult{Works: true, Counts: plainCounts(lang, out, described), Found: found, Checks: testChecks(lang, c.Name, o.moduleOf(c.Connector), out), Tested: now}

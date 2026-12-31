@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
@@ -548,6 +549,49 @@ func (e *Engine) save(r *Run) error {
 	return e.cfg.Store.Save(r)
 }
 
+// shownTitle is title, or nothing for a task an AI tool wrote: its words are not shown while it runs.
+func shownTitle(task, title string) string {
+	if strings.HasPrefix(task, PrefixWritten) {
+		return ""
+	}
+	return title
+}
+
+// showTask shows the task among the work under way: kind is doing.Plan or doing.Task.
+func (e *Engine) showTask(ctx context.Context, kind, title string, by By, scheduled bool) (context.Context, *doing.Job) {
+	if e.cfg.Store == nil {
+		return ctx, nil
+	}
+	return doing.Start(ctx, e.cfg.Store.State, e.taskWork(kind, title, by, scheduled))
+}
+
+func (e *Engine) taskWork(kind, title string, by By, scheduled bool) doing.Work {
+	w := doing.Work{Kind: kind, Name: title, Tool: by.AITool, Automatic: by.Routine != "" || by.Tool == activity.RoutineTool}
+	if w.Tool == "" && !w.Automatic && by.tool() != activity.ClientTool {
+		w.Tool = by.Tool
+	}
+	if scheduled && !w.Automatic {
+		w.Task = title
+	}
+	return w
+}
+
+// showRows is showTask for a list, which counts rows.
+func (e *Engine) showRows(ctx context.Context, kind string, j *listJob) (context.Context, *doing.Job) {
+	if e.cfg.Store == nil {
+		return ctx, nil
+	}
+	j.mu.Lock()
+	title, by := j.list.Title, j.list.By
+	j.mu.Unlock()
+	if kind == doing.Undo {
+		by = By{} // a person undoes it, whoever started it
+	}
+	w := e.taskWork(kind, title, by, false)
+	w.Rows = true
+	return doing.Start(ctx, e.cfg.Store.State, w)
+}
+
 // execute runs the run's steps from where it stands, until it is over or waits. unhold lets go
 // of the run's hold once its last state is saved.
 func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold func()) {
@@ -565,6 +609,8 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		}
 	}()
 	ctx = e.as(ctx, r)
+	ctx, job := e.showTask(ctx, doing.Task, r.Plan.Title, r.By, scheduled)
+	defer job.End()
 	if r.Started.IsZero() {
 		r.Started = e.cfg.Now()
 	}
@@ -664,6 +710,7 @@ func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 			s.Next = len(s.Steps)
 			continue
 		}
+		doing.Current(ctx).Step(s.Conn, shownTitle(r.Plan.Task, s.StageTitle), 0, 0)
 		s.now = r.Plan.Created
 		if s.isBlock() {
 			// A thing that failed stops neither the others nor the steps after the block.
@@ -736,6 +783,7 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System) (failed bool)
 			return failed
 		}
 		st := s.Steps[i]
+		doing.Current(ctx).TaskStep(s.Conn, shownTitle(r.Plan.Task, st.Title), i+1, len(s.Steps), s.conn.Module())
 		cs, ok := specOf(specs, st.Key)
 		if !ok {
 			e.stopSystem(s, i18n.F("The task changed since it was planned."))
@@ -1147,6 +1195,11 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly bool) ([]UndoStep, *Run, error) {
 	if !r.Finished.IsZero() && e.cfg.Now().Sub(r.Finished) > UndoFor {
 		return nil, nil, ErrTooLate
+	}
+	if !previewOnly {
+		var job *doing.Job
+		ctx, job = e.showTask(ctx, doing.Undo, r.Plan.Title, By{}, false)
+		defer job.End()
 	}
 	type todo struct {
 		s  *System

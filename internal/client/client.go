@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -30,6 +31,9 @@ import (
 
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
 type Ops interface {
+	Doing(ctx context.Context, after string) (doing.View, error)
+	StopDoing(ctx context.Context, id string) error
+
 	IndexOps
 	PeopleAccessOps
 	ReviewOps

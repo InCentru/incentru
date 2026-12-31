@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 
 	"github.com/InCentru/incentru/internal/agent"
@@ -161,6 +162,9 @@ func (o *nodeOps) SetUpdateCheck(ctx context.Context, on bool) (client.MachineVi
 }
 
 func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Check})
+	defer job.End()
+
 	rel, err := latestRelease(ctx, o.getenv)
 	if err != nil {
 		return client.UpdateCheck{}, err
@@ -220,6 +224,8 @@ func (o *nodeOps) ApplyUpdate(reqCtx context.Context) (client.UpdateResult, erro
 	}
 	ctx, cancel := context.WithTimeout(parent, stageTimeout)
 	defer cancel()
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Update})
+	defer job.End()
 	v, rel, err := stageRelease(ctx, o.directory, o.locksFile, o.getenv, o.log)
 	if err != nil {
 		return client.UpdateResult{}, err

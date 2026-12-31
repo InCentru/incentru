@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -37,6 +38,8 @@ const RevealOrganisation = "organisation"
 // shows (see package chain).
 type Entry struct {
 	chain.Link
+	// TookMS is absent when the duration was not measured.
+	TookMS     *int64         `json:"took_ms,omitempty"`
 	Restart    *chain.Restart `json:"restart,omitempty"`
 	Time       time.Time      `json:"time"`
 	Tool       string         `json:"tool"`
@@ -376,4 +379,15 @@ func scanTail(dir string, tail int64, each func(Entry) bool) {
 			return
 		}
 	}
+}
+
+// Recent reads just the end of the current log for a live view, newest first.
+func Recent(dir string, n int) []Entry {
+	var entries []Entry
+	scanTail(dir, 64<<10, func(e Entry) bool {
+		entries = append(entries, e)
+		return true
+	})
+	slices.Reverse(entries)
+	return entries[:min(n, len(entries))]
 }
