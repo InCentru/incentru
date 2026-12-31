@@ -16,14 +16,16 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
-	"path/filepath"
 	"runtime"
 	"time"
 
 	"github.com/InCentru/incentru/internal/applink"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/version"
 )
 
 func init() {
@@ -44,6 +46,9 @@ func run(args []string) int {
 	quit := fl.Bool("quit", false, "ask the running app to stop the Client and quit")
 	after := fl.Int("after", 0, "wait for the process with this id to exit first")
 	check := fl.Bool("check", false, "exit 0 when this computer can show the window")
+	ver := fl.Bool("version", false, "print the app's version")
+	installed := fl.Bool("installed", false, "say that InCentru was just installed")
+	renew := fl.Bool("renew", false, "ask the running app to make way for this build")
 	fl.Bool("open", false, "open the window (the same as no options)")
 	if err := fl.Parse(args); err != nil {
 		return 2
@@ -54,6 +59,11 @@ func run(args []string) int {
 	} else if fl.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "incentru-tray takes options only, not %q\n", fl.Arg(0))
 		return 2
+	}
+	if *ver {
+		// The first line of `incentru version`, which programs read.
+		fmt.Printf("incentru %s %s/%s\n", version.Version, runtime.GOOS, runtime.GOARCH)
+		return 0
 	}
 	if *check {
 		if canShowWindow() {
@@ -93,8 +103,14 @@ func run(args []string) int {
 		return 1
 	}
 	a := newApp(self, statedir.Find("", os.Getenv))
+	a.installed = *installed
+	quiet := req.Cmd != "open" && req.Cmd != "link"
+	if _, err := os.Stat(a.incentru); errors.Is(err, fs.ErrNotExist) && !*quit && !*renew {
+		return a.alone(args, quiet)
+	}
 	if err := os.MkdirAll(a.stateDir, 0o700); err == nil {
-		if f, err := os.OpenFile(filepath.Join(a.stateDir, "tray.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+		if f, err := openLog(logPath(a.stateDir)); err == nil {
+			a.log = f
 			log.SetOutput(f)
 		}
 	}
@@ -103,16 +119,50 @@ func run(args []string) int {
 	}
 
 	inst, err := acquire(a.stateDir)
+	if *renew {
+		if err == nil {
+			inst.release() // no app runs: the next start is this build
+			return 0
+		}
+		if !errors.Is(err, errRunning) {
+			return 1
+		}
+		if sendSocket(a.stateDir, request{Cmd: "renew"}) == nil {
+			return 0
+		}
+		// The running build does not know the request: it quits, and this one takes its place.
+		if !canShowWindow() || send(a.stateDir, request{Cmd: "quit"}) != nil {
+			return 1
+		}
+		if inst, err = acquireSoon(a.stateDir, 30*time.Second); err != nil {
+			log.Printf("the running app did not quit: %v", err)
+			return 1
+		}
+		req = request{Cmd: "start"}
+	}
 	if errors.Is(err, errRunning) {
 		// One app per user: the running one does what was asked.
 		if err := sendSoon(a.stateDir, req, 5*time.Second); err != nil {
 			log.Printf("the running app could not be reached: %v", err)
+			a.sayAlone(message{
+				title: func(lang string) string { return i18n.T(lang, "InCentru does not answer") },
+				text: func(lang string) string {
+					return i18n.T(lang, "It runs already, but it does not answer. Sign out of this computer and in again, then open InCentru.")
+				},
+				detail: err.Error(), log: true,
+			}, quiet)
 			return 1
 		}
 		return 0
 	}
 	if err != nil {
 		log.Printf("the app cannot start: %v", err)
+		folder := a.stateDir
+		a.sayAlone(message{
+			title:  func(lang string) string { return i18n.T(lang, "InCentru did not start") },
+			text:   func(lang string) string { return i18n.T(lang, "It can't use its folder, %s.", folder) },
+			detail: err.Error(), log: true,
+		}, quiet)
 		return 1
 	}
 	defer inst.release()
@@ -132,6 +182,18 @@ func sendSoon(stateDir string, r request, limit time.Duration) error {
 		err := send(stateDir, r)
 		if err == nil || time.Now().After(deadline) {
 			return err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// acquireSoon is acquire, tried again up to limit while another app still runs.
+func acquireSoon(stateDir string, limit time.Duration) (*instance, error) {
+	deadline := time.Now().Add(limit)
+	for {
+		inst, err := acquire(stateDir)
+		if !errors.Is(err, errRunning) || time.Now().After(deadline) {
+			return inst, err
 		}
 		time.Sleep(200 * time.Millisecond)
 	}

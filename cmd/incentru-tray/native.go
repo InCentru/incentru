@@ -57,7 +57,11 @@ func goOpenOutside(uri *C.char) {
 //export goWindowHidden
 func goWindowHidden(width, height, x, y C.int) {
 	if the != nil {
-		go saveGeometry(the.stateDir, geometry{Width: int(width), Height: int(height), X: int(x), Y: int(y)})
+		g := geometry{Width: int(width), Height: int(height), X: int(x), Y: int(y)}
+		go func() {
+			saveGeometry(the.stateDir, g)
+			the.windowClosed()
+		}()
 	}
 }
 
