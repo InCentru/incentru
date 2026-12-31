@@ -202,7 +202,7 @@ It downloads the latest release, checks its signature, puts it in the state fold
 
 `sudo incentru server status` says which version the service runs. Without `sudo` it can only show the version of the installed program, which may be older. The command exits with code 0 when the service runs, 3 when it is stopped or not installed, and 4 when systemd can't be asked, as may happen without `sudo` on a machine without D-Bus.
 
-On Linux, a newer Debian, RPM or Arch Linux package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. The script installs `/usr/local/bin/incentru`; when the service runs another program, such as the package's `/usr/bin/incentru`, the script leaves the service alone and says how to update it. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
+On Linux, a newer deb, rpm or Arch Linux package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. The script installs `/usr/local/bin/incentru`; when the service runs another program, such as the package's `/usr/bin/incentru`, the script leaves the service alone and says how to update it. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
 
 ## Your own incentru on the same machine
 
