@@ -1653,9 +1653,9 @@ Key `scim`, declarative module, version 1.0.0, published by incentru. Capabiliti
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `email`, `emails`, `family_name`, `given_name`, `name`
+- personal: `display_name`, `email`, `emails`, `family_name`, `given_name`, `name`, `title`
 - identifier: `external_id`, `group_id`, `members`, `user_id`, `user_name`
-- organisational: `added`, `changed`, `deleted`, `found`, `groups`, `next_start_index`, `removed`, `roles`, `total`
+- organisational: `added`, `changed`, `deleted`, `department`, `found`, `groups`, `next_start_index`, `removed`, `roles`, `total`, `updated_at`
 - recommended preset for new connections: `hide-people`
 
 <a id="secret"></a>
