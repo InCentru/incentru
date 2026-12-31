@@ -123,7 +123,7 @@
     await e.check(true);
     if (e.failed) return;
     e.reveal();
-    toast(e.problems.length ? wrongs(e.problems.length) : e.draft?.warnings?.[0] || t("Nothing is wrong. It can run."));
+    toast(e.problems.length ? wrongs(e.problems.length) : e.draft?.warnings?.[0]?.says || t("Nothing is wrong. It can run."));
   }
 
   /** put makes the task another one, as one change. */
@@ -261,7 +261,6 @@
         {:else if !readOnly && e.task.steps.length}
           {@render plus(t("Show a table once it ran"), e.chosen?.part === "result", () => e?.choose("", "result"))}
         {/if}
-        {#each e.draft?.warnings || [] as warning, i (i)}<p class="problem"><Dot state="warn" />{warning}</p>{/each}
         {#each problems.filter((p) => !p.step && ["steps", "tables", "stop"].includes(p.part || "")) as p, i (i)}<p class="problem"><Dot state="warn" />{p.says}</p>{/each}
       </div>
 

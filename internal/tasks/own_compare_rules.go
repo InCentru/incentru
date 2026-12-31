@@ -244,6 +244,9 @@ func (c change) takes() bool {
 	return !c.sure || c.kind == contract.KindRemoved || c.kind == contract.KindTurnedOff
 }
 
+// edits says the change gives something that is there another value, or can.
+func (c change) edits() bool { return !c.sure || c.kind == contract.KindChanged }
+
 // changesOf are the changes the stage makes, those of a block by its steps.
 func (st Stage) changesOf() []change {
 	var out []change
@@ -348,13 +351,17 @@ func unstoppedIn(all []Stage, st Stage, rules []contract.OwnStop, nested bool) [
 	return out
 }
 
-// ComparisonWarnings points out direct copies of a compared value back to
-// its own system. The input may serve another purpose, so these are advisory.
-func (d Def) ComparisonWarnings() []i18n.Msg {
-	var out []i18n.Msg
-	for _, st := range allStages(d.Stages) {
+// ComparisonWarnings are the details that give a system the value of a compared field it already has,
+// where the value in the other list was probably meant. The task can still run: the detail may need
+// exactly that value. So nothing is said of a step that only makes something new or takes something
+// away, or when a change to the same system uses the other value too, as one that moves somebody from
+// one group to another does.
+func (d Def) ComparisonWarnings() []DraftProblem {
+	all := allStages(d.Stages)
+	var out []DraftProblem
+	for _, st := range all {
 		item := st.sees.item
-		if item == nil || len(item.otherField) == 0 {
+		if item == nil || len(item.otherField) == 0 || !slices.ContainsFunc(st.changesOf(), change.edits) {
 			continue
 		}
 		for _, key := range sortedOwn(st.Input) {
@@ -366,20 +373,56 @@ func (d Def) ComparisonWarnings() []i18n.Msg {
 				if other == "" {
 					continue
 				}
-				source := st.Place(path)
-				if source == nil || source.Conn.Name == "" || !slices.ContainsFunc(st.Def.Parts, func(p Part) bool {
-					return p.Conn.Name == source.Conn.Name && p.Conn.Module() != nil && p.Task.Changes(p.Conn.Module())
+				conn, there := st.Place(path).connName(), item.at(splitPath(other)).connName()
+				if conn == "" || conn == there || !st.changesOn(conn) || slices.ContainsFunc(all, func(x Stage) bool {
+					return x.sees.item == item && x.changesOn(conn) && x.readsItem(other)
 				}) {
 					continue
 				}
-				out = append(out, i18n.F("Step %s uses %s for %s. This is the value the system already has. To copy the change, use %s.",
-					i18n.V(st.Key), i18n.V(strings.Join(path, ".")), i18n.V(key), i18n.V("item."+other)))
+				out = append(out, DraftProblem{Step: st.Key, Part: inputPart(key),
+					Msg: i18n.F("%s is what the system already has, so writing it changes nothing. For the value in the other list, use %s.",
+						i18n.V(strings.Join(path, ".")), i18n.V(values.NameItem+"."+other))})
 			}
 		}
 	}
 	return out
 }
 
+// InStep is the problem with the key of its step in front, for where the step is not shown beside it.
+func (p DraftProblem) InStep() i18n.Msg {
+	if p.Step == "" {
+		return p.Msg
+	}
+	return i18n.F("Step %s: %s", i18n.V(p.Step), p.Msg)
+}
+
+// connName is the name of the connection the value comes from, or "".
+func (s *Shape) connName() string {
+	if s == nil {
+		return ""
+	}
+	return s.Conn.Name
+}
+
+// changesOn says the stage changes something on the connection.
+func (st Stage) changesOn(conn string) bool {
+	return slices.ContainsFunc(st.Def.Parts, func(p Part) bool {
+		return p.Conn.Name == conn && p.Conn.Module() != nil && p.Task.Changes(p.Conn.Module())
+	})
+}
+
+// readsItem says a detail of the stage uses the field of the thing in hand.
+func (st Stage) readsItem(field string) bool {
+	path := append([]string{values.NameItem}, splitPath(field)...)
+	for _, v := range st.Input {
+		if slices.ContainsFunc(v.Reads(), func(r values.Named) bool { return slices.Equal(r.Path, path) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// copiedPaths are the values the detail gives on unchanged.
 func copiedPaths(v contract.OwnValue) [][]string {
 	if v.Formula != "" {
 		if f, err := values.ParseFormula(v.Formula); err == nil {

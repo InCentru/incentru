@@ -554,7 +554,7 @@ func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stder
 	}
 	fmt.Fprintf(stdout, "%s: right: %d steps on %s\n", path, len(t.Steps), strings.Join(d.Systems(), ", "))
 	for _, warning := range d.ComparisonWarnings() {
-		fmt.Fprintf(stdout, "Warning: %s\n", warning.English())
+		fmt.Fprintf(stdout, "Warning: %s\n", warning.InStep().English())
 	}
 	showTables(stdout, d)
 	return 0

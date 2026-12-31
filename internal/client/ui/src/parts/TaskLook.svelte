@@ -6,6 +6,7 @@
   import { t } from "../lib/i18n";
   import { at } from "../lib/script";
   import type { OwnTaskLook, OwnTaskLookStep, OwnTaskSample, OwnTaskSampleStep } from "../lib/types";
+  import Dot from "./Dot.svelte";
   import Slab from "./Slab.svelte";
   import Shown from "./Shown.svelte";
 
@@ -38,7 +39,7 @@
       </ul></dd></div>
     {/if}
   </dl>
-  {#each look.warnings || [] as warning, i (i)}<p role="status">{warning}</p>{/each}
+  {#each look.warnings || [] as warning, i (i)}<p class="problem"><Dot state="warn" />{warning}</p>{/each}
   {#if look.tables?.length}
     <section class="part">
       <h3>{t("Reads")}</h3>

@@ -7,7 +7,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -193,8 +192,10 @@ func TestComparisonSidesInTheFileAndEditor(t *testing.T) {
 			if !strings.Contains(look.Problem, tc.want) || len(draft.Problems) == 0 || !strings.Contains(draft.Problems[0].Says, tc.want) {
 				t.Errorf("%s: %v", look.Problem, draft.Problems)
 			}
-		} else if look.Problem != "" || len(draft.Problems) != 0 || !slices.Equal(look.Warnings, draft.Warnings) || !strings.Contains(strings.Join(draft.Warnings, " "), tc.want) || (tc.want == "" && len(draft.Warnings) != 0) {
+		} else if look.Problem != "" || len(draft.Problems) != 0 || !strings.Contains(strings.Join(look.Warnings, " "), tc.want) || (tc.want == "") != (len(look.Warnings) == 0) || len(draft.Warnings) != len(look.Warnings) {
 			t.Errorf("%s: %v %v %v %v", tc.value, look.Problem, draft.Problems, look.Warnings, draft.Warnings)
+		} else if len(draft.Warnings) > 0 && (draft.Warnings[0].Step != "set" || draft.Warnings[0].Part != "input.changes") {
+			t.Errorf("the warning is at %+v", draft.Warnings[0])
 		}
 	}
 }

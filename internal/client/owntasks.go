@@ -90,8 +90,7 @@ type OwnTaskFile struct {
 
 // OwnTaskLook is all a task's file says, in words.
 type OwnTaskLook struct {
-	Warnings []string `json:"warnings,omitempty"`
-	Reads    string   `json:"reads,omitempty"`
+	Reads string `json:"reads,omitempty"`
 	// Task is the file's task with the chosen systems filled in, as it would be kept.
 	Task      contract.OwnTask  `json:"task"`
 	Systems   []OwnTaskSystem   `json:"systems"`
@@ -104,8 +103,9 @@ type OwnTaskLook struct {
 	Result []string       `json:"result,omitempty"`
 	// Whens are the routines it suggests.
 	Whens []OwnTaskWhen `json:"whens,omitempty"`
-	// Problem says why it cannot be added as it is.
-	Problem string `json:"problem,omitempty"`
+	// Problem says why it cannot be added as it is, and Warnings what is probably not meant.
+	Problem  string   `json:"problem,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // OwnTaskWhen is a routine the task suggests. When says what starts it, and If, Systems and Details hold

@@ -261,14 +261,14 @@ test("a missing value is told once its part is left, and a wrong one at once", a
   expect(document.querySelector('.es[data-step=""] > .wrong')!.textContent).toBe("Give the task a name.");
 });
 
-test("a warning stays visible and leaves Save available", async () => {
+test("a warning stands beside its step and leaves Save available", async () => {
   const warning = "This is the value the system already has.";
-  client({ "/api/own-tasks/draft": { ...NOTHING, warnings: [warning] }, "/api/tasks/action:Shop:note": FORMS["action:Shop:note"] });
+  client({ "/api/own-tasks/draft": { ...NOTHING, warnings: [{ step: "s1", part: "input.id", says: warning }] }, "/api/tasks/action:Shop:note": FORMS["action:Shop:note"] });
   setSteps(["action:Shop:note"]);
   await edits("new");
   button("Check now")!.click();
   await settle();
-  expect(document.querySelector(".steps .problem")!.textContent).toContain(warning);
+  expect(document.querySelector('.es[data-step="s1"] > .wrong')!.textContent).toBe(warning);
   expect(button("Save")!.disabled).toBe(false);
 });
 

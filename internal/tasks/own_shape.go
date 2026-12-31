@@ -44,9 +44,10 @@ type Shape struct {
 	Column string
 	// OneOf are the shapes the value can have, when it is not known which.
 	OneOf []*Shape
-	// A comparison gives single rows in only_first and only_second, and pairs
-	// in different. otherField maps each compared path to its counterpart.
-	singleRow  bool
+	// singleRow says it is a row only one list of a comparison has: it has no sides.
+	singleRow bool
+	// otherField is of a pair of rows that differ: the same field on the other side, for each
+	// compared one, such as "second.title" for "first.title".
 	otherField map[string]string
 }
 
@@ -137,6 +138,16 @@ func (s *Shape) thing(path []string) *Shape {
 		return &Shape{Conn: s.Conn, Path: s.Path, Label: s.Label, Open: true, singleRow: s.singleRow, Fields: map[string]*Shape{contract.PlainThing: s}}
 	}
 	return s
+}
+
+// sideless says what to use in place of the path when it names a side of a row that has none, or nil.
+// before is what stands in front of the path where it is written.
+func (s *Shape) sideless(path []string, before string) *i18n.Msg {
+	if s == nil || !s.singleRow || len(path) < 2 || path[0] != contract.SideFirst && path[0] != contract.SideSecond || s.Fields[path[0]] != nil {
+		return nil
+	}
+	return note(i18n.F("This list holds the row itself. Use %s instead of %s.",
+		i18n.V(before+strings.Join(path[1:], ".")), i18n.V(before+strings.Join(path, "."))))
 }
 
 // Leaves are the values in it that have no known parts.

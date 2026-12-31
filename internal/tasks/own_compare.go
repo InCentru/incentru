@@ -874,9 +874,19 @@ func compareShape(l contract.OwnList, first, second *Shape) *Shape {
 		return &x
 	}
 	other := make(map[string]string, 2*len(l.Fields))
+	var by [2]string
+	for i, x := range l.Lists() {
+		by[i], _ = l.MatchOf(x)
+	}
 	for _, f := range l.Fields {
 		a, b := contract.SideFirst+"."+f.First, contract.SideSecond+"."+f.Second
-		other[a], other[b] = b, a
+		// The field the rows are matched by says which row is meant, so its own side is right.
+		if f.First != by[0] {
+			other[a] = b
+		}
+		if f.Second != by[1] {
+			other[b] = a
+		}
 	}
 	different := pair()
 	different[contract.DiffFields] = list(i18n.F("What is different"), &Shape{Fields: field})
