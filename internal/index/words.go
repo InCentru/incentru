@@ -32,6 +32,9 @@ type Words struct {
 	kinds  map[string][]string // by the folded words, the kinds
 	labels map[string][]string // by the folded words, what a value after or before them is
 	say    map[string]string   // the first word of each state and label, to write into a search
+	kind   map[string][]string // the words of each kind, the first language's first
+	// phrases are searches as somebody would say them, in the first language.
+	phrases *phrases
 	// Text translates a text of the system's integration, such as the label of a fact or of a
 	// kind. Nil leaves them as they are.
 	Text func(snap *Snapshot, text string) string
@@ -48,13 +51,14 @@ func WordsIn(langs ...string) *Words {
 		return &c
 	}
 	w := &Words{small: map[string]bool{}, states: map[string][]string{}, kinds: map[string][]string{},
-		labels: map[string][]string{}, say: map[string]string{}}
+		labels: map[string][]string{}, say: map[string]string{}, kind: map[string][]string{}}
 	if !slices.Contains(langs, i18n.English) {
 		langs = append(slices.Clone(langs), i18n.English)
 	}
 	for _, l := range langs {
 		w.add(l)
 	}
+	w.phrases = phrasesIn(langs[0])
 	wordsOf.Store(key, w)
 	c := *w
 	return &c
@@ -81,6 +85,12 @@ func (w *Words) add(lang string) {
 			}
 		})
 	}
+	kind := func(what, list string) {
+		for x := range strings.SplitSeq(list, ",") {
+			w.kind[what] = append(w.kind[what], strings.TrimSpace(x))
+		}
+		to(w.kinds, what, list)
+	}
 	each(i18n.T(lang, "a, an, the, in, of, from, at, on, to, for, by, with, who, whom, whose, which, that, what, where, is, are, was, were, be, has, have, do, does, all, any, every, show, me, find, list, and, or, their, our, my, please"),
 		func(k string) { w.small[k] = true })
 
@@ -98,25 +108,25 @@ func (w *Words) add(lang string) {
 	to(w.labels, WhatStatus, i18n.T(lang, "status, state"))
 	to(w.labels, WhatSystem, i18n.T(lang, "system, in system"))
 
-	to(w.kinds, KindPerson, i18n.T(lang, "people, person, persons, accounts, account, users, user, members, colleagues, everyone, everybody"))
-	to(w.kinds, KindGroup, i18n.T(lang, "groups, group, teams, team"))
-	to(w.kinds, "page", i18n.T(lang, "pages, page"))
-	to(w.kinds, "post", i18n.T(lang, "posts, post"))
-	to(w.kinds, "comment", i18n.T(lang, "comments, comment"))
-	to(w.kinds, "order", i18n.T(lang, "orders, order"))
-	to(w.kinds, "product", i18n.T(lang, "products, product"))
-	to(w.kinds, "ticket", i18n.T(lang, "tickets, ticket"))
-	to(w.kinds, "issue", i18n.T(lang, "issues, issue"))
-	to(w.kinds, "task", i18n.T(lang, "tasks, task"))
-	to(w.kinds, "file", i18n.T(lang, "files, file, documents, document"))
-	to(w.kinds, "device", i18n.T(lang, "devices, device, computers, computer"))
-	to(w.kinds, "licence", i18n.T(lang, "licences, licence, licenses, license"))
-	to(w.kinds, "plugin", i18n.T(lang, "plugins, plugin"))
-	to(w.kinds, "site", i18n.T(lang, "sites, site, websites, website"))
-	to(w.kinds, "domain", i18n.T(lang, "domains, domain"))
-	to(w.kinds, "dns_record", i18n.T(lang, "DNS records, DNS record"))
-	to(w.kinds, "message", i18n.T(lang, "messages, message"))
-	to(w.kinds, "event", i18n.T(lang, "events, event"))
+	kind(KindPerson, i18n.T(lang, "people, person, persons, accounts, account, users, user, members, colleagues, everyone, everybody"))
+	kind(KindGroup, i18n.T(lang, "groups, group, teams, team"))
+	kind("page", i18n.T(lang, "pages, page"))
+	kind("post", i18n.T(lang, "posts, post"))
+	kind("comment", i18n.T(lang, "comments, comment"))
+	kind("order", i18n.T(lang, "orders, order"))
+	kind("product", i18n.T(lang, "products, product"))
+	kind("ticket", i18n.T(lang, "tickets, ticket"))
+	kind("issue", i18n.T(lang, "issues, issue"))
+	kind("task", i18n.T(lang, "tasks, task"))
+	kind("file", i18n.T(lang, "files, file, documents, document"))
+	kind("device", i18n.T(lang, "devices, device, computers, computer"))
+	kind("licence", i18n.T(lang, "licences, licence, licenses, license"))
+	kind("plugin", i18n.T(lang, "plugins, plugin"))
+	kind("site", i18n.T(lang, "sites, site, websites, website"))
+	kind("domain", i18n.T(lang, "domains, domain"))
+	kind("dns_record", i18n.T(lang, "DNS records, DNS record"))
+	kind("message", i18n.T(lang, "messages, message"))
+	kind("event", i18n.T(lang, "events, event"))
 }
 
 // Say is how a state, or what a value is, is written in a search.

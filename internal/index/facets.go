@@ -66,6 +66,7 @@ type facets struct {
 	keys  []string // of byKey, sorted
 	raw   map[rawValue]int32
 	same  map[rawValue]int32 // by folded label and text
+	tells map[string]bool    // the labels of the facts that say where people belong, folded
 }
 
 // id is the number of a value, which is added when it is new, or -1 for one nobody types.
@@ -185,6 +186,7 @@ func (s *Searcher) facet() {
 	}
 	slices.Sort(f.keys)
 	f.raw, f.same = nil, nil
+	f.tell()
 }
 
 // yearAgo is the time before which a last sign-in is long ago.

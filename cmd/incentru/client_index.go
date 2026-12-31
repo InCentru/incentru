@@ -81,8 +81,10 @@ func labelOf(ctx context.Context, registry *connector.Registry, snap *index.Snap
 // kindCounts are how many things of each kind the list of the system named system holds.
 func kindCounts(ctx context.Context, registry *connector.Registry, s *index.Searcher, snap *index.Snapshot, system string) []client.KindCount {
 	var out []client.KindCount
+	words := findWords(ctx, registry)
 	for _, k := range s.Kinds(system) {
-		out = append(out, client.KindCount{Kind: k.Kind, Label: labelOf(ctx, registry, snap, k.Kind, k.Label), Count: k.Count})
+		out = append(out, client.KindCount{Kind: k.Kind, Label: labelOf(ctx, registry, snap, k.Kind, k.Label), Count: k.Count,
+			Query: s.KindQuery(words, k.Kind, k.Label, snap)})
 	}
 	return out
 }
@@ -113,16 +115,31 @@ func personItem(p *index.Person) client.FindItem {
 	return client.FindItem{Kind: index.KindPerson, ID: p.ID, Title: p.Name, Detail: p.Email, Systems: p.Systems()}
 }
 
+// foundPerson is a person as a search shows them.
+func foundPerson(ctx context.Context, registry *connector.Registry, s *index.Searcher, p *index.Person) client.FindItem {
+	it := personItem(p)
+	it.About, it.Off, it.Seen = aboutPerson(ctx, registry, s, p), p.Off(), p.Seen()
+	return it
+}
+
+func aboutPerson(ctx context.Context, registry *connector.Registry, s *index.Searcher, p *index.Person) []client.Fact {
+	var out []client.Fact
+	for _, f := range s.About(p) {
+		out = append(out, client.Fact{Label: moduleText(ctx, registry, f.Snap, f.Label), Value: f.Text})
+	}
+	return out
+}
+
 func groupItem(snap *index.Snapshot, g *index.Group) client.FindItem {
 	return client.FindItem{Kind: index.KindGroup, ID: g.ID, Ref: index.ThingRef(snap.Conn, index.KindGroup, g.ID),
 		Title: cmp.Or(g.Name, g.ID), Detail: g.Email, URL: webURL(g.URL), System: snap.ConnName}
 }
 
-func findItem(ctx context.Context, registry *connector.Registry, h index.Hit) client.FindItem {
+func findItem(ctx context.Context, registry *connector.Registry, s *index.Searcher, h index.Hit) client.FindItem {
 	var it client.FindItem
 	switch {
 	case h.Person != nil:
-		it = personItem(h.Person)
+		it = foundPerson(ctx, registry, s, h.Person)
 	case h.Group != nil:
 		it = groupItem(h.Snap, h.Group)
 	default:
@@ -170,9 +187,9 @@ const (
 	pageNoticed  = 10
 )
 
-func (o *nodeOps) Person(ctx context.Context, id string, limit int) (client.PersonView, error) {
+func (o *nodeOps) Person(ctx context.Context, id string, limit int, peek bool) (client.PersonView, error) {
 	v, err := o.person(ctx, id, limit)
-	if err == nil {
+	if err == nil && !peek {
 		o.noteOpened(ctx, index.Opened{ID: v.ID})
 	}
 	return v, err
@@ -217,6 +234,7 @@ func (o *nodeOps) person(ctx context.Context, id string, limit int) (client.Pers
 			v.Maybe = append(v.Maybe, personItem(q))
 		}
 	}
+	v.About, v.Namesakes = aboutPerson(ctx, registry, s, p), s.Namesakes(p)
 	v.Noticed, err = o.noticed(ctx, time.Time{}, pageNoticed, func(_ index.Event, person string) bool { return person == p.ID })
 	if err != nil {
 		return client.PersonView{}, err
@@ -294,9 +312,9 @@ func pointing(ctx context.Context, registry *connector.Registry, snaps []*index.
 
 func pageLimit(limit int) int { return min(cmp.Or(limit, pageItems), maxPageItems) }
 
-func (o *nodeOps) Thing(ctx context.Context, ref string, limit int) (client.ThingView, error) {
+func (o *nodeOps) Thing(ctx context.Context, ref string, limit int, peek bool) (client.ThingView, error) {
 	v, err := o.thing(ctx, ref, limit)
-	if err == nil {
+	if err == nil && !peek {
 		o.noteOpened(ctx, index.Opened{Ref: ref})
 	}
 	return v, err

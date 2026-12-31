@@ -134,7 +134,8 @@ func LinkPeople(snaps []*Snapshot, decisions []Decision) *People {
 		}
 		out.ByID[p.ID] = p
 	}
-	// People with the same name may be the same person, unless someone said they are not.
+	// People with the same name may be the same person, unless someone said they are not, they have
+	// accounts in the same system, or so many have the name that it says nothing.
 	byName := map[string][]*Person{}
 	for _, p := range out.List {
 		for _, r := range p.Accounts {
@@ -148,16 +149,31 @@ func LinkPeople(snaps []*Snapshot, decisions []Decision) *People {
 	}
 	for _, ps := range byName {
 		for _, a := range ps {
+			var maybe []string
 			for _, b := range ps {
-				if a != b && !slices.Contains(a.Maybe, b.ID) && !decided(a, b, notSame) {
-					a.Maybe = append(a.Maybe, b.ID)
+				if a != b && !slices.Contains(a.Maybe, b.ID) && !together(a, b) && !decided(a, b, notSame) {
+					maybe = append(maybe, b.ID)
 				}
+			}
+			if len(maybe) <= maxMaybe {
+				a.Maybe = append(a.Maybe, maybe...)
 			}
 		}
 	}
 	addGroups(snaps, out)
 	slices.SortFunc(out.List, func(a, b *Person) int { return strings.Compare(Fold(a.Name), Fold(b.Name)) })
 	return out
+}
+
+// maxMaybe is how many people elsewhere can have a name before it stops being a sign that one of
+// them is the same person.
+const maxMaybe = 3
+
+// together says that both people have an account in one system, which has them as two.
+func together(a, b *Person) bool {
+	return slices.ContainsFunc(a.Accounts, func(x Ref) bool {
+		return slices.ContainsFunc(b.Accounts, func(y Ref) bool { return x.Snap.Conn == y.Snap.Conn })
+	})
 }
 
 func decided(a, b *Person, notSame map[[2]string]bool) bool {
