@@ -15,7 +15,7 @@ import (
 func TestTheFilesIncentruShips(t *testing.T) {
 	s := Bundled()
 	if want := []string{"update_website", "refund_order", "someone_leaving", "someone_joining", "changing_team", "up_to_date", "administrators",
-		"announcement", "report", "helpdesk_report", "website_report"}; !slices.Equal(s.Keys(), want) {
+		"announcement", "report", "helpdesk_report", "website_report", "morning_check", "weekly_tidy_up", "site_down", "new_admin"}; !slices.Equal(s.Keys(), want) {
 		t.Fatalf("keys: %v", s.Keys())
 	}
 	for _, k := range s.Keys() {
@@ -23,6 +23,13 @@ func TestTheFilesIncentruShips(t *testing.T) {
 		if x == nil {
 			if !contract.BuiltIn(k) || s.Title(k) == "" {
 				t.Errorf("%s: no file", k)
+			}
+			continue
+		}
+		if topics := x.Watches(); len(topics) > 0 {
+			r := s.Routine(k)
+			if r == nil || !slices.Equal(r.Needs, topics) || r.Routine.Do[len(r.Routine.Do)-1].Tell == nil {
+				t.Errorf("%s: check without a matching routine", k)
 			}
 			continue
 		}
@@ -88,7 +95,7 @@ func TestLoadSaysWhichFileIsWrong(t *testing.T) {
 		"about.json: ":                          folder("book_room", file, `{`),
 		"a folder's name":                       folder("Book", file, about),
 		"a task of its own with this name":      folder("someone_joining", file, about),
-		"another routine with the key":          folder("book_room", strings.Replace(file, `"steps"`, `"when":[{"key":"site_down","name":"A","on":{"change":{"watch":"book_room"}}}],"steps"`, 1), about),
+		"another routine with the key":          folder("book_room", strings.Replace(file, `"steps"`, `"when":[{"key":"access_review","name":"A","on":{"change":{"watch":"book_room"}}}],"steps"`, 1), about),
 	} {
 		if _, err := Load(fsys); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)

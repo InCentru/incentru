@@ -723,7 +723,7 @@ func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 			failed = failed || lost && s.Things == nil
 			continue
 		}
-		if s.List != nil {
+		if s.List != nil || s.Watch {
 			failed = e.runListStep(r, s) || failed
 			continue
 		}

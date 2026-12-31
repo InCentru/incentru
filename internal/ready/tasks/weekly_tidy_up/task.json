@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "name": "Weekly tidy-up",
+  "description": "On Monday morning: accounts without 2-step sign-in or unused, paid seats nobody uses, pull requests left untouched, warranties and audits coming up.",
+  "steps": [
+    {
+      "key": "check",
+      "watch": [
+        "no_two_step",
+        "unused_accounts",
+        "unused_licences",
+        "stale_changes",
+        "warranty_ending",
+        "audit_due"
+      ]
+    }
+  ],
+  "when": [
+    {
+      "key": "weekly_tidy_up",
+      "name": "Weekly tidy-up",
+      "description": "On Monday morning: accounts without 2-step sign-in or unused, paid seats nobody uses, pull requests left untouched, warranties and audits coming up.",
+      "on": {
+        "schedule": {
+          "every": "week",
+          "days": [
+            "mon"
+          ],
+          "at": "08:30"
+        }
+      },
+      "then": [
+        {
+          "tell": {
+            "here": true,
+            "summary": true
+          }
+        }
+      ]
+    }
+  ]
+}

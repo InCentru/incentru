@@ -533,7 +533,7 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 		return nil, err
 	}
 	for _, d := range defs {
-		if k, ok := strings.CutPrefix(d.ID, tasks.PrefixRecipe); ok {
+		if k, ok := strings.CutPrefix(d.ID, tasks.PrefixRecipe); ok && len(e.Ready().Task(k).Watches()) == 0 {
 			have[k] = d.Systems()
 		}
 	}

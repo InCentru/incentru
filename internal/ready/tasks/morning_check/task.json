@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "name": "Morning check",
+  "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, does someone who left still have access, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, runs, alerts and incidents in order.",
+  "steps": [
+    {
+      "key": "check",
+      "watch": [
+        "site_down",
+        "site_expiring",
+        "orders_not_shipped",
+        "new_admin",
+        "left_with_access",
+        "public_files",
+        "backup_old",
+        "sign_in_expiring",
+        "storage_full",
+        "tickets_waiting",
+        "unhappy_customers",
+        "runs_failing",
+        "security_alerts",
+        "incidents_open",
+        "alerts_firing"
+      ]
+    }
+  ],
+  "when": [
+    {
+      "key": "morning_check",
+      "name": "Morning check",
+      "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, does someone who left still have access, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, runs, alerts and incidents in order.",
+      "on": {
+        "schedule": {
+          "every": "day",
+          "at": "08:00"
+        }
+      },
+      "then": [
+        {
+          "tell": {
+            "here": true,
+            "summary": true
+          }
+        }
+      ]
+    }
+  ]
+}

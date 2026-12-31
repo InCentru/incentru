@@ -195,6 +195,8 @@ type OwnTaskStep struct {
 	// If are the conditions the step runs under, and List what a step that works on a list does.
 	If   []string `json:"if,omitempty"`
 	List []string `json:"list,omitempty"`
+	// Watch says what a step that checks watches looks for.
+	Watch []string `json:"watch,omitempty"`
 	// Each says what the step goes through, one after another, then each condition on it.
 	Each []string `json:"each,omitempty"`
 	// Details are what it is given, and Parts the steps of a task of several.

@@ -235,10 +235,12 @@ type Config struct {
 
 // Engine runs routines.
 type Engine struct {
-	cfg  Config
-	st   *store
-	mu   sync.Mutex
-	last time.Time
+	cfg Config
+	// fixed are the connections of an engine that only checks watches for one step of a task.
+	fixed []Conn
+	st    *store
+	mu    sync.Mutex
+	last  time.Time
 	// watchMu is held while a system's watch is turned on or off.
 	watchMu sync.Mutex
 	kick    chan struct{}

@@ -93,6 +93,13 @@ func resultColumns(d Def, p *Plan, blocks []*System, say func(i18n.Msg) string) 
 			return out
 		}
 	}
+	if len(blocks) > 0 && !slices.ContainsFunc(blocks, func(s *System) bool { return !s.Watch }) {
+		return []resultColumn{
+			{name: say(i18n.F("System")), value: contract.OwnValue{Item: "system"}},
+			{name: say(i18n.F("Topic")), value: contract.OwnValue{Item: "topic"}},
+			{name: say(i18n.F("Finding")), value: contract.OwnValue{Item: "says"}},
+		}
+	}
 	out := []resultColumn{{name: say(i18n.F("Row")), row: true}}
 	table := ""
 	for i, b := range blocks {
@@ -174,7 +181,14 @@ func clearColumns(d Def, p *Plan, b *System, cols []resultColumn, visible func(c
 	return out
 }
 
-// Result is what the run did to the things of its blocks, or of the one with the id block. say writes a
+// HasResult says the task went through a list or checked watches.
+func (p *Plan) HasResult() bool {
+	return slices.ContainsFunc(p.Systems, func(s *System) bool {
+		return s.Things != nil || s.Watch && !s.Off && s.LeftOut == nil && s.Blocked == nil
+	})
+}
+
+// Result gives the run's rows and findings, or the rows of one block. say writes a
 // message in the person's language. visible says what AI tools get as it is, as Shape.Clear takes it;
 // without it every value counts as hidden.
 func (e *Engine) Result(ctx context.Context, r *Run, block string, say func(i18n.Msg) string, visible func(conn, path string, number bool) bool) (*Result, error) {
@@ -188,14 +202,21 @@ func (e *Engine) VisitResult(ctx context.Context, r *Run, say func(i18n.Msg) str
 }
 
 func (e *Engine) visitResult(ctx context.Context, r *Run, block string, say func(i18n.Msg) string, visible func(string, string, bool) bool, visit func([]string, ResultRow) bool) (*Result, error) {
-	if e.cfg.Store == nil {
+	if e.cfg.Store == nil && (!r.Plan.HasResult() || r.Plan.HasBlock()) {
 		return nil, ErrNotFound
 	}
 	d, _ := e.def(ctx, r.Plan.Task) // the task can be gone: its things are not
 	var blocks []*System
-	for _, s := range r.Plan.Blocks() {
-		in := d.Own == nil || slices.ContainsFunc(d.Own.ResultBlocks(), func(x contract.OwnStep) bool { return x.Key == s.Stage })
-		if block == s.Things.ID || block == "" && in {
+	var sources []contract.OwnStep
+	if d.Own != nil {
+		sources = d.Own.ResultBlocks()
+	}
+	for _, s := range r.Plan.Systems {
+		if s.Things == nil && !s.Watch {
+			continue
+		}
+		in := d.Own == nil || slices.ContainsFunc(sources, func(x contract.OwnStep) bool { return x.Key == s.Stage })
+		if block == "" && in || block != "" && s.Things != nil && block == s.Things.ID {
 			blocks = append(blocks, s)
 		}
 	}
@@ -213,6 +234,33 @@ func (e *Engine) visitResult(ctx context.Context, r *Run, block string, say func
 	out.Columns = append(out.Columns, say(i18n.F("What happened")), say(i18n.F("Why")))
 	sc := (&Run{Plan: &p}).scope()
 	for _, b := range blocks {
+		if b.Watch {
+			x, _ := b.output()
+			for i, f := range listAt(x, nil, []string{contract.ListItems}) {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				inner := sc
+				inner.item = &f
+				row := ResultRow{State: ThingRead, What: say(ThingStateMsg(ThingRead))}
+				for _, c := range cols {
+					cell := inner.cell(ctx, e, c)
+					if c.row {
+						cell = strconv.Itoa(i + 1)
+					} else if c.call {
+						cell = cellWords(fieldOf(f.real, "says"))
+					}
+					row.Cells = append(row.Cells, cell)
+					row.Hidden = append(row.Hidden, !c.row && cell != "")
+				}
+				if visit == nil {
+					out.Rows = append(out.Rows, row)
+				} else if !visit(out.Columns, row) {
+					return out, nil
+				}
+			}
+			continue
+		}
 		all, err := e.cfg.Store.loadIndex(b.Things.ID)
 		if err != nil {
 			return nil, err

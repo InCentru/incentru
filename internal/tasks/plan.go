@@ -213,6 +213,8 @@ type System struct {
 	// connection: Conn is empty.
 	If   []contract.OwnCondition `json:"if,omitempty"`
 	List *contract.OwnList       `json:"list,omitempty"`
+	// Watch says the list came from checking watches while planning.
+	Watch bool `json:"watch,omitempty"`
 	// Facts are the facts the conditions read, by the field on a thing of the list or conditionKey,
 	// and NotKnown how many things were left out only because one of them is not known.
 	Facts    map[string]Fact `json:"facts,omitempty"`

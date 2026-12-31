@@ -1035,6 +1035,8 @@ export interface OwnTaskFileStep {
   optional?: boolean;
   off?: boolean;
   choices?: Record<string, boolean>;
+  /** The topics of the watches it checks. */
+  watch?: string[];
   /** The conditions it runs under. */
   if?: OwnTaskIf[];
   /** What it does with a list, without a system. */
@@ -1133,6 +1135,8 @@ export interface OwnTaskProblem {
 export interface OwnTaskPlace {
   form?: string;
   title?: string;
+  /** What a step that checks watches looks for, in words. */
+  watch?: string[];
   system?: string;
   changes?: boolean;
   gives?: OwnTaskShape;
@@ -1263,6 +1267,8 @@ export interface OwnTaskLookStep {
   if?: string[];
   /** What a step that works on a list does. */
   list?: string[];
+  /** What a step that checks watches looks for. */
+  watch?: string[];
   /** What it goes through, one after another, then each condition. */
   each?: string[];
   details: { label: string; kind: "always" | "ask" | "from" | "text" | "formula"; says: string }[];

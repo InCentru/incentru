@@ -106,6 +106,9 @@ func (w watch) info() WatchInfo {
 }
 
 func (e *Engine) conns(ctx context.Context) []Conn {
+	if e.fixed != nil {
+		return e.fixed
+	}
 	if e.cfg.Tasks == nil {
 		return nil
 	}

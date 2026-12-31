@@ -361,24 +361,31 @@ func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Ru
 	return e.checkAll(ctx, e.resolve(ctx, refs), v, run)
 }
 
-// checkAll runs the watches, those that ask a system a few at a time.
-func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Run) ([]found, map[string]bool) {
-	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
-	each, counts, errs := make([][]found, len(ws)), make([][]looked, len(ws)), make([]error, len(ws))
+// runWatches runs the watches, those that ask a system a few at a time. It gives what each found,
+// what it looked at and why it could not run.
+func (e *Engine) runWatches(ctx context.Context, ws []watch, v *indexView, by tasks.By) ([][]found, [][]looked, []error) {
+	each, at, errs := make([][]found, len(ws)), make([][]looked, len(ws)), make([]error, len(ws))
 	sem := make(chan struct{}, checkParallel)
 	var wg sync.WaitGroup
 	for i, w := range ws {
 		if !w.asks() {
-			each[i], counts[i], errs[i] = e.runWatch(ctx, w, v, by)
+			each[i], at[i], errs[i] = e.runWatch(ctx, w, v, by)
 			continue
 		}
 		sem <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-sem }()
-			each[i], counts[i], errs[i] = e.runWatch(ctx, w, v, by)
+			each[i], at[i], errs[i] = e.runWatch(ctx, w, v, by)
 		})
 	}
 	wg.Wait()
+	return each, at, errs
+}
+
+// checkAll runs the watches and keeps what they found and whether they could run.
+func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Run) ([]found, map[string]bool) {
+	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
+	each, counts, errs := e.runWatches(ctx, ws, v, by)
 	var out []found
 	ok := map[string]bool{}
 	for i, w := range ws {
