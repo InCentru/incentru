@@ -147,6 +147,18 @@ func TestLDAPGroupsAgainstFreeIPA(t *testing.T) {
 		t.Fatalf("made %v", made)
 	}
 	check("made")
+	groups := do("list_user_groups", map[string]any{"dn": "admin"})
+	if text := fmt.Sprint(groups["groups"]); !strings.Contains(text, dn) || strings.Contains(text, "cn=compat") {
+		t.Errorf("the groups of admin are %s", text)
+	}
+	members := do("list_group_members", map[string]any{"group_dn": "web-team"})
+	if text := fmt.Sprint(members["members"]); members["count"] != 1 || !strings.Contains(text, "login:admin") {
+		t.Errorf("the members are %s", text)
+	}
+	ending := do("list_passwords_ending", map[string]any{"days": 36500, "with_ended": true})
+	if text := fmt.Sprint(ending["accounts"]); strings.Count(text, "login:admin") != 1 {
+		t.Errorf("the passwords that end are %v", ending)
+	}
 	gone := do("delete_group", map[string]any{"group_dn": "web-team", "with_members": true})
 	back := do("put_back", map[string]any{"dn": gone["dn"], "id": gone["id"], "before": gone["before"]})
 	if fmt.Sprint(back["missing"]) != "[]" {

@@ -116,6 +116,9 @@ func (d theDirectory) find(c *ldap.Conn, conn map[string]any, texts []string, ki
 			if err != nil || e == nil {
 				return all.cut, err
 			}
+			if d.isCopy(e.DN) {
+				continue
+			}
 			for i, rank := range by {
 				for _, a := range rank {
 					for _, v := range e.GetEqualFoldAttributeValues(a) {

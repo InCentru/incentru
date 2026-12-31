@@ -115,6 +115,12 @@ type theDirectory struct {
 	ad, is389 bool
 }
 
+// isCopy says an entry is one of the copies of its accounts and groups that FreeIPA shows to old
+// programs, next to the entries themselves.
+func (d theDirectory) isCopy(dn string) bool {
+	return d.is389 && strings.HasSuffix(normDN(dn), ",cn=compat,"+normDN(d.base))
+}
+
 func aboutDirectory(c ldapReader, conn map[string]any) (theDirectory, error) {
 	root := readEntry(c, "", "defaultNamingContext", "namingContexts", "supportedCapabilities", "vendorName")
 	d := theDirectory{base: cmp.Or(wholeDirectory(root), str(conn["base_dn"])), ad: isAD(conn)}
@@ -569,7 +575,7 @@ func (d theDirectory) readByLogin(c *ldap.Conn, logins []string, attrs ...string
 				break
 			}
 			for _, uid := range e.GetEqualFoldAttributeValues("uid") {
-				if got[uid] == nil {
+				if got[uid] == nil && !d.isCopy(e.DN) {
 					got[uid] = e
 				}
 			}
@@ -722,7 +728,7 @@ func (d theDirectory) groupsByReading(s *listing, who *ldap.Entry, nested bool) 
 				break
 			}
 			key := normDN(e.DN)
-			if seen[key] {
+			if seen[key] || d.isCopy(e.DN) {
 				continue
 			}
 			seen[key] = true

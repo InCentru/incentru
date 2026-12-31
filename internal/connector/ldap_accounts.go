@@ -157,6 +157,9 @@ func (l LDAP) accounts(ctx context.Context, conn, in map[string]any, list accoun
 		}
 		s.step = func() error {
 			err := all.take(partRows, 0, func(e *ldap.Entry) error {
+				if d.isCopy(e.DN) {
+					return nil
+				}
 				got := policies.facts(s.c, e, time.Now())
 				if !list.turnedOff && got[factTurnedOff] == true {
 					return nil
