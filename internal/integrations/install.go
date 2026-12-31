@@ -223,7 +223,8 @@ func besideBundled(key, version string, chosen bool) (replaces, behind string) {
 }
 
 // InstallDev checks the module in the folder from, one someone is writing, and installs it
-// into dir. It is not verified. It returns what the check found.
+// into dir. It is not verified. The check runs the module's fixtures, which stay in the folder.
+// It returns what the check found.
 func InstallDev(dir, from string) (Result, []connector.Problem, error) {
 	from, err := filepath.Abs(from)
 	if err != nil {
@@ -259,8 +260,6 @@ func InstallDev(dir, from string) (Result, []connector.Problem, error) {
 	if m.TheKind() == contract.KindWasm {
 		files = append(files, contract.WasmFile)
 	}
-	tests, _ := fs.Glob(fsys, "tests/*.json")
-	files = append(files, tests...)
 	res := Result{Key: m.Key, Name: m.Name, Version: m.Version}
 	if prev, ok := Read(dir, m.Key); ok {
 		res.Previous = prev.Version

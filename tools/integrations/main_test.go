@@ -100,8 +100,18 @@ func TestReleaseRoundTrip(t *testing.T) {
 	if _, err := tool(t, nil, "report", "-key", "example_helpdesk", "-results", "results", "-out", "compat.out.json"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := tool(t, nil, "pack", "-dir", dir, "-compat", "compat.out.json", "-repo", "https://github.com/example/integrations",
-		"-commit", commit, "-out", "dist")
+	pack := []string{"pack", "-dir", dir, "-compat", "compat.out.json", "-repo", "https://github.com/example/integrations",
+		"-commit", commit, "-out", "dist"}
+	// The fixtures are not in the bundle, and one that fails still stops the release.
+	write(t, dir+"/tests/wrong.json", `{"action": "list_tickets", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
+	  "responses": [{"path": "/api/tickets", "body": {"tickets": []}}], "expect": {"output": {"count": 1}}}`)
+	if out, err := tool(t, nil, pack...); err == nil || !strings.Contains(out, "tests/wrong.json") {
+		t.Fatalf("packed with a fixture that fails: %s %v", out, err)
+	}
+	if err := os.Remove(dir + "/tests/wrong.json"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := tool(t, nil, pack...)
 	if err != nil {
 		t.Fatalf("pack: %s %v", out, err)
 	}
@@ -119,7 +129,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 		t.Fatal("signed with a key the build does not trust")
 	}
 	out, err = tool(t, nil, "verify", "-release", release, "-bundle", "dist/example_helpdesk-1.0.0.tar.gz", "-keys", "keys.json")
-	if err != nil || !strings.HasPrefix(out, "example_helpdesk 1.0.0 verified: 5 files, built from "+commit) {
+	if err != nil || !strings.HasPrefix(out, "example_helpdesk 1.0.0 verified: 4 files, built from "+commit) {
 		t.Fatalf("verify: %s %v", out, err)
 	}
 	b, _ = os.ReadFile(release)

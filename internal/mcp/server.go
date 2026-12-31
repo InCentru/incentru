@@ -826,7 +826,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		out, err = s.actionHelp(tools, args)
 	case toolFind:
 		e.Action = t.name
-		out, err = s.findTool(args)
+		out, err = s.findTool(ctx, args)
 	case toolWorkflows, toolRunWorkflow, toolRunResult:
 		e.Action = t.name
 		e.DryRun, _ = args["dry_run"].(bool)

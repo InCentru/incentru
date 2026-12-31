@@ -23,13 +23,13 @@ import (
 const (
 	// MaxBundle is the largest bundle, compressed or not.
 	MaxBundle = 40 << 20
-	// MaxFiles is the most files a bundle holds.
+	// MaxFiles is the most files a bundle or an installed integration holds.
 	MaxFiles = 200
 )
 
 // Pack makes the bundle of the module whose directory is dir: connector.json, its logo,
-// README.md, CHANGELOG.md and the fixtures in tests/*.json, plus wasm as connector.wasm for a
-// wasm module. Live scenarios (tests/live) and anything else in the directory stay out. The
+// README.md and CHANGELOG.md, plus wasm as connector.wasm for a wasm module. Its tests and
+// anything else in the directory stay out, so an integration can have any number of them. The
 // bundle is the same bytes whenever the files are: its entries are sorted and carry no times,
 // owners or modes of their own.
 func Pack(dir fs.FS, wasm []byte) ([]byte, []File, error) {
@@ -72,15 +72,6 @@ func Pack(dir fs.FS, wasm []byte) ([]byte, []File, error) {
 	}
 	for _, p := range []string{"README.md", "CHANGELOG.md"} {
 		if err := read(p, false); err != nil {
-			return nil, nil, err
-		}
-	}
-	tests, _ := fs.Glob(dir, "tests/*.json")
-	for _, p := range tests {
-		if !allowedPath(p) {
-			return nil, nil, fmt.Errorf("%s: name fixtures with letters, digits, _, . and -", p)
-		}
-		if err := read(p, true); err != nil {
 			return nil, nil, err
 		}
 	}

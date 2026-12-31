@@ -56,6 +56,47 @@ func TestInstallVerifiesAndLoads(t *testing.T) {
 	}
 }
 
+// An integration can have more fixtures than an installed integration may hold files: they are run
+// where the module is written, and are neither in its release nor installed.
+func TestInstallWithManyFixtures(t *testing.T) {
+	mod := testmarket.Module(t, helpdesk, "1.0.0")
+	fixture := func(count int) *fstest.MapFile {
+		return &fstest.MapFile{Data: fmt.Appendf(nil, `{"action": "list_tickets", "connection": {"base_url": "{{target}}"},
+			"secrets": {"api_token": "t"}, "responses": [{"path": "/api/tickets", "body": {"tickets": []}}],
+			"expect": {"output": {"count": %d}}}`, count)}
+	}
+	for i := range 2 * marketplace.MaxFiles {
+		mod[fmt.Sprintf("tests/list-%d.json", i)] = fixture(0)
+	}
+	m := testmarket.New(t)
+	m.PublishIndex(1, nil, m.Publish(t, mod))
+	signed, dev, from := t.TempDir(), t.TempDir(), t.TempDir()
+	if _, err := Install(t.Context(), source(t, m), signed, "example_helpdesk", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(from, mod); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := InstallDev(dev, from); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{signed, dev} {
+		if got, errs := Load(dir, m.Keys); len(got) != 1 || len(errs) != 0 {
+			t.Fatalf("load %s: %v", dir, errs)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "example_helpdesk", "tests")); !os.IsNotExist(err) {
+			t.Fatalf("the fixtures were installed: %v", err)
+		}
+	}
+	// Every fixture still counts: one that fails stops the installation from the folder.
+	if err := os.WriteFile(filepath.Join(from, "tests", "wrong.json"), fixture(1).Data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := InstallDev(dev, from); err == nil {
+		t.Fatal("installed with a fixture that fails")
+	}
+}
+
 // A signed release whose undo can't get its input is installed: everything but that undo works.
 // A folder someone is writing is refused, so they see it before they release.
 func TestInstallWithAnUndoThatCannotRun(t *testing.T) {

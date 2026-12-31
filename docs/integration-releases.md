@@ -41,11 +41,16 @@ names the commit, and holds the hash of every file in the bundle.
 
 | File | What it is |
 |---|---|
-| `<key>-<version>.tar.gz` | The bundle: `connector.json`, the logo, `connector.wasm` (WebAssembly only), `README.md`, `CHANGELOG.md` and `tests/*.json`. |
+| `<key>-<version>.tar.gz` | The bundle: `connector.json`, the logo, `connector.wasm` (WebAssembly only), `README.md` and `CHANGELOG.md`. |
 | `<key>-<version>.release.json` | The release document. |
 | `<key>-<version>.release.json.sig` | Its signature. |
 
 The bundle is reproducible: its entries are sorted, and carry no times, owners or modes of their own.
+
+The tests stay in the repository, so an integration can have as many fixtures as it needs. They run
+against the bundle's files before it is signed. incentru refuses a bundle with more than 200 files,
+or larger than 40 MiB. Releases made with incentru 0.5.0 or earlier also hold their fixtures, which
+incentru runs when it installs them.
 
 The release document (schema `incentru-integration-release/1`):
 
@@ -89,7 +94,7 @@ To check a release by hand, from a checkout of incentru:
 
 ```console
 $ go run ./tools/integrations verify -release keycloak-1.3.0.release.json -bundle keycloak-1.3.0.tar.gz
-keycloak 1.3.0 verified: 9 files, built from 0123456789abcdef0123456789abcdef01234567
+keycloak 1.3.0 verified: 4 files, built from 0123456789abcdef0123456789abcdef01234567
 ```
 
 incentru refuses a release signed by a key it does not trust, a document changed after signing, a

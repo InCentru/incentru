@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"testing/fstest"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -277,12 +278,17 @@ func pack(stdout io.Writer, p packArgs) error {
 		}
 		r.Build = &marketplace.Build{Image: spec.Image}
 	}
-	// Check what ships: the bundle's own files, as a node would load them.
+	// Check what ships: the bundle's own files, as a node would load them, with the fixtures, which
+	// stay out of the bundle.
 	shipped, err := marketplace.OpenBundle(bundle, r)
 	if err != nil {
 		return err
 	}
-	problems := connector.CheckModule(shipped)
+	checked, err := withFixtures(shipped, files, os.DirFS(p.dir))
+	if err != nil {
+		return err
+	}
+	problems := connector.CheckModule(checked)
 	for _, pr := range problems {
 		fmt.Fprintf(stdout, "%s: %s\n", m.Key, pr)
 	}
@@ -317,6 +323,29 @@ func pack(stdout io.Writer, p packArgs) error {
 	}
 	fmt.Fprintf(stdout, "packed %s %s: %s\n", m.Key, m.Version, name)
 	return nil
+}
+
+// withFixtures returns the files a bundle holds together with the fixtures of the module's
+// directory dir.
+func withFixtures(shipped fs.FS, files []marketplace.File, dir fs.FS) (fs.FS, error) {
+	out := fstest.MapFS{}
+	add := func(from fs.FS, p string) error {
+		b, err := fs.ReadFile(from, p)
+		out[p] = &fstest.MapFile{Data: b, Mode: 0o644}
+		return err
+	}
+	for _, f := range files {
+		if err := add(shipped, f.Path); err != nil {
+			return nil, err
+		}
+	}
+	tests, _ := fs.Glob(dir, "tests/*.json")
+	for _, p := range tests {
+		if err := add(dir, p); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 type indexArgs struct {
