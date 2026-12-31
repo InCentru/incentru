@@ -41,10 +41,13 @@ the rest is missing and where to get it.
   has a text file saying so.
 - **Linux packages:** [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb)
   and [`incentru_linux_amd64.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm)
-  (`arm64` for Arm computers) open in your software centre. They put `incentru-tray` in `/usr/bin`, with
-  an apps-menu entry that handles `incentru://` links. They recommend GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`
-  on Debian and Ubuntu, `webkit2gtk4.1` on Fedora) but don't require them. Without WebKitGTK the
-  app can't open its window, and `incentru app` opens the app in your browser instead. GNOME
+  open in your software centre. On Arch Linux, download
+  [`incentru_linux_amd64.pkg.tar.zst`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.pkg.tar.zst)
+  and use the pacman command below. Choose `arm64` for Arm computers. All three packages put
+  `incentru-tray` in `/usr/bin`, with an apps-menu entry that handles `incentru://` links.
+  The app window needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu,
+  `webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch Linux). Servers need neither.
+  Without WebKitGTK, `incentru app` opens the app in your browser instead. GNOME
   shows the tray icon only with the AppIndicator extension; the window and notifications work
   without it.
 - **Linux AppImage:** when you open it, it copies `incentru` and
@@ -61,7 +64,7 @@ the rest is missing and where to get it.
 When you choose **Update** in Settings or type `incentru update`, it updates itself to the same
 version, checked against the release's signed desktop manifest, and restarts. When it is older than
 the `incentru` it runs, **Updates** in Settings offers to bring it along. An app installed by
-a deb or rpm package, or a developer-signed macOS app, is updated by the package or as a whole
+a Linux package, or a developer-signed macOS app, is updated by the package or as a whole
 instead.
 
 Opened from the apps, InCentru starts in the background every time you sign in, unless you turn
@@ -86,9 +89,11 @@ curl -fsSL https://get.incentru.com | sh
 # Homebrew, on macOS and Linux
 brew install incentru/tap/incentru
 
-# Debian, Ubuntu, Fedora, RHEL: the deb or rpm package from the releases page, which also installs
-# the systemd service (not started; see cloud.md) and an InCentru entry in the apps menu
-sudo apt install ./incentru_linux_amd64.deb     # or: sudo dnf install ./…rpm
+# Linux packages include the systemd service and an InCentru entry in the apps menu.
+# Download the package from the release page and run the command for your distribution.
+sudo apt install ./incentru_linux_amd64.deb       # Debian and Ubuntu
+sudo dnf install ./incentru_linux_amd64.rpm       # Fedora and RHEL
+sudo pacman -U ./incentru_linux_amd64.pkg.tar.zst # Arch Linux
 
 # the container image (to run it as a server, see home-server.md)
 docker run --rm ghcr.io/incentru/incentru version

@@ -223,20 +223,20 @@ fi
 
 if [ -n "$service" ]; then
 	# The service (user, directories, unit, settings) is set up by incentru itself, the same way
-	# the deb and rpm packages set it up. It reads INCENTRU_SETUP_KEY and INCENTRU_NAME from here.
+	# the Linux packages set it up. It reads INCENTRU_SETUP_KEY and INCENTRU_NAME from here.
 	exec "${dir}/incentru" service install
 fi
 
 echo "$("${dir}/incentru" version) installed to ${dir}/incentru"
-# A server that runs already goes on with the new version, when this is the program it runs. The deb
-# and rpm packages bring a program of their own, /usr/bin/incentru.
+# A server that runs already goes on with the new version, when this is the program it runs. The
+# Linux packages bring a program of their own, /usr/bin/incentru.
 if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null && systemctl is-active --quiet incentru; then
 	runs="$(systemctl show --property=ExecStart incentru | sed -n 's/^ExecStart={ path=\([^;]*[^; ]\) *;.*/\1/p' | head -n 1)"
 	if [ -n "$runs" ] && [ "$(readlink -f "$runs")" = "$(readlink -f "${dir}/incentru")" ]; then
 		systemctl restart incentru && echo "The incentru service started again to run it."
 	else
 		echo "The incentru service was not updated: it runs ${runs:-another program}. To update it, run"
-		echo "'sudo incentru update', or install the newer deb or rpm package if it came from one."
+		echo "'sudo incentru update', or install the newer package if it came from one."
 	fi
 fi
 case ":${PATH:-}:" in
@@ -262,7 +262,7 @@ if [ "$(id -u)" -ne 0 ]; then
 			nohup "${dir}/incentru-tray" >/dev/null 2>&1 &
 			opened=app
 		else
-			echo "The app window needs libwebkit2gtk-4.1-0 (or webkit2gtk4.1); install it to use the app."
+			echo "The app window needs libwebkit2gtk-4.1-0 (webkit2gtk4.1 on Fedora, webkit2gtk-4.1 on Arch Linux); install it to use the app."
 		fi
 	fi
 	if [ -z "$opened" ] &&

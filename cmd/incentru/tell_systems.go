@@ -16,7 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/service"
 )
 
-// packagedUnit is the unit file the deb and rpm packages install.
+// packagedUnit is the unit file the Linux packages install.
 var packagedUnit = "/usr/lib/systemd/system/incentru.service"
 
 // isServer reports whether incentru looks after dir as a server: in a container, or as the
