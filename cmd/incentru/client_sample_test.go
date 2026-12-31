@@ -104,7 +104,7 @@ func TestSampleSaysWhyThereIsNoRecord(t *testing.T) {
 	}{
 		{"empty", staffDirectory(t, 0, "right"), "staff has no people yet", "staff nu are încă persoane"},
 		{"refused", staffDirectory(t, 1, "wrong"), "staff did not accept the sign-in", "staff nu a acceptat autentificarea"},
-		{"silent", directoryAt(t, silent.Addr().String(), "right"), "staff did not answer in 1 second", "staff nu a răspuns într-o secundă"},
+		{"silent", directoryAt(t, silent.Addr().String(), "right"), "staff did not answer in 1 second", "staff nu a răspuns în 1 secundă"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

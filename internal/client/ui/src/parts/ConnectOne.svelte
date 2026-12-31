@@ -50,6 +50,8 @@
 
   const title = $derived(website ? t("the website") : connector?.name || key);
   const oneButton = $derived(!!connector?.sign_in && !!connector?.sign_in_fields?.length && canSignIn(connector) && !byHand);
+  // Once signed in, the button only has to add the system.
+  const toSignIn = $derived(oneButton && !form?.signed());
 
   const hostName = (v: string) => {
     try {
@@ -187,7 +189,7 @@
 
   <div class="buttons">
     <Button kind={anyway ? "secondary" : "primary"} disabled={!!busy || signing} onclick={add}>
-      {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
+      {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : toSignIn && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
     </Button>
     <Button disabled={!!busy || signing} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
   </div>
