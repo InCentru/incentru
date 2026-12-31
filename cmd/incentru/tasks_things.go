@@ -80,7 +80,7 @@ func thingCounts(b *tasks.Things) string {
 // look.
 func printThings(w io.Writer, e *tasks.Engine, s *tasks.System) {
 	fmt.Fprintf(w, "  %s\n", thingCounts(s.Things))
-	for _, state := range []string{tasks.ThingWrong, tasks.ThingFailed, tasks.ThingCheck} {
+	for _, state := range []string{tasks.ThingWrong, tasks.ThingFailed, tasks.ThingCheck, tasks.ThingUnsure} {
 		some, n, err := e.Things(s.Things.ID, tasks.ThingQuery{State: state, Max: thingsShown})
 		if err != nil {
 			continue

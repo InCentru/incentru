@@ -255,6 +255,8 @@ const (
 	EndedCheck   = "check"
 	// EndedHeld is a thing whose message waits for a person's OK, when nothing else was done for it.
 	EndedHeld = "held"
+	// EndedUnsure is a thing a model gave no sure answer about, so nothing was done for it.
+	EndedUnsure = "not_sure"
 )
 
 // The fields of each thing a block gives.
@@ -365,8 +367,9 @@ func (s OwnStep) Asks() []string {
 			}
 		}
 	}
-	for _, k := range ownKeys(s.Input) {
-		add(s.Input[k])
+	details := s.Details()
+	for _, k := range ownKeys(details) {
+		add(details[k])
 	}
 	for _, c := range s.If {
 		add(c.Source())
@@ -390,6 +393,8 @@ func (s OwnStep) newWord() string {
 		return "if"
 	case s.Watch != nil:
 		return "watch"
+	case s.AskModel != nil:
+		return "ask_model"
 	case s.List != nil:
 		return "list"
 	case s.Message != nil:
@@ -465,6 +470,9 @@ func checkOwnSteps2In(o ownSight) error {
 	if err := o.steps(t.Steps); err != nil {
 		return err
 	}
+	if err := o.wrong("", "most_questions", checkMostQuestions(t.MostQuestions)); err != nil {
+		return err
+	}
 	if err := o.wrong("", "stop_if", CheckOwnStops(t.StopIf, t.hasBlock())); err != nil {
 		return err
 	}
@@ -503,7 +511,7 @@ func (o ownSight) step(s OwnStep) error {
 	o.all[s.Key] = true
 	block := s.Each != nil && len(s.Each.Steps) > 0
 	n := 0
-	for _, set := range []bool{s.Action != "", s.Task != "", s.Recipe != "", s.Every != "", s.Watch != nil, s.List != nil, block} {
+	for _, set := range []bool{s.Action != "", s.Task != "", s.Recipe != "", s.Every != "", s.Watch != nil, s.AskModel != nil, s.List != nil, block} {
 		if set {
 			n++
 		}
@@ -516,14 +524,14 @@ func (o ownSight) step(s OwnStep) error {
 		return o.through(s)
 	}
 	if n != 1 {
-		return errors.New("give exactly one of action, task, recipe, every, watch, list and each.steps")
+		return errors.New("give exactly one of action, task, recipe, every, watch, ask_model, list and each.steps")
 	}
 	if o.depth > 0 {
 		switch {
 		case s.Watch != nil:
 			return errors.New("a watch step runs once, outside a block")
 		case s.Task != "" || s.Recipe != "" || s.Every != "":
-			return errors.New("a step of a block runs a single action")
+			return errors.New("a step of a block runs a single action, or asks a model")
 		case s.Optional || s.Off:
 			return errors.New("a step of a block cannot be left out by a choice: give it a condition with if")
 		}
@@ -545,6 +553,8 @@ func (o ownSight) step(s OwnStep) error {
 			}
 		}
 		return checkOwnTarget(o.t, s)
+	case s.AskModel != nil:
+		return o.askModel(s)
 	case s.List != nil:
 		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 || s.Message != nil {
 			return errors.New("a list step has only list and if")
@@ -636,7 +646,7 @@ func (s OwnStep) usesItem(block string) bool {
 			return r.Path[0] == values.NameItem || r.Path[0] == values.NameSteps && r.Path[1] == block
 		})
 	}
-	for _, v := range s.Input {
+	for _, v := range s.Details() {
 		if uses(v) {
 			return true
 		}

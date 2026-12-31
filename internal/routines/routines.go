@@ -773,6 +773,9 @@ func Check(r contract.Routine) error {
 			if err := contract.CheckOwnStops(d.Task.StopIf, true); err != nil {
 				return fmt.Errorf("%s: %w", where, err)
 			}
+			if d.Task.TrustAnswers && !strings.HasPrefix(id, tasks.PrefixOwn) {
+				return fmt.Errorf("%s: trust_answers is for a task you made that asks a model", where)
+			}
 		case d.Result != nil:
 			if err := checkResult(r.Do[:i], *d.Result); err != nil {
 				return fmt.Errorf("%s: %w", where, err)

@@ -96,6 +96,10 @@ func unsaid(t contract.OwnTask, p contract.OwnProblem) *i18n.Msg {
 		return say(s.Message != nil && s.Message.Use == "", i18n.F("Choose a message."))
 	case "input":
 		return unsaidValue(s.Input[rest])
+	case "ask_model":
+		if s.AskModel != nil {
+			return unsaidAsk(*s.AskModel, rest)
+		}
 	case "list":
 		if s.List != nil {
 			return unsaidList(*s.List, list)
@@ -127,6 +131,43 @@ func unsaidWhere(w contract.OwnWhere) *i18n.Msg {
 		m = i18n.F("Say what to compare it with.")
 	}
 	return &m
+}
+
+// unsaidAsk is what a question to a model still needs. part is the part of it a problem is at.
+func unsaidAsk(m contract.OwnModelAsk, part string) *i18n.Msg {
+	var out i18n.Msg
+	if n, err := strconv.Atoi(strings.TrimPrefix(part, "look_at.")); err == nil {
+		if n < 0 || n >= len(m.LookAt) {
+			return nil
+		}
+		if wrong := unsaidValue(m.LookAt[n].Value); wrong != nil || strings.TrimSpace(m.LookAt[n].Name) != "" {
+			return wrong
+		}
+		out = i18n.F("Name what the model looks at.")
+		return &out
+	}
+	nameless := func(list []contract.OwnChoice) bool {
+		return len(list) < 2 || slices.ContainsFunc(list, func(c contract.OwnChoice) bool { return strings.TrimSpace(c.Value) == "" })
+	}
+	switch {
+	case strings.TrimSpace(m.Question) == "":
+		out = i18n.F("Write the question.")
+	case len(m.LookAt) == 0:
+		out = i18n.F("Choose what the model looks at.")
+	case m.Write != nil:
+		return nil
+	case len(m.Fields) == 0 && nameless(m.Choose):
+		out = i18n.F("Write at least two answers it can choose from.")
+	case slices.ContainsFunc(m.Fields, func(f contract.OwnAnswerField) bool { return strings.TrimSpace(f.Label) == "" }):
+		out = i18n.F("Name the field.")
+	case slices.ContainsFunc(m.Fields, func(f contract.OwnAnswerField) bool {
+		return f.Kind == contract.AnswerChoice && nameless(f.Choose)
+	}):
+		out = i18n.F("Write at least two answers it can choose from.")
+	default:
+		return nil
+	}
+	return &out
 }
 
 func unsaidValue(v contract.OwnValue) *i18n.Msg {

@@ -87,7 +87,7 @@ func (e *Engine) LookMessage(ctx context.Context, t contract.OwnTask, ask Messag
 		return out, nil
 	}
 	w := &lookingWords{ask: ask, out: &out}
-	x, err := e.examples(ctx, t, ExampleOf{Step: step, Inputs: ask.Inputs, Tables: ask.Tables}, w)
+	x, err := e.examples(ctx, t, ExampleOf{Step: step, Inputs: ask.Inputs, Tables: ask.Tables}, w, nil)
 	if err != nil {
 		return out, err
 	}

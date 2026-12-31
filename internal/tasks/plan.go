@@ -132,6 +132,8 @@ type Plan struct {
 	Needs []rules.Need `json:"needs,omitempty"`
 	// Tables are those the task read before its first step.
 	Tables []*PlanTable `json:"tables,omitempty"`
+	// Questions is what the task asked a model while it was worked out.
+	Questions *Questions `json:"questions,omitempty"`
 	// Brake says the plan would change too much, when it would: it then starts only with By.Released.
 	Brake *Braked `json:"brake,omitempty"`
 
@@ -155,6 +157,8 @@ type Plan struct {
 	in     *inside
 	store  *Store
 	budget *atomic.Int64
+	// asks is what the whole run asks a model.
+	asks *asking
 	// picksIn is that of the task (Def.picksIn).
 	picksIn map[string][]string
 	// gathers are those of the task (Def.gathers).
@@ -215,6 +219,9 @@ type System struct {
 	List *contract.OwnList       `json:"list,omitempty"`
 	// Watch says the list came from checking watches while planning.
 	Watch bool `json:"watch,omitempty"`
+	// Model is what the step asked a model, and NotSure why there is no answer to go by.
+	Model   *contract.OwnModelAsk `json:"model,omitempty"`
+	NotSure *i18n.Msg             `json:"not_sure,omitempty"`
 	// Facts are the facts the conditions read, by the field on a thing of the list or conditionKey,
 	// and NotKnown how many things were left out only because one of them is not known.
 	Facts    map[string]Fact `json:"facts,omitempty"`
@@ -747,6 +754,12 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 			return nil, badInput(d.Inputs, key)
 		}
 	}
+	if d.Own != nil && d.Own.AsksModel() {
+		if req.Seen != nil || req.Carry != nil {
+			return nil, &ProblemError{i18n.F("This task asks a model, so only you can run it.")}
+		}
+		p.asks = newAsking(d.Own.Questions(), req)
+	}
 	jobs := &previews{}
 	switch {
 	case len(req.Each) > 0:
@@ -768,6 +781,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	if d.Written != nil {
 		p.markAnyway()
 	}
+	p.Questions = p.asks.count()
 	changes, _ := p.Changes()
 	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })

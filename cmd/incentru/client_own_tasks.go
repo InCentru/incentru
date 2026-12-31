@@ -592,6 +592,8 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 	case st.Watch != nil:
 		v.Title, v.Known, v.Changes = tasks.WatchTitle().In(lang, nil), true, false
 		v.Watch = o.watchWords(lang, st.Watch)
+	case st.AskModel != nil:
+		v.Title, v.Known, v.Changes = tasks.ModelTitle().In(lang, nil), true, false
 	case len(d.Parts) > 0:
 		v.Title, v.Known, v.Changes = tx.of(d.Title), true, d.Changes()
 		if !d.Action {

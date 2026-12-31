@@ -91,6 +91,9 @@ Reads run at once. A job that changes something waits for the user's one approva
 // maxWrite is the most actions one call asks the format for.
 const maxWrite = 12
 
+// writeModel explains the step that asks a model. Only a user with a model connected gets it.
+const writeModel = `A step {"key":"sort","system":"model","ask_model":{"question":"What is it about?","look_at":[{"name":"Subject","value":{"item":"subject"}}],"choose":[{"value":"access"},{"value":"device"}]}} asks a model the user connected; instead of choose: "fields":[{"key","label","kind"}] or "write":{"most":800}. It gives answer, or the fields. Not sure: the thing is left alone, ended is not_sure. Only the user can run such a job.`
+
 // describeWriting is the format of a job, with what each of the actions, named
 // "<connection>/<action>", takes and gives.
 func (s *server) describeWriting(ctx context.Context, list []any) (any, error) {
@@ -135,6 +138,9 @@ func (s *server) describeWriting(ctx context.Context, list []any) (any, error) {
 		actions[name] = a
 	}
 	res := map[string]any{"format": writeFormat, "actions": actions}
+	if slices.ContainsFunc(conns, tasks.Conn.AsModel) {
+		res["ask_model"] = writeModel
+	}
 	if len(missing) > 0 {
 		res["not_found"] = strings.Join(missing, ", ") + ": write connection/action, as `connections` lists them"
 	}
@@ -710,6 +716,9 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 		if answer != nil {
 			return nil
 		}
+		if step.AskModel != nil && len(masking.Tokens(compactJSON(step.AskModel))) > 0 {
+			return invalid("the job: a question to a model cannot hold a placeholder: give the value in look_at, from the step that reads it")
+		}
 		in, err := details(step.Key, step.Input)
 		if err != nil || answer != nil {
 			return err
@@ -862,7 +871,7 @@ func (s *server) carry(to string, real, seen any) bool {
 // field that is sent as it is comes back as its placeholder.
 func (s *server) learn(p *tasks.Plan) {
 	for _, sys := range p.Systems {
-		if sys.List != nil || sys.Watch {
+		if sys.List != nil || sys.Watch || sys.Model != nil {
 			continue // it gives what earlier steps gave, or findings that are hidden whole
 		}
 		for _, st := range sys.Steps {
@@ -964,7 +973,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 			if problem != "" {
 				m["message"] = problem
 			}
-			if sys.List != nil || sys.Watch {
+			if sys.List != nil || sys.Watch || sys.Model != nil {
 				// Without them, what the step is not sure of would look like a plain answer.
 				var warnings []string
 				for _, it := range st.Items {
@@ -992,7 +1001,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 				s.taintedBy(&conns[i], rep, &taint)
 				m["output"] = asJSON(text)
 			}
-			if wanted && (sys.List != nil || sys.Watch) && len(outs) > 0 {
+			if wanted && (sys.List != nil || sys.Watch || sys.Model != nil) && len(outs) > 0 {
 				if out := s.listResult(sys, p, fields); out != nil {
 					m["output"] = out
 				} else {

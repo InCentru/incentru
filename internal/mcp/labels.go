@@ -196,6 +196,18 @@ func comparesPart(parts []vals.TextPart) bool {
 	return slices.ContainsFunc(parts, func(p vals.TextPart) bool { return p.Path == nil && ldapPart.MatchString(p.Words) })
 }
 
+// onlyUserModel is the answer for a task that asks a model: what it answers is the user's to look at.
+func (s *server) onlyUserModel(d tasks.Def) map[string]any {
+	where := " in the incentru app"
+	if d.Written != nil {
+		if link := s.taskLink(d.ID); link != "" {
+			where = " here: " + link + s.place("task")
+		}
+	}
+	return refuse(sessions.WhyInput, "Not run: this task goes by what a model answers, so only the user can run it. "+
+		"Nothing was read or changed. They find it"+where)
+}
+
 // worksWithHidden is the answer for a task whose question was answered with a placeholder, when
 // the task does more with the answer than pass it on, or nil.
 func (s *server) worksWithHidden(d tasks.Def, given map[string]any) map[string]any {

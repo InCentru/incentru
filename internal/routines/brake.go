@@ -42,9 +42,41 @@ func (e *Engine) unbraked(ctx context.Context, d contract.DoTask) []string {
 	})
 }
 
+// stopsOf are the rules that stop the routine's task: its own, or else those of the task.
+func (e *Engine) stopsOf(ctx context.Context, d contract.DoTask) []contract.OwnStop {
+	if len(d.StopIf) > 0 || e.cfg.Tasks == nil {
+		return d.StopIf
+	}
+	if t, err := e.cfg.Tasks.Def(ctx, d.ID); err == nil && t.Own != nil {
+		return t.Own.StopIf
+	}
+	return nil
+}
+
+// trustsAnswers says the person let the task go by what a model answers without asking them, with a rule
+// that stops it at a number of changes.
+func (e *Engine) trustsAnswers(ctx context.Context, d contract.DoTask) bool {
+	return d.TrustAnswers && contract.BoundsChanges(e.stopsOf(ctx, d))
+}
+
+// checkTrust says what a routine that goes by a model's answers without asking lacks.
+func (e *Engine) checkTrust(ctx context.Context, r contract.Routine) error {
+	for i, d := range r.Do {
+		if d.Task == nil || !d.Task.TrustAnswers || e.trustsAnswers(ctx, *d.Task) {
+			continue
+		}
+		return fmt.Errorf("do %d: with trust_answers nobody looks at what the model answered before anything changes: say in stop_if how many changes are too many. "+
+			`Such as "stop_if": [{"more_than": 20}]`, i+1)
+	}
+	return nil
+}
+
 // CheckBrake says what a routine with a schedule lacks when its task can take away many things and
-// nothing says how many are too many. A task that is not on this machine is not looked at.
+// nothing says how many are too many, or when it goes by a model's answers without such a number. A task that is not on this machine is not looked at.
 func (e *Engine) CheckBrake(ctx context.Context, r contract.Routine) error {
+	if err := e.checkTrust(ctx, r); err != nil {
+		return err
+	}
 	if r.When.Schedule == nil {
 		return nil
 	}

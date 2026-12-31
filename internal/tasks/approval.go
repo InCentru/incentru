@@ -8,6 +8,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // Own reports whether a step of the plan that is on runs an action the user added.
@@ -45,6 +46,10 @@ func (p *Plan) Describe(c *approval.Change, noReveal bool) {
 	c.Own = p.Own()
 	if m := p.AtMsg(); m != nil {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})
+	}
+	if p.Questions != nil && p.Questions.Asked > 0 {
+		m := i18n.F("Answers of a model decide what is done. %s", p.Questions.Msg())
+		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
 	}
 	for _, m := range append(p.Cuts(), p.NotKnown()...) {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})

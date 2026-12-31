@@ -115,6 +115,8 @@ func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Sta
 			return st, b.trouble(s.Key, "watch", note(i18n.F("None of your systems offers this check.")))
 		}
 		return st, nil
+	case s.AskModel != nil:
+		return b.modelStage(ctx, st, s)
 	case s.List != nil:
 		st, problem := b.listStage(st)
 		return st, b.trouble(s.Key, "list", problem)

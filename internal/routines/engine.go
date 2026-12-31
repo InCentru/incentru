@@ -552,6 +552,9 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	}
 	e.replaceStopped(run, d.ID)
 	run.Did = append(append(run.Did, p.Cuts()...), p.NotKnown()...)
+	if p.Questions != nil && p.Questions.Asked > 0 {
+		run.Did = append(run.Did, p.Questions.Msg())
+	}
 	changes, _ := p.Changes()
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
@@ -576,6 +579,10 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 			asks = true
 			run.Did = append(run.Did, i18n.F("%s can take things away and nothing says when that is too much, so on a schedule it always asks. Add stop_if to the routine.", title))
 		}
+	}
+	if changes > 0 && !asks && p.Questions != nil && !e.trustsAnswers(ctx, d) {
+		asks = true
+		run.Did = append(run.Did, i18n.F("What a model answers decides what %s changes, so it asks first.", title))
 	}
 	if changes > 0 && asks {
 		return e.ask(ctx, r, run, d.ID, title, p, req, vars, at, fs)

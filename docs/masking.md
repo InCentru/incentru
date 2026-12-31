@@ -510,5 +510,20 @@ tool lists them for the model. `incentru demo` lets the sample directory send em
 sample helpdesk, equipment list and chat, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
 plain field or a `real` exception) is already in the model's hands.
 
+### Models that tasks ask
+
+A task can [ask a model](tasks.md#ask-a-model) about values of your systems. A model on this computer or its network sees them. Any other gets
+a stand-in for each value, by the same rules as an AI tool, and a flow from the system to the model's connection lets a kind of
+value through:
+
+```sh
+incentru connection set helpdesk --allow-flow gpt:text   # texts from helpdesk to the model gpt
+```
+
+- A free text needs the kind `text`. Names, addresses and secrets found in it are still replaced, unless their own kind is allowed
+  too.
+- Without a flow for texts, the model gets `[text 1]` and can say little about it.
+- What you answer to a task's question is always hidden from a model elsewhere.
+
 What masking leaves visible (counts, the shape of records, error text from your systems) is in the
 [security model](security-model.md).

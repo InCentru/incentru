@@ -56,6 +56,8 @@ type OwnTask struct {
 	// Result what the table of what it did has. Version 2.
 	StopIf []OwnStop  `json:"stop_if,omitempty"`
 	Result *OwnResult `json:"result,omitempty"`
+	// MostQuestions is how many questions one run may ask a model; 0 is DefaultQuestions. Version 2.
+	MostQuestions int `json:"most_questions,omitempty"`
 	// When are the starts the task suggests, each a routine a person can turn on. Version 2.
 	When    []OwnWhen    `json:"when,omitempty"`
 	Script  *OwnScript   `json:"script,omitempty"`
@@ -108,6 +110,8 @@ type OwnStep struct {
 	If []OwnCondition `json:"if,omitempty"`
 	// Watch gives the findings of enabled watches about these topics. Version 2.
 	Watch []string `json:"watch,omitempty"`
+	// AskModel asks the model System is connected to for an answer. Version 2.
+	AskModel *OwnModelAsk `json:"ask_model,omitempty"`
 	// List makes the step work on a list, without a system. Version 2.
 	List *OwnList `json:"list,omitempty"`
 	// Each makes the step run once for each thing in a list an earlier step found.
@@ -355,6 +359,9 @@ func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
 	if len(t.StopIf) > 0 || t.Result != nil {
 		return fmt.Errorf("stop_if and result need \"version\": %d in the task", OwnTaskVersion)
 	}
+	if t.MostQuestions != 0 {
+		return fmt.Errorf("most_questions needs \"version\": %d in the task", OwnTaskVersion)
+	}
 	if len(t.When) > 0 {
 		return fmt.Errorf("when needs \"version\": %d in the task", OwnTaskVersion)
 	}
@@ -460,7 +467,7 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 		}
 	}
 	if n == 0 && t.Version == OwnTaskVersion {
-		return nil // a watch, a list step or a block
+		return nil // a watch, a question to a model, a list step or a block
 	}
 	if n != 1 {
 		return errors.New("give exactly one of action, task and recipe")

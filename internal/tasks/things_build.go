@@ -96,6 +96,18 @@ func (b *ownBuild) when(at *builder, st *Stage) *i18n.Msg {
 			}
 		}
 	}
+	if st.Model != nil {
+		for _, c := range st.If {
+			for _, r := range c.Source().Reads() {
+				if r.Path[0] == values.NameSteps {
+					latest = max(latest, b.known[r.Path[1]])
+				}
+			}
+		}
+		if latest != knownNow {
+			return note(i18n.F("It asks about what is only known after a change, so you could not see the answer before anything changes. Ask before the change."))
+		}
+	}
 	lists := []string{}
 	if l := st.List; l != nil {
 		for _, x := range l.Lists() {

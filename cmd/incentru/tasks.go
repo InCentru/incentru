@@ -52,6 +52,7 @@ Commands:
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
       --yes                  run without asking
       --over-brake           run it although it would change more than its rules (stop_if) allow
+      --accept-answers       with --yes, let a task that asks a model go by its answers unseen
       --json                 print the run as JSON
   run <task> --rows <file>   run it for every row of a spreadsheet (.xlsx or .csv): all rows are
                              checked first, and a row that fails does not stop the others
@@ -104,6 +105,8 @@ Commands:
                              put the message in the file in its place, or add it
     versions [<message>]     its earlier versions
     restore <message> [<n>]  go back to one of them
+  answers <own:id> <step>    ask the model of a step about the first things, and change nothing
+      --first <number>       for so many things: 3 unless you say, 5 at the most
   messages waiting           the messages that wait for your OK
   messages send <id>|--all   send them; --again sends one that may have been sent already
   messages drop <id>         do not send it
@@ -193,6 +196,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	under := l.flags.String("client", "", "run only on the systems of this client")
 	yes := l.flags.Bool("yes", false, "run without asking")
 	overBrake := l.flags.Bool("over-brake", false, "run it although it would change more than its rules allow")
+	acceptAnswers := l.flags.Bool("accept-answers", false, "with --yes, let a task that asks a model go by its answers unseen")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
 	minutes := l.flags.Int("minutes", 0, "how many minutes the script usually runs")
@@ -286,6 +290,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	case "messages":
 		message.file, message.inputs, message.rows, message.json = *file, inputs, rows, *asJSON
 		return tasksMessages(ctx, e, positional, message, stdout, stderr)
+	case "answers":
+		if len(positional) != 2 {
+			return complain(stderr, 2, "name the task and its step: incentru tasks answers <own:id> <step>")
+		}
+		return tasksAnswers(ctx, e, positional[0], tasks.AnswersAsk{Step: strings.TrimPrefix(positional[1], "@"), N: *first}, inputs, rows, *asJSON, stdout, stderr)
 	case "check":
 		if len(positional) != 1 {
 			return complain(stderr, 2, "name the file: incentru tasks check <file>")
@@ -377,7 +386,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			if req.Tables, err = givenTables(d, rows, columns); err != nil {
 				return complain(stderr, 2, "%v", err)
 			}
-			return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
+			return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *acceptAnswers, *asJSON, in, stdout, stderr)
 		}
 		if len(rows) > 0 {
 			if len(rows) > 1 {
@@ -391,7 +400,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			}
 			return tasksRunList(ctx, e, id, req, listFlags{rows.last(), *save, columns, *yes, *asJSON}, in, stdout, stderr)
 		}
-		return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
+		return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *acceptAnswers, *asJSON, in, stdout, stderr)
 	case "runs":
 		return tasksRuns(e, *asJSON, stdout, stderr)
 	case "undo":
@@ -741,6 +750,9 @@ func showStage(w io.Writer, d tasks.Def, st tasks.Stage, titles map[string]strin
 	} else {
 		fmt.Fprintf(w, indent+"@%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
 	}
+	if st.Model != nil {
+		showModel(w, st, titles, indent+"    ")
+	}
 	for _, m := range tasks.WatchWords(contract.BundledWords(), st.Watch) {
 		fmt.Fprintf(w, indent+"    %s\n", m.English())
 	}
@@ -754,32 +766,36 @@ func showStage(w io.Writer, d tasks.Def, st tasks.Stage, titles map[string]strin
 		}
 	}
 	for _, in := range st.Def.Inputs {
-		v, ok := st.Input[in.Key]
-		switch {
-		case !ok:
-		case v.Ask != "":
-			fmt.Fprintf(w, indent+"    %s: asks for %s\n", in.Label, v.Ask)
-		case v.Item != "":
-			fmt.Fprintf(w, indent+"    %s: %s of each one\n", in.Label, v.Item)
-		case v.DaysAgo != nil:
-			fmt.Fprintf(w, indent+"    %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
-		case v.Worded != nil:
-			fmt.Fprintf(w, indent+"    %s: from the message %q\n", in.Label, v.Worded.Name)
-		case v.Text != "":
-			fmt.Fprintf(w, indent+"    %s: the text %q\n", in.Label, v.Text)
-		case v.Formula != "":
-			fmt.Fprintf(w, indent+"    %s: worked out as %s\n", in.Label, v.Formula)
-		case v.From != nil:
-			fmt.Fprintf(w, indent+"    %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
-		default:
-			raw, _ := json.Marshal(v.Always)
-			fmt.Fprintf(w, indent+"    %s: always %s\n", in.Label, raw)
+		if v, ok := st.Input[in.Key]; ok {
+			fmt.Fprintf(w, indent+"    %s: %s\n", in.Label, comesFrom(v, titles))
 		}
 	}
 	showInside(w, d, st, titles, indent+"    ")
 	if !st.Def.Action && st.Block == nil && st.List == nil {
 		showParts(w, st.Def.Parts, "@"+st.Key)
 	}
+}
+
+// comesFrom says where a value of a step comes from. titles are those of the steps before it.
+func comesFrom(v contract.OwnValue, titles map[string]string) string {
+	switch {
+	case v.Ask != "":
+		return "asks for " + v.Ask
+	case v.Item != "":
+		return v.Item + " of each one"
+	case v.DaysAgo != nil:
+		return strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo))
+	case v.Worded != nil:
+		return fmt.Sprintf("from the message %q", v.Worded.Name)
+	case v.Text != "":
+		return fmt.Sprintf("the text %q", v.Text)
+	case v.Formula != "":
+		return "worked out as " + v.Formula
+	case v.From != nil:
+		return fmt.Sprintf("%s from %q (@%s)", v.From.Value, titles[v.From.Step], v.From.Step)
+	}
+	raw, _ := json.Marshal(v.Always)
+	return "always " + string(raw)
 }
 
 // showParts prints the steps of each system. A step's id is what --step takes.
@@ -799,7 +815,7 @@ func showParts(w io.Writer, parts []tasks.Part, stage string) {
 	}
 }
 
-func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, overBrake, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
+func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, overBrake, acceptAnswers, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
 	var out *os.File
 	saved := false
 	if save != "" {
@@ -859,6 +875,9 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		if yes {
 			return complain(stderr, 1, "nothing was changed: look at the list, and add --over-brake to run it all the same")
 		}
+	}
+	if p.Questions != nil && yes && !acceptAnswers {
+		return complain(stderr, 1, "nothing was changed: what a model answered decides what this task changes. Look at it, and add --accept-answers to run it all the same")
 	}
 	if !yes {
 		if p.Brake != nil {
@@ -941,6 +960,9 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 		fmt.Fprintln(w, t.Words().English())
 	}
 	printCuts(w, p)
+	if p.Questions != nil {
+		fmt.Fprintln(w, p.Questions.Msg().English())
+	}
 	if p.Report && p.OnEach() {
 		for _, s := range p.Together() {
 			fmt.Fprintln(w)

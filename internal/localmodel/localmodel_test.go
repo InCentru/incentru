@@ -154,7 +154,7 @@ func TestJSONObjectSkipsThinking(t *testing.T) {
 		{"the tag inside the answer", `{"a":"</think> {"}`, `{"a":"</think> {"}`},
 		{"the tag inside the answer, after thinking", `<think>hm</think>{"a":"</think>"}`, `{"a":"</think>"}`},
 	} {
-		if got := string(jsonObject(tt.content)); got != tt.want {
+		if got := string(JSONObject(tt.content)); got != tt.want {
 			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
 		}
 	}

@@ -117,10 +117,11 @@ const (
 	ThingFailed  = contract.EndedFailed
 	ThingCheck   = contract.EndedCheck
 	ThingHeld    = contract.EndedHeld
+	ThingUnsure  = contract.EndedUnsure
 )
 
 // ThingStates are the states in the order a person reads them: problems first.
-var ThingStates = []string{ThingWrong, ThingFailed, ThingCheck, ThingRunning, ThingUndoing, ThingWillMake, ThingWillChange, ThingHeld, ThingMade, ThingChanged,
+var ThingStates = []string{ThingWrong, ThingFailed, ThingCheck, ThingUnsure, ThingRunning, ThingUndoing, ThingWillMake, ThingWillChange, ThingHeld, ThingMade, ThingChanged,
 	ThingUndone, ThingNotRun, ThingLeftOut, ThingAlready, ThingRead}
 
 // ThingStateMsg says a state in words.
@@ -154,6 +155,8 @@ func ThingStateMsg(state string) i18n.Msg {
 		return i18n.F("Check it yourself")
 	case ThingHeld:
 		return i18n.F("Kept for your OK")
+	case ThingUnsure:
+		return i18n.F("Not sure")
 	}
 	return i18n.F("Read")
 }
@@ -239,6 +242,8 @@ func ThingsMsg(s *System) i18n.Msg {
 // plainWhys are the reasons that hold no value a system gave.
 var plainWhys = []string{"There is nothing for %s.", "There are several values of %s, and only one can be used here.",
 	"The same as number %s, so it is done once.",
+	"The model said it was not sure.", "The model's answer did not fit, also when it was asked again.",
+	"There is nothing for the model to look at.", "There is more to look at than a model is given at once.",
 	"Several rows have the same %s, so it is not clear which one counts.", "Nothing came from %s.", "A value from %s may not be used in %s.",
 	"incentru stopped while this step ran: check it in %s.", "incentru stopped while this was undone: check it in %s."}
 
@@ -329,6 +334,7 @@ func (p *Plan) adopt(from *Plan, sc scope, s *System, item both) {
 	p.BySeen, p.ByCarry = from.BySeen, from.ByCarry
 	p.Inputs, p.Kinds, p.by, p.req, p.prepare = from.Inputs, from.Kinds, from.by, from.req, from.prepare
 	p.seen, p.carry, p.worked, p.form, p.budget, p.store = from.seen, from.carry, from.worked, from.form, from.budget, from.store
+	p.asks = from.asks
 	p.open, p.changing = from.open, from.changing
 	p.in = &inside{outer: sc, key: s.Stage, each: &s.Each.OwnEach, item: item}
 }
@@ -408,7 +414,7 @@ func thingName(v any) string {
 var ownNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail"}
 
 // thingNames are the fields that name a thing, the best one first.
-var thingNames = append(slices.Clone(ownNames), "title", "id")
+var thingNames = append(slices.Clone(ownNames), "title", "subject", "id")
 
 // namedBy is the first of the fields that has a plain value.
 func namedBy(m map[string]any, keys []string) string {
@@ -428,7 +434,7 @@ func uses(s contract.OwnStep, key string) bool {
 	reads := func(v contract.OwnValue) bool {
 		return slices.ContainsFunc(v.Reads(), func(r values.Named) bool { return r.Path[0] == values.NameSteps && r.Path[1] == key })
 	}
-	for _, v := range s.Input {
+	for _, v := range s.Details() {
 		if reads(v) {
 			return true
 		}

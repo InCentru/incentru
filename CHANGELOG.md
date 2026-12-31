@@ -38,6 +38,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `incentru tasks messages` shows a message with one of your records, sends it to you alone as a test, keeps its earlier
   versions, and keeps messages until you say they can go. A message that would show a password is refused unless you allow it
   for that message, and a task you share leaves the names and addresses in its messages out.
+- **A task can ask a model.** In a task's file, a step with `ask_model` puts a question about your values to a language model you connected, on this
+  computer or elsewhere: which of these is it, what are these details, or write a draft. The check shows each answer before anything
+  changes, and what the model isn't sure about is left alone. A model elsewhere gets stand-ins for the values you haven't let it see.
+  A task has a limit on its questions, and a routine goes by the answers alone only when you say so, with a limit on
+  what it changes. `incentru tasks answers` shows the answers for a few real things. See [Ask a model](docs/tasks.md#ask-a-model).
 - **A task can look at your watches.** In a task's file, a step with `watch`, such as `["site_down"]`, gives the list of what is wrong
   now, for later steps and the result. "Morning check" and the other ready-made routines that only check are now such files, which you
   can read and copy. Those you turned on go on as before. See

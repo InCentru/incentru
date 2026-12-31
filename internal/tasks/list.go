@@ -238,11 +238,11 @@ func (j *listJob) change(f func(l *RowList)) {
 	f(&j.list)
 }
 
-// ListOffered says the task can run for a list: it changes something, asks for something, and
-// does not wait days between its steps. A job runs for a list in one of its systems, as that
+// ListOffered says the task can run for a list: it changes something, asks for something, asks no
+// model, and does not wait days between its steps. A job runs for a list in one of its systems, as that
 // system's own task.
 func (d Def) ListOffered() bool {
-	if d.Job != nil || strings.HasPrefix(d.ID, prefixWord) || d.Problem != nil || !d.Changes() || len(d.Fillable()) == 0 {
+	if d.Job != nil || strings.HasPrefix(d.ID, prefixWord) || d.Problem != nil || !d.Changes() || len(d.Fillable()) == 0 || d.AsksModel() {
 		return false
 	}
 	return !slices.ContainsFunc(d.Parts, func(p Part) bool {
@@ -258,6 +258,9 @@ func (e *Engine) listDef(ctx context.Context, id string) (Def, error) {
 	}
 	if d.Problem != nil {
 		return d, &ProblemError{*d.Problem}
+	}
+	if d.AsksModel() {
+		return d, &ProblemError{i18n.F("A task that asks a model cannot be done for a list from here. Let the task go through a table instead.")}
 	}
 	if !d.ListOffered() {
 		return d, ErrNoList

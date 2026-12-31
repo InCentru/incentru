@@ -205,7 +205,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		}
 		sem <- struct{}{}
 		mu.Lock()
-		stop := broken != nil || down()
+		stop := broken != nil || down() || p.asks.stopped()
 		mu.Unlock()
 		if stop || ctx.Err() != nil {
 			<-sem
@@ -281,6 +281,9 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		return ctx.Err()
 	case broken != nil:
 		return broken
+	case p.asks.stopped():
+		s.Blocked = note(p.asks.overMsg())
+		return nil
 	case down():
 		s.Blocked = note(i18n.F("%s could not be read, so the things in the list cannot be checked. Try again when it works.", i18n.V(early[0])))
 		return nil
@@ -409,6 +412,10 @@ func judgeThing(p *Plan, err error) Thing {
 		t.Why = why(err)
 		return t
 	}
+	if i := slices.IndexFunc(p.Systems, func(s *System) bool { return s.NotSure != nil }); i >= 0 {
+		t.State, t.Why = ThingUnsure, p.Systems[i].NotSure
+		return t
+	}
 	if b := p.Stopped(); len(b) > 0 {
 		t.Why = &b[0]
 		return t
@@ -500,7 +507,7 @@ func (e *Engine) sampleBlock(ctx context.Context, p *Plan, d Def, st Stage, s *S
 func (st Stage) atOnce() int {
 	most := contract.MaxAtOnce
 	for _, x := range allStages(st.Block) {
-		if a := x.Def.ActionOf(); a != nil {
+		if a := x.Def.ActionOf(); a != nil && x.Model == nil {
 			most = min(most, a.Together())
 		}
 	}

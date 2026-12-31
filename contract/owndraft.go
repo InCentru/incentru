@@ -14,8 +14,9 @@ import (
 type OwnProblem struct {
 	// Step is the key of the step or the table it is in, or "" for the task itself.
 	Step string
-	// Part is what in it is wrong: "run", "each", "each.where.<n>", "list", "message", "if.<n>" or "input.<key>".
-	// Of the task itself: "name", "description", "steps", "ask.<key>", "message.<key>", "stop_if", "when", "result"
+	// Part is what in it is wrong: "run", "each", "each.where.<n>", "list", "message", "if.<n>", "input.<key>",
+	// "ask_model", "ask_model.question", "ask_model.look_at" or "ask_model.look_at.<n>".
+	// Of the task itself: "name", "description", "steps", "ask.<key>", "message.<key>", "stop_if", "when", "most_questions", "result"
 	// or "result.<n>". The numbers count from 0. It is "" for the step as a whole.
 	Part string
 	// Why is one of the DraftWhy words when what is wrong is only that something is not there yet.
@@ -38,7 +39,7 @@ type draft struct {
 	broken map[string]bool
 }
 
-// wrong is err, or nil when it was collected. Of a part "", "run", "each" or "list" the step is
+// wrong is err, or nil when it was collected. Of a part "", "run", "each", "list" or "ask_model" the step is
 // broken.
 func (o ownSight) wrong(step, part string, err error) error {
 	if err == nil || o.draft == nil {
@@ -46,7 +47,7 @@ func (o ownSight) wrong(step, part string, err error) error {
 	}
 	o.draft.found = append(o.draft.found, OwnProblem{Step: step, Part: part, Err: err})
 	switch part {
-	case "", "run", "each", "list":
+	case "", "run", "each", "list", "ask_model":
 		o.draft.broken[step] = true
 	}
 	return nil
@@ -130,6 +131,16 @@ func (d *draft) without(t OwnTask) OwnTask {
 			}
 		}
 		s.Input = details(s.Key, s.Input)
+		if s.AskModel != nil {
+			ask := *s.AskModel
+			ask.LookAt = nil
+			for i, l := range s.AskModel.LookAt {
+				if !bad[[2]string{s.Key, fmt.Sprintf("ask_model.look_at.%d", i)}] {
+					ask.LookAt = append(ask.LookAt, l)
+				}
+			}
+			s.AskModel = &ask
+		}
 		conditions := []OwnCondition{}
 		for i, c := range s.If {
 			if !bad[[2]string{s.Key, fmt.Sprintf("if.%d", i)}] {
@@ -161,6 +172,9 @@ func (d *draft) without(t OwnTask) OwnTask {
 	}
 	if bad[[2]string{"", "stop_if"}] {
 		out.StopIf = nil
+	}
+	if bad[[2]string{"", "most_questions"}] {
+		out.MostQuestions = 0
 	}
 	if bad[[2]string{"", "when"}] {
 		out.When = nil
