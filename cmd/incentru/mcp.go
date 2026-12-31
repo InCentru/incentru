@@ -12,35 +12,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sync"
-	"time"
 
-	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
-	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
-	"github.com/InCentru/incentru/internal/control"
-	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/identity"
-	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
 	"github.com/InCentru/incentru/internal/oversight"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
-	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
-	"github.com/InCentru/incentru/internal/roster"
-	"github.com/InCentru/incentru/internal/routines"
-	"github.com/InCentru/incentru/internal/rules"
-	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/sessions"
-	"github.com/InCentru/incentru/internal/statedir"
-	"github.com/InCentru/incentru/internal/suggest"
-	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/update"
 )
 
@@ -64,194 +49,18 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		return complain(stderr, 2, "--tools is auto, all or short")
 	}
 	directory := stateDir(*l.dir, getenv)
-	store, err := local.Open(directory)
-	if err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
-	data, err := store.Load()
-	if err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
-	inForce, registry, err := nodeLocks(directory, *l.locksFile, getenv)
-	if err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
-	var env *secrets.Envelope
-	if store.HasKey() {
-		if env, err = store.Key(); err != nil {
-			return complain(stderr, 1, "the local key cannot be read: %v", err)
-		}
-	}
-	settings, err := mcpMasking(directory, data)
-	if err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
-	summarizer, err := localSummarizer(data, env)
-	if err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	inRules := rules.NewSource(directory)
-	a := agent.New(agent.Config{
-		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
-		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
-		Local:   env, LocalStore: store, Masking: settings, Summarizer: summarizer, FieldModel: fieldModel(summarizer),
-		FieldClassesDir: directory, Changed: noteIndexChange(directory, log), Rules: inRules,
-	})
-	defer a.StopFieldClassification()
-	declareFieldClasses(a, data)
-	connector.SetRefusalHook(a.RecordRefusal)
-	recorder := &activity.Recorder{Dir: directory}
-	keeper, err := revealWriter(directory, store, data.Settings, inForce)
+	h := &mcpHost{ctx: ctx, dir: directory, locksFile: *l.locksFile, getenv: getenv, log: log, explicit: *l.dir != "" || getenv("INCENTRU_STATE_DIR") != "", once: true}
+	base, err := h.load()
 	if err != nil {
-		log.Warn("this session cannot be kept for the Client", "error", err)
+		return complain(stderr, 1, "%v", err)
 	}
-	cfg := mcp.Config{
-		StateDir: directory,
-
-		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocalDetail,
-		Masking: a.Masking(), Rows: *rows, Tools: *tools, Log: log,
-		Org: workflowsClient(directory, store),
-		Open: func(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
-			return control.Open(filepath.Join(directory, control.SocketFile), blobs)
-		},
-		Seal: func(values map[string][]byte) (map[string]*agentv2.SealedData, error) {
-			return control.Seal(filepath.Join(directory, control.SocketFile), values)
-		},
-		Rules:       inRules,
-		Trust:       func() (roster.File, error) { return roster.Load(directory) },
-		Initialized: func() { confirmStandalone(directory, log) },
-		Paused:      func() bool { return statedir.Paused(directory) },
-		Activity: func(e activity.Entry) {
-			if err := recorder.Record(e); err != nil {
-				log.Warn("the activity log cannot be written", "error", err)
-			}
-		},
-		Jobs: func(c repeats.Call) {
-			if err := repeats.Record(directory, c); err != nil {
-				log.Warn("a call cannot be kept for noticing repeated jobs", "error", err)
-			}
-		},
+	defer base.agent.StopFieldClassification()
+	cfg, err := h.session(base, nil, "")
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
 	}
-	taskCfg := tasks.Config{
-		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, *l.locksFile, getenv, nil) },
-		Run:      a.RunLocalDetail,
-		RunParts: a.RunLocalParts,
-		Activity: cfg.Activity,
-		ReadOnly: func() bool { return inForce.ReadOnly },
-		Own:      ownTasks(directory, *l.locksFile),
-		Rules:    inRules,
-		Log:      log,
-		Ended:    recordRunEnds(directory, store, log),
-	}
-	if env != nil {
-		// Without a local key, nothing was ever indexed here, and runs are not kept.
-		// Tasks, previews and searches without a running app need a searcher here. It takes much
-		// memory with a large directory and about a second to build, so it stays between calls
-		// that follow each other and goes when the session is left alone.
-		cfg.Index = &index.Cache{Store: index.NewStore(directory, env), Idle: time.Minute}
-		taskCfg.Index = func(ctx context.Context) (*index.Searcher, error) {
-			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
-		}
-		taskCfg.Events = cfg.Index.Store.AllEvents
-		comparing(&taskCfg, cfg.Index.Store, directory, *l.locksFile, getenv, log)
-		taskCfg.Store = tasks.NewStore(directory, env)
-	}
-	if key, err := store.Key(); err == nil {
-		taskCfg.Written = tasks.NewWrittenStore(directory, key)
-		taskCfg.Written.NoValues = func() bool { return inForce.NoReveal }
-		taskCfg.Written.Sweep()
-		cfg.Files = files.New(directory, key)
-	} else {
-		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
-	}
-	taskCfg.Watches = routines.TaskWatches(cfg.Index)
-	cfg.Tasks = tasks.New(taskCfg)
-	cfg.UsualJobs = func() []repeats.Job {
-		jobs, err := usualJobs(ctx, directory, cfg.Tasks)
-		if err != nil {
-			log.Warn("the repeated jobs cannot be read", "error", err)
-		}
-		return jobs
-	}
-	if id, ok := enrolledID(directory); ok {
-		// The organisation's rule for changes made by AI tools, as `incentru up` last saved it.
-		cfg.NodeID = id
-		cfg.AIChanges = func() (*agentv2.AiChanges, error) { return agent.LoadAIChangesInForce(directory) }
-	}
-	explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
-	var once sync.Once
-	// startClient starts the Client in the background if it is not running, so a link opens.
-	startClient := func() {
-		if explicitDir {
-			return
-		}
-		once.Do(func() {
-			go func() {
-				if _, err := ensureClient(ctx, directory, false, io.Discard); err != nil {
-					log.Debug("the Client is not running", "error", err)
-				}
-			}()
-		})
-	}
-	links := appLinks{dir: directory, startClient: startClient}
-	refreshPrivacy := refreshMasking(directory, store, a, log)
-	refreshActions := refreshOwnActions(directory, *l.locksFile, getenv, registry, log)
-	cfg.Refresh = func() (masking.Settings, bool) {
-		refreshActions()
-		return refreshPrivacy()
-	}
-	if !enrolled(directory) {
-		cfg.AddActions = addActions(directory, store, inForce, log)
-		suggestions := suggest.Store{Dir: directory}
-		if !inForce.NoReveal {
-			suggestions.Key, _ = store.Key()
-		}
-		cfg.Suggest = func(e suggest.Entry) {
-			if err := suggestions.Record(e); err != nil {
-				log.Warn("cannot save a privacy suggestion", "error", err)
-			}
-		}
-		cfg.Needed = neededFields(directory, *l.locksFile, registry)
-		cfg.ShowField = func(system, field string) string {
-			if _, server := links.server(); server {
-				return "incentru settings masking --exception " + field + "=real@" + system
-			}
-			route := "privacy/" + system
-			if _, err := applink.ParseRoute(route + ":" + field); err == nil {
-				route += ":" + field
-			}
-			return links.to(route)
-		}
-	}
-	cfg.TaskLink = func(id string) string { return links.to("task/" + id) }
-	cfg.Place = links.place
-	if keeper != nil {
-		cfg.Reveal = keeper
-		cfg.Link = func(n int) string {
-			return links.to(fmt.Sprintf("sessions/%s/%d", keeper.ID(), n))
-		}
-	}
-	if rec, err := sessionRecord(directory, store, keeper); err != nil {
-		log.Warn("there will be no record of this session", "error", err)
-	} else {
-		cfg.Record, cfg.NoWords = rec, inForce.NoReveal || local.RevealKeep(data.Settings) <= 0
-		collected := oversight.NewSource(directory)
-		cfg.Oversight = func() (oversight.Terms, bool) { return collectedHere(collected, inForce) }
-	}
-	// Changes wait for approval with the approve_changes lock on, and once the session reads text
-	// from a connection holding outside content. Without a store, the server refuses every change
-	// that would wait: none runs unasked.
-	if st, err := approvalStore(directory, store); err != nil {
-		if inForce.ApproveChanges {
-			log.Warn("changes cannot be kept for approval, so every change is refused", "error", err)
-		} else {
-			log.Debug("changes cannot be kept for approval, so a change that would wait is refused", "error", err)
-		}
-	} else {
-		cfg.Approvals = st
-		cfg.ApprovalLink = func(id string) string { return links.to("approvals/" + id) }
-	}
+	cfg.Rows, cfg.Tools = *rows, *tools
 	err = mcp.Serve(ctx, stdin, stdout, cfg)
 	if err != nil {
 		return complain(stderr, 1, "mcp: %v", err)

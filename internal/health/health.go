@@ -38,6 +38,8 @@ const (
 
 // State is what Evaluate reads.
 type State struct {
+	// Address is the check of the server's address for AI tools, or nil when it has none.
+	Address *Item
 	Version string
 	// NodeRunning says incentru's service answers AI tools.
 	NodeRunning bool
@@ -211,6 +213,10 @@ func client(s State) Area {
 }
 
 func ai(s State) Area {
+	if s.Address != nil {
+		// AI tools reach a server over the network, so none has to be set up on it.
+		return area("ai", i18n.T(s.Lang, "AI tools"), s.Address.Subject, []Item{*s.Address})
+	}
 	l := s.Lang
 	var items []Item
 	var connected, used []string

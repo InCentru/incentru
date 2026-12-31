@@ -44,10 +44,12 @@ const (
 	forOwner = "owner"
 	// forHere is for the person of this computer and nobody else.
 	forHere = "here"
+	forOwn  = "own"
 )
 
 // routeNeeds is what each API route needs under rules. One that isn't here is refused then.
 var routeNeeds = map[string]string{
+	"GET /api/ai-address": forPerson, "POST /api/ai-address/code": forPerson, "DELETE /api/ai-address/tools/{id}": forPerson,
 	"GET /api/doing": forManager, "POST /api/doing/stop": forManager,
 	// The app itself.
 	"POST /api/session": forAll, "POST /api/link": forAll, "POST /api/stop": forAll,
@@ -156,10 +158,10 @@ var routeNeeds = map[string]string{
 	"POST /api/app/copy-safe": forOwner, "POST /api/app/names-back": forOwner,
 
 	// AI tools: what was said in a session, with its real values, is for who had it.
-	"GET /api/sessions": forHere, "DELETE /api/sessions": forHere, "GET /api/sessions/{id}": forHere,
-	"GET /api/sessions/{id}/fields": forHere, "GET /api/sessions/{id}/chat": forHere, "POST /api/sessions/{id}/text": forHere,
-	"DELETE /api/sessions/{id}": forHere, "GET /api/ai-job-offer": forHere, "PUT /api/ai-job-offer": forHere,
-	"GET /api/oversight": forHere, "POST /api/oversight/shown": forHere,
+	"GET /api/sessions": forOwn, "DELETE /api/sessions": forOwn, "GET /api/sessions/{id}": forOwn,
+	"GET /api/sessions/{id}/fields": forOwn, "GET /api/sessions/{id}/chat": forHere, "POST /api/sessions/{id}/text": forOwn,
+	"DELETE /api/sessions/{id}": forOwn, "GET /api/ai-job-offer": forHere, "PUT /api/ai-job-offer": forHere,
+	"GET /api/oversight": forOwn, "POST /api/oversight/shown": forOwn,
 	"GET /api/ai-usage": forOwner, "GET /api/activity": forPerson, "POST /api/activity/new": forManager,
 	"PUT /api/reveal": forManager, "PUT /api/reveal/chats": forManager,
 	"GET /api/mcp": forOwner, "POST /api/mcp/setup": forManager,
@@ -238,6 +240,8 @@ func (r Rights) may(need string) bool {
 		return r.Manages
 	case forOwner:
 		return r.Here || r.Manages
+	case forOwn:
+		return r.Person != ""
 	case forHere:
 		return r.Here
 	}

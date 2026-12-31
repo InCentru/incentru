@@ -59,7 +59,7 @@ func TestWhoMayUseARoute(t *testing.T) {
 		{"POST", "/api/connections/shop/test", false, true, true, true, true},
 		{"GET", "/api/routines/ready", false, true, true, true, true},
 		{"GET", "/api/copies", false, false, true, true, true},
-		{"GET", "/api/sessions/abc", false, false, true, false, true},
+		{"GET", "/api/sessions/abc", false, true, true, true, true},
 		{"GET", "/api/servers/s1/api/connections", true, true, true, true, true},
 		{"GET", "/api/servers/my-setup", false, false, false, true, true},
 		{"GET", "/api/something-new", false, false, false, false, true},

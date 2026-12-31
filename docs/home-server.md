@@ -116,6 +116,9 @@ docker exec incentru incentru server apps
 docker exec incentru incentru server unpair "Priya's laptop"   # a lost computer can't connect any more
 ```
 
+For [remote AI tools](servers.md#an-address-for-ai-tools), the optional HTTP listener uses port 7439.
+Publish it only to your reverse proxy. The pairing port serves the app separately.
+
 ## Settings
 
 | Variable | |

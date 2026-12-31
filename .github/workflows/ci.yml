@@ -726,3 +726,19 @@ jobs:
           tar -xzf kubeconform.tgz -C "$bin" kubeconform
           echo "$bin" >> "$GITHUB_PATH"
       - run: deploy/helm/check.sh
+
+  mcp-clients:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: internal/client/ui/.node-version
+      - run: npm ci --ignore-scripts
+        working-directory: tools/mcp-clients
+      - run: go test ./cmd/incentru ./internal/aisignin -run '^TestMCPClients' -count=1
+        env:
+          INCENTRU_MCP_CLIENTS: "1"

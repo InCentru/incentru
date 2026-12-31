@@ -164,6 +164,7 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 // connections to import, staged releases, the heartbeat and the run history, which is sealed with the
 // org key.
 var joinedFiles = []string{
+	agent.SignInFile,
 	roster.FileName, locks.AddedFile, locks.InForceFile, agent.MaskingInForceFile, agent.AIChangesInForceFile,
 	local.ImportsFile, rules.FileName, oversight.FileName, oversight.ShownFile, sessions.SentDir,
 	update.Dir, "history", agent.OrgTasksDir, agent.HealthFile,

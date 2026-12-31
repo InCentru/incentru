@@ -5,7 +5,7 @@
 <script lang="ts">
   import { sure } from "../lib/sure.svelte";
   // Activity: everything incentru did and noticed, newest first, with chips to show one kind. On a paired phone it shows only the changes that wait.
-  import { approvalsOnly, isTheirs, keeps } from "../lib/target.svelte";
+  import { approvalsOnly, mayUse, keeps } from "../lib/target.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
@@ -134,7 +134,7 @@
         get<TaskRun[] | null>("/api/runs"),
         get<RoutineRun[] | null>("/api/routine-runs"),
         get<ActivityLog>("/api/activity?days=" + span),
-        isTheirs() ? get<SessionsView>("/api/sessions") : Promise.resolve(undefined),
+        mayUse() ? get<SessionsView>("/api/sessions") : Promise.resolve(undefined),
         get<Noticed[] | null>("/api/noticed?since=" + encodeURIComponent(since)),
       ]);
       const after = (iso?: string) => !!iso && Date.parse(iso) >= Date.parse(since);

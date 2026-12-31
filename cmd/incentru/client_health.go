@@ -58,6 +58,7 @@ var (
 type healthChecks struct {
 	run        sync.Mutex // held while a round of checks runs
 	checked    time.Time
+	address    *addressCheck // the check of the address for AI tools
 	clock      time.Duration
 	clockKnown bool
 	update     *client.UpdateCheck
@@ -98,7 +99,15 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	}
 	var wg sync.WaitGroup
 	askReleases := false
+	var address *addressCheck
 	if _, data, err := o.open(); err == nil {
+		if raw := data.Settings.AIAddress.URL; raw != "" {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				address = o.checkAddress(ctx, raw)
+			}()
+		}
 		askReleases = !data.Settings.UpdateCheckOff
 		slots, tests := make(chan struct{}, healthTests), ctx
 		if len(data.Connections) > healthBrief {
@@ -143,6 +152,7 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.health.checked = time.Now()
+	o.health.address = address
 	if clockKnown {
 		o.health.clock, o.health.clockKnown = clock, true
 	}
@@ -197,6 +207,18 @@ func (o *nodeOps) healthState(ctx context.Context, here client.HealthLocal) (hea
 		s.Systems = append(s.Systems, sys)
 	}
 	o.mu.Unlock()
+	if raw := data.Settings.AIAddress.URL; raw != "" {
+		o.mu.Lock()
+		check := o.health.address
+		o.mu.Unlock()
+		if check == nil || check.address != raw {
+			check = o.checkAddress(ctx, raw) // set or changed since the last round of checks
+			o.mu.Lock()
+			o.health.address = check
+			o.mu.Unlock()
+		}
+		s.Address = check.item(s.Lang)
+	}
 	s.Withdrawn = withdrawnInUse(o.directory, data)
 	return s, nil
 }

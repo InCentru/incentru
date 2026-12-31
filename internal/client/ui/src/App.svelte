@@ -43,6 +43,8 @@
     if (app.phase === "in" && !approvalsOnly()) untrack(() => refreshOverview().catch(() => {}));
   });
   $effect(() => {
+    void viewing.server?.id;
+    oversight.now = null;
     if (app.phase === "in" && !approvalsOnly()) untrack(() => refreshOversight().catch(() => {}));
   });
   // What incentru is doing is asked for by whoever manages the machine, and again for another machine.

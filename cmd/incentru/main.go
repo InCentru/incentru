@@ -53,6 +53,7 @@ Commands:
               claude-desktop, vscode, codex, gemini, lm-studio, generic)
   instructions
               Print a short guide for an AI tool's rules file, such as AGENTS.md
+  doctor      Check this machine and the AI address
   settings    Show or change this node's own settings (masking, history, reveal, workflows)
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
@@ -142,11 +143,11 @@ var keepsInstalled = map[string]bool{"version": true, "--version": true, "up": t
 // AI tool or the app, or run on their own, and say for whom they work.
 var typedHere = map[string]bool{"connection": true, "clients": true, "files": true, "connector": true, "integrations": true, "tasks": true,
 	"routines": true, "checkup": true, "access": true, "index": true, "data": true, "apply": true, "setup": true, "reach": true,
-	"settings": true, "activity": true}
+	"settings": true, "doctor": true, "activity": true}
 
 // ofTheMachine holds the commands about the systems a machine looks after, which a person who
 // looks after a server types there too.
-var ofTheMachine = map[string]bool{"status": true, "connection": true, "integrations": true, "routines": true, "tasks": true,
+var ofTheMachine = map[string]bool{"doctor": true, "status": true, "connection": true, "integrations": true, "routines": true, "tasks": true,
 	"activity": true, "apply": true, "update": true, "data": true, "settings": true, "locks": true, "index": true, "reach": true,
 	"access": true, "files": true, "pause": true, "resume": true}
 
@@ -244,6 +245,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runSetup(args[1:], stdout, stderr, getenv)
 	case "instructions":
 		return runInstructions(args[1:], stdout, stderr)
+	case "doctor":
+		return runDoctor(ctx, args[1:], stdout, stderr, getenv)
 	case "settings":
 		return runSettings(args[1:], stdin, stdout, stderr, getenv)
 	case "recover":

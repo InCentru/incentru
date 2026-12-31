@@ -183,6 +183,9 @@ func Start(cfg Config) (*Server, error) {
 		s.relayFwd = newForwardListener()
 		cfg.Pair.SetRelayURL(s.relayURL)
 		cfg.Pair.OnChange(func() {
+			if p, ok := s.ops.(aiProvider); ok {
+				p.AppsChanged()
+			}
 			if ln := s.currentRelay(); ln != nil {
 				ln.AppsChanged()
 			}

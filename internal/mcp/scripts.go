@@ -29,7 +29,7 @@ func (s *server) scriptStore() scripts.Store {
 
 func (s *server) scriptPrompt(method string, params json.RawMessage) (any, error) {
 	const name = "start-from-script"
-	available := s.cfg.Tasks != nil && !s.cfg.Locks.ReadOnly
+	available := s.cfg.Caller == nil && s.cfg.Tasks != nil && !s.cfg.Locks.ReadOnly
 	if method == "prompts/list" {
 		prompts := []any{}
 		if available {

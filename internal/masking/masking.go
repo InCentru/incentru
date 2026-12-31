@@ -518,6 +518,8 @@ func (s Settings) Loosened() []string {
 // back writes what was written. A part belongs to that record's text only: it is never a value
 // the table looks for elsewhere.
 type Table struct {
+	// Number allocates unique placeholder numbers across concurrent tables.
+	Number func(kind string, after int) int
 	m      map[string]any
 	byVal  map[string]string
 	counts map[string]int
@@ -701,7 +703,11 @@ func (t *Table) newToken(value any, kind string) string {
 	if tok, ok := t.byVal[k]; ok {
 		return tok
 	}
-	t.counts[kind]++
+	if t.Number != nil {
+		t.counts[kind] = t.Number(kind, t.counts[kind])
+	} else {
+		t.counts[kind]++
+	}
 	tok := fmt.Sprintf("[%s %d]", kind, t.counts[kind])
 	for { // never reuse a token, even in a table that skipped numbers
 		if _, taken := t.m[tok]; !taken {

@@ -6,7 +6,10 @@ package agent
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/InCentru/incentru/internal/locks"
@@ -160,5 +163,22 @@ func TestSealedOnlyRefusesClearRunData(t *testing.T) {
 	}
 	if got := refusals(out); len(got) != 0 {
 		t.Fatalf("refused a sealed or local run: %v", got)
+	}
+}
+
+// One process has one hook for refused connections and can run several agents. A refusal goes to
+// the agent whose task it was.
+func TestRefusalGoesToTheAgentOfTheTask(t *testing.T) {
+	record := func(dir string) *Agent {
+		return &Agent{cfg: Config{Recorder: locks.NewRecorder(dir, nil)}}
+	}
+	mine, other := t.TempDir(), t.TempDir()
+	ctx, _ := withRunning(t.Context(), key{"task_1", 1}, record(mine).cfg.Recorder)
+	record(other).RecordRefusal(ctx, locks.EgressAllow, "example.org")
+	if b, err := os.ReadFile(filepath.Join(mine, locks.RefusalsFile)); err != nil || !strings.Contains(string(b), "task_1") {
+		t.Fatalf("not recorded by the task's agent: %s %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(other, locks.RefusalsFile)); !os.IsNotExist(err) {
+		t.Fatal("recorded by the other agent")
 	}
 }

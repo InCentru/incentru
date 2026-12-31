@@ -62,7 +62,7 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	var pc client.PairCode
 	if err := clientSend(ctx, dir, http.MethodPost, "/api/server/pair-code", map[string]string{"rights": rights}, &pc); err != nil {
 		if strings.Contains(err.Error(), "401") {
-			return complain(stderr, 1, "this service runs as a node of InCentru Cloud: apps reach it through InCentru Cloud")
+			return complain(stderr, 1, "the service refused the request. Check that you are using the service’s state directory")
 		}
 		return complain(stderr, 1, "the service does not answer (%v): see '%s'", err, serverCommand("incentru server status"))
 	}

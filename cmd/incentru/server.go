@@ -293,7 +293,16 @@ func serverRun(ctx context.Context, args []string, stdout, stderr io.Writer, get
 			if *l.locksFile != "" {
 				upArgs = append(upArgs, "--locks-file", *l.locksFile)
 			}
-			return runUp(ctx, upArgs, stderr, getenv)
+			nodeCtx, stop := context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				serveClient(nodeCtx, clientRun{dir: dir, locksFile: *l.locksFile, explicitDir: true, port: client.DefaultPort, background: true, noBrowser: true, headless: true, besideNode: true}, stdout, stderr, getenv)
+			}()
+			code := runUp(nodeCtx, upArgs, stderr, getenv)
+			stop()
+			<-done
+			return code
 		}
 		return serveClient(ctx, clientRun{
 			dir: dir, locksFile: *l.locksFile, explicitDir: true, port: client.DefaultPort,

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/InCentru/incentru/internal/rules"
+
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/oversight"
@@ -36,7 +38,7 @@ func (o *nodeOps) Oversight(ctx context.Context) (client.OversightView, error) {
 	if err != nil {
 		return client.OversightView{}, err
 	}
-	t, ok := set.Terms(set.Person())
+	t, ok := set.Terms(o.oversightPerson(ctx, set))
 	if !ok {
 		return client.OversightView{}, nil
 	}
@@ -50,7 +52,7 @@ func (o *nodeOps) OversightShown(ctx context.Context, terms string) error {
 		return err
 	}
 	// Terms that changed while the page was open were not the ones shown.
-	if t, ok := set.Terms(set.Person()); ok && t.Digest == terms {
+	if t, ok := set.Terms(o.oversightPerson(ctx, set)); ok && t.Digest == terms {
 		return oversight.MarkShown(o.directory, t, o.clock())
 	}
 	return nil
@@ -87,7 +89,7 @@ func (o *nodeOps) sessionOrg(ctx context.Context, s *sessions.Session, env *secr
 		v.Name, v.State = t.OrgName, client.OrgWaits
 		return v, nil
 	}
-	if t, ok := set.Terms(set.Person()); ok {
+	if t, ok := set.Terms(o.oversightPerson(ctx, set)); ok {
 		v.Name, v.State = t.OrgName, client.OrgNot
 		return v, nil
 	}
@@ -116,7 +118,58 @@ func (o *nodeOps) sentSteps(ctx context.Context, steps []sessions.OutStep) []cli
 	return out
 }
 
+// personalSessions reports whether ctx may see only the sessions recorded as its own person's. On
+// a person's own computer every session is theirs, also one from before the rules named them.
+func (o *nodeOps) personalSessions(ctx context.Context) bool {
+	who := rules.From(ctx).Person
+	if o.server {
+		return who != "" || o.rulesInForce() != nil || enrolled(o.directory)
+	}
+	return who != "" && who != o.rulesInForce().Here()
+}
+func (o *nodeOps) ownsSession(ctx context.Context, person string) bool {
+	return !o.personalSessions(ctx) || person != "" && person == rules.From(ctx).Person
+}
+func (o *nodeOps) oversightPerson(ctx context.Context, set *oversight.Set) string {
+	if o.personalSessions(ctx) {
+		return rules.From(ctx).Person
+	}
+	return set.Person()
+}
+
 func (o *nodeOps) ClearSessions(ctx context.Context, id string) (client.ClearedSessions, error) {
+	if !o.personalSessions(ctx) {
+		return o.clearRecords(id)
+	}
+	env, _, _, _, err := o.keptSessions()
+	var done client.ClearedSessions
+	if err != nil || env == nil {
+		return done, err
+	}
+	list, err := sessions.List(o.directory, env, time.Time{}, math.MaxInt)
+	if err != nil {
+		return done, err
+	}
+	for _, rec := range list {
+		if !o.ownsSession(ctx, rec.Person) || id != "" && id != rec.ID {
+			continue
+		}
+		one, e := o.clearRecords(rec.ID)
+		if e != nil {
+			return done, e
+		}
+		done.Cleared = true
+		if one.Org != "" {
+			done.Org = one.Org
+		}
+		done.Stay += one.Stay
+	}
+	if id != "" && !done.Cleared {
+		return done, client.Problemf(http.StatusNotFound, "There is no such AI session.")
+	}
+	return done, nil
+}
+func (o *nodeOps) clearRecords(id string) (client.ClearedSessions, error) {
 	none := client.ClearedSessions{}
 	if id != "" && !reveal.ValidID(id) {
 		return none, client.Problemf(http.StatusNotFound, "There is no such AI session.")

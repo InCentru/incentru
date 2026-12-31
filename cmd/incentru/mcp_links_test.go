@@ -78,7 +78,7 @@ func TestLinksOnAServerOpenThePairedApp(t *testing.T) {
 	if err := store.Save(state); err != nil {
 		t.Fatal(err)
 	}
-	if got := links.to("approvals/abcd2345"); !strings.HasPrefix(got, "http://127.0.0.1:") || links.place("approvals") != "" {
+	if got := links.to("approvals/abcd2345"); got != want+"approvals/abcd2345" {
 		t.Errorf("a node enrolled in an organisation: %q", got)
 	}
 }

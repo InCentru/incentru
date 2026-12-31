@@ -86,6 +86,13 @@ type systemsTracker struct {
 	last                 []byte
 }
 
+// SystemsChanged reports whether the machine's integrations, connections or apps
+// have changed since the caller took this snapshot.
+func SystemsChanged(dir string) func() bool {
+	before := systemsStamps(dir)
+	return func() bool { return !maps.Equal(before, systemsStamps(dir)) }
+}
+
 func systemsStamps(dir string) map[string]fileStamp {
 	seen := map[string]fileStamp{}
 	watch := func(path string) { seen[path] = stamp(path) }

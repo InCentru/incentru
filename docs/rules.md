@@ -68,6 +68,10 @@ Search shows only the kinds of things whose list the person may read.
 
 ## Who is who
 
+- **An AI tool using the server's [MCP address](servers.md#an-address-for-ai-tools)** works as the
+  person signed in to InCentru Cloud. The server checks that person's rules on each call. An open
+  document or no document gives nobody network access on an enrolled server.
+
 - **A paired app** belongs to the person the rules name with its key. An app they don't name gets one page that
   says so, and nothing else.
 - **A person's own computer** is named in the rules too. Whoever uses incentru there, in the app or through an AI tool, is

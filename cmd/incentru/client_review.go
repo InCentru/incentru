@@ -127,7 +127,7 @@ func choices(lang string, fi fieldInfo) (hide, share, hideAll, shareAll client.C
 }
 
 func (o *nodeOps) SessionFields(ctx context.Context, id string) (client.SessionFields, error) {
-	sess, err := o.openSession(id)
+	sess, err := o.openSession(ctx, id)
 	if err != nil {
 		return client.SessionFields{}, err
 	}

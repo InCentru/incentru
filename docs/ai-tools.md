@@ -40,6 +40,17 @@ call `connections` and `discover` first, pass placeholders such as `[name 2]` ba
 `.github/copilot-instructions.md`), between `<!-- incentru:start -->` and `<!-- incentru:end -->`
 markers, and replaces it there next time.
 
+## On a server
+
+If you have [an address for AI tools](servers.md#an-address-for-ai-tools), choose Streamable HTTP in your
+tool, paste the address and sign in. Each sign-in has its own placeholders. Clients that start separate
+MCP sessions get a fresh table for each one. Read a value again if an old placeholder is refused.
+
+Your organisation's rules decide which tools and fields you see and who gives the OK for a change.
+The server tells subscribed clients when the tools change. A network session cannot use the machine's
+Cloud credentials for workflows or approval requests. Changes that require that Cloud approval are
+refused. Scripts and suggestions based on repeated jobs stay local.
+
 ## In a container
 
 With Docker and no incentru installed, an AI tool can run the image. Everything incentru keeps is then in a

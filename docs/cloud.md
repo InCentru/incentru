@@ -6,6 +6,11 @@ How to enrol incentru in InCentru Cloud, keep it updated and use what a run hand
 from one place, and keep a record of every run, enrol it in InCentru Cloud, which uses this same
 binary as its node. Join the [waitlist](https://incentru.com/waitlist).
 
+An enrolled server also serves paired apps. If its owner enables [an address for AI tools](servers.md#an-address-for-ai-tools),
+the server reports the URL to InCentru Cloud and receives the issuer and public sign-in keys over its
+node connection. Only the machine can enable the address. A server needs the Cloud sign-in service
+and rules naming each person to accept these connections.
+
 ## Install and connect
 
 Create a setup key in the InCentru console (**Nodes → Add a node**). The key is used once to enrol;
