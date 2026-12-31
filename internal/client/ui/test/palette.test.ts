@@ -144,7 +144,7 @@ test("a person found opens beside the page, whose address stays", async () => {
   await press("Enter");
   expect(document.querySelector("dialog")).toBeNull();
   expect(location.hash).toBe("#activity");
-  expect(document.querySelector("aside h2")?.textContent).toBe("Priya Nair");
+  await vi.waitFor(() => { flushSync(); expect(document.querySelector("aside h2")?.textContent).toBe("Priya Nair"); });
   expect(document.querySelector("h1")?.textContent).toBe("Activity");
   document.querySelector("aside")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   await wait(20);

@@ -111,10 +111,12 @@ type ListView struct {
 // ListRow is one row of a list. Its state is "waiting", "ready", "wrong", "nothing", "out",
 // "running", "done", "failed", "stopped", "not_run" or "undone".
 type ListRow struct {
-	N       int          `json:"n"`
-	Name    string       `json:"name"`
-	State   string       `json:"state"`
-	Problem string       `json:"problem,omitempty"`
+	N       int    `json:"n"`
+	Name    string `json:"name"`
+	State   string `json:"state"`
+	Problem string `json:"problem,omitempty"`
+	// Detail is the technical text behind Problem, or "".
+	Detail  string       `json:"detail,omitempty"`
 	CanUndo bool         `json:"can_undo,omitempty"`
 	Changes []ListChange `json:"changes,omitempty"`
 }

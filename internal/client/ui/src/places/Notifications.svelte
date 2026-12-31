@@ -12,6 +12,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Reach from "../parts/Reach.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Machine { client_host: string }
   interface Addresses { addresses?: string[]; approval_devices?: number }
@@ -93,7 +94,7 @@
 {#if error}
   <ErrorBox text={error} />
 {:else if !machine}
-  <p>{t("Loading…")}</p>
+  <Wait what={t("Reading how incentru reaches you")} />
 {:else}
   {#if problem}<ErrorBox text={problem} />{/if}
 

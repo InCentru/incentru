@@ -17,6 +17,7 @@
   import Dot from "./Dot.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import RunSteps from "./RunSteps.svelte";
+  import Why from "./Why.svelte";
 
   /** The things of a list a task goes through: how many are in each state, then the things, those to look at first. */
   let { sum, label, approval, of, onundo, plan, onplan, busy = false, leaving = $bindable(false) }: {
@@ -176,6 +177,7 @@
               <Button kind="quiet" label={t("Undo: {step}", { step: x.name })} onclick={() => onundo({ of, things: [x.n] })}>{t("Undo")}</Button>
             {/if}
           </div>
+          {#if x.problem && x.detail}<div class="inside"><Why detail={x.detail} /></div>{/if}
           {#if open === x.n && detail}
             {@const systems = (detail.systems || []).filter((s) => !s.off && !s.left_out)}
             {@const rows = before(x.state) ? changes(systems) : []}

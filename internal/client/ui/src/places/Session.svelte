@@ -26,6 +26,7 @@
   import { hour } from "./entries";
   import { stepRows } from "./sessionSteps";
   import { sessionWords } from "./usage";
+  import Wait from "../parts/Wait.svelte";
 
   const [id = "", at = ""] = (app.route.arg || "").split("/");
   let mark = $state(Number(at) || 0);
@@ -345,7 +346,7 @@
   <PageHeader title={t("This session is not here")} />
   <ErrorBox text={error} />
 {:else}
-  <p class="quiet" role="status">{t("Opening…")}</p>
+  <Wait what={t("Opening this session")} />
 {/if}
 
 <style>

@@ -10,6 +10,7 @@
   import type { OwnTaskExamples } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Shown from "../parts/Shown.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   /** Read just through this comparison. Rows pasted here stay out of the task and its undo history. */
   let { e, step }: { e: Editing; step: string } = $props();
@@ -56,7 +57,7 @@
       {#if request.error}
         <p class="problem" role="status">{request.error}</p>
       {:else if !result}
-        <p role="status">{t("Reading…")}</p>
+        <Wait what={t("Reading both lists")} />
       {:else if result.comparison}
         <Shown shown={result.comparison} named={false} compact />
       {:else}

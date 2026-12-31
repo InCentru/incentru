@@ -16,6 +16,7 @@
   import Button from "../parts/Button.svelte";
   import Chip from "../parts/Chip.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   let { place }: { place: Place } = $props();
 
@@ -48,6 +49,7 @@
     </div>
   {/if}
   {#if error}<ErrorBox text={error} />{/if}
+  <Wait on={!given && !error} what={t("Reading how to set it up")} />
   {#if machine && given}
     <ol class="steplist">
       {#each machine.steps as s, i (machine.id + i)}

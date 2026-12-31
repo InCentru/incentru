@@ -23,6 +23,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/doing"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/named"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -57,11 +58,11 @@ func latestRelease(ctx context.Context, getenv func(string) string) (*latest, er
 	}
 	manifest, err := fetchSmall(ctx, base+"/"+update.ManifestFile)
 	if err != nil {
-		return nil, client.Problemf(http.StatusBadGateway, "The latest release can't be read: %v", err)
+		return nil, causedBy(ctx, http.StatusBadGateway, i18n.Tc(ctx, "The latest release can't be read."), err)
 	}
 	sig, err := fetchSmall(ctx, base+"/"+update.SignatureFile)
 	if err != nil {
-		return nil, client.Problemf(http.StatusBadGateway, "The latest release can't be read: %v", err)
+		return nil, causedBy(ctx, http.StatusBadGateway, i18n.Tc(ctx, "The latest release can't be read."), err)
 	}
 	m, err := update.Verify(manifest, sig, updateKeys())
 	if err != nil {

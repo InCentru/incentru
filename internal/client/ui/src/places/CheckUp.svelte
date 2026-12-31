@@ -21,6 +21,7 @@
   import Section from "../parts/Section.svelte";
   import { CHECK_UP, nowLine, SHOWN, shownGroups, subject, toStart } from "./checkup";
   import { WEBSITE } from "./systems";
+  import Wait from "../parts/Wait.svelte";
 
   const EVERY = 1000;
   const arg = app.route.arg || "";
@@ -110,7 +111,7 @@
   {#if v.state === "running"}
     <p class="now" role="status">{nowLine(v)}</p>
   {:else if v.state === "failed"}
-    <ErrorBox text={t("The check-up could not be made: {problem}", { problem: v.problem || "" })} />
+    <ErrorBox text={t("The check-up could not be made: {problem}", { problem: v.problem || "" })} detail={v.detail} />
   {:else}
     <div class="sum">
       <p class="words">{v.words}</p>
@@ -126,6 +127,7 @@
       <Button disabled={!!busy} onclick={() => start(again)}>{t("Check again")}</Button>
       {#if v.address}<Button onclick={add}>{t("Add this website")}</Button>{/if}
     </div>
+    <Wait on={busy === "pdf"} what={t("Making the file")} />
   {/if}
 
   {#each shownGroups(v) as g (g.key)}

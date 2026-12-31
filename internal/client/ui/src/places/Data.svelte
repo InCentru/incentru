@@ -14,6 +14,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Part { size: number; count: number }
   interface View {
@@ -206,7 +207,7 @@
 {:else if error}
   <ErrorBox text={error} />
 {:else if !view}
-  <p class="quiet">{t("Loading…")}</p>
+  <Wait what={t("Reading what is kept on this computer")} />
 {:else}
   {@const v = view}
   <section class="panel" aria-labelledby="kept">

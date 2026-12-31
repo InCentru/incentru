@@ -15,6 +15,7 @@
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import Input from "./Input.svelte";
+  import Wait from "./Wait.svelte";
 
   /** Where a table of a task is read each time: something a system lists, and which column is which. */
   let { table, legend, words, system = "", onuse }: {
@@ -31,6 +32,7 @@
   const id = $derived("source-" + table.key);
   let open = $state(false);
   let busy = $state(false);
+  let reading = $state(false); // the system is asked, and not only what it offers
   let error = $state("");
   let actions = $state.raw<ActionSummary[]>([]);
   let where = $state("");
@@ -64,7 +66,7 @@
     } catch (e) {
       error = (e as Error).message;
     } finally {
-      busy = false;
+      busy = reading = false;
     }
   }
   const start = () => during(async () => {
@@ -87,6 +89,7 @@
     ticked = Object.fromEntries((l?.columns || []).slice(0, 6).map((c) => [c, true]));
   }
   const read = () => during(async () => {
+    reading = true;
     const send: Record<string, unknown> = {};
     for (const i of inputs) {
       const v = toValue(i, values[i.key]);
@@ -118,6 +121,7 @@
 <fieldset disabled={busy}>
   <legend>{legend}</legend>
   {#if error}<ErrorBox text={error} />{/if}
+  <Wait on={busy} what={reading ? t("Reading from {system}", { system: where }) : t("Reading what your systems can do")} />
   {#if !open}
     <p class="quiet">{words || t("You give its rows")}</p>
     <div class="buttons"><Button label={t("Choose where {table} is read", { table: table.label })} onclick={start}>{t("Choose where it is read")}</Button></div>

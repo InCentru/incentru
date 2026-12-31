@@ -36,6 +36,7 @@
   import Strip from "../parts/Strip.svelte";
   import { groups, line, listLine, over, ownId, runWords } from "./tasks";
   import { unfinished } from "./waiting";
+  import Wait from "../parts/Wait.svelte";
 
   const TO_PICK = 30;
   const MAX_ROWS_WITH_GROUPS = 5;
@@ -360,6 +361,8 @@
   {:else}<aside class="pane" id="task-pane"><Opening part="pane" title={open.name} bare /></aside>{/if}
 {/if}
 </div>
+
+<Wait on={!loaded && !error} what={t("Reading the tasks of your systems")} />
 
 <style>
   .page{margin-top:calc(-1 * var(--gap))}

@@ -14,6 +14,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   let text = $state("");
   let safe = $state.raw<SafeText | null>(null);
@@ -28,6 +29,7 @@
   let saved = $state.raw<OwnWords | null>(null);
   let anywhere = $state(false);
   let busy = $state(false);
+  let doing = $state(""); // the part of the page that is at work
   let error = $state<Record<string, string>>({});
 
   const load = () => get<CopySummary[]>("/api/copies").then((l) => (list = l || []), (e) => (error = { ...error, list: e.message }));
@@ -44,6 +46,7 @@
 
   async function run(key: string, f: () => Promise<void>) {
     busy = true;
+    doing = key;
     error = { ...error, [key]: "" };
     try {
       await f();
@@ -125,6 +128,7 @@
 <Section id="safe" title={t("Your text")}>
   <textarea class="in area" rows="6" bind:value={text} aria-label={t("Your text")}></textarea>
   <div class="buttons"><Button kind="primary" disabled={busy || !text.trim()} onclick={makeSafe}>{t("Make a safe copy")}</Button></div>
+  <Wait on={busy && doing === "safe"} what={t("Looking for names in your text")} />
   {#if error.safe}<ErrorBox text={error.safe} />{/if}
   {#if safe}
     {@render shown(safe.text)}
@@ -146,6 +150,7 @@
     </label>
   {/if}
   <div class="buttons"><Button kind="primary" disabled={busy || !answer.trim()} onclick={putBack}>{t("Put the names back")}</Button></div>
+  <Wait on={busy && doing === "back"} what={t("Putting the names back")} />
   {#if error.back}<ErrorBox text={error.back} />{/if}
   {#if back}
     {#if back.unknown.length}<p class="note">{t("These stand-ins are not from this copy: {list}", { list: back.unknown.join(", ") })}</p>{/if}
@@ -171,6 +176,7 @@
       <span>{t("Choose a file")}</span>
     </label>
   </div>
+  <Wait on={busy && doing === "open"} what={t("Reading the file")} />
   {#if error.open}<ErrorBox text={error.open} />{/if}
   {#if opened}
     {#if opened.title}<h3>{opened.title}</h3>{/if}

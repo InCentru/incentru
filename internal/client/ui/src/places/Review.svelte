@@ -16,6 +16,7 @@
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import { cellFacts, filterName, stateWords, takeAway } from "./access";
+  import Wait from "../parts/Wait.svelte";
 
   const id = app.route.arg || "";
   const path = `/api/access/reviews/${encodeURIComponent(id)}`;
@@ -252,6 +253,8 @@
     </section>
   {/if}
 {/if}
+
+<Wait on={!view && !error} what={t("Opening this access review")} />
 
 <style>
   .who strong,.facts b{font-weight:500}

@@ -11,6 +11,7 @@
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import Seg from "./Seg.svelte";
+  import Wait from "./Wait.svelte";
 
   interface Call { time: string; tool: string; connection: string; action?: string; lock: string; why: string }
   interface Trial {
@@ -115,6 +116,7 @@
   {/if}
   <p class="quiet">{t("Try these flows shows which recorded AI requests they would have stopped or let through, before you save them.")}</p>
 
+  <Wait on={trying} what={t("Looking through what your AI asked for")} />
   <div role="status">
     {#if failed}<ErrorBox text={failed} />{/if}
     {#if trial}

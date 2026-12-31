@@ -30,6 +30,7 @@
   import { Marketplace } from "./marketplace.svelte";
   import { families, pickable, picks, type Pick } from "./picker";
   import { freeName, WEBSITE } from "./systems";
+  import Wait from "../parts/Wait.svelte";
 
   let connectors = $state<ConnectorInfo[]>([]);
   const market = new Marketplace();
@@ -198,6 +199,7 @@
           {:else}
             <Button href={to("connect", p.key)}>{t("Set up")}</Button>
           {/if}
+          <Wait on={busy === p.key && !p.signIn} what={t("Downloading {name} from the marketplace", { name: p.name })} kinds={["install"]} />
         </div>
       </li>
     {:else}
@@ -205,7 +207,7 @@
         {#if market.problem && query.trim()}
           <MarketplaceProblem {market} />
         {:else if market.loading}
-          {t("Looking…")}
+          <Wait what={t("Looking in the marketplace")} />
         {:else}
           {t("No system matches. Try another word.")}
         {/if}
@@ -218,6 +220,8 @@
   {t("Not in the list? Anything with a web address and an API can be connected.")}
   <a href={to("connect", "http")}>{t("Connect by address")}</a>
 </p>
+
+<Wait on={!loaded && !error && !looked && !isAddress} what={t("Reading which systems you can add")} />
 
 <style>
   .filters{display:flex;flex-direction:column;gap:9px}

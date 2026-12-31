@@ -20,6 +20,7 @@
   import ErrorBox from "./ErrorBox.svelte";
   import SystemForm from "./SystemForm.svelte";
   import TestResult from "./TestResult.svelte";
+  import Wait from "./Wait.svelte";
 
   let { connector, taken, bare = false, ondone }: {
     connector: ConnectorInfo;
@@ -193,6 +194,7 @@
     </Button>
     <Button disabled={!!busy || signing} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
   </div>
+  <Wait on={!!busy && !signing} what={t("Checking that {system} answers", { system: title })} kinds={["test"]} />
 </section>
 
 <style>

@@ -16,6 +16,7 @@
   import HereOnly from "../parts/HereOnly.svelte";
   import Seg from "../parts/Seg.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Cloud {
     enrolled: boolean; org_id?: string; agent_id?: string; agent_name?: string; control_plane?: string;
@@ -62,14 +63,9 @@
   }
 
   const check = () => run("check", async () => {
-    checked = t("Checking…");
-    try {
-      const r = await post<{ ok: boolean; target: string; text: string }>("/api/preflight", { setup_key: setupKey.trim() });
-      checked = (r.ok ? t("This computer can reach {target}.", { target: r.target }) : t("This computer cannot reach {target} as it should:", { target: r.target })) + "\n" + r.text;
-    } catch (e) {
-      checked = "";
-      throw e;
-    }
+    checked = "";
+    const r = await post<{ ok: boolean; target: string; text: string }>("/api/preflight", { setup_key: setupKey.trim() });
+    checked = (r.ok ? t("This computer can reach {target}.", { target: r.target }) : t("This computer cannot reach {target} as it should:", { target: r.target })) + "\n" + r.text;
   });
 
   const join = () => run("join", async () => {
@@ -110,7 +106,7 @@
 {:else if error}
   <ErrorBox text={error} />
 {:else if !o}
-  <p>{t("Loading…")}</p>
+  <Wait what={t("Reading what your organisation set")} />
 {:else}
   {#if problem}<ErrorBox text={problem} />{/if}
 
@@ -170,6 +166,8 @@
         <Button kind="primary" onclick={join} disabled={!setupKey.trim() || !!busy}>{busy === "join" ? t("Joining…") : t("Join")}</Button>
         <Button onclick={check} disabled={!!busy}>{t("Check this computer can reach it")}</Button>
       </div>
+      <Wait on={busy === "check"} what={t("Checking that this computer can reach InCentru Cloud")} />
+      <Wait on={busy === "join"} what={t("Asking InCentru Cloud to add this computer")} />
       {#if checked}<pre role="status">{checked}</pre>{/if}
     </section>
 

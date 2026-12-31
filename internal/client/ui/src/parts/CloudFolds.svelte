@@ -9,6 +9,7 @@
   import { refreshOverview, toast } from "../lib/store.svelte";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   /** The organisation's settings that stay folded away: workflows, trust, recovery and leaving. */
   let { enrolled, name, onleft }: { enrolled: boolean; name: string; onleft: () => void } = $props();
@@ -86,7 +87,7 @@
   <summary>{t("Workflows from your AI tool")}</summary>
   <div class="inner">
     {#if !wfLoaded}
-      <p class="quiet" role="status">{t("Checking with InCentru Cloud…")}</p>
+      <Wait what={t("Checking with InCentru Cloud…")} />
     {:else if wf}
       <p>{t("Lets the AI tool list and run the organisation’s workflows as you. Where the organisation encrypts what a run needs, it is encrypted before it leaves this computer, and results are opened here and hidden from the AI like any other answer.")}</p>
       {#if wf.set}
@@ -134,6 +135,7 @@
         data-lpignore="true" data-1p-ignore="true" placeholder={t("Type the recovery kit")} />
       <span class="quiet">{t("incentru must be running in the background.")}</span></label>
     <div><Button onclick={restore} disabled={!!busy}>{busy === "recover" ? t("Restoring…") : t("Restore")}</Button></div>
+    <Wait on={busy === "recover"} what={t("Restoring the organisation key")} />
     {#if done.recover}<p role="status">{done.recover}</p>{/if}
     {#if errors.recover}<ErrorBox text={errors.recover} />{/if}
   </div>

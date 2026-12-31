@@ -71,6 +71,8 @@ type EmailProblem struct {
 	Title string `json:"title"`
 	Fix   string `json:"fix,omitempty"`
 	Page  string `json:"page,omitempty"`
+	// Detail is the technical text behind it, or "".
+	Detail string `json:"detail,omitempty"`
 }
 
 // EmailChecked is how signing in went. ReadProblem is set when sending works and reading does not.

@@ -41,7 +41,7 @@ afterEach(() => {
 async function open(arg?: string) {
   app.route = { ...app.route, name: "server", arg } as typeof app.route;
   screen = mount(Server, { target: document.body });
-  await vi.waitFor(() => { flushSync(); expect(sent.length).toBeGreaterThan(1); expect(document.body.textContent).not.toContain("Loading"); });
+  await vi.waitFor(() => { flushSync(); expect(sent.length).toBeGreaterThan(1); expect(document.body.textContent).not.toContain("Reading your servers"); expect(document.querySelector("[role=status]")).toBeNull(); });
 }
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
 

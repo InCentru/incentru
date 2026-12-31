@@ -14,6 +14,7 @@
   import { asksPassword, canRead, canSend, edit, looksLikeEmail, type EmailAdded, type EmailFound, type EmailProblem } from "../places/email";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   let { given = "", reading = false, bare = false, byHand, ondone }: {
     /** An address typed already: it is looked up at once. */
@@ -106,7 +107,7 @@
       {#if added.read}<p>{t("incentru can read this mailbox. Reading leaves messages unread.")}</p>{/if}
     </div>
     {#if added.read_problem}
-      <ErrorBox text={[t("Reading the mailbox is not set up."), added.read_problem.title, added.read_problem.fix].filter(Boolean).join(" ")} />
+      <ErrorBox text={[t("Reading the mailbox is not set up."), added.read_problem.title, added.read_problem.fix].filter(Boolean).join(" ")} detail={added.read_problem.detail} />
       {#if added.read_problem.page}<p>{@render page(added.read_problem.page)}</p>{/if}
     {/if}
     {#if !bare}<div class="buttons">
@@ -126,6 +127,7 @@
         {#if !found}<p class="help">{t("incentru finds the mail servers itself. It asks only the address's own domain and the mail service it names.")}</p>{/if}
       </form>
     {/if}
+    <Wait on={busy === "find"} what={t("Looking for the mail servers of {address}", { address })} />
 
     {#if found}
       {#if found.way === "unknown"}
@@ -137,6 +139,7 @@
         {#if found.through}
           <p>{t("{name}, which you added already, can send it.", { name: found.through.name })}</p>
           <div class="buttons"><Button kind="primary" disabled={!!busy} onclick={use}>{busy === "use" ? t("Sending…") : t("Send me messages through {name}", { name: found.through.name })}</Button></div>
+          <Wait on={busy === "use"} what={t("Sending a test email through {name}", { name: found.through.name })} />
         {:else if found.connect}
           <p>{t("Add {name} instead, with an address to send from. Then come back here.", { name: found.connect.name })}</p>
           <div class="buttons"><Button kind="primary" href={found.connect.here ? to("connect", found.connect.key) : "#connect"}>{t("Add {system}", { system: found.connect.name })}</Button></div>
@@ -172,10 +175,11 @@
             <label class="tick"><input type="checkbox" bind:checked={tell} /><span>{t("Tell me here about what can't wait, and send the morning summary")}</span></label>
           {/if}
           {#if trouble}
-            <ErrorBox text={[trouble.title, trouble.fix].filter(Boolean).join(" ")} />
+            <ErrorBox text={[trouble.title, trouble.fix].filter(Boolean).join(" ")} detail={trouble.detail} />
             {#if trouble.page && trouble.page !== found.page}<p>{@render page(trouble.page)}</p>{/if}
           {/if}
           <div class="buttons"><Button kind="primary" type="submit" disabled={!!busy || !password}>{busy === "add" ? t("Signing in…") : t("Set up email")}</Button></div>
+          <Wait on={busy === "add"} what={t("Signing in at {provider}", { provider: found.provider || t("the mail server") })} kinds={["test"]} />
           {#if canSend(found)}<p class="help">{t("incentru sends a test email to this address.")}</p>{/if}
         </form>
       {/if}

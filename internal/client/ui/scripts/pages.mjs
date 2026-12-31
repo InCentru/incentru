@@ -352,6 +352,21 @@ export function pages(at) {
   };
   const all = [
     ["waiting", "approvals"],
+    ["doing", "tasks", async (p) => {
+      const at = new Date(Date.now() - 90_000).toISOString();
+      const work = (w) => ({ since: at, count: 0, asked_by: "you", who: "Priya Nair", stoppable: true, ...w });
+      await p.route("**/api/doing*", (route) => route.request().url().includes("after=") ? undefined : route.fulfill({ contentType: "application/json", body: JSON.stringify({
+        revision: "1",
+        now: [work({ id: "a", kind: "task", what: "Doing “Turn off people who left”", step: "Turn the account off", system: "staff-directory", count: 12, total: 240, of: "row", stoppable: false }),
+          work({ id: "b", kind: "call", what: "Looking for people in helpdesk", asked_by: "tool", who: "your AI tool", stoppable: false }),
+          work({ id: "c", kind: "list", what: "Reading the people of staff-directory", system: "staff-directory", count: 1211366, of: "person" })],
+        just: [{ what: "Read the list from helpdesk", when: at, state: "finished", outcome: "Finished", took_ms: 7400 }, { what: "Accounts like the HR list", when: at, state: "waiting", outcome: "Waits for you" }],
+        next: [{ what: "Read the list from shared-files", when: new Date(Date.now() + 600_000).toISOString() }, { what: "Check for integration updates" }],
+      }) }));
+      await p.reload();
+      await p.locator("button.doing").click();
+      await p.locator("#doing-next").waitFor();
+    }],
     ["box", "tasks", async (p) => { await box(p); await p.waitForTimeout(300); }],
     ["box-names", "tasks", async (p) => {
       await box(p);

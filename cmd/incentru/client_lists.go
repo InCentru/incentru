@@ -182,7 +182,8 @@ func (o *nodeOps) listView(ctx context.Context, l *tasks.RowList) client.ListVie
 	}
 	modules := map[string]texts{}
 	for _, r := range l.Rows {
-		row := client.ListRow{N: r.N, Name: r.Name, State: r.State, Problem: r.Text, CanUndo: r.Undo == "yes" || r.Undo == "part"}
+		row := client.ListRow{N: r.N, Name: r.Name, State: r.State, CanUndo: r.Undo == "yes" || r.Undo == "part"}
+		row.Problem, row.Detail = explainFailure(ctx, r.Text)
 		if r.Why != nil {
 			row.Problem = r.Why.In(lang, words)
 		}

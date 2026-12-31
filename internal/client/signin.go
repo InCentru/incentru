@@ -539,18 +539,18 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish, by string) (S
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.setup.TokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
+		return SignedIn{}, signInFailed(err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	res, err := s.signInHTTP(p.setup).Do(req)
 	if err != nil {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
+		return SignedIn{}, signInFailed(err)
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxTokenBody))
 	if err != nil {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
+		return SignedIn{}, signInFailed(err)
 	}
 	values, err := tokenResponse(res.Header.Get("Content-Type"), body)
 	if err != nil || res.StatusCode != http.StatusOK || values["error"] != "" {
@@ -732,4 +732,11 @@ func (s *Server) signInHTTP(setup SignInSetup) *http.Client {
 		return setup.HTTP
 	}
 	return &http.Client{Timeout: tokenTimeout}
+}
+
+// signInFailed is the problem when the system could not be asked for the key of a sign-in.
+func signInFailed(err error) *Problem {
+	p := Problemf(http.StatusBadGateway, "The sign-in did not finish, because the system did not answer. Try again.")
+	p.Detail = err.Error()
+	return p
 }

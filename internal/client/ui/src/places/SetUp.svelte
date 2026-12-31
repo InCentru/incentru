@@ -23,6 +23,7 @@
   import { newCheckUp } from "./checkup";
   import { target, type Offer, type Target } from "./picker";
   import { WEBSITE } from "./systems";
+  import Wait from "../parts/Wait.svelte";
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);
@@ -100,6 +101,7 @@
   <section class="panel offer">
     <p>{t("{name} is not on this computer yet. incentru gets it from the marketplace and checks its signature.", { name: title })}</p>
     <div><Button kind="primary" disabled={working} onclick={install}>{working ? t("Working…") : t("Set up")}</Button></div>
+    <Wait on={working} what={t("Downloading {name} from the marketplace", { name: title })} kinds={["install"]} />
   </section>
 {:else if loaded && !connector && found?.at === "blocked"}
   {#if pick?.needsNewer}
@@ -127,6 +129,8 @@
     </div>
   {/if}
 {/snippet}
+
+<Wait on={!loaded && !error} what={t("Reading what this system needs")} />
 
 <style>
   .offer{align-items:flex-start}

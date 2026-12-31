@@ -4,12 +4,13 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { followDoing } from "./lib/doing.svelte";
   import { t } from "./lib/i18n";
   import { loadAhead, pageOf, partOf, partsFor, type Part } from "./lib/parts.svelte";
   import { oversight, refreshOversight, shown } from "./lib/oversight.svelte";
   import { SCREENS } from "./lib/router";
   import { app, loadPage, refreshOverview, search, waitingNow, whileOpen } from "./lib/store.svelte";
-  import { approvalsOnly, mayOpen, onServer, serverApprovesOnly, viewing } from "./lib/target.svelte";
+  import { approvalsOnly, manages, mayOpen, onServer, serverApprovesOnly, viewing } from "./lib/target.svelte";
   import Dialog from "./parts/Dialog.svelte";
   import Gate from "./parts/Gate.svelte";
   import HereOnly from "./parts/HereOnly.svelte";
@@ -42,6 +43,9 @@
   $effect(() => {
     if (app.phase === "in" && !approvalsOnly()) untrack(() => refreshOversight().catch(() => {}));
   });
+  // What incentru is doing is asked for by whoever manages the machine, and again for another machine.
+  const follows = $derived(app.phase === "in" && !approvalsOnly() && manages() ? viewing.server?.id || "here" : "");
+  $effect(() => (follows ? untrack(followDoing) : undefined));
   // The line about the record is on every page but these, so it is on screen once a page is.
   $effect(() => {
     const now = oversight.now;
@@ -127,6 +131,6 @@
   .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:8px 12px;border-radius:var(--r);background:var(--ac);color:var(--acx);font-weight:500;text-decoration:none}
   .skip:focus{top:12px}
   /* --under is how much of the window the menu at the bottom takes. */
-  @media (max-width:640px){main{--under:56px;padding-bottom:84px}}
+  @media (max-width:640px){main{--under:calc(56px + var(--doing));padding-bottom:calc(84px + var(--doing))}}
   :global(body.phone) main{--under:0px;padding-bottom:28px}
 </style>

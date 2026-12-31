@@ -16,6 +16,8 @@
   import EmailSetup from "./EmailSetup.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import ReadySwitch from "./ReadySwitch.svelte";
+  import Wait from "./Wait.svelte";
+  import Why from "./Why.svelte";
 
   interface Phone { view: ReachView; id: string; server: string; public?: boolean; topic: string; link: string; qr: string }
 
@@ -136,7 +138,7 @@
 {#if error}
   <ErrorBox text={error} />
 {:else if !view}
-  <p>{t("Loading…")}</p>
+  <Wait what={t("Reading how incentru reaches you")} />
 {:else}
   {#if problem}<ErrorBox text={problem} />{/if}
 
@@ -157,13 +159,14 @@
             <tr>
               <th scope="row">{title(w)}
                 <span class="quiet">{detail(w)}</span>
-                {#if w.problem}<span class="bad">{t("Not sent: {why}", { why: w.problem })}</span>
+                {#if w.problem}<span class="bad">{t("Not sent: {why}", { why: w.problem })}</span><Why detail={w.detail} />
                 {:else if w.last}<span class="quiet">{t("Last message {when}", { when: when(w.last) })}</span>{/if}
               </th>
               {@render boxes(i, title(w), w)}
               <td class="acts">
                 <Button disabled={!!busy} label={t("Send a test by {way}", { way: title(w) })} onclick={() => test(w)}>{busy === "test-" + w.id ? t("Sending…") : t("Send a test")}</Button>
                 <Button kind="quiet" disabled={!!busy} label={t("Remove {way}", { way: title(w) })} onclick={() => remove(i)}>{t("Remove")}</Button>
+                <Wait on={busy === "test-" + w.id} what={t("Sending a test by {way}", { way: title(w) })} />
               </td>
             </tr>
           {/each}

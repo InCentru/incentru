@@ -28,6 +28,7 @@
   import { pickable, picks } from "../picker";
   import Row from "./Row.svelte";
   import { first, read, removeScript, take } from "./state.svelte";
+  import Wait from "../../parts/Wait.svelte";
 
   let { onnext, onleave }: { onnext: () => void; onleave: () => void } = $props();
 
@@ -186,7 +187,7 @@
 
 {#snippet signIn(category: string)}
   {#if failed}<ErrorBox text={failed} />
-  {:else if bringing}<p class="quiet" role="status">{t("Working…")}</p>
+  {:else if bringing}<Wait what={t("Downloading it from the marketplace")} />
   {:else if form}
     {@const guide = guideFor(guides, form.key, category)}
     <ConnectOne connector={form} {taken} bare ondone={connected} />
@@ -225,7 +226,7 @@
   {#if market.problem}
     <MarketplaceProblem {market} />
   {:else if market.loading}
-    <p class="quiet" role="status">{t("Looking…")}</p>
+    <Wait what={t("Looking in the marketplace")} />
   {:else}
     <p class="quiet" role="status">{addressStart ? t("Type the whole address, such as example.org") : t("Nothing goes by that name. Type its address, or pick one of these.")}</p>
   {/if}
@@ -242,6 +243,7 @@
       {#snippet picture()}<Slab />{/snippet}
       {#snippet action()}<Button disabled={opening} onclick={lookAround}>{opening ? t("Working…") : t("Open it")}</Button>{/snippet}
     </Row>
+    <Wait on={opening} what={t("Starting the systems of Example Org")} />
     <Row title={t("I have incentru on another computer")} line={t("Bring its setup here from the file you saved there")}>
       {#snippet picture()}<Icon name="box" />{/snippet}
       {#snippet action()}<Button href="#data/import">{t("Choose the file")}</Button>{/snippet}

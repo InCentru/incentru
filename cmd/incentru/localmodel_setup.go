@@ -90,7 +90,7 @@ func (o *nodeOps) LocalModelSetup(ctx context.Context) (client.LocalModelSetupVi
 		job := &client.LocalModelJob{App: j.app.ID, AppName: j.app.Name, Choice: j.choice.ID, Name: j.choice.Name,
 			Phase: j.phase, Done: j.done, Total: j.total, Tried: j.tried}
 		if j.problem != nil {
-			job.Problem = j.problem.In(lang)
+			job.Problem, job.Detail = j.problem.In(lang), j.problem.Detail
 		}
 		if j.note != nil {
 			job.Note = j.note.In(lang)
@@ -181,7 +181,9 @@ func (o *nodeOps) runSetup(ctx context.Context, job *setupJob, installed bool) {
 			fail(client.Problemf(0, "%s stopped answering. Open it and try again.", job.app.Name))
 			return
 		case err != nil:
-			fail(client.Problemf(0, "The download did not finish: %v", err))
+			p := client.Problemf(0, "The download did not finish. Check this computer's internet connection and try again.")
+			p.Detail = err.Error()
+			fail(p)
 			return
 		}
 	}

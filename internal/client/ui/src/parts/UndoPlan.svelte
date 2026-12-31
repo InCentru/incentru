@@ -5,6 +5,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import type { TaskUndo, TaskUndoStep } from "../lib/types";
+  import Why from "./Why.svelte";
 
   /** What an undo will do, and the changes it leaves in place because nothing undoes them. */
   let { undo }: { undo: TaskUndo } = $props();
@@ -12,7 +13,7 @@
 
 {#snippet line(s: TaskUndoStep)}
   {@const what = s.preview?.does || s.preview?.summary || s.title}
-  <li>{s.for ? s.for.name + " · " : ""}{what.includes(s.system) ? "" : s.system + " · "}{what}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>
+  <li>{s.for ? s.for.name + " · " : ""}{what.includes(s.system) ? "" : s.system + " · "}{what}{#if s.message} <span class="quiet">{s.message}</span><Why detail={s.detail} />{/if}</li>
 {/snippet}
 
 <h3>{t("Undo will do this:")}</h3>

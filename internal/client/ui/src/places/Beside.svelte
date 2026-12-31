@@ -26,6 +26,7 @@
   import Steps from "../parts/Steps.svelte";
   import { chosenColumns, countWords, ENOUGH, forAITool, givenTables, kindWords, toFix, verdictWords, working } from "./beside";
   import { routineFrom } from "./tasks";
+  import Wait from "../parts/Wait.svelte";
 
   const id = app.route.arg || "";
   const path = `/api/tasks/${encodeURIComponent(id)}/beside`;
@@ -478,6 +479,8 @@
   {#each b.why || [] as w, i (i)}<p class="problem"><Dot state="warn" />{w}</p>{/each}
   {#each b.notes || [] as n, i (i)}<p class="quiet">{n}</p>{/each}
 {/snippet}
+
+<Wait on={!(all && form) && !missing} what={t("Opening this task")} />
 
 <style>
   .field{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:460px}

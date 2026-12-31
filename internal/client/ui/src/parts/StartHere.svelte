@@ -9,6 +9,7 @@
   import ErrorBox from "./ErrorBox.svelte";
   import IconBox from "./IconBox.svelte";
   import Tile from "./Tile.svelte";
+  import Wait from "./Wait.svelte";
   /** The ways to start while incentru looks after no system. */
   let busy = $state(false);
   let failed = $state("");
@@ -37,6 +38,7 @@
       {#snippet picture()}<IconBox name="start" />{/snippet}
       {#snippet line()}{t("3 questions, about 2 minutes. You can change everything later.")}{/snippet}
     </Tile>
+    <Wait on={busy} what={t("Starting the systems of Example Org")} />
     <Tile onclick={company} disabled={busy} title={busy ? t("Working…") : t("Try it on a made-up company first")}>
       {#snippet picture()}<IconBox name="company" />{/snippet}
       {#snippet line()}{t("Invented people, tickets, laptops, a chat, files, a website and a shop. Nothing real is touched.")}{/snippet}

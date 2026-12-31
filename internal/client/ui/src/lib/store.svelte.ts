@@ -18,7 +18,7 @@ import { holds } from "./unsaved";
 
 /** Side is what the pane beside a page shows. title and line are what is known of it already. */
 export interface Side {
-  kind: "person" | "thing" | "system" | "task" | "routine";
+  kind: "person" | "thing" | "system" | "task" | "routine" | "doing";
   id: string;
   title: string;
   line?: string;

@@ -1948,8 +1948,10 @@ type LocalModelJob struct {
 	Phase   string `json:"phase"`
 	Done    int64  `json:"done"`
 	Total   int64  `json:"total"`
-	// Problem says why the setup failed; Note is what the person should know once it is done.
+	// Problem says why the setup failed, and Detail is the technical text behind it, or "". Note is
+	// what the person should know once it is done.
 	Problem string `json:"problem,omitempty"`
+	Detail  string `json:"detail,omitempty"`
 	Note    string `json:"note,omitempty"`
 	// Sample and Tried are the invented text the model was tried with and what the AI would get.
 	Sample string `json:"sample,omitempty"`

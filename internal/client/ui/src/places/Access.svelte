@@ -21,6 +21,7 @@
   import Section from "../parts/Section.svelte";
   import { askedOf, cellFacts, filterName, forMany, foundIn, leaving, MAX_PEOPLE, pickLeaver, saidOf, startFor, stateWords, takeFound, unsaidWords, unsays } from "./access";
   import { single } from "./tasks";
+  import Wait from "../parts/Wait.svelte";
 
   let view = $state.raw<AccessView | null>(null);
   let error = $state("");
@@ -251,6 +252,8 @@
     </Section>
   {/if}
 {/if}
+
+<Wait on={!view && !error} what={t("Comparing the people in your systems")} />
 
 <style>
   .quiet,.note{color:var(--t2);font-size:var(--f-2)}

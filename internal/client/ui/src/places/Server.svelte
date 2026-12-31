@@ -22,6 +22,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import ServerSetup from "./ServerSetup.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   const CODE_SHAPE = "XXXX-XXXX-XXXX-XXXX";
 
@@ -193,7 +194,7 @@
       <div class="field" role="group" aria-labelledby="nearby-title">
         <span class="label" id="nearby-title">{t("On this network")}</span>
         {#if looking}
-          <span class="quiet" role="status">{t("Looking for servers on this network…")}</span>
+          <Wait what={t("Looking for servers on this network…")} />
         {:else if nearby.length}
           <ul class="nearby lines">
             {#each nearby as s (s.address)}
@@ -230,13 +231,14 @@
           {busy === "connect" ? t("Connecting…") : t("Connect")}
         </Button>
       </div>
+      <Wait on={busy === "connect"} what={t("Asking the server")} />
     </form>
   {/if}
 {:else}
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if !loaded}
-    <p class="quiet" role="status">{t("Loading…")}</p>
+    <Wait what={t("Reading your servers")} />
   {:else if viewing.servers.length}
     <ul class="list lines" aria-label={t("Your servers")}>
       {#each viewing.servers as s (s.id)}
