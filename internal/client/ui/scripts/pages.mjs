@@ -375,8 +375,9 @@ export function pages(at) {
         names.setData("text/plain", "Priya Nair\nMei Chen\nNobody Atall");
         document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: names, bubbles: true, cancelable: true }));
       });
-      await p.locator("main .buttons button:enabled").first().waitFor();
-      await p.waitForTimeout(900);
+      // "Let go" can be pressed from the start, the main button only once every name was looked for.
+      await p.locator("section[aria-labelledby=find-names] .primary:enabled").waitFor();
+      await p.waitForTimeout(300);
     }],
     ["find", "find"],
     ["find-chosen", "find", async (p) => {
