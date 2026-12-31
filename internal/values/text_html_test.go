@@ -47,3 +47,28 @@ func TestBrokenHTMLIsRefused(t *testing.T) {
 		t.Error("a text is longer than it may be")
 	}
 }
+
+func TestHowAValueIsWrittenInHTML(t *testing.T) {
+	parts, err := ParseTextUpTo(`<p title="{item.a}">qz0z {item.a} <a href="https://example.org/?p={item.a}">x</a> <a href="{item.link}">y</a></p>`, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var words []string
+	var places []int
+	for i, p := range parts {
+		word := ""
+		if p.Path != nil {
+			places = append(places, i)
+			if word = "a+b&c<d"; p.Path[1] == "link" {
+				word = "https://example.org/?a=1&b=2"
+			}
+		}
+		words = append(words, word)
+	}
+	want := []string{"a&#43;b&amp;c&lt;d", "a&#43;b&amp;c&lt;d", "a%2bb%26c%3cd", "https://example.org/?a=1&amp;b=2"}
+	for n, i := range places {
+		if got := WrittenHTML(parts, words, i); got != want[n] {
+			t.Errorf("place %d: %q, not %q", n, got, want[n])
+		}
+	}
+}

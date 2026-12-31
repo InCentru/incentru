@@ -5,6 +5,7 @@ package values
 
 import (
 	"html/template"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -41,4 +42,32 @@ func RenderHTML(parts []TextPart, words []string) (string, error) {
 		return "", errorf("the HTML is not finished: a tag, a quote or a script in it is not closed, or a value stands where it cannot")
 	}
 	return out.String(), nil
+}
+
+// WrittenHTML is how RenderHTML writes the value at the place i, or "" when it leaves it out.
+func WrittenHTML(parts []TextPart, words []string, i int) string {
+	const mark = "qz0z" // written as it is at every place
+	whole, err := RenderHTML(parts, words)
+	if err != nil {
+		return ""
+	}
+	marked := slices.Clone(words)
+	marked[i] = mark
+	around, err := RenderHTML(parts, marked)
+	if err != nil {
+		return ""
+	}
+	// What stands before the place is the same in both.
+	for at := strings.Index(around, mark); at >= 0; {
+		after := around[at+len(mark):]
+		if end := len(whole) - len(after); end >= at && whole[:at] == around[:at] && whole[end:] == after {
+			return whole[at:end]
+		}
+		next := strings.Index(around[at+1:], mark)
+		if next < 0 {
+			break
+		}
+		at += 1 + next
+	}
+	return ""
 }

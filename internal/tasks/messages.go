@@ -141,6 +141,7 @@ func (sc scope) worded(e *Engine, g Given, s *System) (both, error) {
 	}
 	looks := sc.p.req.look != nil
 	words := make([]string, len(parts))
+	var shown []int // the places of passwords
 	for i, p := range parts {
 		if p.Path == nil {
 			continue
@@ -166,18 +167,22 @@ func (sc scope) worded(e *Engine, g Given, s *System) (both, error) {
 			continue
 		}
 		read = append(read, v)
-		switch secret := slices.Contains(w.Secret, strings.Join(p.Path, ".")); {
-		case secret && looks:
+		named := slices.Contains(w.Secret, strings.Join(p.Path, "."))
+		secret := named || sc.p.showsPassword(word)
+		switch {
+		case secret && looks && (named || w.Passwords):
 			word = Dots
-		case secret && w.Passwords:
-			if !slices.Contains(sc.p.MessagePasswords, word) {
-				sc.p.MessagePasswords = append(sc.p.MessagePasswords, word)
-			}
-		case secret || !w.Passwords && sc.p.showsPassword(word):
+		case secret && !w.Passwords:
 			return both{}, whyNot(i18n.F("The message %s would show a password, so it is not sent.", nameOfMessage(w.Name)))
+		case secret:
+			shown = append(shown, i)
+			sc.p.keepSecret(word)
 		}
 		if w.Part == contract.PartSubject {
 			word = strings.Join(strings.Fields(word), " ")
+			if secret && !looks {
+				sc.p.keepSecret(word)
+			}
 		}
 		words[i] = word
 	}
@@ -186,6 +191,9 @@ func (sc scope) worded(e *Engine, g Given, s *System) (both, error) {
 		if err != nil {
 			return both{}, whyNot(i18n.F("The formatted text of the message %s cannot be put together: %s", nameOfMessage(w.Name), i18n.V(err.Error())))
 		}
+		for _, i := range shown {
+			sc.p.keepSecret(values.WrittenHTML(parts, words, i)) // an & in it is written as &amp;
+		}
 		return sc.result(out, g.Key, read, nil), nil
 	}
 	var out strings.Builder
@@ -193,6 +201,13 @@ func (sc scope) worded(e *Engine, g Given, s *System) (both, error) {
 		out.WriteString(cmp.Or(p.Words, words[i]))
 	}
 	return sc.result(out.String(), g.Key, read, nil), nil
+}
+
+// keepSecret adds a password as a message has it, so that it is taken out of what is shown and kept.
+func (p *Plan) keepSecret(word string) {
+	if word != "" && !slices.Contains(p.MessagePasswords, word) {
+		p.MessagePasswords = append(p.MessagePasswords, word)
+	}
 }
 
 // showsPassword says the word has a password in it that was given to the task, or to what the thing in

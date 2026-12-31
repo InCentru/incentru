@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
@@ -1646,8 +1647,27 @@ func redactString(s string, values []string) string {
 			s = strings.ReplaceAll(s, v, Redacted)
 		}
 	}
+	return redactCut(s, values)
+}
+
+// redactCut takes out the beginning of a value at the end of a text that was cut short.
+func redactCut(s string, values []string) string {
+	text, short := strings.CutSuffix(s, "…")
+	if !short {
+		return s
+	}
+	for _, v := range values {
+		for end := len(v) - 1; end >= minCut; end-- {
+			if utf8.RuneStart(v[end]) && strings.HasSuffix(text, v[:end]) {
+				return strings.TrimSuffix(text, v[:end]) + Redacted + "…"
+			}
+		}
+	}
 	return s
 }
+
+// minCut is how many bytes of a value count as its beginning. Fewer are often there by chance.
+const minCut = 3
 
 // hasRedacted says a password was taken out somewhere in v.
 func hasRedacted(v any) bool { return holds(v, Redacted) }

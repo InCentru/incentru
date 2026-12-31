@@ -117,6 +117,46 @@ func TestAPasswordInAMessageIsAChoice(t *testing.T) {
 	}
 }
 
+func TestAPasswordInAFormattedMailIsNotKept(t *testing.T) {
+	st := testStore(t)
+	e, f := ownEngine(t, st, nil)
+	long := strings.Repeat("a", 70)
+	saveOwn(t, e, "secret", messageTask(`{"name":"Hello","passwords":true,"texts":{"en":{"text":"`+long+` {item.start}",
+	 "html":"<p title=\"{item.start}\">{item.start} <a href=\"https://example.org/?p={item.start}\">x</a></p>"}}}`, `,{"key":"start","label":"Starting password"}`))
+	r := runMessages(t, e, "secret", "login,start\nada,Blue+Kettle&41<Lamp\n")
+	f.mu.Lock()
+	html, _ := f.calls[len(f.calls)-1].input["body_html"].(string)
+	f.mu.Unlock()
+	if r.State != RunDone || !strings.Contains(html, ">Blue&#43;Kettle&amp;41&lt;Lamp <") {
+		t.Fatalf("%s %q", r.State, html)
+	}
+	kept, err := st.loadThing(r.Plan.Blocks()[0].Things.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Marshalled without escaping, so that the text is as it is.
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(kept); err != nil {
+		t.Fatal(err)
+	}
+	if s := b.String(); strings.Contains(s, "Kettle") || strings.Contains(s, "Blue") || !strings.Contains(s, Redacted) {
+		t.Errorf("the run keeps the password: %s", s)
+	}
+}
+
+func TestAValueInATextForAFormattedMailIsText(t *testing.T) {
+	file := strings.Replace(messageTask(message("Hello", ""), ""), `"to":{"item":"login"}`, `"to":{"item":"login"},"body_html":{"text":"<p>{item.login}</p>"}`, 1)
+	e, f := ownEngine(t, testStore(t), map[string]string{"x": file})
+	r := runMessages(t, e, "x", "login\n<b>Ada</b>\n")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if got := f.calls[len(f.calls)-1].input["body_html"]; r.State != RunDone || got != "<p>&lt;b&gt;Ada&lt;/b&gt;</p>" {
+		t.Errorf("%s %v", r.State, got)
+	}
+}
+
 func ownTask(t *testing.T, e *Engine, id string) contract.OwnTask {
 	t.Helper()
 	f, err := e.cfg.Own.Get(id)

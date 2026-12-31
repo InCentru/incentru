@@ -28,11 +28,13 @@ var (
 
 	// The word for a password in the languages scripts are often written in.
 	secretWords = strings.Fields(`pass password passwd passwort passphrase passcode passw pwd pw pswd psw pin
-		secret secrets token apikey passkey parola parole mdp motdepasse kennwort contrasena contraseña clave
+		secret secrets token apikey passkey parola parolă parole mdp motdepasse kennwort contrasena contraseña clave
 		senha wachtwoord haslo hasło lozinka heslo jelszo salasana losenord lösenord adgangskode sifre şifre`)
-	secretEnds = strings.Fields(`password passwd passwort passphrase secret token apikey pwd pass kennwort parola`)
+	secretEnds = strings.Fields(`password passwd passwort passphrase secret token apikey pwd pass kennwort parola parolă`)
 	keyBefore  = strings.Fields(`api access account auth client encryption private secret shared signing subscription master license app consumer`)
 	signIns    = strings.Fields(`auth authorization cookie cookies cred creds credential credentials key session sessionid sig signature`)
+	// Words with "pass" in them that have nothing to do with a password.
+	notSecret = strings.Fields(`passport passports passenger passengers passage passed bypass compass surpass`)
 	// What a name ends in when it tells something about a secret and is not the secret.
 	aboutSecret = strings.Fields(`length len policy field file files path dir expires expired expiry expiration days age
 		enabled changed set lastset reset timeout url uri endpoint name names format prompt column count size type
@@ -83,7 +85,11 @@ func OfSecret(name string) bool {
 	if len(parts) == 0 || len(parts) > 1 && slices.Contains(aboutSecret, parts[len(parts)-1]) {
 		return false
 	}
-	return ClassOf(strings.Join(parts, "_")) == Secret || masking.SecretShaped(strings.Join(parts, "_"))
+	if ClassOf(strings.Join(parts, "_")) == Secret {
+		return true
+	}
+	parts = slices.DeleteFunc(parts, func(p string) bool { return slices.Contains(notSecret, p) })
+	return masking.SecretShaped(strings.Join(parts, "_"))
 }
 
 // KindOf is "key" for what a program signs in with and "password" for the rest.
