@@ -218,7 +218,7 @@ func when(t time.Time) string {
 }
 
 func (o *nodeOps) personCopy(ctx context.Context, cs *copyState, m *copies.Masker, c *copies.Copy, id string) error {
-	v, err := o.Person(ctx, id, maxPageItems)
+	v, err := o.person(ctx, id, maxPageItems)
 	if err != nil {
 		return err
 	}
@@ -294,7 +294,7 @@ func latelySection(ctx context.Context, m *copies.Masker, noticed []client.Notic
 }
 
 func (o *nodeOps) thingCopy(ctx context.Context, cs *copyState, m *copies.Masker, c *copies.Copy, ref string) (string, error) {
-	v, err := o.Thing(ctx, ref, maxPageItems)
+	v, err := o.thing(ctx, ref, maxPageItems)
 	if err != nil {
 		return "", err
 	}
@@ -364,7 +364,7 @@ func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker,
 		return nil
 	}
 	sys := i18n.Tc(ctx, "System")
-	for _, g := range s.Search(f.Q, index.Options{Kinds: f.Kinds, Systems: f.Systems, List: true, Limit: maxCopyHits, SplitOther: true}) {
+	for _, g := range s.Search(f.Q, index.Options{Kinds: f.Kinds, Systems: f.Systems, List: true, Limit: maxCopyHits, SplitOther: true, Words: findWords(ctx, registry)}) {
 		var cols columns
 		cols.add("system", sys)
 		var rows []map[string]string

@@ -58,6 +58,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   The answer now says which things can't be done.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **Find understands plain words.** "contractors in finance", "who is in Staff", "disabled accounts", "group of ana popescu" and
+  "set a new password for nora" now find the people, groups and tasks they mean, in English and in Romanian. The words come from
+  your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
+  who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
+  gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

@@ -16,6 +16,8 @@ import (
 type IndexOps interface {
 	// Find searches every kind of thing in every system, grouped by kind.
 	Find(ctx context.Context, q string, kinds, systems []string, limit int, in FindFor) (FindResult, error)
+	// FindStart is what a search page shows before anything is typed.
+	FindStart(ctx context.Context) (FindStart, error)
 	// Person is one person's accounts and things across the systems, with at most limit things
 	// of each kind; 0 means 5.
 	Person(ctx context.Context, id string, limit int) (PersonView, error)
@@ -42,6 +44,95 @@ type IndexOps interface {
 type FindResult struct {
 	Groups  []FindGroup `json:"groups"`
 	Filling bool        `json:"filling"`
+	// Conditions are what was understood, in the order it was typed.
+	Conditions []FindCondition `json:"conditions,omitempty"`
+	// Total counts everything that fits, and Rows are the best of it, of every kind, in order.
+	Total int        `json:"total"`
+	Rows  []FindItem `json:"rows,omitempty"`
+	// Narrow are values some of the results have, those that need attention first.
+	Narrow []FindNarrow `json:"narrow,omitempty"`
+	// Tasks are what the search asks to do.
+	Tasks []FindTask `json:"tasks,omitempty"`
+	// Closest says that nothing fits, and what is given has the closest names. Lists then say how
+	// old each system's list is, as they do when nothing is found at all.
+	Closest bool       `json:"closest,omitempty"`
+	Lists   []FindList `json:"lists,omitempty"`
+}
+
+// FindMeaning is what a piece of a search means.
+type FindMeaning struct {
+	// What is fact, group, role, status, system, state, kind, name, person (things that belong to
+	// somebody) or task.
+	What string `json:"what"`
+	// Label says what the value is, such as "Department", in the Client's language, as Value is
+	// for a state, a kind and a task.
+	Label string `json:"label"`
+	Value string `json:"value"`
+	// Key is the state (off, on, admin, one_step, stale, in_groups, open or closed), the kind or
+	// the task's id.
+	Key string `json:"key,omitempty"`
+}
+
+// FindCondition is one thing a search asks for.
+type FindCondition struct {
+	FindMeaning
+	// From is the piece of the search it was read from, and Without the search with that piece
+	// taken out.
+	From    string `json:"from"`
+	Without string `json:"without"`
+	// Others are what else the piece means: whatever fits one of the meanings is found.
+	Others []FindMeaning `json:"others,omitempty"`
+}
+
+// FindNarrow is a value that would narrow the result to Count, and Query the search with it.
+type FindNarrow struct {
+	FindMeaning
+	Count int    `json:"count"`
+	Query string `json:"query"`
+}
+
+// FindTask is a task a search asks for, and what for.
+type FindTask struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// From are the words of the search that ask for it.
+	From string `json:"from"`
+	// Input is the task's input that takes what is in For, the best first; More of it fits too.
+	Input string     `json:"input,omitempty"`
+	For   []FindItem `json:"for,omitempty"`
+	More  int        `json:"more,omitempty"`
+}
+
+// FindList says when a system's list was read.
+type FindList struct {
+	System string    `json:"system"`
+	Read   time.Time `json:"read,omitzero"`
+}
+
+// FindStart is what a search page shows before anything is typed.
+type FindStart struct {
+	Systems []FindSystem `json:"systems"`
+	// Looks are counts worth a look, only of what a system tells and only when there is one.
+	Looks []FindLook `json:"looks"`
+	// Opened are the people and things the person opened lately, the last one first.
+	Opened  []FindItem `json:"opened"`
+	Filling bool       `json:"filling"`
+}
+
+// FindSystem is a system with what its list holds.
+type FindSystem struct {
+	FindList
+	Connector string      `json:"connector"`
+	Kinds     []KindCount `json:"kinds"`
+}
+
+// FindLook is how many people of a system are in the states Keys, and the search that finds them.
+type FindLook struct {
+	System string   `json:"system"`
+	Keys   []string `json:"keys"`
+	Label  string   `json:"label"`
+	Count  int      `json:"count"`
+	Query  string   `json:"query"`
 }
 
 // FindGroup is the hits of one kind.
@@ -79,6 +170,8 @@ type FindItem struct {
 	System  string    `json:"system,omitempty"`
 	Systems []string  `json:"systems,omitempty"`
 	Updated time.Time `json:"updated,omitzero"`
+	// Facts are up to two in which it differs from the others found with the same name.
+	Facts []Fact `json:"facts,omitempty"`
 }
 
 // PersonView is one person across the systems.
@@ -268,6 +361,9 @@ func (s *Server) indexRoutes(mux *http.ServeMux) {
 			return
 		}
 		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit, in) }))
+	})
+	mux.HandleFunc("GET /api/find/start", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (FindStart, error) { return s.ops.FindStart(r.Context()) }))
 	})
 	mux.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id"), itemsWanted(r)) }))

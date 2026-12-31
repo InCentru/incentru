@@ -70,6 +70,23 @@ func kindLabel(ctx context.Context, registry *connector.Registry, snap *index.Sn
 	return moduleText(ctx, registry, snap, label)
 }
 
+// labelOf is kindLabel for things of kind that a list with the label label holds.
+func labelOf(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, kind, label string) string {
+	if kind == index.KindPerson || kind == index.KindGroup || label == "" {
+		return kindLabel(ctx, registry, snap, kind)
+	}
+	return moduleText(ctx, registry, snap, label)
+}
+
+// kindCounts are how many things of each kind the list of the system named system holds.
+func kindCounts(ctx context.Context, registry *connector.Registry, s *index.Searcher, snap *index.Snapshot, system string) []client.KindCount {
+	var out []client.KindCount
+	for _, k := range s.Kinds(system) {
+		out = append(out, client.KindCount{Kind: k.Kind, Label: labelOf(ctx, registry, snap, k.Kind, k.Label), Count: k.Count})
+	}
+	return out
+}
+
 // moduleText translates a text the connector's module wrote, such as a fact's label.
 func moduleText(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, text string) string {
 	if registry != nil && snap != nil {
@@ -102,13 +119,19 @@ func groupItem(snap *index.Snapshot, g *index.Group) client.FindItem {
 }
 
 func findItem(ctx context.Context, registry *connector.Registry, h index.Hit) client.FindItem {
+	var it client.FindItem
 	switch {
 	case h.Person != nil:
-		return personItem(h.Person)
+		it = personItem(h.Person)
 	case h.Group != nil:
-		return groupItem(h.Snap, h.Group)
+		it = groupItem(h.Snap, h.Group)
+	default:
+		it = recordItem(ctx, registry, h.Snap, h.Record)
 	}
-	return recordItem(ctx, registry, h.Snap, h.Record)
+	for _, f := range h.Differ {
+		it.Facts = append(it.Facts, client.Fact{Label: moduleText(ctx, registry, f.Snap, f.Label), Value: f.Text})
+	}
+	return it
 }
 
 func recordItem(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, r *index.Record) client.FindItem {
@@ -140,42 +163,6 @@ func (o *nodeOps) filling() bool {
 	return err == nil && slices.ContainsFunc(conns, func(c index.Conn) bool { return c.Spec != nil && !c.Off })
 }
 
-func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, limit int, in client.FindFor) (client.FindResult, error) {
-	res := client.FindResult{Groups: []client.FindGroup{}}
-	res.Filling = o.filling()
-	// With no words, a system's things are listed; with no system either, there is nothing to find.
-	if strings.TrimSpace(q) == "" && len(systems) == 0 {
-		return res, nil
-	}
-	s, registry, err := o.searcher(ctx)
-	if err != nil || s == nil {
-		return res, err
-	}
-	opts := index.Options{Kinds: kinds, Systems: systems, List: true, Limit: min(cmp.Or(limit, 10), 50), SplitOther: true}
-	if in.Task != "" {
-		e, err := o.taskEngine()
-		if err != nil {
-			return res, err
-		}
-		if opts.Only, err = e.Inside(ctx, in.Task, in.Input, in.Within); err != nil {
-			return res, taskProblem(ctx, err)
-		}
-	}
-	for _, g := range s.Search(q, opts) {
-		label := kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind)
-		if g.Kind != index.KindPerson && g.Kind != index.KindGroup && g.Label != "" {
-			label = moduleText(ctx, registry, g.Hits[0].Snap, g.Label)
-		}
-		fg := client.FindGroup{Key: g.Key, Kind: g.Kind, Systems: g.Systems, Label: label, More: g.More,
-			Items: []client.FindItem{}}
-		for _, h := range g.Hits {
-			fg.Items = append(fg.Items, findItem(ctx, registry, h))
-		}
-		res.Groups = append(res.Groups, fg)
-	}
-	return res, nil
-}
-
 // What a page of a person or a thing lists.
 const (
 	pageItems    = 5
@@ -184,6 +171,14 @@ const (
 )
 
 func (o *nodeOps) Person(ctx context.Context, id string, limit int) (client.PersonView, error) {
+	v, err := o.person(ctx, id, limit)
+	if err == nil {
+		o.noteOpened(ctx, index.Opened{ID: v.ID})
+	}
+	return v, err
+}
+
+func (o *nodeOps) person(ctx context.Context, id string, limit int) (client.PersonView, error) {
 	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return client.PersonView{}, err
@@ -300,6 +295,14 @@ func pointing(ctx context.Context, registry *connector.Registry, snaps []*index.
 func pageLimit(limit int) int { return min(cmp.Or(limit, pageItems), maxPageItems) }
 
 func (o *nodeOps) Thing(ctx context.Context, ref string, limit int) (client.ThingView, error) {
+	v, err := o.thing(ctx, ref, limit)
+	if err == nil {
+		o.noteOpened(ctx, index.Opened{Ref: ref})
+	}
+	return v, err
+}
+
+func (o *nodeOps) thing(ctx context.Context, ref string, limit int) (client.ThingView, error) {
 	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return client.ThingView{}, err
@@ -457,7 +460,7 @@ func (o *nodeOps) SamePerson(ctx context.Context, id, other string, same bool) (
 	if err != nil {
 		return client.PersonView{}, err
 	}
-	return o.Person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
+	return o.person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
 }
 
 // joinedBy are the saved answers that two of the person's accounts are one person's.
@@ -512,7 +515,7 @@ func (o *nodeOps) SplitPerson(ctx context.Context, id string) (client.PersonView
 	if s, _, err = o.searcher(ctx); err != nil {
 		return client.PersonView{}, err
 	}
-	return o.Person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
+	return o.person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
 }
 
 func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
@@ -549,13 +552,7 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 			Limit: cmp.Or(c.Limit, index.DefaultLimit), Partial: st.Partial && st.Limit == c.Limit, Last: st.Last, Error: st.Error}
 		if searcher != nil {
 			snap := snapOf(searcher, c.ID)
-			for _, k := range searcher.Kinds(c.Name) {
-				label := kindLabel(ctx, registry, snap, k.Kind)
-				if k.Kind != index.KindPerson && k.Kind != index.KindGroup && k.Label != "" {
-					label = moduleText(ctx, registry, snap, k.Label)
-				}
-				sys.Kinds = append(sys.Kinds, client.KindCount{Kind: k.Kind, Label: label, Count: k.Count})
-			}
+			sys.Kinds = kindCounts(ctx, registry, searcher, snap, c.Name)
 			if o.rulesInForce() != nil { // only what the person may see is counted
 				sys.People, sys.Groups, sys.Things = 0, 0, 0
 				for _, k := range sys.Kinds {

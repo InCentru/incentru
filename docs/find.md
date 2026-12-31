@@ -12,8 +12,28 @@ telling you.
 
 Press **Find or do** at the top of the menu, or Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
 address or a few words from a title. What you choose opens beside the page you are on. The last row
-opens the page **Find** with everything found: people come first, then every other kind of thing. The buttons
+opens the page **Find** with everything found. The buttons
 under the search field show one kind only, such as tickets or orders.
+
+**Ask in plain words.** Find knows the words your systems use: departments, titles, offices, groups, roles, states
+and the names of the systems themselves. No AI is involved, and nothing leaves this computer.
+
+| You type | You get |
+| --- | --- |
+| `contractors in finance` | the people whose facts say both |
+| `who is in Staff` | the group, then its members |
+| `disabled accounts` | the people with an account that is turned off |
+| `administrators in Berlin`, `no second step`, `not signed in for a year` | the people it is true of |
+| `group of ana popescu`, `tickets of ana popescu` | what belongs to that person |
+| `office: Berlin` | only the office, when something else is called Berlin too |
+
+Every condition has to hold, and two values of one fact, such as two departments, mean either. A state and a system are
+about the same account: `turned off in helpdesk` finds the people whose helpdesk account is off. The words for states and kinds of
+things work in English and in the app's language.
+
+A value can be a name too. `Berlin` finds the people called Berlin first, then those who work there. A name that is
+exactly what you typed comes first, then groups and things whose name starts so, then people, the one who signed in last
+first. When nothing fits, Find gives the closest names, one or two letters off.
 
 Type what you want to do, such as "refund" or "broken links", and Find lists it under **Things you
 can do**: the tasks and every single action of your systems, with the system's name and whether it
@@ -78,6 +98,8 @@ to InCentru Cloud. When an AI tool uses `find`, it gets placeholders such as `[n
 as from any other read (see [AI tools](ai-tools.md#tools-and-masking)). It can also look for a
 placeholder it was given before, such as `[email 1]`, to find that person in your other systems;
 a system the value may not be carried to is left out of that search.
+
+The people and things you opened lately, 20 at most, are kept there too, without their names.
 
 ## How it stays current
 

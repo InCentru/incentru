@@ -169,7 +169,9 @@ incentru keeps the last 10 long lists in memory, 8 MB at most, until the AI tool
 never written to disk.
 
 `find` looks for people, groups and other things (pages, orders, tickets, files...) in every
-connection at once, by any word of a name, email address, login, title or id. It searches the list
+connection at once, by any word of a name, email address, login, title or id, and by plain words such as
+"contractors in finance" or "disabled accounts". Who has a value the AI tool names comes back as placeholders;
+the value itself, and other values that would narrow the search, do not. It searches the list
 incentru keeps on the machine (see [Find people and things](find.md)), so it answers without asking
 every system, and only over the connections the session may use. Its answer is grouped by
 connection and masked exactly as a read from that connection is, so a person found with `find`
