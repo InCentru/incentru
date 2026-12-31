@@ -31,6 +31,7 @@
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, forAccount, runsAbout, states } from "./fits";
   import { single } from "./tasks";
+  import Wait from "../parts/Wait.svelte";
 
   /** pane: it stands beside another page, whose address stays. */
   let { id, pane = false }: { id: string; pane?: boolean } = $props();
@@ -218,6 +219,8 @@
     </Section>{/if}
   {/key}
 {/if}
+
+<Wait on={!person && !error} what={t("Reading what your systems have on this person")} />
 
 <style>
   .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:0 32px}

@@ -22,6 +22,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import ServerSetup from "./ServerSetup.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   const CODE_SHAPE = "XXXX-XXXX-XXXX-XXXX";
 
@@ -236,7 +237,7 @@
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if !loaded}
-    <p class="quiet" role="status">{t("Loading…")}</p>
+    <Wait what={t("Reading your servers")} />
   {:else if viewing.servers.length}
     <ul class="list lines" aria-label={t("Your servers")}>
       {#each viewing.servers as s (s.id)}

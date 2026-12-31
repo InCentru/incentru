@@ -27,6 +27,7 @@
   import Switch from "../parts/Switch.svelte";
   import { dot } from "./tasks";
   import { filterName } from "./access";
+  import Wait from "../parts/Wait.svelte";
 
   const id = app.route.arg === "new" ? "" : app.route.arg || "";
   let model = $state<Model>();
@@ -226,6 +227,7 @@
     <div class="buttons">
       <Switch label={detail.name} on={detail.on} onchange={flip} />
       <Button disabled={busy} onclick={runNow}>{t("Run it now")}</Button>
+      <Wait on={busy} what={t("Working on {name}", { name: detail.name })} kinds={["task", "plan"]} />
       {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
     </div>
     {#if detail.problem}<p class="problem"><Dot state="bad" />{detail.problem}</p>{/if}
@@ -530,6 +532,8 @@
     {/each}
   </ul>
 {/snippet}
+
+<Wait on={!model && !error} what={t("Opening this routine")} />
 
 <style>
   #name{max-width:560px}

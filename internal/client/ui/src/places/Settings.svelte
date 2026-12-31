@@ -20,6 +20,7 @@
   import UpdateAll from "../parts/UpdateAll.svelte";
   import { lookForUpdates, updates } from "../lib/updateall.svelte";
   import { APP, settingsRows, type SettingsAnswers, type SettingsRow } from "./settings";
+  import Wait from "../parts/Wait.svelte";
 
   interface Machine {
     version: string;
@@ -264,6 +265,8 @@
     </section>
   {/each}
 </div>
+
+<Wait on={!machine && !error} what={t("Reading your settings")} />
 
 <style>
   .keys{flex:none;border:0;color:var(--t1)}

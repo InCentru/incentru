@@ -22,6 +22,7 @@
   import { leavingFor } from "./access";
   import { answer, changeKey, entries, has, next, NOTHING, stateOf, turn, type Entry } from "./entries";
   import { needs, type Need } from "./waiting";
+  import Wait from "../parts/Wait.svelte";
 
   /**
    * Everything that waits for the person: the changes an AI tool or a routine asks for, those on
@@ -280,6 +281,8 @@
     </ul>
   </section>
 {/if}
+
+<Wait on={!loaded} what={t("Reading what waits for you")} />
 
 <style>
   .two{display:grid;grid-template-columns:268px minmax(0,1fr);flex:1 0 auto;margin:calc(-1 * var(--gap)) calc(-1 * var(--gut)) -40px}

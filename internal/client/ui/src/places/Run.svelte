@@ -27,6 +27,7 @@
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
   import { dot, foundAfter, lists, over, ownId, runState, runWords, wentWrong } from "./tasks";
+  import Wait from "../parts/Wait.svelte";
 
   const id = app.route.arg || "";
   const path = `/api/runs/${encodeURIComponent(id)}`;
@@ -131,6 +132,8 @@
   <PageHeader title={t("This run is not here")} line={t("Runs are kept for 30 days.")} />
   <ErrorBox text={error} />
 {/if}
+
+<Wait on={!run && !error} what={t("Reading what this task did")} />
 
 <style>
   .key{max-width:760px;font-size:var(--f-k);font-weight:500;line-height:1.35;letter-spacing:-.005em;text-wrap:balance}

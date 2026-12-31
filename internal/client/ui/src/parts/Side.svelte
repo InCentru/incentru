@@ -5,11 +5,10 @@
 <script lang="ts">
   import { setContext, tick } from "svelte";
   import { t } from "../lib/i18n";
+  import { need, pageOf } from "../lib/parts.svelte";
   import { app, openSide } from "../lib/store.svelte";
-  import Person from "../places/Person.svelte";
-  import Thing from "../places/Thing.svelte";
-  import Brief from "./Brief.svelte";
   import Button from "./Button.svelte";
+  import Opening from "./Opening.svelte";
 
   /**
    * What was found, beside the page the person is on. Links to people and things stay in it; any
@@ -19,6 +18,11 @@
   let box = $state<HTMLElement>();
   let before: HTMLElement | null = null;
   const shown = $derived(app.side && `${app.side.kind}/${app.side.id}`);
+
+  const Content = $derived(pageOf("side"));
+  $effect(() => {
+    if (shown) void need("side", () => !!app.side);
+  });
 
   // Whoever uses a keyboard or a screen reader starts at its title.
   let was: string | null = null;
@@ -31,6 +35,11 @@
     }
     if (!now) before = null;
     was = now;
+  });
+
+  // The first time, the title arrives after the frame around it.
+  $effect(() => {
+    if (Content && box && document.activeElement === box) document.getElementById("side-title")?.focus({ preventScroll: true });
   });
 
   function close() {
@@ -60,9 +69,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
   <aside class="side pane" aria-label={t("Beside the page")} tabindex="-1" bind:this={box} onkeydown={keys} onclick={follow}>
     <div class="close"><Button kind="quiet" size="small" onclick={close}>{t("Close")}</Button></div>
-    {#if app.side.kind === "person"}<Person id={app.side.id} pane />
-    {:else if app.side.kind === "thing"}<Thing id={app.side.id} pane />
-    {:else}{#key shown}<Brief side={app.side} />{/key}{/if}
+    {#if Content}<Content side={app.side} />{:else}<Opening part="side" title={app.side.title} bare />{/if}
   </aside>
 {/if}
 

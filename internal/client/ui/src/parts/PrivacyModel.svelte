@@ -10,6 +10,7 @@
   import { p, schedulePreview } from "../places/privacy.svelte";
   import Button from "./Button.svelte";
   import Value from "./PrivacyValue.svelte";
+  import Wait from "./Wait.svelte";
 
   interface Choice { id: string; name: string; size_gb: number; recommended?: boolean; installed?: string[] }
   interface Job { phase: string; name?: string; total?: number; done?: number; note?: string; problem?: string; tried?: unknown; sample?: string; took_ms?: number }
@@ -140,7 +141,7 @@
   {/snippet}
 
   {#if setup === undefined}
-    <p class="quiet" role="status">{t("Loading…")}</p>
+    <Wait what={t("Reading which models are on this computer")} />
   {:else if running && setup?.job}
     {@const job = setup.job}
     {#if job.phase === "download"}

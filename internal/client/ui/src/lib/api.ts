@@ -17,6 +17,11 @@ export class ApiError extends Error {
   byHand?: boolean;
 }
 
+// Pages keep only the words of a problem, so the technical part is found by them. In memory only.
+const details = new Map<string, string>();
+/** detailOf is the technical part of the last problem with these words, or "". */
+export const detailOf = (words: string): string => details.get(words) || "";
+
 let signedOut = () => {};
 /** onSignedOut sets what happens when the Client no longer knows this session. */
 export const onSignedOut = (fn: () => void) => {
@@ -34,8 +39,8 @@ async function send(path: string, init: RequestInit, here = false): Promise<Resp
 }
 
 /** api asks the Client, or the chosen server through it; here asks the Client on this computer even while a server is chosen. */
-export async function api<T = unknown>(method: string, path: string, body?: unknown, here = false): Promise<T> {
-  const init: RequestInit = { method, headers: headers() };
+export async function api<T = unknown>(method: string, path: string, body?: unknown, here = false, signal?: AbortSignal): Promise<T> {
+  const init: RequestInit = { method, headers: headers(), ...(signal && { signal }) };
   if (method !== "GET") {
     init.headers = { ...headers(), "Content-Type": "application/json" };
     init.body = JSON.stringify(body ?? {});
@@ -54,7 +59,10 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   if (!res.ok) {
     const err = new ApiError(data?.error || t("Something went wrong. Try again."));
     err.status = res.status;
-    if (data?.detail) err.detail = data.detail;
+    if (data?.detail) {
+      err.detail = data.detail;
+      details.set(err.message, data.detail);
+    }
     if (data?.by_hand) err.byHand = true;
     throw err;
   }

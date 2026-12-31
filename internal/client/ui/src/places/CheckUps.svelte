@@ -17,6 +17,7 @@
   import Section from "../parts/Section.svelte";
   import { newCheckUp, rows, subject } from "./checkup";
   import { WEBSITE } from "./systems";
+  import Wait from "../parts/Wait.svelte";
 
   let list = $state.raw<CheckUpSummary[]>([]);
   let address = $state("");
@@ -55,6 +56,7 @@
   </label>
   <Button kind="primary" type="submit" disabled={busy || !address.trim()}>{busy ? t("Working…") : t("Check")}</Button>
 </form>
+<Wait on={busy} what={t("Looking at {address}…", { address: address.trim() })} kinds={["check"]} />
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if all.systems.length}

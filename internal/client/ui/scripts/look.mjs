@@ -54,14 +54,15 @@ async function each(list, options, f) {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       // Some parts of a page arrive after the rest, so the page counts as open once nothing is being fetched.
+      // The request that waits for what incentru does next is always open.
       const open = new Set();
       let quiet = Date.now();
-      page.on("request", (r) => r.resourceType() === "fetch" && open.add(r));
+      page.on("request", (r) => r.resourceType() === "fetch" && !r.url().includes("/api/doing") && open.add(r));
       for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => open.delete(r) && (quiet = Date.now()));
       try {
         await page.goto(`${origin}/#${one.address}`);
         await page.waitForSelector("h1");
-        await page.waitForFunction(() => !/Loading…|Se încarcă/.test(document.body.innerText)).catch(() => {});
+        await page.waitForFunction(() => !document.querySelector(".wait")).catch(() => {});
         await page.waitForTimeout(what === "pictures" ? 700 : 400);
         for (const until = Date.now() + 10000; (open.size || Date.now() - quiet < 200) && Date.now() < until; ) await page.waitForTimeout(50);
         if (one.press) await one.press(page);

@@ -10,6 +10,7 @@
   import { refreshOverview } from "../lib/store.svelte";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   interface Conn { name: string; connector: string; import?: string; import_problem?: string }
   /** Choosing which of this computer's systems the organisation's workflows may use. */
@@ -51,7 +52,7 @@
   <h3>{t("Choose which systems to bring")}</h3>
   <p class="quiet">{t("Systems you bring can be used by your organisation’s workflows. Their passwords travel scrambled and InCentru never sees them. The rest stay on this computer only.")}</p>
   {#if !loaded}
-    <p>{t("Loading…")}</p>
+    <Wait what={t("Reading what your organisation shares")} />
   {:else if saved}
     <p role="status">{t("Chosen. They are sent when this computer next connects to your organisation; the Systems page shows how each one stands.")}</p>
   {:else if !picks.length}

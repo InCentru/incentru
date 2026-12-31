@@ -17,6 +17,7 @@
   import Dot from "./Dot.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import RunSteps from "./RunSteps.svelte";
+  import Why from "./Why.svelte";
 
   /** The things of a list a task goes through: how many are in each state, then the things, those to look at first. */
   let { sum, label, approval, of, onundo, plan, onplan, busy = false, leaving = $bindable(false) }: {
@@ -169,7 +170,7 @@
             {/if}
             <button type="button" class="name" aria-expanded={open === x.n} onclick={() => toggle(x)}>
               <span>{x.name || t("Number {n}", { n: x.n })}</span>
-              {#if x.problem}<span class="note">{x.problem}</span>{/if}
+              {#if x.problem}<span class="note">{x.problem}</span><Why detail={x.detail} />{/if}
             </button>
             <span class="state"><Dot state={thingDot(x.state)} />{x.words}</span>
             {#if onundo && of && x.can_undo}

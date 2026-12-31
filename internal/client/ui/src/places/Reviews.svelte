@@ -15,6 +15,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import { filterName } from "./access";
+  import Wait from "../parts/Wait.svelte";
 
   let list = $state.raw<ReviewSummary[] | null>(null);
   let error = $state("");
@@ -85,6 +86,8 @@
     {/each}
   </ul>
 {/if}
+
+<Wait on={!list && !error} what={t("Reading your access reviews")} />
 
 <style>
   a:hover{text-decoration:underline}

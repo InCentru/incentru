@@ -23,6 +23,7 @@
   import { newCheckUp } from "./checkup";
   import { target, type Offer, type Target } from "./picker";
   import { WEBSITE } from "./systems";
+  import Wait from "../parts/Wait.svelte";
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);
@@ -127,6 +128,8 @@
     </div>
   {/if}
 {/snippet}
+
+<Wait on={!loaded && !error} what={t("Reading what this system needs")} />
 
 <style>
   .offer{align-items:flex-start}

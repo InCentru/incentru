@@ -12,6 +12,7 @@
   import type { CopyFile, CopyPreview, CopySource } from "../lib/types";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   // A panel that saves a copy of a page or a list with people's details replaced by stand-ins.
   // With names it can also save the list as it is; nothing of that file is kept here.
@@ -102,11 +103,12 @@
         {/if}
         <p class="warn">{t("Read it before you send it. A name that is in no system and not in your own words stays in the text.")}</p>
         {@render formats()}
+        <Wait on={busy} what={t("Making the file")} kinds={["search"]} />
         {#if saved}
           <p class="line">{t("Saved in Downloads: {name}", { name: saved })} · <a href={to("copy")}>{t("Put the names back in a reply")}</a></p>
         {/if}
       {:else if !error}
-        <p class="line">{t("Looking at what the copy will hold…")}</p>
+        <Wait what={t("Looking at what the copy will hold…")} />
       {/if}
     </div>
   {/if}

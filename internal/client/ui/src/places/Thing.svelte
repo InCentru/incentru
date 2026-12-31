@@ -25,6 +25,7 @@
   import SideHead from "../parts/SideHead.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, runsAbout } from "./fits";
+  import Wait from "../parts/Wait.svelte";
 
   /** pane: it stands beside another page. */
   let { id, pane = false }: { id: string; pane?: boolean } = $props();
@@ -117,6 +118,8 @@
     </Section>{/if}
   {/key}
 {/if}
+
+<Wait on={!thing && !error} what={t("Reading what your systems have on this")} />
 
 <style>
   .facts{padding:0}

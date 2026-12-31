@@ -17,6 +17,7 @@
   import type { CopyFile, OwnTask, ReadyRoutine, TaskBrake, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
   import { keeps } from "../lib/target.svelte";
+  import { names as listed } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import ChangeLines from "../parts/ChangeLines.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -44,6 +45,7 @@
   import { givenRows, type Rows } from "./tables";
   import { already, changes, csv, perSystem } from "./changes";
   import { A_FEW, byPerson, choosing, clientOf, chosen, count, fillIn, foundAfter, lacking, leftOut, lists, made, needed, over, overPeriod, ownId, permanent, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
+  import Wait from "../parts/Wait.svelte";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -533,12 +535,13 @@
   </div>
 
   {#if error}<ErrorBox text={error} />{/if}
-  {#if checking}
-    <div class="far" role="status">
+  {#if checking?.of}
+    <div class="far">
       <progress max={checking.of || 1} value={checking.checked} aria-label={t("Progress")}></progress>
       <p class="quiet">{t("Checking everything in the list: {n} of {of}. Nothing changes yet.", { n: checking.checked.toLocaleString(locale()), of: checking.of.toLocaleString(locale()) })}</p>
     </div>
   {/if}
+  <Wait on={busy && !run} what={form.report || onePage ? (systems.length ? t("Looking in {systems}", { systems: listed(ticked.length ? ticked : systems) }) : t("Looking in your systems")) : systems.length ? t("Checking what would change in {systems}. Nothing changes yet.", { systems: listed(ticked.length ? ticked : systems) }) : t("Checking what would change. Nothing changes yet.")} kinds={["plan", "search", "task"]} />
 
   {#if step === 0}
     {#if !onePage || form.inputs.length || tables.length || form.pick_one}
@@ -637,8 +640,6 @@
         <div class="buttons">{@render keepIt(plan)}</div>
         {@render replaced(plan)}
       </section>
-    {:else if onePage && !form.inputs.length && !given.length}
-      <p class="quiet" role="status">{busy ? t("Looking…") : ""}</p>
     {/if}
   {:else if step === 1}
     <section class="panel">
@@ -811,6 +812,8 @@
     </section>
   {/if}
 {/if}
+
+<Wait on={!form && !missing} what={t("Opening this task")} />
 
 <style>
   .top{display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(var(--head) + 12px)}

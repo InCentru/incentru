@@ -135,8 +135,9 @@ func (o *nodeOps) ListThings(ctx context.Context, approval, id string, q client.
 	lang := i18n.From(ctx)
 	say := func(m i18n.Msg) string { return m.In(lang, nil) }
 	for _, t := range some {
+		problem, detail := explainFailure(ctx, t.WhyText(say))
 		v.Things = append(v.Things, client.Thing{N: t.N, Name: t.Name, State: t.State, Words: say(tasks.ThingStateMsg(t.State)),
-			Problem: t.WhyText(say), CanUndo: t.CanUndo(), Out: t.Left != nil})
+			Problem: problem, Detail: detail, CanUndo: t.CanUndo(), Out: t.Left != nil})
 	}
 	v.Found = found
 	if approval != "" && len(some) > 0 {

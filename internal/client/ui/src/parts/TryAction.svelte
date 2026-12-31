@@ -21,6 +21,7 @@
   import RunSteps from "./RunSteps.svelte";
   import Shown from "./Shown.svelte";
   import UndoPlan from "./UndoPlan.svelte";
+  import Wait from "./Wait.svelte";
 
   /**
    * Runs an action once before it is kept. One that only looks shows what it finds. One that changes
@@ -120,6 +121,7 @@
       </div>
     {/if}
   {/if}
+  <Wait on={busy && !run} what={plan ? t("Changing it in {system}", { system }) : t("Asking {system}. Nothing changes yet.", { system })} kinds={["plan", "task", "call"]} />
   {#if run}
     <p class="said" role="status">
       <Dot state={run.failed ? "bad" : over(run) ? "ok" : "none"} />

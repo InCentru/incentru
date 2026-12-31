@@ -755,6 +755,8 @@ export interface TaskItemView {
   preview?: Preview;
   problems?: string[];
   message?: string;
+  /** The technical text behind it, when there is one. */
+  detail?: string;
   shown?: TaskShown;
   due?: string;
   can_undo: boolean;
@@ -824,6 +826,8 @@ export interface Thing {
   state: string;
   words: string;
   problem?: string;
+  /** The technical text behind it, when there is one. */
+  detail?: string;
   can_undo?: boolean;
   /** The person left it out. */
   out?: boolean;
@@ -1364,6 +1368,8 @@ export interface ListRow {
   name: string;
   state: string;
   problem?: string;
+  /** The technical text behind it, when there is one. */
+  detail?: string;
   can_undo?: boolean;
   changes?: ListChange[];
 }
@@ -1392,6 +1398,8 @@ export interface TaskUndoStep {
   preview?: Preview;
   ok: boolean;
   message?: string;
+  /** The technical text behind it, when there is one. */
+  detail?: string;
 }
 
 export interface TaskUndo {
@@ -1603,6 +1611,8 @@ export interface ReachWay {
   name?: string;
   last?: string;
   problem?: string;
+  /** The technical text behind it, when there is one. */
+  detail?: string;
 }
 
 export interface ReachSettings {
@@ -1855,4 +1865,45 @@ export interface AIUsage {
   routines: number;
   tokens: number;
   per_job: number;
+}
+
+/** Doing is what incentru is doing on the machine shown, what it did lately and what comes next. */
+export interface Doing {
+  revision: string;
+  now: Work[] | null;
+  just: Ended[] | null;
+  next: Due[] | null;
+  /** When the last of the lists was read, once all of them have been. */
+  read?: string;
+}
+
+/** Work is one thing under way. what and step are finished sentences. */
+export interface Work {
+  id: string;
+  kind: string;
+  system?: string;
+  what: string;
+  step?: string;
+  who: string;
+  asked_by: "you" | "task" | "tool" | "incentru";
+  since: string;
+  count: number;
+  /** Of how many, when that is known. */
+  total?: number;
+  /** What count is of, when that has a name. */
+  of?: "person" | "group" | "thing" | "row" | "step";
+  stoppable: boolean;
+}
+
+export interface Ended {
+  what: string;
+  when: string;
+  state: "finished" | "refused" | "waiting" | "failed";
+  outcome: string;
+  took_ms?: number;
+}
+
+export interface Due {
+  what: string;
+  when?: string;
 }

@@ -31,7 +31,7 @@ func (o *nodeOps) Doing(ctx context.Context, after string) (doing.View, error) {
 	if err := ctx.Err(); err != nil {
 		return doing.View{}, err
 	}
-	v := doing.View{Revision: rev, Now: now, Next: o.nextWork(ctx, now), Just: []doing.Ended{}, Problems: map[string]contract.ProblemText{}}
+	v := doing.View{Revision: rev, Now: now, Next: o.nextWork(ctx, now), Just: []doing.Ended{}, Problems: map[string]contract.ProblemText{}, Read: o.allRead()}
 	for kind := range problemTexts {
 		title, fix := problemText(i18n.From(ctx), kind, nil)
 		v.Problems[kind] = contract.ProblemText{Title: title, Fix: fix}
@@ -81,6 +81,28 @@ func (o *nodeOps) StopDoing(ctx context.Context, id string) error {
 		return client.Problemf(http.StatusConflict, "This work cannot be stopped here.")
 	}
 	return nil
+}
+
+// allRead is when the last list was read, or zero while one has never been, or none is kept.
+func (o *nodeOps) allRead() (last time.Time) {
+	conns, err := indexConns(o.directory, o.locksFile, o.getenv)()
+	if err != nil {
+		return last
+	}
+	statuses := index.NewStore(o.directory, nil).Statuses()
+	for _, c := range conns {
+		if c.Off || c.Spec == nil || len(c.Spec.Kinds) == 0 {
+			continue
+		}
+		at := statuses[c.ID].Last
+		if at.IsZero() {
+			return at
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	return last
 }
 
 // nextWork uses the same schedules as the engines. An on-demand check has no exact start time.

@@ -16,6 +16,7 @@
   import HereOnly from "../parts/HereOnly.svelte";
   import Seg from "../parts/Seg.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Cloud {
     enrolled: boolean; org_id?: string; agent_id?: string; agent_name?: string; control_plane?: string;
@@ -110,7 +111,7 @@
 {:else if error}
   <ErrorBox text={error} />
 {:else if !o}
-  <p>{t("Loading…")}</p>
+  <Wait what={t("Reading what your organisation set")} />
 {:else}
   {#if problem}<ErrorBox text={problem} />{/if}
 

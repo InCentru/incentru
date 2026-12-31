@@ -14,6 +14,7 @@
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Fix { label: string; action?: string; link?: string }
   interface Item { id: string; subject?: string; problem: boolean; text: string; fix?: Fix; more?: Fix }
@@ -131,13 +132,15 @@
             {/each}
           </div>
           {#if problems[key]}<ErrorBox text={problems[key]} />{/if}
-          {#if working === key && progress}<p class="quiet" role="status">{progress}</p>{/if}
+          {#if working === key && progress}<p class="quiet" role="status">{progress}</p>
+          {:else}<Wait on={working === key} what={item.text} kinds={["test", "install", "list"]} />{/if}
         {/each}
       </div>
     {/each}
     <div class="foot">
       <Button disabled={checking} onclick={again}>{checking ? t("Checking…") : t("Check again")}</Button>
       <span class="quiet">{when(check.checked) ? t("Checked {when}", { when: when(check.checked) }) : t("Not checked yet")}</span>
+      <Wait on={checking} what={t("Checking your AI tools and systems…")} kinds={["test", "check"]} />
     </div>
   </section>
 

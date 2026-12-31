@@ -79,6 +79,8 @@ type Thing struct {
 	State   string `json:"state"`
 	Words   string `json:"words"`
 	Problem string `json:"problem,omitempty"`
+	// Detail is the technical text behind Problem, or "".
+	Detail  string `json:"detail,omitempty"`
 	CanUndo bool   `json:"can_undo,omitempty"`
 	// Out says the person left it out after the check.
 	Out bool `json:"out,omitempty"`

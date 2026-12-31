@@ -4,15 +4,23 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  let { text, command }: { text: string; command?: Snippet } = $props();
+  import { detailOf } from "../lib/api";
+  import Why from "./Why.svelte";
+  /** What went wrong, in plain words. The technical text the answer came with is under Details. */
+  let { text, detail, command }: { text: string; detail?: string; command?: Snippet } = $props();
+  const why = $derived(detail || detailOf(text));
 </script>
 
-<p class="error" role="alert">
-  {#if command}
-    {#each text.split("`incentru`") as part, i (i)}{#if i}{@render command()}{/if}{part}{/each}
-  {:else}{text}{/if}
-</p>
+<div class="error">
+  <p role="alert">
+    {#if command}
+      {#each text.split("`incentru`") as part, i (i)}{#if i}{@render command()}{/if}{part}{/each}
+    {:else}{text}{/if}
+  </p>
+  <Why detail={why} />
+</div>
 
 <style>
-  .error{padding:9px 12px;border-radius:var(--r);background:var(--ba-w);color:var(--ba);overflow-wrap:anywhere;animation:ic-in var(--in) var(--ease) both}
+  .error{padding:9px 12px;border-radius:var(--r);background:var(--ba-w);overflow-wrap:anywhere;animation:ic-in var(--in) var(--ease) both}
+  p{color:var(--ba)}
 </style>

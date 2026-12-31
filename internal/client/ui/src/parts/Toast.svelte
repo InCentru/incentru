@@ -13,5 +13,5 @@
 <style>
   .toast{position:fixed;left:0;right:0;bottom:20px;z-index:40;width:max-content;max-width:min(520px,calc(100vw - 32px));margin:0 auto;padding:9px 14px;border-radius:var(--r);background:var(--up);box-shadow:var(--sh);overflow-wrap:anywhere;animation:ic-in var(--in) var(--ease) both}
   .bad{color:var(--ba)}
-  @media (max-width:640px){.toast{bottom:72px}}
+  @media (max-width:640px){.toast{bottom:calc(72px + var(--doing))}}
 </style>

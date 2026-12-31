@@ -17,20 +17,25 @@ type View struct {
 	Now      []Entry                         `json:"now"`
 	Just     []Ended                         `json:"just"`
 	Next     []Due                           `json:"next"`
+	// Read is when the last of the lists was read, once every one of them has been. It is zero
+	// while one waits for its first reading.
+	Read time.Time `json:"read,omitzero"`
 }
 
 type Entry struct {
-	ID        string    `json:"id"`
-	Kind      string    `json:"kind"`
-	System    string    `json:"system,omitempty"`
-	What      string    `json:"what"`
-	Step      string    `json:"step,omitempty"`
-	Who       string    `json:"who"`
-	AskedBy   string    `json:"asked_by"`
-	Since     time.Time `json:"since"`
-	Count     int       `json:"count"`
-	Total     int       `json:"total,omitempty"`
-	Stoppable bool      `json:"stoppable"`
+	ID      string    `json:"id"`
+	Kind    string    `json:"kind"`
+	System  string    `json:"system,omitempty"`
+	What    string    `json:"what"`
+	Step    string    `json:"step,omitempty"`
+	Who     string    `json:"who"`
+	AskedBy string    `json:"asked_by"`
+	Since   time.Time `json:"since"`
+	Count   int       `json:"count"`
+	Total   int       `json:"total,omitempty"`
+	// Of is what Count counts: "person", "group", "thing", "row" or "step", or "" when it has no name.
+	Of        string `json:"of,omitempty"`
+	Stoppable bool   `json:"stoppable"`
 }
 
 // The states of work that ended.
@@ -55,6 +60,21 @@ type Due struct {
 	When time.Time `json:"when,omitzero"`
 }
 
+// of names what the count of the work is of.
+func (r record) of() string {
+	switch {
+	case r.Kind == List && (r.Step == "person" || r.Step == "group"):
+		return r.Step
+	case r.Kind == List:
+		return "thing"
+	case r.Rows:
+		return "row"
+	case r.Kind == Task || r.Kind == Plan || r.Kind == Undo:
+		return "step"
+	}
+	return ""
+}
+
 func (r record) entry(id, lang string) Entry {
 	title := func(text string) string {
 		if tr := r.Titles[lang+"\x00"+text]; tr != "" {
@@ -63,7 +83,7 @@ func (r record) entry(id, lang string) Entry {
 		return i18n.T(lang, text)
 	}
 
-	e := Entry{ID: id, Kind: r.Kind, System: r.System, Since: r.Since, Count: r.Count, Total: r.Total, Stoppable: r.stoppable(), Step: title(r.Step)}
+	e := Entry{ID: id, Kind: r.Kind, System: r.System, Since: r.Since, Count: r.Count, Total: r.Total, Stoppable: r.stoppable(), Step: title(r.Step), Of: r.of()}
 	switch {
 	case r.Tool != "":
 		e.AskedBy, e.Who = "tool", r.Tool

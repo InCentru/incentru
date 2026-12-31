@@ -5,9 +5,13 @@ package main
 
 import (
 	"cmp"
+	"context"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -60,13 +64,69 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 	case has("timeout", "timed out", "deadline exceeded"):
 		return "timeout"
 	}
+	if tooLarge.MatchString(m) {
+		return "too_large"
+	}
 	switch code {
 	case agentv2.ErrorCode_ERROR_CODE_UNREACHABLE:
 		return "unreachable"
 	case agentv2.ErrorCode_ERROR_CODE_TRANSIENT:
 		return "transient"
 	}
+	if serverError.MatchString(m) {
+		return "transient"
+	}
 	return "failed"
+}
+
+var (
+	tooLarge    = regexp.MustCompile(`larger than \d+ bytes`)
+	serverError = regexp.MustCompile(`\bhttp 5\d\d\b`)
+	// technical is what a message holds that was written by a program for a program. A sentence
+	// an integration or a system wrote for people has none of it.
+	technical = regexp.MustCompile(`(?i)\bHTTP \d{3}\b|\b(GET|HEAD|POST|PUT|PATCH|DELETE) (/|https?:)|\bdial (tcp|udp)\b|` +
+		`\blookup \S+.*: |no such host|x509:|\btls: |connection refused|actively refused|connection reset by|no route to host|i/o timeout|` +
+		`deadline exceeded|Client\.Timeout|unexpected EOF|LDAP Result Code|larger than \d+ bytes|` + regexp.QuoteMeta(doing.ErrStopped.Error()))
+	// ownWords finds what the system itself said in the message of a failed request.
+	ownWords = regexp.MustCompile(`^.* (?:GET|HEAD|POST|PUT|PATCH|DELETE) \S+ failed: (.+)$`)
+)
+
+// explainFailure says in plain words why a call to a system failed, with the one thing to do, and
+// gives the technical message apart. A message already written for people stays as it is.
+func explainFailure(ctx context.Context, message string) (text, detail string) {
+	if !technical.MatchString(message) {
+		return message, ""
+	}
+	kind := classifyFailure(0, message)
+	if kind == "failed" {
+		if own := ownWords.FindStringSubmatch(message); own != nil && !technical.MatchString(own[1]) {
+			return i18n.Tc(ctx, "The system answered: “%s”", own[1]), message
+		}
+		kind = "answered"
+	}
+	return problemSentence(ctx, kind), message
+}
+
+// explainFailures is explainFailure for several messages, whose technical parts are one text.
+func explainFailures(ctx context.Context, messages []string) (texts []string, detail string) {
+	var details []string
+	for _, m := range messages {
+		text, d := explainFailure(ctx, m)
+		if !slices.Contains(texts, text) {
+			texts = append(texts, text)
+		}
+		if d != "" {
+			details = append(details, d)
+		}
+	}
+	return texts, strings.Join(details, "\n")
+}
+
+// causedBy is a problem that says what did not work, lead, and why: in plain words when cause is
+// technical, which is then the problem's detail.
+func causedBy(ctx context.Context, status int, lead string, cause error) *client.Problem {
+	why, detail := explainFailure(ctx, cause.Error())
+	return &client.Problem{Status: status, Message: lead + " " + why, Detail: detail}
 }
 
 // problemTexts are the shared explanations of problems reaching a system. "{name}" becomes the
@@ -92,7 +152,11 @@ var problemTexts = map[string]contract.ProblemText{
 		Fix: i18n.T(i18n.English, "Check the settings above against the help under each one.")},
 	"rate_limited": {Title: i18n.T(i18n.English, "{name} asked to slow down."), Fix: i18n.T(i18n.English, "Try again in a minute.")},
 	"transient":    {Title: i18n.T(i18n.English, "{name} had a passing problem."), Fix: i18n.T(i18n.English, "Try again.")},
-	"failed":       {Title: i18n.T(i18n.English, "The test did not work.")},
+	"too_large": {Title: i18n.T(i18n.English, "{name} gave more than incentru can take at once."),
+		Fix: i18n.T(i18n.English, "Ask for less at once, such as fewer people or a shorter time.")},
+	"answered": {Title: i18n.T(i18n.English, "{name} did not accept this."),
+		Fix: i18n.T(i18n.English, "Read what it answered under Details, then try again.")},
+	"failed": {Title: i18n.T(i18n.English, "The test did not work.")},
 }
 
 // problemText is the plain explanation of a failed test of kind on a connection of module mod

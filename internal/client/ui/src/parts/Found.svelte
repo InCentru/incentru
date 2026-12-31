@@ -22,6 +22,7 @@
   import ErrorBox from "./ErrorBox.svelte";
   import Mark from "./Mark.svelte";
   import SignInWait from "./SignInWait.svelte";
+  import Wait from "./Wait.svelte";
 
   let { address, taken, inline = false, onadded }: {
     /** The address as the person typed it. */
@@ -184,7 +185,7 @@
     <ErrorBox text={problem} />
     <div><Button onclick={() => tries++}>{t("Try again")}</Button></div>
   {:else if !found}
-    <p class="dim" role="status">{t("Looking at {address}…", { address })}</p>
+    <Wait what={t("Looking at {address}…", { address })} />
   {:else}
     <div class="says" role="status">
       <h2>{found.says}</h2>
@@ -230,6 +231,7 @@
     {#if canAdd}
       <div><Button kind="primary" disabled={busy || !(next.now.length + next.approve.length)} onclick={add}>{busy ? t("Working…") : pressWords(next)}</Button></div>
     {/if}
+    <Wait on={busy && !waiting} what={t("Adding what you picked and checking that it answers")} kinds={["test"]} />
   {/if}
 </section>
 

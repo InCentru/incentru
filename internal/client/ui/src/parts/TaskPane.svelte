@@ -26,6 +26,7 @@
   import Switch from "./Switch.svelte";
   import UndoLeft from "./UndoLeft.svelte";
   import UndoPlan from "./UndoPlan.svelte";
+  import Wait from "./Wait.svelte";
 
   /** One task beside the list: what it does step by step, when it runs and stops, and a run of it now. */
   let { row, open = $bindable(true), onchange }: { row: ListedTask; open?: boolean; /** A run ended or the task was turned on or off. */ onchange?: () => void } = $props();
@@ -219,7 +220,8 @@
         {/each}
       </ol>
     {/if}
-    {#if checking}<p class="quiet" role="status">{checking.of ? t("{n} of {of} checked", { n: n(checking.checked), of: n(checking.of) }) : t("Checking…")}</p>{/if}
+    {#if checking?.of}<p class="quiet">{t("{n} of {of} checked", { n: n(checking.checked), of: n(checking.of) })}</p>{/if}
+    <Wait on={busy && !checking?.of} what={t("Checking what would change. Nothing changes yet.")} kinds={["plan", "task"]} />
     {#if plan}
       <div class="said" role="status">
         {#if checkedAgain}<p>{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
