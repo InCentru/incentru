@@ -10,7 +10,7 @@
   import { updateIntegration } from "../lib/integrationupdate";
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
-  import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
+  import { answers, app, ask, find, inSystem, keep, refreshOverview, toast } from "../lib/store.svelte";
   import { keeps, manages } from "../lib/target.svelte";
   import type { ConnectionDetail, ConnectorInfo, IntegrationEntry, Integrations, TestResult as Result } from "../lib/systemtypes";
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
@@ -341,7 +341,7 @@
     <Section id="here" title={t("What's here")}>
       <div class="tiles">
         {#each list.kinds as k (k.kind + k.label)}
-          <button type="button" class="tile open" onclick={() => browse(name, k.kind, k.label)}>
+          <button type="button" class="tile open" onclick={() => find(k.query || `${k.label} ${inSystem(name)}`)}>
             <span class="value">{k.count.toLocaleString()}</span>
             <span class="label">{k.label}</span>
           </button>

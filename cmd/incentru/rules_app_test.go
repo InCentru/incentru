@@ -170,7 +170,7 @@ func TestTheAppGivesNobodyWhatIsSomebodyElses(t *testing.T) {
 		"/api/routine-findings", "/api/watches", "/api/activity?days=7"}
 	for _, g := range s.Search("priya", index.Options{}) {
 		for _, h := range g.Hits {
-			if it := findItem(ctx, nil, h); it.Kind == index.KindPerson {
+			if it := findItem(ctx, nil, s, h); it.Kind == index.KindPerson {
 				paths = append(paths, "/api/people/"+url.PathEscape(it.ID))
 			} else if it.Ref != "" {
 				paths = append(paths, "/api/things/"+url.PathEscape(it.Ref))

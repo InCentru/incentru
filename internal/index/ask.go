@@ -947,7 +947,7 @@ func kindOrder(kind string) int8 {
 
 // collect puts the best of found into the answer, in order.
 func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o Options) {
-	limit := cmp.Or(o.Limit, 10)
+	limit := max(o.From, 0) + cmp.Or(o.Limit, 10)
 	whole := r.key(0, len(r.fields))
 	// The words that can be a name: not those for a kind or a state, nor the small ones.
 	var named []string
@@ -1021,8 +1021,9 @@ func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o
 	}
 	hits := func(l *list) []Hit {
 		cut(l)
-		out := make([]Hit, len(l.best))
-		for i, x := range l.best {
+		best := l.best[min(max(o.From, 0), len(l.best)):]
+		out := make([]Hit, len(best))
+		for i, x := range best {
 			en := &s.entries[x.entry]
 			out[i] = Hit{Kind: en.kind, Person: en.person, Snap: en.snap, Group: en.group, Record: en.record, entry: x.entry}
 		}
@@ -1057,7 +1058,7 @@ func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o
 	for i := range groups {
 		order[i] = i
 		groups[i].Hits = hits(lists[i])
-		groups[i].More = groups[i].Total - len(groups[i].Hits)
+		groups[i].More = groups[i].Total - len(lists[i].best)
 		s.tellApart(groups[i].Hits)
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
@@ -1071,7 +1072,9 @@ func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o
 		return 0
 	})
 	for _, i := range order {
-		a.Groups = append(a.Groups, groups[i])
+		if len(groups[i].Hits) > 0 {
+			a.Groups = append(a.Groups, groups[i])
+		}
 	}
 	a.Rows = hits(&rows)
 	s.tellApart(a.Rows)

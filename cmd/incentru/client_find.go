@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
@@ -44,13 +45,14 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	defs := make(chan []tasks.Def, 1)
 	whole := in.Task == "" && len(kinds) == 0 && len(systems) == 0
 	if whole {
-		go func() { defs <- o.taskDefs(ctx) }()
+		go func() { defs <- o.taskDefs(whileTyping(ctx)) }()
 	}
-	s, registry, err := o.searcher(ctx)
+	s, registry, behind, err := o.recent(ctx)
+	res.Behind = behind
 	if err != nil || s == nil {
 		return res, err
 	}
-	opts := index.Options{Kinds: kinds, Systems: systems, List: true, Limit: min(cmp.Or(limit, 10), 50), SplitOther: true,
+	opts := index.Options{Kinds: kinds, Systems: systems, List: true, Limit: min(cmp.Or(limit, 10), 50), From: in.From, SplitOther: true,
 		Words: findWords(ctx, registry), Narrow: in.Task == ""}
 	if in.Task != "" {
 		e, err := o.taskEngine()
@@ -92,13 +94,13 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 		res.Narrow = append(res.Narrow, client.FindNarrow{FindMeaning: meaning(ctx, registry, n.What, n.Label, n.Value, n.Snap), Count: n.Count, Query: n.Query})
 	}
 	for _, h := range a.Rows {
-		res.Rows = append(res.Rows, findItem(ctx, registry, h))
+		res.Rows = append(res.Rows, findItem(ctx, registry, s, h))
 	}
 	for _, g := range a.Groups {
 		fg := client.FindGroup{Key: g.Key, Kind: g.Kind, Systems: g.Systems, Label: labelOf(ctx, registry, g.Hits[0].Snap, g.Kind, g.Label), More: g.More,
-			Items: []client.FindItem{}}
+			Items: []client.FindItem{}, Query: s.WithKind(opts.Words, q, g.Kind, g.Label, g.Hits[0].Snap)}
 		for _, h := range g.Hits {
-			fg.Items = append(fg.Items, findItem(ctx, registry, h))
+			fg.Items = append(fg.Items, findItem(ctx, registry, s, h))
 		}
 		res.Groups = append(res.Groups, fg)
 	}
@@ -152,7 +154,7 @@ func findTasks(ctx context.Context, registry *connector.Registry, s *index.Searc
 			for _, h := range x.For.Rows {
 				if h.Kind == in.Type {
 					ft.Input = in.Key
-					ft.For = append(ft.For, findItem(ctx, registry, h))
+					ft.For = append(ft.For, findItem(ctx, registry, s, h))
 				}
 			}
 			for _, g := range x.For.Groups {
@@ -225,8 +227,9 @@ func findStateWords(ctx context.Context, state string) string {
 }
 
 func (o *nodeOps) FindStart(ctx context.Context) (client.FindStart, error) {
-	v := client.FindStart{Systems: []client.FindSystem{}, Looks: []client.FindLook{}, Opened: []client.FindItem{}, Filling: o.filling()}
-	s, registry, err := o.searcher(ctx)
+	v := client.FindStart{Systems: []client.FindSystem{}, Looks: []client.FindLook{}, Opened: []client.FindItem{}, Requests: []string{}, Filling: o.filling()}
+	s, registry, behind, err := o.recent(ctx)
+	v.Behind = behind
 	if err != nil || s == nil {
 		return v, err
 	}
@@ -250,6 +253,7 @@ func (o *nodeOps) FindStart(ctx context.Context) (client.FindStart, error) {
 		}
 		v.Looks = append(v.Looks, client.FindLook{System: l.Snap.ConnName, Keys: l.States, Label: label, Count: l.Count, Query: l.Query})
 	}
+	v.Requests = append(v.Requests, o.requests(ctx, registry, s)...)
 	c, err := o.index()
 	if err != nil || c == nil {
 		return v, err
@@ -260,10 +264,51 @@ func (o *nodeOps) FindStart(ctx context.Context) (client.FindStart, error) {
 		if p := s.People.ByID[x.ID]; p != nil {
 			v.Opened = append(v.Opened, personItem(p))
 		} else if snap, g, r := s.Thing(x.Ref); snap != nil {
-			v.Opened = append(v.Opened, findItem(ctx, registry, index.Hit{Snap: snap, Group: g, Record: r}))
+			v.Opened = append(v.Opened, findItem(ctx, registry, s, index.Hit{Snap: snap, Group: g, Record: r}))
 		}
 	}
 	return v, nil
+}
+
+// maxRequests is how many searches the start of the search page offers.
+const maxRequests = 5
+
+// jobPassword is the job of the tasks that give somebody a new password.
+const jobPassword = "set_password"
+
+// requests are searches somebody could make, the last of which is a task for a person when a
+// system offers one.
+func (o *nodeOps) requests(ctx context.Context, registry *connector.Registry, s *index.Searcher) []string {
+	words := findWords(ctx, registry)
+	var do string
+	name := s.FirstName()
+	defs := o.taskDefs(whileTyping(ctx))
+	covered := tasks.Covered(defs)
+	for _, d := range defs {
+		v := taskSummary(ctx, d)
+		if name == "" || v.Job != jobPassword || v.Problem != "" || v.Written || covered[d.ID] != "" || !slices.Contains(v.Picks, index.KindPerson) {
+			continue
+		}
+		q := i18n.Tc(ctx, "%s for %s", lowerFirst(v.Title), name)
+		if asked, _ := findTasks(ctx, registry, s, defs, q, index.Options{Words: words, Limit: 1, Exact: true}); len(asked) > 0 && asked[0].For.Total > 0 {
+			do = q
+		}
+		break
+	}
+	if do == "" {
+		return s.Requests(words, maxRequests)
+	}
+	return append(s.Requests(words, maxRequests-1), do)
+}
+
+// lowerFirst writes a title as it stands within a sentence, unless it starts with an abbreviation.
+func lowerFirst(title string) string {
+	r := []rune(title)
+	if len(r) > 1 && unicode.IsUpper(r[1]) || len(r) == 0 {
+		return title
+	}
+	r[0] = unicode.ToLower(r[0])
+	return string(r)
 }
 
 // noteOpened keeps on this machine that the person in ctx opened a page. The page opens all the
