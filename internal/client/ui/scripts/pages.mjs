@@ -317,6 +317,15 @@ Invoke-RestMethod 'https://chat.example.org/api/messages' -Method Post -Headers 
 
 const task = (id) => "task/" + encodeURIComponent(id);
 
+/** differs opens a person whose systems disagree, with the form that brings them up to date. */
+async function differs(p) {
+  await p.locator("#find").fill("Felix Novak");
+  await p.waitForTimeout(900);
+  await p.keyboard.press("Enter");
+  await p.getByRole("button", { name: /^(Bring it up to date|Adu la zi)$/ }).click();
+  await p.waitForTimeout(900);
+}
+
 /** pages lists every page: [name, address, what to do there]. */
 export function pages(at) {
   const unlock = async (p) => {
@@ -395,6 +404,7 @@ export function pages(at) {
       await p.keyboard.press("Enter");
       await p.waitForTimeout(900);
     }],
+    ["person-differs", "find", (p) => differs(p)],
     ["thing", "find", async (p) => {
       await p.locator("#find").fill("laptop");
       await p.waitForTimeout(900);

@@ -409,6 +409,11 @@ type NamedAction struct {
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
 	if m.Index != nil {
+		for i := range m.Index.Kinds {
+			if key := m.Index.Kinds[i].same(); key != "" {
+				return SameLanguage, key
+			}
+		}
 		for _, k := range m.Index.Kinds {
 			if k.Find != nil {
 				return FindLanguage, "an index entry's find"

@@ -168,6 +168,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return seenIndex(ctx, cache, inRules, cfg.Conns)
 		}
 		cfg.Events = cache.Store.AllEvents
+		comparing(&cfg, cache.Store, directory, locksFile, getenv, log)
 		cfg.Store = tasks.NewStore(directory, env)
 		cfg.Written = tasks.NewWrittenStore(directory, env)
 		cfg.Written.NoValues = func() bool {

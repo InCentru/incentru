@@ -35,6 +35,7 @@ type Ops interface {
 	StopDoing(ctx context.Context, id string) error
 
 	IndexOps
+	CompareOps
 	PeopleAccessOps
 	ReviewOps
 	CheckUpOps

@@ -45,6 +45,7 @@
   const fields = $derived(split(detail?.preview?.rows));
   const read = $derived(fields.read);
   const why = $derived(detail?.why || change.why || "");
+  const warnings = $derived([...new Set([detail?.preview, ...(detail?.steps || [])].flatMap((p) => (p?.warnings || []).map((w) => w.value || "")))]);
   const undo = $derived(detail?.preview?.undo_how || "");
 
   async function choose(choice: "approve" | "reject") {
@@ -101,6 +102,7 @@
     {#if read.length > SHOWN || (detail?.steps?.length || 0) > SHOWN}
       <a class="quiet" href={"#approvals/" + encodeURIComponent(change.id)}>{tn(Math.max(read.length, detail?.steps?.length || 0) - SHOWN, "and {n} more", "and {n} more")}</a>
     {/if}
+    {#each warnings as w (w)}<p>{w}</p>{/each}
     {#if undo}
       <p class="quiet">{detail?.preview?.undo === "yes" ? t("Can be undone: {undo}", { undo }) : undo}</p>
     {/if}

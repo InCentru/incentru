@@ -37,6 +37,8 @@ in each system on this machine, encrypted, so they can be found quickly. It refr
 Commands:
   status [--json]          where each system's list stands
   refresh [<system>]       refresh now: every system, or the one named
+  compare <name> [--json]  show where one person or thing differs between systems; for a person,
+                           the email address is the surest
   off <system>             keep a system out of the list
   on <system>              put a system back in the list
 
@@ -299,6 +301,12 @@ func runIndexCmd(ctx context.Context, args []string, stdout, stderr io.Writer, g
 			return complain(stderr, 1, "%v", err)
 		}
 		return indexStatus(directory, *l.locksFile, getenv, false, stdout, stderr)
+	case "compare":
+		if len(positional) != 1 {
+			return complain(stderr, 2, "name one person or thing: incentru index compare <email or name>")
+		}
+		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv}
+		return o.printCompare(ctx, positional[0], *asJSON, stdout, stderr)
 	case "off", "on":
 		if len(positional) != 1 {
 			return complain(stderr, 2, "name the system: incentru index %s <system>", args[0])

@@ -55,7 +55,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 			helpdesk = c
 		}
 	}
-	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoDevicesName, demoChatName, demoFilesName, demoSiteName, "support"}) {
+	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoDevicesName, demoChatName, demoFilesName, demoSuiteName, demoSiteName, "support"}) {
 		t.Fatalf("connections %v", names)
 	}
 	if helpdesk.Connector != "freshdesk" || helpdesk.ConnectorName == "" || !strings.HasSuffix(helpdesk.Logo, "/logo.svg") ||

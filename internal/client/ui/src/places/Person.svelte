@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { get, post } from "../lib/api";
+  import { need, pageOf } from "../lib/parts.svelte";
   import { t, tn } from "../lib/i18n";
   import { setPicked } from "../lib/picked";
   import { to } from "../lib/router";
@@ -35,6 +36,8 @@
 
   /** pane: it stands beside another page, whose address stays. */
   let { id, pane = false }: { id: string; pane?: boolean } = $props();
+  need("differences", () => app.route.name === "person");
+  const Differences = $derived(pageOf("differences"));
 
   let person = $state.raw<PersonView | null>(null);
   let error = $state("");
@@ -161,6 +164,8 @@
     {#if failed}<ErrorBox text={failed} />{/if}
     <TaskButtons fits={fits.fits} main={fits.main} item={me} />
     <MoreActions actions={more} item={me} />
+
+    {#if Differences}<Differences person={who.id} accounts={who.accounts.length} {me} />{/if}
 
     <Section id="accounts" title={tn(systems, "Accounts in {n} system", "Accounts in {n} systems")}>
       <div class="accounts">

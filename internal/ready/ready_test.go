@@ -14,7 +14,7 @@ import (
 
 func TestTheFilesIncentruShips(t *testing.T) {
 	s := Bundled()
-	if want := []string{"update_website", "refund_order", "someone_leaving", "someone_joining", "changing_team", "administrators",
+	if want := []string{"update_website", "refund_order", "someone_leaving", "someone_joining", "changing_team", "up_to_date", "administrators",
 		"announcement", "report", "helpdesk_report", "website_report"}; !slices.Equal(s.Keys(), want) {
 		t.Fatalf("keys: %v", s.Keys())
 	}
@@ -70,7 +70,7 @@ func TestLoadSaysWhichFileIsWrong(t *testing.T) {
 		return fstest.MapFS{"tasks/" + key + "/task.json": {Data: []byte(task)}, "tasks/" + key + "/about.json": {Data: []byte(about)}}
 	}
 	s, err := Load(folder("book_room", file, about))
-	if err != nil || s.Task("book_room").Family != "rooms" || !slices.Equal(s.Keys(), []string{"someone_joining", "administrators", "book_room"}) {
+	if err != nil || s.Task("book_room").Family != "rooms" || !slices.Equal(s.Keys(), []string{"someone_joining", "up_to_date", "administrators", "book_room"}) {
 		t.Fatalf("%v %v", s, err)
 	}
 	if s.Task("announcement") != nil || s.Words.Task("announcement") == nil {

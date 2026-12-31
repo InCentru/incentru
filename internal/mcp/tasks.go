@@ -557,7 +557,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (result any, 
 			}
 		}
 	}
-	req := tasks.Request{Only: only, Tables: rowsFor}
+	req := tasks.Request{Only: only, Tables: rowsFor, May: s.mayMatch}
 	if d.Own != nil || ofFile {
 		req.Seen = func(conn string, out any) any {
 			if running.Load() {
@@ -870,6 +870,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 			if p.Version2 {
 				m["left_out"] = "not run here: a condition of the step does not hold, or nothing came from an earlier step"
 			}
+			if p.Task == tasks.UpToDate {
+				m["left_out"] = "not run here: nothing differs that the system called right is sure of and that you can see, or incentru cannot change it here. The user can look at the page of this person or thing in incentru"
+			}
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}
@@ -922,7 +925,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 				if len(it.Warnings) > 0 {
 					var ws []string
 					for _, w := range it.Warnings {
-						ws = append(ws, w.English())
+						ws = append(ws, preview.MapValues(w, s.table.HideKnown).English())
 					}
 					item["warnings"] = ws
 				}

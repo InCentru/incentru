@@ -149,6 +149,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
 		}
 		taskCfg.Events = cfg.Index.Store.AllEvents
+		comparing(&taskCfg, cfg.Index.Store, directory, *l.locksFile, getenv, log)
 		taskCfg.Store = tasks.NewStore(directory, env)
 	}
 	if key, err := store.Key(); err == nil {

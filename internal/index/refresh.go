@@ -749,7 +749,7 @@ func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.Inde
 		for _, r := range rows {
 			f := r.Fields
 			g := Group{ID: text(f["id"]), Name: text(f["title"]), Ref: text(f["ref"]), Within: text(f["within"]), Email: text(f["email"]), Members: texts(f["members"]), Admin: truth(f["admin"]),
-				URL: text(f["url"]), Facts: facts(r)}
+				Updated: when(f["updated"]), URL: text(f["url"]), Facts: facts(r), Kept: kept(r)}
 			if g.ID != "" {
 				same.group(&g)
 				got = append(got, g)
@@ -801,7 +801,7 @@ func toAccount(r connector.IndexRow) Account {
 	f := r.Fields
 	a := Account{ID: text(f["id"]), Name: text(f["title"]), Email: text(f["email"]), Emails: texts(f["emails"]),
 		Login: text(f["login"]), Off: truth(f["off"]), Admin: truth(f["admin"]), Groups: texts(f["groups"]),
-		Roles: texts(f["roles"]), LastSignIn: when(f["last_sign_in"]), URL: text(f["url"]), Facts: facts(r)}
+		Roles: texts(f["roles"]), LastSignIn: when(f["last_sign_in"]), Updated: when(f["updated"]), URL: text(f["url"]), Facts: facts(r), Kept: kept(r)}
 	for _, k := range []string{"off", "admin"} {
 		if _, ok := f[k]; !ok {
 			a.NotKnown = append(a.NotKnown, k)
@@ -821,7 +821,7 @@ func toAccount(r connector.IndexRow) Account {
 func toRecord(kind string, r connector.IndexRow) Record {
 	f := r.Fields
 	rec := Record{Kind: kind, ID: text(f["id"]), Title: text(f["title"]), Ref: text(f["ref"]), Within: text(f["within"]), State: text(f["state"]),
-		Created: when(f["created"]), Updated: when(f["updated"]), URL: text(f["url"]), Facts: facts(r)}
+		Created: when(f["created"]), Updated: when(f["updated"]), URL: text(f["url"]), Facts: facts(r), Key: text(f["key"]), Kept: kept(r)}
 	if v, ok := f["open"]; ok {
 		b := truth(v)
 		rec.Open = &b
@@ -830,6 +830,15 @@ func toRecord(kind string, r connector.IndexRow) Record {
 		rec.Links = append(rec.Links, Link{Label: l.Label, Kind: l.Kind, Values: l.Values})
 	}
 	return rec
+}
+
+func kept(r connector.IndexRow) Kept {
+	k := Kept{Empty: r.Empty}
+	if v, ok := r.Fields["synced_from"]; ok {
+		from := text(v)
+		k.SyncedFrom = &from
+	}
+	return k
 }
 
 func facts(r connector.IndexRow) []Fact {
