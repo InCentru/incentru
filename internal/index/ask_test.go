@@ -273,7 +273,7 @@ func TestDoing(t *testing.T) {
 		"new password for nobody":     "",
 	} {
 		got := ""
-		if d := s.Doing(q, list, Options{Words: WordsIn("ro")}); len(d) > 0 {
+		if d := s.Doing(t.Context(), q, list, Options{Words: WordsIn("ro")}); len(d) > 0 {
 			got = d[0].ID + ": "
 			if len(d[0].For.Rows) > 0 {
 				got += d[0].For.Rows[0].Person.Name

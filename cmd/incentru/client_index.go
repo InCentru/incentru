@@ -630,6 +630,9 @@ func indexWords(ctx context.Context, state string, st index.Status, limit int) s
 		}
 		return i18n.Tc(ctx, "Looking through the system.")
 	case index.StateFailed:
+		if kind := classifyFailure(0, st.Error); kind != "failed" {
+			return problemSentence(ctx, kind)
+		}
 		return i18n.Tc(ctx, "The system could not be looked through. incentru will try again.")
 	case index.StateOff:
 		return i18n.Tc(ctx, "Turned off: nothing is kept from this system.")

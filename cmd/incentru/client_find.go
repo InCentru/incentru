@@ -13,6 +13,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/rules"
@@ -33,6 +34,12 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	if strings.TrimSpace(q) == "" && len(systems) == 0 {
 		return res, nil
 	}
+	work := doing.Work{Kind: doing.Search, Query: strings.TrimSpace(q)}
+	if len(systems) == 1 {
+		work.System = systems[0]
+	}
+	ctx, job := doing.Start(ctx, o.directory, work)
+	defer job.End()
 	// The tasks are listed while the systems' lists are opened.
 	defs := make(chan []tasks.Def, 1)
 	whole := in.Task == "" && len(kinds) == 0 && len(systems) == 0
@@ -54,18 +61,24 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 			return res, taskProblem(ctx, err)
 		}
 	}
-	var doing []index.Doing
+	var asked []index.Doing
 	if whole {
-		doing, res.Tasks = findTasks(ctx, registry, s, <-defs, q, opts)
+		asked, res.Tasks = findTasks(ctx, registry, s, <-defs, q, opts)
 	}
 	// "set a new password for nora" finds Nora, unless something is called just that.
-	meant := len(doing) > 0 && doing[0].For.Total > 0
+	meant := len(asked) > 0 && asked[0].For.Total > 0
 	opts.Exact = meant
-	a := s.Ask(q, opts)
+	a := s.AskContext(ctx, q, opts)
+	if doing.Stopped(ctx) {
+		return res, stoppedProblem(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return res, err
+	}
 	if meant && a.Total == 0 {
-		a = doing[0].For
-		res.Conditions = append(res.Conditions, client.FindCondition{From: doing[0].From, Without: doing[0].Rest,
-			FindMeaning: client.FindMeaning{What: "task", Label: i18n.Tc(ctx, "Task"), Value: res.Tasks[0].Title, Key: doing[0].ID}})
+		a = asked[0].For
+		res.Conditions = append(res.Conditions, client.FindCondition{From: asked[0].From, Without: asked[0].Rest,
+			FindMeaning: client.FindMeaning{What: "task", Label: i18n.Tc(ctx, "Task"), Value: res.Tasks[0].Title, Key: asked[0].ID}})
 	}
 	res.Total, res.Closest = a.Total, a.Closest
 	for _, c := range a.Conditions {
@@ -127,9 +140,9 @@ func findTasks(ctx context.Context, registry *connector.Registry, s *index.Searc
 		byID[d.ID], titles[d.ID] = d, v.Title
 		list = append(list, index.Doable{ID: d.ID, Titles: []string{v.Title, d.Title}, Kinds: v.Picks})
 	}
-	doing := s.Doing(q, list, opts)
+	asked := s.Doing(ctx, q, list, opts)
 	var out []client.FindTask
-	for _, x := range doing {
+	for _, x := range asked {
 		ft := client.FindTask{ID: x.ID, Title: titles[x.ID], From: x.From}
 		// The task takes things of one kind for an input: those of the first one it takes.
 		for _, in := range byID[x.ID].Inputs {
@@ -151,7 +164,7 @@ func findTasks(ctx context.Context, registry *connector.Registry, s *index.Searc
 		}
 		out = append(out, ft)
 	}
-	return doing, out
+	return asked, out
 }
 
 // meaning is what a piece of a search means, in the Client's language.

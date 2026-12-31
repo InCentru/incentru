@@ -5,6 +5,7 @@ package index
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"sort"
 	"strings"
@@ -400,7 +401,7 @@ type plan struct {
 
 // plan makes the clauses of the reading. rest is the entries that fit the part of a name, nil
 // when no word is left.
-func (s *Searcher) plan(r *reading, rest []bool, now time.Time) *plan {
+func (s *Searcher) plan(ctx context.Context, r *reading, rest []bool, now time.Time) *plan {
 	p := &plan{now: yearAgo(now)}
 	things := slices.ContainsFunc(r.claims, func(c *claim) bool {
 		return c.onlyKind() && slices.ContainsFunc(c.kinds, func(k kindSel) bool { return k.kind != KindPerson })
@@ -441,7 +442,7 @@ func (s *Searcher) plan(r *reading, rest []bool, now time.Time) *plan {
 		}
 		if !c.labelled() {
 			words := strings.Fields(r.key(c.from, c.to))
-			cl.names = s.titled(words)
+			cl.names = s.titled(ctx, words)
 			if things {
 				cl.of = s.owners(cl.names)
 			}
@@ -613,7 +614,7 @@ func (p *plan) meets(en *entry, e int, c *clause) bool {
 
 // having are the entries that have every word, in any of their names, addresses, logins and ids.
 // With typos, a word one or two letters off counts too. best tells how well each entry fits.
-func (s *Searcher) having(words []string, typos bool) (fits []bool, best []int32) {
+func (s *Searcher) having(ctx context.Context, words []string, typos bool) (fits []bool, best []int32) {
 	cnt := make([]uint8, len(s.entries))
 	fits, best = make([]bool, len(s.entries)), make([]int32, len(s.entries))
 	for wi, w := range words {
@@ -624,7 +625,7 @@ func (s *Searcher) having(words []string, typos bool) (fits []bool, best []int32
 			k = 1
 		}
 		some := false
-		s.match(w, k, func(post []int32, q int32) {
+		s.match(ctx, w, k, func(post []int32, q int32) {
 			for _, e := range post {
 				if cnt[e] == uint8(wi) {
 					cnt[e]++
@@ -644,8 +645,8 @@ func (s *Searcher) having(words []string, typos bool) (fits []bool, best []int32
 }
 
 // titled are the entries whose name has a word that starts with each of words.
-func (s *Searcher) titled(words []string) []bool {
-	fits, _ := s.having(words, false)
+func (s *Searcher) titled(ctx context.Context, words []string) []bool {
+	fits, _ := s.having(ctx, words, false)
 	for e, ok := range fits {
 		if ok {
 			fits[e] = hasWords(s.entries[e].name, words)
@@ -762,6 +763,12 @@ func (s *Searcher) partial(r *reading, all, typos, whole bool) *reading {
 // Ask finds what q asks for: the values, kinds and states it names, and the names its other words
 // are part of.
 func (s *Searcher) Ask(q string, o Options) Answer {
+	return s.AskContext(context.Background(), q, o)
+}
+
+// AskContext is Ask for a search that can be stopped while it goes through large lists. It finds
+// nothing once ctx is done.
+func (s *Searcher) AskContext(ctx context.Context, q string, o Options) Answer {
 	now := time.Now()
 	r := s.read(q, o.Words)
 	if (len(r.fields) == 0 && !o.List) || len(s.entries) == 0 {
@@ -771,19 +778,19 @@ func (s *Searcher) Ask(q string, o Options) Answer {
 		var rest []bool
 		var best []int32
 		if len(r.rest) > 0 {
-			rest, best = s.having(s.split(r, r.rest), typos)
+			rest, best = s.having(ctx, s.split(r, r.rest), typos)
 		}
-		p := s.plan(r, rest, now)
+		p := s.plan(ctx, r, rest, now)
 		if !typos && len(r.claims) > 0 {
-			p.whole = s.titled(strings.Fields(r.key(0, len(r.fields))))
+			p.whole = s.titled(ctx, strings.Fields(r.key(0, len(r.fields))))
 		}
-		return s.fitting(p, o), best, p
+		return s.fitting(ctx, p, o), best, p
 	}
 	found, best, p := run(r, false)
 	closest := false
 	if len(found) == 0 && len(r.rest) > 0 {
 		again := func(next *reading, typos bool) bool {
-			if next == nil || len(found) > 0 {
+			if next == nil || len(found) > 0 || ctx.Err() != nil {
 				return false
 			}
 			f, b, np := run(next, typos)
@@ -810,6 +817,9 @@ func (s *Searcher) Ask(q string, o Options) Answer {
 			closest = again(names, true)
 		}
 	}
+	if ctx.Err() != nil {
+		return Answer{}
+	}
 	a := Answer{Closest: closest, Conditions: s.conditions(r, p, o.Words)}
 	if !closest {
 		a.Total = len(found)
@@ -823,9 +833,12 @@ func (s *Searcher) Ask(q string, o Options) Answer {
 }
 
 // fitting are the entries that fit the plan and the options.
-func (s *Searcher) fitting(p *plan, o Options) []int32 {
+func (s *Searcher) fitting(ctx context.Context, p *plan, o Options) []int32 {
 	var out []int32
 	for e := range s.entries {
+		if e%512 == 0 && ctx.Err() != nil {
+			return nil
+		}
 		if !p.fits(s, e) {
 			continue
 		}

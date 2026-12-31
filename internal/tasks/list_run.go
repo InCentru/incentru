@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
@@ -23,6 +24,8 @@ import (
 // check works out the rows' plans, a few at a time.
 func (e *Engine) check(ctx context.Context, j *listJob, rr *rowReader, s *index.Searcher) {
 	defer e.drop(j)
+	ctx, job := e.showRows(ctx, doing.Plan, j)
+	defer job.End()
 	conns, connsErr := e.conns(ctx)
 	from := planFrom{searcher: s, conns: func(context.Context) ([]Conn, error) { return conns, connsErr }}
 	rows := make([]rowInputs, len(j.plans))
@@ -73,7 +76,10 @@ func (e *Engine) check(ctx context.Context, j *listJob, rr *rowReader, s *index.
 			if res.State == RowReady {
 				j.plans[i] = p
 			}
-			j.change(func(l *RowList) { l.Rows[i] = res })
+			j.change(func(l *RowList) {
+				l.Rows[i] = res
+				job.Progress(len(l.Rows)-l.Count(RowWaiting), len(l.Rows))
+			})
 			if order < listGivesUp {
 				mu.Lock()
 				defer mu.Unlock()
@@ -540,9 +546,16 @@ func (e *Engine) saveList(j *listJob, now bool) error {
 func (e *Engine) runList(ctx context.Context, j *listJob, unhold func()) {
 	defer e.drop(j)
 	defer unhold()
+	ctx, job := e.showRows(ctx, doing.Task, j)
+	defer job.End()
 	c := &clock{stop: j.stop}
 	ctx = withPace(ctx, &pace{clock: c})
-	ran, failed := 0, 0
+	ran, failed, all := 0, 0, 0
+	for _, p := range j.plans {
+		if p != nil {
+			all++
+		}
+	}
 	var problem *i18n.Msg
 	for i, p := range j.plans {
 		if p == nil {
@@ -554,6 +567,7 @@ func (e *Engine) runList(ctx context.Context, j *listJob, unhold func()) {
 		if problem = e.ruledOut(ctx, p); problem != nil {
 			break
 		}
+		job.Progress(ran+1, all)
 		if e.runRow(ctx, j, i, p) {
 			failed++
 		}
@@ -738,11 +752,15 @@ func (e *Engine) UndoList(ctx context.Context, id string, only []int) (*RowList,
 		defer e.drop(j)
 		defer unhold()
 		c := &clock{stop: j.stop}
-		ctx := withPace(context.WithoutCancel(ctx), &pace{clock: c})
+		ctx, job := e.showRows(withPace(context.WithoutCancel(ctx), &pace{clock: c}), doing.Undo, j)
+		defer job.End()
+		undone := 0
 		for _, i := range slices.Backward(todo) {
 			if j.stopping() || !c.wait(ctx) {
 				break
 			}
+			undone++
+			job.Progress(undone, len(todo))
 			e.undoRow(ctx, j, i)
 		}
 		j.change(func(l *RowList) {

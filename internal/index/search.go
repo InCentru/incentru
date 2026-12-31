@@ -5,6 +5,7 @@ package index
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"slices"
 	"sort"
@@ -261,9 +262,12 @@ func (s *Searcher) hasPrefix(w string) bool {
 // match calls f with the postings of the tokens w matches and how well: 3 for the whole token,
 // 2 for its start or another ending of it, and, when typos of up to k letters are allowed, 1 for
 // a token so close.
-func (s *Searcher) match(w string, k int, f func([]int32, int32)) {
+func (s *Searcher) match(ctx context.Context, w string, k int, f func([]int32, int32)) {
 	found := false
 	for j := sort.SearchStrings(s.tokens, w); j < len(s.tokens) && strings.HasPrefix(s.tokens[j], w); j++ {
+		if j%512 == 0 && ctx.Err() != nil {
+			return
+		}
 		found = true
 		q := int32(2)
 		if s.tokens[j] == w {
@@ -283,6 +287,10 @@ func (s *Searcher) match(w string, k int, f func([]int32, int32)) {
 	}
 	prev := ""
 	for j, t := range s.tokens {
+		if j%512 == 0 && ctx.Err() != nil {
+			return
+		}
+
 		if len(t) < len(w)-k {
 			continue
 		}

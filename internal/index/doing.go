@@ -5,6 +5,7 @@ package index
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strings"
 )
@@ -33,8 +34,8 @@ const (
 )
 
 // Doing finds what q asks to do: "set a new password for nora" is the task that sets one, and
-// Nora. The best comes first.
-func (s *Searcher) Doing(q string, list []Doable, o Options) []Doing {
+// Nora. The best comes first. It looks for nobody once ctx is done.
+func (s *Searcher) Doing(ctx context.Context, q string, list []Doable, o Options) []Doing {
 	r := s.read(q, o.Words)
 	if len(r.fields) == 0 {
 		return nil
@@ -88,7 +89,7 @@ func (s *Searcher) Doing(q string, list []Doable, o Options) []Doing {
 			}
 			p := o
 			p.Kinds, p.Narrow, p.Exact = kinds, false, true
-			a = s.Ask(rest, p)
+			a = s.AskContext(ctx, rest, p)
 			answers[key] = a
 		}
 		return a, a.Total > 0

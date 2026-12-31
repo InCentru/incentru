@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/named"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -155,6 +156,9 @@ func swapInstalled(directory, v string, getenv func(string) string) error {
 // version staged, or "" when this build, or the staged release that runs in its place, is the
 // latest. It also returns the latest release.
 func stageRelease(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, *latest, error) {
+	ctx, job := doing.Start(ctx, directory, doing.Work{Kind: doing.Update})
+	defer job.End()
+
 	rel, err := latestRelease(ctx, getenv)
 	if err != nil {
 		return "", nil, err

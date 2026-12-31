@@ -308,9 +308,11 @@ The other pages:
     the rule on each of its fields, for that system. The Systems screen links each connection
     here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
   - **What your AI gets**, beside the choices (under them on a narrow screen; **Close** or Escape puts
-    it away, and a button at the top brings it back): a live preview of a record, masked as if it came from the chosen system,
-    next to what the AI would get. "See it on a real record" reads up to 20 records from the system
-    (kept in the page only); otherwise the record is invented. Under Free text, the record's note is shown
+    it away, and a button at the top brings it back): a live preview of a record, as it is on this
+    computer and, with one press, as the AI would get it. "See it on one of your records" reads a few
+    people from the chosen system, or records when it has no people (kept in the page only), and
+    "Somebody else" shows the next one; otherwise the record is invented. When the system gives none, the
+    page says why and what to do. Under Free text, the record's note is shown
     four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
     system. Under it, "Summaries written on this computer" sets up the model that writes summaries
     (see [A local model for summaries](masking.md#a-local-model-for-summaries)). "Use another model
@@ -504,6 +506,30 @@ that calls right after starts a new activity record. On a computer in an organis
 organisation first: it keeps track of the activity record, so a deleted record would look like a
 changed one. When the system service holds the state directory, only an administrator can delete
 it. From a terminal: `incentru data delete --yes`.
+
+## Work in progress
+
+Run `incentru status` against the same state directory as the running program to see current work
+and what is due next. The Client, the server and AI sessions share this information on this machine.
+The Client API requires a full session and, where rules are in force, permission to manage the machine.
+
+- `GET /api/doing` returns `now`, `just`, `next`, `problems` and a `revision`. Send that revision as
+  `GET /api/doing?after=…` to wait for a change for up to 20 seconds. The answer is a fresh view.
+- Each entry in `now` has an `id`, a description (`what`), who asked (`who` and `asked_by`), when it
+  began (`since`), a `count` and whether it is `stoppable`. A task shows its current `step` and
+  `system`. A list counts rows read so far. A task counts the current step, a task
+  for a list its rows, and an update of integrations the current one. A `total` appears only when known.
+- Send `{"id":"…"}` to `POST /api/doing/stop` to request cancellation of a stoppable entry.
+  To read a stopped list again, use the usual `POST /api/index/refresh` with `{"system":"…"}`.
+  Lists that were read whole before the stop are kept, and the one it was at is read from its start.
+  Manage changes through the task.
+- `just` describes recent activity, with `when`, a `state` (`finished`, `refused`,
+  `waiting` or `failed`), the same in words (`outcome`) and the duration in `took_ms` if measured.
+  In `next`, a time is when work becomes due. Checks that depend on opening the app may have no time.
+  The `problems` table gives each problem a title and a suggested fix in the requested language.
+
+Only work with a live writer appears. The descriptions use setup names and can include words typed in
+Find. They contain no rows, action arguments or system replies. This view is not available through MCP.
 
 ## Health and help
 

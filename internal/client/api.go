@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/suggest"
 
@@ -345,6 +346,25 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
 	})
 	s.indexRoutes(mux)
+	mux.HandleFunc("GET /api/doing", func(w http.ResponseWriter, r *http.Request) {
+		// A page that waits for a change does not keep the Client from closing.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		defer context.AfterFunc(s.closing, cancel)()
+		answer(w, s, call(func() (doing.View, error) { return s.ops.Doing(ctx, r.URL.Query().Get("after")) }))
+	})
+	mux.HandleFunc("POST /api/doing/stop", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (map[string]bool, error) {
+			err := s.ops.StopDoing(r.Context(), in.ID)
+			return map[string]bool{"stopped": err == nil}, err
+		}))
+	})
 	s.peopleAccessRoutes(mux)
 	s.reviewRoutes(mux)
 	s.checkUpRoutes(mux)
@@ -388,13 +408,7 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (Preview, error) { return s.ops.MaskingPreview(r.Context(), edit) }))
 	})
 	mux.HandleFunc("POST /api/connections/{name}/sample", func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Action string `json:"action"`
-		}
-		if !decode(w, r, &req) {
-			return
-		}
-		answer(w, s, call(func() (SampleView, error) { return s.ops.Sample(r.Context(), r.PathValue("name"), req.Action) }))
+		answer(w, s, call(func() (SampleView, error) { return s.ops.Sample(r.Context(), r.PathValue("name")) }))
 	})
 	mux.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
 		days := 1

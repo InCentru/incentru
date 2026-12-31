@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -216,6 +217,8 @@ func (o *nodeOps) besideDo(ctx context.Context, do func(e *tasks.Engine) (string
 }
 
 func (o *nodeOps) ReadBesideFile(ctx context.Context, task string, file client.BesideFile) (client.BesideView, error) {
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.File})
+	defer job.End()
 	name, b := file.Name, []byte(file.Text)
 	if file.Data != "" {
 		var err error
@@ -232,6 +235,9 @@ func (o *nodeOps) ReadBesideFile(ctx context.Context, task string, file client.B
 		}
 		return x.ID, nil
 	})
+	if doing.Stopped(ctx) {
+		return client.BesideView{}, stoppedProblem(ctx)
+	}
 	if err == nil && name != "" && !strings.HasSuffix(strings.ToLower(name), ".txt") {
 		if v.Sheets, err = connector.SheetNames(name, strings.NewReader(string(b))); err != nil {
 			return v, client.Problemf(http.StatusBadRequest, "The file could not be read. Choose it again.")

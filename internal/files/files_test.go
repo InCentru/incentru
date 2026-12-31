@@ -5,6 +5,7 @@ package files
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -299,5 +300,22 @@ func TestALargeFileTakesLittleMemory(t *testing.T) {
 	}
 	if c := f.Sheets[0].Columns; c[0].Different != largeRows || c[2].Different != 500 {
 		t.Fatalf("different: %d, %d", c[0].Different, c[2].Different)
+	}
+}
+
+func TestStoppingAReplacementKeepsTheOriginalFile(t *testing.T) {
+	s := newStore(t)
+	f, err := s.Add(t.Context(), "list.csv", strings.NewReader("colour\nblue\n"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.Add(ctx, "list.csv", strings.NewReader("colour\nred\n"), Options{Replace: f.ID}); err == nil {
+		t.Fatal("cancelled read succeeded")
+	}
+	all, err := s.List()
+	if err != nil || len(all) != 1 || all[0].ID != f.ID {
+		t.Fatalf("files after cancellation: %+v %v", all, err)
 	}
 }

@@ -38,6 +38,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/index"
@@ -364,6 +365,9 @@ func uninstallBackground(ctx context.Context, dir string, stdout, stderr io.Writ
 
 // nodeOps are the Client's operations on this node, through the same code as the CLI commands.
 type nodeOps struct {
+	// sampleTime is how long a system has to give the privacy preview a record; 0 is sampleTime.
+	sampleTime time.Duration
+
 	directory, locksFile string
 	explicitDir          bool // the state directory was chosen, by flag or INCENTRU_STATE_DIR
 	getenv               func(string) string
@@ -924,8 +928,14 @@ func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (cl
 // test tests c and, when it works, counts what the target describes of itself. saved says that c is
 // one of data's connections, which then keeps the settings the test found.
 func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data, c local.Connection, saved bool) (client.TestResult, error) {
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Test, System: c.Name})
+	defer job.End()
+
 	now := time.Now().UTC()
 	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
+	if doing.Stopped(ctx) {
+		return client.TestResult{}, stoppedProblem(ctx)
+	}
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
 		problem, title, hint := describeFailure(i18n.From(ctx), o.directory, o.locksFile, o.getenv, c.Connector, failed)
@@ -946,6 +956,9 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 		if json.Unmarshal(raw, &described) == nil {
 			found = discoverEntities(described)
 		}
+	}
+	if doing.Stopped(ctx) {
+		return client.TestResult{}, stoppedProblem(ctx)
 	}
 	lang := i18n.From(ctx)
 	res := client.TestResult{Works: true, Counts: plainCounts(lang, out, described), Found: found, Checks: testChecks(lang, c.Name, o.moduleOf(c.Connector), out), Tested: now}
@@ -1457,8 +1470,10 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 			settings.Schemas = agent.PreviewSchemas(o.directory, registry, c.ID, c.Connector, connectionSchema(c))
 		}
 	}
-	masked, _ := masking.Mask(example, masking.NewTable(), settings, conn, "", 1).(map[string]any)
-	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings, conn),
+	sent, _ := sendable(example)
+	record, _ := sent.(map[string]any)
+	masked, _ := masking.Mask(record, masking.NewTable(), settings, conn, "", 1).(map[string]any)
+	return client.Preview{Example: example, Masked: masked, Texts: textChoices(record, settings, conn),
 		Fields: fieldRows(i18n.From(ctx), o.directory, data, settings, registry)}, nil
 }
 
@@ -1596,6 +1611,7 @@ func privacyConnections(ctx context.Context, data local.Data, registry *connecto
 			}
 			pc.Recommended = recommendedView(ctx, data, c, mod)
 		}
+		pc.People = listsPeople(sampleKind(c, registry.Module(c.Connector)))
 		out = append(out, pc)
 	}
 	return out

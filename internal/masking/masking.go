@@ -1376,7 +1376,11 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 				continue
 			}
 			vs := s.of(value)
-			switch vs.Rule(k, conn) {
+			rule := vs.Rule(k, conn)
+			if rule != Never && notText(value) {
+				rule = Standin
+			}
+			switch rule {
 			case Hints:
 				if login, ok := value.(string); ok && loginField(k) {
 					vs.signs = displaySigns(x, login, s, conn)
@@ -1434,6 +1438,10 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	}
 	s = s.of(v)
 	rule := s.Rule(field, conn)
+	data := rule != Never && notText(v)
+	if data {
+		rule = Standin
+	}
 	switch rule {
 	case Real:
 		ft.countShown(v)
@@ -1455,7 +1463,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 		ft.Hidden++
 	}
 	class := s.Class(field, conn).Class
-	if text, ok := v.(string); ok && class == FreeText {
+	if text, ok := v.(string); ok && class == FreeText && !data {
 		if ft != nil && strings.TrimSpace(text) != "" {
 			ft.HeldWhole++
 		}

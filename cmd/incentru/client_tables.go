@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -48,6 +49,8 @@ func (o *nodeOps) ReadTable(ctx context.Context, file client.TableFile) (client.
 		}
 		return v, nil
 	}
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.File})
+	defer job.End()
 	name, b := "", []byte(file.Text)
 	if file.Data != "" {
 		if name = file.Name; name == "" {
@@ -58,6 +61,9 @@ func (o *nodeOps) ReadTable(ctx context.Context, file client.TableFile) (client.
 		}
 	}
 	d, err := e.ReadTable(ctx, file.Task, file.Table, name, b, file.Sheet)
+	if doing.Stopped(ctx) {
+		return client.TableDraft{}, stoppedProblem(ctx)
+	}
 	if err != nil {
 		return client.TableDraft{}, tableProblem(ctx, err)
 	}

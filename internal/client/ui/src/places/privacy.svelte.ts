@@ -27,6 +27,8 @@ export interface System {
   logo?: string;
   recommended?: Recommended;
   controls?: Control[];
+  /** It lists people, so its example is one of them. */
+  people?: boolean;
 }
 export interface Evidence { source: string; class: string; why?: string }
 export interface FieldRow {
@@ -71,7 +73,8 @@ export interface Preview {
   texts?: TextField[];
   fields?: FieldRow[];
 }
-export interface Sample { system: string; action?: string; sources: { action: string; title: string }[]; records: Record<string, unknown>[]; problem?: string }
+/** A few records read from a system, or why there are none and what to do about it. */
+export interface Sample { system: string; people: boolean; took_ms: number; records: Record<string, unknown>[]; problem?: string; advice?: string; details?: string }
 
 export const RULES: [string, string][] = [
   ["never", N_("Left out")], ["standin", N_("Hidden")], ["hints", N_("Hidden, with hints")],
@@ -133,6 +136,8 @@ export const p = $state({
   previewError: "",
   sample: null as Sample | null,
   recordIdx: 0,
+  /** The example is shown as the AI gets it, and not as it is on this computer. */
+  ai: false,
 });
 
 /** load takes the saved choices from the answer of the Client. */
@@ -211,9 +216,10 @@ export function stopPreview() {
   seq++;
 }
 
-/** changed marks the choices as not saved and refreshes the preview. */
+/** changed marks the choices as not saved and shows what the AI gets under them. */
 export function changed() {
   p.dirty = true;
+  p.ai = true;
   schedulePreview();
 }
 

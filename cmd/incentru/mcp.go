@@ -105,6 +105,8 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		log.Warn("this session cannot be kept for the Client", "error", err)
 	}
 	cfg := mcp.Config{
+		StateDir: directory,
+
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocalDetail,
 		Masking: a.Masking(), Rows: *rows, Tools: *tools, Log: log,
 		Org: workflowsClient(directory, store),

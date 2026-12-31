@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/scripts"
@@ -383,6 +384,11 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 		}
 		if contract.IsIndexKind(in.Type) {
 			v.Pick, v.System = in.Type, d.PicksFrom(in.Key)
+			if in.Type == index.KindPerson {
+				// Without the index, people of every system are offered.
+				s, _, _ := o.searcher(ctx)
+				v.System = d.PersonPicksFrom(in.Key, s)
+			}
 		}
 		options := in.Options
 		if in.Type == "period" && len(options) == 0 {
@@ -694,6 +700,9 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
 					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Idle()}
+				if iv.Preview != nil && st.Undo == "yes" && connector.IsRunToUndo(it.Preview.UndoMsg) {
+					iv.Preview.UndoHow = "" // incentru runs that action itself
+				}
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
 				}

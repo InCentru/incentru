@@ -10,6 +10,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
+  the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
+  can wait for progress and stop a read, search or connection test.
 - **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
@@ -45,6 +48,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   old names of such columns needs the new ones. incentru can't recognise a list of names only: name it in the new setting
   **Spreadsheets without column headings**. See [Column names](docs/spreadsheets.md#column-names).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
+- **A task that works in one system offers only the people of that system.** It says so when the person you look for has no account
+  there. When nothing would change, the check says so once, with the reason. A change incentru can undo by itself says "can be
+  taken back", and no longer names an action to run.
 - **The app no longer opens to nothing.** The file `incentru-tray` from the releases page is only InCentru's window. Opened alone,
   it now opens the InCentru you have installed, or says that the rest is missing and where to get it. It no longer takes the installed
   app's place in the applications menu. When incentru does not start or answer, the window says why, with **Try again** and
@@ -57,6 +63,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others
   counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.
+- **See what your AI gets on one of your people.** "See it on one of your records", in Settings under What your AI may see, reads
+  one small page of people, where it asked for up to 1,000 entries and failed on a large directory. Switch between **On this
+  computer** and **Your AI**, and press **Somebody else** for the next person. A system without people shows one of its records. When
+  the system does not answer, refuses the sign-in or is empty, the page says so in plain words, with what to do. The page also
+  shows a change of level at once, where it took seconds.
+- **Photos, certificates and other files in a record are never sent to an AI**, not even with "Show everything". The AI gets a
+  placeholder, with which it can still copy the photo to another account.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares

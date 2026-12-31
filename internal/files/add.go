@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/masking"
 )
 
@@ -33,6 +34,8 @@ const (
 
 // Options say how a file is read and whose it is.
 type Options struct {
+	// Replace names a file to remove only once the new one has been read.
+	Replace string
 	// NoHeader says the first row holds data. Without it, a first row with an email address, a phone
 	// number or the like in it counts as data too.
 	NoHeader bool
@@ -43,7 +46,11 @@ type Options struct {
 // Add reads the file called name from r and keeps it. Its name gives the format: .csv, .tsv, .xlsx,
 // .xlsm, .json, .jsonl or .txt. A file over a limit is refused whole.
 func (s *Store) Add(ctx context.Context, name string, r io.Reader, o Options) (File, error) {
+	ctx, job := doing.Start(ctx, s.State, doing.Work{Kind: doing.File})
+	defer job.End()
+
 	w := s.newWriter(File{By: o.By, Origin: o.Origin})
+	w.job, w.ctx = job, ctx
 	limited := &limitReader{r: r, left: MaxBytes}
 	err := w.read(ctx, fileName(name), limited, o.NoHeader)
 	if limited.left < 0 {
@@ -57,7 +64,7 @@ func (s *Store) Add(ctx context.Context, name string, r io.Reader, o Options) (F
 		}
 		return File{}, err
 	}
-	return w.done(fileName(name))
+	return w.done(fileName(name), o.Replace)
 }
 
 // Made is a list to keep as a new file.
@@ -98,7 +105,7 @@ func (s *Store) Create(m Made, rows func(add func(cells []string) error) error) 
 		_ = s.drop1(w.f.ID)
 		return File{}, err
 	}
-	return w.done(name)
+	return w.done(name, "")
 }
 
 func (s *Store) drop1(id string) error {
@@ -125,6 +132,8 @@ func (l *limitReader) Read(b []byte) (int, error) {
 
 // writer puts the rows of a file into parts as they are read.
 type writer struct {
+	job   *doing.Job
+	ctx   context.Context // nil when the rows come from this program
 	s     *Store
 	f     File
 	rows  []Row
@@ -169,6 +178,9 @@ func (w *writer) column(name string) (int, error) {
 }
 
 func (w *writer) row(r Row) error {
+	if w.ctx != nil && w.ctx.Err() != nil {
+		return context.Cause(w.ctx)
+	}
 	if w.total++; w.total > MaxRows {
 		return refuse("The file has more than %d rows, which is the most a file may have.", MaxRows)
 	}
@@ -180,6 +192,7 @@ func (w *writer) row(r Row) error {
 }
 
 func (w *writer) flush() error {
+	w.job.Progress(w.total, 0)
 	if len(w.rows) == 0 {
 		return nil
 	}
@@ -279,12 +292,23 @@ func (w *writer) end() error {
 }
 
 // done keeps the file under a name no other file has.
-func (w *writer) done(name string) (File, error) {
+func (w *writer) done(name, replace string) (File, error) {
 	w.s.mu.Lock()
 	defer w.s.mu.Unlock()
 	all, err := w.s.list()
 	if err != nil {
 		return File{}, err
+	}
+	if w.ctx != nil && w.ctx.Err() != nil {
+		_ = w.s.drop(w.f.ID)
+		return File{}, context.Cause(w.ctx)
+	}
+	var old string
+	if replace != "" {
+		if i := slices.IndexFunc(all, func(f File) bool { return f.ID == replace || strings.EqualFold(f.Name, replace) }); i >= 0 {
+			old = all[i].ID
+			all = slices.Delete(all, i, i+1)
+		}
 	}
 	w.f.Name = free(name, all)
 	w.f.Added = w.s.now().UTC()
@@ -292,6 +316,12 @@ func (w *writer) done(name string) (File, error) {
 	if err := w.s.write(w.f.ID, headName, w.f); err != nil {
 		_ = w.s.drop(w.f.ID)
 		return File{}, err
+	}
+	if old != "" {
+		if err := w.s.drop(old); err != nil {
+			_ = w.s.drop(w.f.ID)
+			return File{}, err
+		}
 	}
 	return w.f, nil
 }
