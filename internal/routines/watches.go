@@ -60,6 +60,36 @@ var newAdmins = contract.Watch{Key: NewAdmins, Title: "New admins", Topic: "new_
 	Index: &contract.WatchIndex{Kind: index.KindPerson, Changes: []string{index.AdminGiven}},
 	Says:  "People who became admins on {system}: {count}"}
 
+// TopicSystems names the systems each ready-made routine can check, by what it needs.
+func (e *Engine) TopicSystems(ctx context.Context) map[string][]string {
+	out := map[string][]string{}
+	cs := e.conns(ctx)
+	for _, c := range cs {
+		out["systems"] = append(out["systems"], c.Name)
+	}
+	if e.cfg.Index != nil && e.cfg.Index() != nil {
+		for _, s := range e.peopleSystems(ctx, e.cfg.Index()) {
+			out["accounts"] = append(out["accounts"], s.Name)
+		}
+	}
+	for _, w := range e.allWatches(ctx) {
+		topic := w.w.Topic
+		switch {
+		case w.conn.ID != "":
+			out[topic] = append(out[topic], w.conn.Name)
+		case w.w.Key == NewAdmins:
+			for _, c := range cs {
+				if ownNewAdmins(c) && !slices.Contains(w.except, c.ID) {
+					out[topic] = append(out[topic], c.Name)
+				}
+			}
+		case w.w.Key == leftAccess.Key:
+			out[topic] = out["accounts"]
+		}
+	}
+	return out
+}
+
 // Watches are the watches the person's connections offer, and incentru's own.
 func (e *Engine) Watches(ctx context.Context) []WatchInfo {
 	var out []WatchInfo

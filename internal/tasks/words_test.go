@@ -81,6 +81,17 @@ func TestAPasswordGoesOnlyToSystemsThatAreNamed(t *testing.T) {
 	}
 }
 
+func TestAnUnavailableWordIsNamedByItsTitle(t *testing.T) {
+	e, _ := changingEngine(t, nil)
+	d, err := e.OwnDef(t.Context(), ready.Bundled().Task("announcement").File)
+	if err != nil || d.Problem == nil || !strings.Contains(d.Problem.In("en", nil), "Send an announcement") {
+		t.Fatalf("missing word: %v %v", err, d.Problem)
+	}
+	if ro := d.Problem.In("ro", nil); strings.Contains(ro, "Send an announcement") {
+		t.Fatalf("the title stays English: %s", ro)
+	}
+}
+
 func TestAStepForEverySystemGrowsWithTheSystems(t *testing.T) {
 	e, _ := changingEngine(t, nil)
 	all, _ := e.cfg.Conns()
@@ -88,6 +99,10 @@ func TestAStepForEverySystemGrowsWithTheSystems(t *testing.T) {
 	e.cfg.Conns = func() ([]Conn, error) { return slices.Clone(now), nil }
 	e.cfg.Own = NewOwnStore(t.TempDir(), nil)
 	saveOwn(t, e, "move", moveCopy)
+	words, err := e.WordSteps(t.Context())
+	if err != nil || !slices.ContainsFunc(words, func(d Def) bool { return d.ID == "word:changing_team" }) {
+		t.Fatalf("cannot choose the word on one system: %v", err)
+	}
 	systems := func() string {
 		t.Helper()
 		d, err := e.Def(t.Context(), PrefixOwn+"move")

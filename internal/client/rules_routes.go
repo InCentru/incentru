@@ -81,7 +81,7 @@ var routeNeeds = map[string]string{
 	"GET /api/integrations": forManager, "POST /api/integrations/install": forManager, "DELETE /api/integrations/{key}": forManager,
 	"GET /api/integrations/updates": forManager, "POST /api/integrations/updates": forManager,
 	"GET /api/integrations/updates/run": forManager, "DELETE /api/integrations/updates/run": forManager,
-	"GET /api/find": forPerson, "GET /api/people/{id}": forPerson, "GET /api/things/{ref}": forPerson,
+	"GET /api/find": forPerson, "GET /api/find/start": forPerson, "GET /api/people/{id}": forPerson, "GET /api/things/{ref}": forPerson,
 	"POST /api/people/{id}/split": forOwner, "POST /api/people/{id}/same": forOwner,
 	"GET /api/index": forPerson, "GET /api/noticed": forPerson,
 	"POST /api/index/refresh": forManager, "PUT /api/index/{system}": forManager,
@@ -89,7 +89,7 @@ var routeNeeds = map[string]string{
 	"DELETE /api/clients/{id}": forManager, "PUT /api/clients/{id}/systems": forManager,
 
 	// Tasks, runs and what waits for an OK.
-	"GET /api/tasks": forPerson, "GET /api/actions": forPerson, "GET /api/tasks/{id}": forPerson,
+	"GET /api/ready-tasks/{key}": forPerson, "GET /api/tasks": forPerson, "GET /api/actions": forPerson, "GET /api/tasks/{id}": forPerson,
 	"GET /api/connections/{name}/actions/{action}": forPerson, "POST /api/tasks/{id}/preview": forPerson,
 	"POST /api/tasks/{id}/suggest": forPerson, "POST /api/tasks/{id}/within": forPerson, "POST /api/tasks/run": forPerson,
 	"GET /api/task-list": forPerson, "POST /api/routines/{id}/check": forPerson,

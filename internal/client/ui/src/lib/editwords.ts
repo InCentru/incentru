@@ -219,7 +219,15 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
   if (s.each && !runs(s)) return eachSentence(e, s);
   const place = e.draft?.steps[s.key];
   const title = place?.title || (s.recipe || s.every ? e.forms[formOf(e.task, s)]?.title : undefined) || stepName(e, s.key);
-  if (s.recipe || s.every) return { text: "{action}", parts: { action: hole("run", title) } };
+  if (s.every) {
+    const action = hole("run", title);
+    if (s.systems?.length) {
+      const names = s.systems.map((k) => e.task.systems?.[k]?.name || k);
+      return { text: N_("{action} in {system}"), parts: { action, system: hole("run", names.join(", ")) } };
+    }
+    return { text: N_("On every system that can: {action}"), parts: { action } };
+  }
+  if (s.recipe) return { text: "{action}", parts: { action: hole("run", title) } };
   return { text: N_("{action} in {system}"), parts: { action: hole("run", title), system: hole("system", place?.system || e.task.systems?.[s.system || ""]?.name || "") } };
 }
 

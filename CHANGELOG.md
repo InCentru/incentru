@@ -22,10 +22,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
+- **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**
+  to edit a copy. Nothing is saved until you choose **Save**. You can turn on a routine your task suggests from its page.
 - **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
   It prints the files of your own tasks too.
 - **Connectors can name what their tasks are for in words of their own** (language 28). Tasks of different systems with the same word
   are shown as one, and a watch can have a topic of its own. See [Words](docs/connector-contract.md#words).
+- **Ready-made routines that fit your systems come first.** The app shows those you can use, starting with those already on,
+  then those covering the most systems. In a routine's email field you see the addresses you gave it.
 - **"When someone leaves" prepares the task again.** The routine noticed the person but did not find their accounts, so nothing
   waited for your OK.
 - **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. The app
@@ -90,6 +94,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   The answer now says which things can't be done.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **Find understands plain words.** "contractors in finance", "who is in Staff", "disabled accounts", "group of ana popescu" and
+  "set a new password for nora" now find the people, groups and tasks they mean, in English and in Romanian. The words come from
+  your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
+  who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
+  gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

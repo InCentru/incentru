@@ -16,6 +16,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import { aside, ready, under, wrongFirst } from "./sites";
+  import Wait from "../parts/Wait.svelte";
 
   // Adding many websites: a list pasted or chosen, its rows to check, and one button that adds them.
   let source = $state.raw<{ name?: string; data?: string; text?: string }>();
@@ -112,6 +113,7 @@
     {#if error}<ErrorBox text={error} />{/if}
     <div class="buttons">
       <Button kind="primary" disabled={!!busy || !pasted.trim()} onclick={() => read({ text: pasted })}>{busy ? t("Working…") : t("Next")}</Button>
+      <Wait on={!!busy} what={t("Reading the list")} />
       <label class="pickfile">
         <input type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange={choose} disabled={!!busy} />
         <span>{t("Choose a spreadsheet")}</span>
@@ -163,6 +165,7 @@
       </Button>
       <Button disabled={!!busy} onclick={again}>{t("Use another list")}</Button>
     </div>
+    <Wait on={busy === "add"} what={t("Adding the websites and checking that each answers")} kinds={["test"]} />
     <p class="quiet">{t("incentru checks them one after another in the next few minutes and tells you when one is down.")} <a href={to("routines")}>{t("Change that")}</a></p>
   </section>
 {/if}

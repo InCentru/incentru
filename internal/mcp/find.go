@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 )
@@ -20,10 +21,12 @@ func findTool() tool {
 	return tool{name: toolFind, title: "Find people and things", readOnly: true,
 		description: "Finds people, groups and other things (pages, orders, tickets, files, devices...) " +
 			"across every connection at once, from the list incentru keeps on this machine, by any word of " +
-			"their name, email address, login, title or id. Values come as placeholders, as from any other " +
+			"their name, email address, login, title or id, and by plain words for what the systems say of " +
+			"them, such as \"contractors in finance\", \"disabled accounts\" or \"group of ann example\". When " +
+			"nothing fits, the closest names come back. Values come as placeholders, as from any other " +
 			"read; use a connection's own tools to read or change what you found.",
 		schema: map[string]any{"type": "object", "properties": map[string]any{
-			"query": map[string]any{"type": "string", "description": "the words to look for; every word must match"},
+			"query": map[string]any{"type": "string", "description": "what to look for: a part of a name, or who or what is wanted in plain words"},
 			"kinds": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
 				"description": "only these kinds, such as person, group, ticket or order; empty for every kind"},
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": maxFind,
@@ -93,7 +96,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, g := range searcher.Search(words, index.Options{Kinds: kinds, Limit: limit}) {
+		for _, g := range searcher.Search(words, index.Options{Kinds: kinds, Limit: limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)}) {
 			for _, h := range g.Hits {
 				switch {
 				case h.Person != nil:

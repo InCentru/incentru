@@ -37,8 +37,5 @@
   /* On a phone it is a line of its own, right above the menu. */
   @media (max-width:640px){
     .doing,.doing.on{position:absolute;left:0;right:0;bottom:100%;height:var(--doing);min-height:0;margin:0;padding:0 14px;border-top:1px solid var(--ln);border-radius:0;background:var(--side)}
-    .words{flex-direction:row;align-items:baseline;gap:8px;flex:1}
-    .what{flex:0 1 auto}
-    .far{flex:1 1 0;min-width:45%}
   }
 </style>

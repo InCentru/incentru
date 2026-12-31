@@ -3,10 +3,20 @@
 
 import { expect, test } from "vitest";
 import { literal, readMap, unquote } from "../src/lib/cel";
-import { readIf, toModel, toRoutine, writeIf } from "../src/lib/routine";
+import { readIf, recipients, setRecipients, toModel, toRoutine, writeIf } from "../src/lib/routine";
 import type { Routine } from "../src/lib/types";
 
 const round = (r: Routine) => toRoutine(toModel(r));
+
+test("editing recipients updates the answer without replacing its reference", () => {
+  const inputs = { to: ["one@example.org", "two@example.org"] };
+  const tell = { to: ["input.to"] };
+  expect(recipients(tell.to, inputs)).toBe("one@example.org, two@example.org");
+  setRecipients(tell, "three@example.org; four@example.org", inputs);
+  expect(inputs.to).toEqual(["three@example.org", "four@example.org"]);
+  expect(tell.to).toEqual(["input.to"]);
+  expect(recipients(["direct@example.org", "input.to"], inputs)).toBe("direct@example.org, three@example.org, four@example.org");
+});
 
 test("each kind of When comes back as it was", () => {
   const routines: Routine[] = [

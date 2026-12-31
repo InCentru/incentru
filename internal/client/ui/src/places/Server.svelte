@@ -194,7 +194,7 @@
       <div class="field" role="group" aria-labelledby="nearby-title">
         <span class="label" id="nearby-title">{t("On this network")}</span>
         {#if looking}
-          <span class="quiet" role="status">{t("Looking for servers on this network…")}</span>
+          <Wait what={t("Looking for servers on this network…")} />
         {:else if nearby.length}
           <ul class="nearby lines">
             {#each nearby as s (s.address)}
@@ -231,6 +231,7 @@
           {busy === "connect" ? t("Connecting…") : t("Connect")}
         </Button>
       </div>
+      <Wait on={busy === "connect"} what={t("Asking the server")} />
     </form>
   {/if}
 {:else}

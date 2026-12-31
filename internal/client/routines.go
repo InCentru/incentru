@@ -166,10 +166,15 @@ type RoutineFinding struct {
 
 // ReadyRoutine is a ready-made routine, turned on with one switch.
 type ReadyRoutine struct {
-	Checks      []string `json:"checks,omitempty"`
-	Key         string   `json:"key"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
+	// Coverage counts each system the routine watches or runs a task on once.
+	Coverage int `json:"coverage,omitempty"`
+	// Suggested is a routine from a saved task, with the task's own id.
+	Suggested   *contract.Routine `json:"suggested,omitempty"`
+	Details     []TaskDetail      `json:"details,omitempty"`
+	Checks      []string          `json:"checks,omitempty"`
+	Key         string            `json:"key"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
 	// When says when it starts, such as "every day at 08:00".
 	When   string                  `json:"when"`
 	Inputs []contract.RoutineInput `json:"inputs,omitempty"`

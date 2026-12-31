@@ -368,6 +368,7 @@ export interface TaskSummary {
   title: string;
   description?: string;
   family?: string;
+  family_title?: string;
   systems: string[] | null;
   joins?: string;
   changes: boolean;
@@ -507,6 +508,7 @@ export interface TaskOutput {
 export interface TaskForm extends TaskSummary {
   inputs: TaskInput[];
   steps_by_system: TaskFormSystem[];
+  routines?: ReadyRoutine[];
   can_schedule: boolean;
   /** A login and an address can be suggested, from /api/tasks/<id>/suggest. */
   suggests?: boolean;
@@ -1639,6 +1641,9 @@ export interface ReachView extends ReachSettings {
 }
 
 export interface ReadyRoutine {
+  coverage?: number;
+  suggested?: Routine;
+  details?: OwnTaskLookStep["details"];
   checks?: string[];
   key: string;
   name: string;

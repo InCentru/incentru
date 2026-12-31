@@ -77,6 +77,18 @@ export function writeIf(o: Only): string {
 /** blank is a new routine: every day at 08:00, telling the person here, asking first. */
 export const blank = (): Routine => ({ name: "", when: { schedule: { every: "day", at: "08:00" } }, do: [{ tell: { here: true } }], ask_first: true });
 
+/** Show the addresses a routine will use while keeping references to its answers intact. */
+export function recipients(to?: string[], inputs?: Routine["inputs"]): string {
+  return (to || []).flatMap((a) => a.startsWith("input.") ? inputs?.[a.slice(6)] ?? [] : a).join(", ");
+}
+
+export function setRecipients(step: { to?: string[] }, text: string, inputs?: Routine["inputs"]): void {
+  const values = text.split(/[,;\s]+/).filter(Boolean);
+  const ref = step.to?.length === 1 && step.to[0];
+  if (inputs && ref && ref.startsWith("input.")) inputs[ref.slice(6)] = values;
+  else step.to = values.length ? values : undefined;
+}
+
 export function toModel(r: Routine): Model {
   const s = r.when.schedule;
   const c = r.when.change;

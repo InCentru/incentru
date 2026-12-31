@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
+  import { need, pageOf } from "../lib/parts.svelte";
   import { yours } from "../lib/own";
   import type { BrakeRun } from "../lib/approvals";
   import { saveFile } from "../lib/copies";
@@ -14,7 +15,7 @@
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import { sure } from "../lib/sure.svelte";
-  import type { CopyFile, OwnTask, ReadyRoutine, TaskBrake, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, UndoThings } from "../lib/types";
+  import type { CopyFile, OwnTask, OwnTaskLook, ReadyRoutine, TaskBrake, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
   import { keeps } from "../lib/target.svelte";
   import { names as listed } from "../lib/when";
@@ -98,6 +99,31 @@
   const revert = takeBack(progress, (message) => (error = message));
   const run = $derived(progress.run);
   let ready = $state.raw<ReadyRoutine>();
+  const recipe = id.startsWith("recipe:") ? id.slice(7) : "";
+  const builtIn = recipe === "someone_joining" || recipe === "administrators";
+  let reading = $state(false);
+  let file = $state.raw<OwnTaskLook>();
+  let opening = $state(false);
+  let openError = $state("");
+
+  async function how() {
+    reading = !reading;
+    if (!reading || builtIn || file || opening) return;
+    opening = true;
+    openError = "";
+    try {
+      file = await get<OwnTaskLook>("/api/ready-tasks/" + encodeURIComponent(recipe));
+    } catch (e) {
+      openError = (e as Error).message;
+    } finally {
+      opening = false;
+    }
+  }
+
+  function copy(look: OwnTaskLook) {
+    setMade({ id: "", task: look.task, forms: [] });
+    location.hash = to("own-task", "new");
+  }
   let top = $state<HTMLElement>();
   let results = $state<HTMLElement>();
   let moreOpen = $state(false);
@@ -109,6 +135,7 @@
     try {
       form = await get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`);
       app.title = form.title;
+      if (form.routines?.length) void need("ready", () => !gone);
       for (const i of form.inputs) if (i.default !== undefined && !i.pick) values[i.key] = i.default;
       for (const i of form.inputs) if (given[i.key] !== undefined) values[i.key] = given[i.key];
       // Started from a person's or a thing's page: the first input that takes them is them.
@@ -213,6 +240,7 @@
   // An action picks people and things from its own system only.
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const own = ownId(id);
+  const Ready = $derived(pageOf("ready"));
   /** It is made of steps, a person's own or an AI tool's job, and each runs on the systems it names. */
   const fixed = !!own || id.startsWith("written:");
   /** The systems of a task nobody made, by name, and the ticked ones. */
@@ -517,11 +545,32 @@
   <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
 {:else if form}
   <PageHeader {back} title={form.title} line={form.description || (form.changes && step !== 3 && !(step === 2 && nothing) ? t("Nothing changes until you say yes.") : "")}>
+    {#if recipe && step === stops[0]}<Button onclick={how}>{reading ? t("Close") : t("How it works")}</Button>{/if}
     {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
     {#if added && keeps() && !offering && (step === 0 || (step === 2 && plan?.report) || (step === 3 && run && over(run)))}<Button onclick={() => (offering = true)}>{t("Offer it to everybody")}</Button>{/if}
   </PageHeader>
   {#if added && offering}<Offer kind="action" id={added} onclose={() => (offering = false)} />{/if}
   <div class="top" bind:this={top}>
+    {#if reading && step === stops[0]}
+      <section class="panel">
+        <h2>{t("How it works")}</h2>
+        {#if builtIn}
+          {#each form.steps_by_system as sys, i (i)}
+            <h3>{sys.system}</h3>
+            <ol>
+              {#each sys.steps as st (st.id)}
+                <li>{st.title}{#if !st.on}{" · "}{t("left out, unless you turn it on")}{/if}</li>
+              {/each}
+            </ol>
+          {/each}
+        {:else if file}
+          <TaskLook look={file} named={false} />
+          {#if file.problem}<ErrorBox text={file.problem} />{/if}
+          {#if keeps()}<div class="buttons"><Button onclick={() => copy(file!)}>{t("Make it mine")}</Button></div>{/if}
+        {:else if openError}<ErrorBox text={openError} />
+        {:else}<p class="quiet">{t("Looking…")}</p>{/if}
+      </section>
+    {/if}
     {#if !form.written && form.look && step === 0}<section class="panel">
       <TaskLook look={form.look} />
       {#if own && form.look.task.script}<div class="buttons"><Button href={to("beside", id)}>{t("Try it beside the script")}</Button></div>{/if}
@@ -530,6 +579,9 @@
       <p class="quiet">{t("Your AI tool wrote this. Save it to keep it and run it again without an AI tool.")}</p>
       {#if form.look}<section class="panel"><TaskLook look={form.look} /></section>{/if}
       <div class="buttons"><Button href={to("own-task", id)}>{t("Save it as your task")}</Button></div>
+    {/if}
+    {#if step === stops[0] && own && form.routines?.length && Ready && !byHand}
+      <Ready suggestions={form.routines} />
     {/if}
     {#if !onePage}<Steps steps={stops.map((s) => names[s])} now={stops.indexOf(step)} />{/if}
   </div>

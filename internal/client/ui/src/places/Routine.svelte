@@ -8,7 +8,7 @@
   import { brakeProblem } from "../lib/brake";
   import { takeDraft } from "../lib/draft";
   import { N_, t } from "../lib/i18n";
-  import { blank, foundIn, resultProblem, taskBefore, toModel, toRoutine, type Model } from "../lib/routine";
+  import { blank, foundIn, recipients, setRecipients, resultProblem, taskBefore, toModel, toRoutine, type Model } from "../lib/routine";
   import { ACCESS, to } from "../lib/router";
   import { answers, app, ask, refreshOverview, toast } from "../lib/store.svelte";
   import type { Do, ReachView, ReachWay, RoutineDetail, RoutineRun, RoutineSummary, TaskBrake, TaskForm, TaskSummary, WatchInfo } from "../lib/types";
@@ -407,7 +407,7 @@
                 <label><input type="checkbox" bind:checked={d.tell.email} />{t("By email")}</label>
                 {#if d.tell.email}
                   <input class="in" aria-label={t("Email addresses")} placeholder={t("Addresses, separated by commas. Empty: the addresses in Settings.")}
-                    value={(d.tell.to || []).join(", ")} onchange={(e) => (d.tell!.to = e.currentTarget.value.split(/[,;\s]+/).filter(Boolean))} />
+                    value={recipients(d.tell.to, model.base.inputs)} onchange={(e) => setRecipients(d.tell!, e.currentTarget.value, model!.base.inputs)} />
                 {/if}
               </div>
             {:else if d.task}
@@ -416,7 +416,7 @@
               {#if f}<Brake bind:task={d.task} brake={f.brake} through={!!f.form.through} scheduled={model.when === "schedule"} fresh={!kept.has(d.task.id)} n={i} />{/if}
             {:else if d.result}
               {@const of = taskBefore(model.do, i)}
-              <ResultStep bind:result={d.result} n={i} none={!!of && !!facts[of.id] && !facts[of.id].form.through} />
+              <ResultStep bind:result={d.result} inputs={model.base.inputs} n={i} none={!!of && !!facts[of.id] && !facts[of.id].form.through} />
             {:else if d.review}
               <div class="row">
                 <select class="in" aria-label={t("Whose access")} value={d.review.filter || ""} onchange={(e) => (d.review!.filter = e.currentTarget.value || undefined)}>

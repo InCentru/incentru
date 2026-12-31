@@ -51,14 +51,13 @@
 /* Sizes and movement. */
 :root{
   --ctl:30px;--ctl-s:26px;--row:46px;--row-1:36px;--r:6px;--r-s:5px;--gut:20px;
-  --head:52px;--menu:208px;--doing:34px;--pane-w:372px;
+  --head:52px;--menu:208px;--doing:44px;--pane-w:372px;
   --f:13px;--f-2:12px;--f-t:15px;--f-k:20px;--f-in:13px;
   --run-t:#4c8dff;--run-l:#3168d8;--run-r:#1f4594;--wait-t:#e2a63f;--wait-l:#b57f24;--wait-r:#7d5615;
   --fast:.12s;--in:.2s;--sweep:.4s;--ease:cubic-bezier(.2,.7,.2,1);
   --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (max-width:1140px){:root{--menu:52px;--pane-w:332px}}
-@media (pointer:coarse){:root{--doing:44px}}
 @media (max-width:900px){:root{--pane-w:320px}}
 @media (max-width:640px){:root{--gut:16px}}
 /* A finger needs more room than a pointer, and a phone zooms in on a field with small text. */

@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -17,10 +18,7 @@ import (
 // "job:<job>". A person chooses the systems it runs on.
 const PrefixJob = "job:"
 
-// jobDefs are the words at least two connections have a task for, each as one task on all of them:
-// those incentru describes in their order, then the others. A word a ready-made task runs is not
-// there again.
-func jobDefs(set *ready.Set, cs []Conn) []Def {
+func taskWords(set *ready.Set, cs []Conn) []string {
 	var words, others []string
 	for _, w := range set.Words.Tasks {
 		words = append(words, w.Key)
@@ -37,8 +35,15 @@ func jobDefs(set *ready.Set, cs []Conn) []Def {
 		}
 	}
 	slices.Sort(others)
+	return append(words, others...)
+}
+
+// jobDefs are the words at least two connections have a task for, each as one task on all of them:
+// those incentru describes in their order, then the others. A word a ready-made task runs is not
+// there again.
+func jobDefs(set *ready.Set, cs []Conn) []Def {
 	var out []Def
-	for _, w := range append(words, others...) {
+	for _, w := range taskWords(set, cs) {
 		d := wordDef(set.Words, w, nil, cs)
 		kinds := make([]string, len(d.Parts))
 		for i, p := range d.Parts {
@@ -57,6 +62,24 @@ func jobDefs(set *ready.Set, cs []Conn) []Def {
 		out = append(out, d)
 	}
 	return out
+}
+
+// WordSteps are the words a step can run on every system, even if only one has a task for it.
+func (e *Engine) WordSteps(ctx context.Context) ([]Def, error) {
+	cs, err := e.conns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	set := e.ready()
+	var out []Def
+	for _, w := range taskWords(set, cs) {
+		d := wordDef(set.Words, w, nil, cs)
+		if len(d.Parts) == 0 || d.Alone() || d.takesPassword() || !e.onlyOpen(ctx, &d) {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out, nil
 }
 
 // takes says the part's task has an input the job's input with the key fills in.

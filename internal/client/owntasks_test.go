@@ -13,6 +13,18 @@ import (
 	"github.com/InCentru/incentru/contract"
 )
 
+func (fakeOps) ReadyTask(_ context.Context, key string) (OwnTaskLook, error) {
+	return OwnTaskLook{Task: contract.OwnTask{Name: key}}, nil
+}
+
+func TestOpenReadyTask(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("GET", "/api/ready-tasks/announcement", "", map[string]string{"Authorization": "Bearer " + h.session()})
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "announcement") {
+		t.Fatalf("open: %d %s", w.Code, w.Body.String())
+	}
+}
+
 func (fakeOps) OpenOwnTask(_ context.Context, file string, systems map[string]string) (OwnTaskLook, error) {
 	return OwnTaskLook{Task: contract.OwnTask{Name: systems["s"]}, Problem: file[:4]}, nil
 }

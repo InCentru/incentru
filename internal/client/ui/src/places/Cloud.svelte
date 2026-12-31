@@ -171,6 +171,7 @@
         <Button kind="primary" onclick={join} disabled={!setupKey.trim() || !!busy}>{busy === "join" ? t("Joining…") : t("Join")}</Button>
         <Button onclick={check} disabled={!!busy}>{t("Check this computer can reach it")}</Button>
       </div>
+      <Wait on={busy === "join"} what={t("Asking InCentru Cloud to add this computer")} />
       {#if checked}<pre role="status">{checked}</pre>{/if}
     </section>
 

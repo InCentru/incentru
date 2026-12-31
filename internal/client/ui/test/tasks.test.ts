@@ -25,6 +25,11 @@ test("tasks are grouped by the kind of work, in a fixed order", () => {
   expect(groups(list, "Staff").flatMap((x) => x.tasks.map((k) => k.id))).toEqual(["leaving", "odd"]);
 });
 
+test("a kind of work outside the usual groups takes its title from the words", () => {
+  const jobs = [{ ...task("send", "delivery", ["Warehouse"]), family_title: "Deliveries" }];
+  expect(groups(jobs).map((g) => [g.key, g.title])).toEqual([["delivery", "Deliveries"]]);
+});
+
 test("what answers now comes before the reports, which need days of data", () => {
   const list = [
     task("recipe:report", "reports", ["Shop"]), { ...task("task:site:uptime", "website", ["site"]), joins: "report" },

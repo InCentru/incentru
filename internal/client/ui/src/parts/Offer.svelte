@@ -13,6 +13,7 @@
   import Dot from "./Dot.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import TaskLook from "./TaskLook.svelte";
+  import Wait from "./Wait.svelte";
 
   /** All that leaves this computer when an action or a task is offered to everybody, and what still keeps it from leaving. */
   let { kind, id, onclose }: { kind: "action" | "task"; id: string; onclose: () => void } = $props();
@@ -137,7 +138,7 @@
         <div class="inner"><p class="quiet">{offer.path}</p><pre>{offer.file}</pre></div>
       </details>
     {/if}
-  {:else if !error}<p class="quiet" role="status">{t("Looking for details in it…")}</p>{/if}
+  {:else if !error}<Wait what={t("Looking for details in it…")} />{/if}
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if opened && offer?.address}
