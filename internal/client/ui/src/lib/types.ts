@@ -807,6 +807,8 @@ export interface Preview {
   undo_how?: string;
   /** The user added the action. */
   own?: boolean;
+  /** What to know before it is approved. */
+  warnings?: { value?: string }[];
 }
 
 /** TaskShown is what a step found: one value, or a table with how many rows were left out. */

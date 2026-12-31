@@ -208,7 +208,7 @@
   <section class="company" aria-labelledby="company">
     <div>
       <h2 id="company">{t("Try things on a made-up company")}</h2>
-      <p>{t("Example Org: a staff directory, a helpdesk, laptops and licences, a chat, shared files, a website and an online shop, all invented, on this computer. Nothing real changes.")}</p>
+      <p>{t("Example Org: a staff directory, a helpdesk, laptops and licences, a chat, shared files, an office suite, a website and an online shop, all invented, on this computer. Nothing real changes.")}</p>
       {#if demo.notice}<p>{t(demo.notice)}</p>{/if}
       {#if demo.problem}<ErrorBox text={demo.problem} />{/if}
       {#if failed.company}<ErrorBox text={failed.company} />{/if}

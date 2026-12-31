@@ -124,16 +124,16 @@ func answerFind(ctx context.Context, c net.Conn, host string, open func() (*inde
 	if dir, err := filepath.Abs(cache.Store.State); err != nil || r.Dir != dir {
 		return
 	}
-	if matches, err := r.Query.search(ctx, cache); err == nil {
-		writeFind(c, env, findReply+r.ID, maxFindReply, matches)
+	if found, err := r.Query.search(ctx, cache); err == nil {
+		writeFind(c, env, findReply+r.ID, maxFindReply, found.matches)
 	}
 }
 
 // lookup falls back to the same search here when there is no listener, the
 // versions or keys differ, or the request or answer exceeds the wire limits.
-func (q findQuery) lookup(ctx context.Context, cache *index.Cache) ([]*findMatch, error) {
+func (q findQuery) lookup(ctx context.Context, cache *index.Cache) (*findFound, error) {
 	if matches, ok := q.shared(ctx, cache.Store); ok {
-		return matches, nil
+		return &findFound{matches: matches}, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 29, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 30, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -804,6 +804,9 @@ A task that joins `changing_team` moves someone from the groups of one team to t
 - Both actions should return `"changed": false` when the group already is as asked, name each other in `undo`,
   and have a `preview` that names the group.
 - `after_failure` on the later steps adds the new groups also when one of the old ones can't be left.
+- [Bring someone up to date](tasks.md#bring-someone-up-to-date) uses the same steps to change the groups of one
+  person, when they read nothing of `input.colleague` and no earlier step. Without them it uses the module's own task that takes a
+  `person` and a group as `add_to` or `remove_from`.
 
 A task that joins `report` may only have steps that read: every step shows its result with `show`,
 and the results appear at once. The ready-made reports `helpdesk_report` (Weekly helpdesk report)

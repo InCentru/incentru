@@ -119,12 +119,28 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A person's page has a main button only when a task fits how their accounts are now.** "Unlock an account" stood first for
   everybody. People who only share a name, each with an account in the same system, are no longer offered as "Maybe the same person".
 - **Several AI sessions no longer each keep a large directory in memory.** While the app or `incentru up` runs, their searches
-  share its copy, and each session still finds only what it may read. On its own, a session lets its copy go a minute after the
-  last search.
+  share its copy, and each session still finds only what it may read. A session that needs a copy of its own, as without the
+  app or to compare what systems say of one person, lets it go after a minute.
 - **Ask the systems themselves for somebody their lists don't have yet.** In Find, and through the [Client API](docs/client.md#asking-the-systems-for-a-name),
   every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
   is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
   (language 29), see [Index](docs/connector-language.md#index).
+- **See where one person or thing differs between systems.** The page of anyone who is in more than one system starts with
+  what is not the same there: "Department: Sales in staff-directory, Marketing in office-suite", or a group they are missing from.
+  A detail incentru could not read is "not known", never "missing". You can say that two details, values or things are the same.
+  `incentru index compare` shows it in a terminal, and an AI tool gets it from `find` with `compare`, with placeholders. After the
+  update, incentru reads the lists of every system in full once. See [Compare systems](docs/find.md#compare-systems).
+- **Bring one person or thing up to date with one yes.** Under what differs, choose **Bring it up to date**, say which system is
+  right and tick what to change: incentru corrects the details and adds the groups they are missing from in the other systems, and can
+  undo it. Leaving a group, emptying a detail and administrator rights wait for your tick. It works in a terminal and for AI tools too,
+  as the task `recipe:up_to_date`. See [Bring someone up to date](docs/tasks.md#bring-someone-up-to-date).
+- **A warning when a scheduled task would undo your change.** The page and the approval name the task that sets the same detail and
+  when it runs next, whoever asks for the change. They also say when a system gets the detail from another by its own sync.
+- **Example Org has an office suite**, reached over SCIM, where one person's department and groups are out of date.
+- **SCIM systems can change someone's job title and department** (`update_details`), with undo.
+- **SCIM systems show people's job title and department**, and directories and SCIM systems say when somebody was last changed.
+- **Integrations can say which details are the same in other systems** (language 30), how each one is changed (`set`), what names a
+  thing everywhere (`key`) and when a system copies them from another (`synced_from`). See [Index](docs/connector-language.md#index).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

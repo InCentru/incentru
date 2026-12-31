@@ -81,6 +81,55 @@ What you search for stays in the app's memory: it is not in the page's address. 
 people and things have addresses and window titles without names, so your browser's history holds
 none.
 
+## Compare systems
+
+The page of a person or a thing that more than one system has starts with what differs between them,
+one line for each detail: "Department: Sales in staff-directory, Marketing in office-suite". Below it
+are how many details are the same, which open on a click, and how each system stands: whether it has
+the person, whether the account is on, when it was last changed and when incentru read it.
+
+- **Compared are** the name, the email address, the login, the facts that mean the same in both
+  systems, such as job title and department, and the groups that have the same name in both.
+  Capital letters and spaces make no difference, nor does the order of first and last name, nor
+  dots and dashes in a login.
+- **Not known is not the same as missing.** When incentru could not read a detail, or the list of a
+  system only in part, the page says that it is not known.
+- **You can correct what counts as the same.** On a line that differs, **Not right?** offers
+  **These mean the same**, for a department that has another name in one system, and **Not the same
+  detail**. Under **What counts as the same** you choose two details that have different names, such
+  as Department and Team, and take back an earlier answer. An answer counts for everybody in the two
+  systems, and is kept on this computer only.
+- **A thing** in two systems, such as a laptop or a product, is put together by a serial number or
+  another code when both integrations give one. Otherwise, choose the same one under **Is it in
+  another system too?** on its page.
+- When a system copies its details from another by its own sync, and its integration says so, the page
+  names that other system. Change the detail there.
+
+In a terminal, name one person or thing; the email address is the surest:
+
+```sh
+incentru index compare felix.novak@example.org
+```
+
+`--json` prints it for a script. When the output goes to a file or another program, names and values
+are replaced with placeholders. An AI tool gets the comparison from [`find`](ai-tools.md#tools-and-masking)
+with `compare`.
+
+The comparison uses the lists incentru keeps, so it is as recent as the time it shows for each system.
+
+### Bring it up to date
+
+Choose **Bring it up to date**, say which system is right, and tick what to change in the others. The next page
+shows every change, and nothing changes until you say yes. You can undo it for 30 days, like any
+[task](tasks.md#bring-someone-up-to-date).
+
+- A detail incentru cannot change in a system says so, with a link to the system where there is one.
+- When a [scheduled task](routines.md) of yours sets the same detail for this person, the line names it and says when it
+  runs next: change it there, or it comes back. When the task has not run yet, or incentru cannot tell whether the
+  person is in its list, it says that the task may set it. The same words are on the approval of such a change,
+  whoever asks for it.
+- After the change, incentru reads the changed systems again. Until then the page says so.
+
 ## Who has access
 
 **Systems**, then **Who has access**, shows everyone's accounts in all your systems side by side, who the

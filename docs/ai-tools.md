@@ -178,6 +178,17 @@ it answers without asking every system, and only over the connections the sessio
 grouped by connection and masked exactly as a read from that connection is, so a person found with `find`
 has the same placeholders as in that connection's own tools.
 
+With `compare`, `find` shows where one person or thing [differs between systems](find.md#compare-systems):
+each detail and group with what every system says of it, masked as a read from that system is. Whether two
+values are the same is said only as far as the AI tool can see it anyway: when it reads both, or when both
+are placeholders. When one is hidden and the other is not, or two placeholders stand for the same words
+written differently, the state is `not_told`, and the person can look at the page in incentru. When more
+than one person or thing fits, `find` lists them as usual.
+
+The task `recipe:up_to_date` makes the other systems say what one of them says. For an AI tool it changes only what
+`find` with `compare` would tell it differs, and it writes a hidden value to another system only when you
+[allowed](security-model.md) that value to go there. The rest is left out without saying what it is.
+
 ### Lists you give
 
 The tool `files` works with a list you gave with `incentru files add`: it looks rows up, counts them, compares a column with one of

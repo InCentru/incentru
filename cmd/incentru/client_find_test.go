@@ -28,7 +28,7 @@ func TestFindUnderstandsPlainWords(t *testing.T) {
 		return res
 	}
 	start, err := ops.FindStart(ctx)
-	if err != nil || len(start.Systems) != 6 || len(start.Opened) != 0 {
+	if err != nil || len(start.Systems) != 7 || len(start.Opened) != 0 {
 		t.Fatalf("start: %v %+v", err, start)
 	}
 	for _, sys := range start.Systems {
@@ -75,7 +75,7 @@ func TestFindUnderstandsPlainWords(t *testing.T) {
 	if en := find(ctx, "disabled accounts"); ro.Total != en.Total || len(ro.Conditions) != 2 || ro.Conditions[0].Value != "Persoane" || ro.Conditions[1].Key != "off" {
 		t.Errorf("in Romanian: %d, not %d, %+v", ro.Total, en.Total, ro.Conditions)
 	}
-	if res = find(ctx, "mei chne"); !res.Closest || res.Total != 0 || len(res.Rows) == 0 || len(res.Lists) != 6 {
+	if res = find(ctx, "mei chne"); !res.Closest || res.Total != 0 || len(res.Rows) == 0 || len(res.Lists) != 7 {
 		t.Errorf("the closest: %+v", res)
 	}
 

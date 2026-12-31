@@ -122,7 +122,8 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   The app or `incentru up` lets local MCP sessions share the index in memory. Each session sends
   the query and the lists it may search. The listener searches only those lists and returns the
   matches. Both messages are encrypted with `local.key`, and the session masks the matches
-  before answering. If the listener is unavailable, the session searches the local files itself.
+  before answering. If the listener is unavailable, or to compare what systems say of one person
+  or thing, the session searches the files in `index/` itself.
 - `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
   runs AI calls reads it, so it never changes what is enforced.
 - `history/`, when enrolled: the run's data encrypted under the org key, which is held in memory only.
@@ -742,6 +743,12 @@ A [step with `every`](tasks.md#every-system-that-can) finds its systems when it 
   change unasked: when the rule cannot be read, InCentru Cloud cannot be reached or answers with an error,
   or the values cannot be sealed, the change is refused. Afterwards the node reports only whether the
   change worked.
+- **Comparisons between systems.** `find` with `compare` tells the model whether two hidden values are
+  the same, which their placeholders already show. It does not tell it for a value that is hidden in one system
+  and readable in another, or never sent. When two different placeholders are said to be `not_told`, the model can
+  guess that they are the same words written differently. The task that brings a person or thing up to date
+  works by the same line: it leaves out, for an AI tool, every detail `find` would not say differs, and every hidden value
+  the tool may not carry to the other system. The names of your scheduled tasks in a warning are masked like other texts.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
 - **Network errors and your own input.** A failure to connect is sent with the network's own text,

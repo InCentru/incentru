@@ -49,6 +49,10 @@ const SignsLanguage = 27
 // A system where it cannot tell them for certain is left out of the task.
 const RecipeChanging = "changing_team"
 
+// RecipeUpToDate is the recipe that makes the other systems say of one person or thing what the
+// system that is right says. It has no steps of its own: incentru works them out from what differs.
+const RecipeUpToDate = "up_to_date"
+
 // NewPassword is the type of an input nobody fills in: incentru makes the password itself, a
 // different one on each system, just before the step that sends it, and shows it to the person
 // once. A step's expressions never see it: input.<key> is a marker, and may only be passed on
@@ -331,7 +335,9 @@ var categoryFamilies = map[string]string{
 }
 
 // BuiltIn says the ready-made task with the key is no file: it does what a task file cannot say.
-func BuiltIn(key string) bool { return key == RecipeJoining || key == RecipeAdmins }
+func BuiltIn(key string) bool {
+	return key == RecipeJoining || key == RecipeAdmins || key == RecipeUpToDate
+}
 
 // SectionFamily is the family of the report section a task makes: the task's family, else
 // the one its module's category suggests, else "".
@@ -428,7 +434,7 @@ func checkTasks(m Module) error {
 		}
 		if t.Recipe != "" {
 			switch {
-			case Recipe(t.Recipe) == nil, t.Recipe == RecipeAdmins:
+			case Recipe(t.Recipe) == nil, t.Recipe == RecipeAdmins, t.Recipe == RecipeUpToDate:
 				return fmt.Errorf("task %q: there is no recipe %q", t.Key, t.Recipe)
 			case len(t.Inputs) > 0:
 				return fmt.Errorf("task %q joins the recipe %q, so it takes the recipe's inputs and declares none of its own", t.Key, t.Recipe)

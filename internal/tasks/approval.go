@@ -75,11 +75,12 @@ func (p *Plan) Describe(c *approval.Change, noReveal bool) {
 				if it.Idle() {
 					continue
 				}
+				step := approval.Preview{Summary: st.Title}
 				if it.Preview != nil {
-					c.Steps = append(c.Steps, *it.Preview)
-				} else {
-					c.Steps = append(c.Steps, approval.Preview{Summary: st.Title})
+					step = *it.Preview
 				}
+				step.Warnings = it.Warnings
+				c.Steps = append(c.Steps, step)
 			}
 		}
 	}

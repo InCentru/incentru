@@ -24,7 +24,8 @@ func findTool() tool {
 			"across every connection at once, from the list incentru keeps on this machine, by any word of " +
 			"their name, email address, login, title or id, and by plain words for what the systems say of " +
 			"them, such as \"contractors in finance\", \"disabled accounts\" or \"group of ann example\". When " +
-			"nothing fits, the closest names come back. Values come as placeholders, as from any other " +
+			"nothing fits, the closest names come back. With `compare`, it shows where one person or thing " +
+			"differs between systems. Values come as placeholders, as from any other " +
 			"read; use a connection's own tools to read or change what you found.",
 		schema: map[string]any{"type": "object", "properties": map[string]any{
 			"query": map[string]any{"type": "string", "description": "what to look for: a part of a name, or who or what is wanted in plain words"},
@@ -32,6 +33,9 @@ func findTool() tool {
 				"description": "only these kinds, such as person, group, ticket or order; empty for every kind"},
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": maxFind,
 				"description": "at most this many of each kind (default 10)"},
+			"compare": map[string]any{"type": "boolean", "description": "when exactly one person or thing fits, compare what each " +
+				"system says of it: details and groups that are the same, different, only in one, not known or, " +
+				"where a value is hidden from you, not_told"},
 		}, "required": []string{"query"}}}
 }
 
@@ -78,7 +82,10 @@ func (s *server) findTool(ctx context.Context, args map[string]any) (any, error)
 		words := fmt.Sprint(revealed)
 		queries[words] = append(queries[words], conns[i].ID)
 	}
+	compare, _ := args["compare"].(bool)
 	var matches []*findMatch
+	var matched []index.Hit
+	vague := false // the names are only like the one asked for, or more fit than limit
 	for words, ids := range queries {
 		q := findQuery{Words: words, Kinds: kinds, Limit: limit, Visible: make(map[string]index.Kinds)}
 		sees := s.kinds(conns, func(id string) bool { return slices.Contains(ids, id) })
@@ -90,11 +97,25 @@ func (s *server) findTool(ctx context.Context, args map[string]any) (any, error)
 		if len(q.Visible) == 0 {
 			continue
 		}
-		found, err := q.lookup(ctx, s.cfg.Index)
+		var found *findFound
+		if compare {
+			// A comparison goes on from the entries that matched, which only a search here gives.
+			found, err = q.search(ctx, s.cfg.Index)
+		} else {
+			found, err = q.lookup(ctx, s.cfg.Index)
+		}
 		if err != nil {
 			return nil, err
 		}
-		matches = append(matches, found...)
+		matches = append(matches, found.matches...)
+		matched = append(matched, found.hits...)
+		vague = vague || found.vague
+	}
+	if compare && !vague {
+		out, err := s.compareFound(conns, byID, data.Connections, matched)
+		if out != nil || err != nil {
+			return out, err
+		}
 	}
 	var parts []string
 	var taint *readInfo
@@ -134,13 +155,20 @@ type findMatch struct {
 	Found findHits
 }
 
+// findFound is what a search found. Only matches come back from a shared search.
+type findFound struct {
+	matches []*findMatch
+	hits    []index.Hit
+	vague   bool
+}
+
 type findHits struct {
 	People []map[string]any `json:"people,omitempty"`
 	Groups []map[string]any `json:"groups,omitempty"`
 	Things []map[string]any `json:"things,omitempty"`
 }
 
-func (q findQuery) search(ctx context.Context, cache *index.Cache) ([]*findMatch, error) {
+func (q findQuery) search(ctx context.Context, cache *index.Cache) (*findFound, error) {
 	searcher, err := cache.SearcherOf(func(id string) (index.Kinds, bool) {
 		k, ok := q.Visible[id]
 		return k, ok
@@ -149,16 +177,20 @@ func (q findQuery) search(ctx context.Context, cache *index.Cache) ([]*findMatch
 		return nil, err
 	}
 	per := map[string]*findMatch{}
-	var matches []*findMatch
+	out := &findFound{}
 	at := func(conn string) *findHits {
 		if per[conn] == nil {
 			per[conn] = &findMatch{Conn: conn}
-			matches = append(matches, per[conn])
+			out.matches = append(out.matches, per[conn])
 		}
 		return &per[conn].Found
 	}
 	opts := index.Options{Kinds: q.Kinds, Limit: q.Limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)}
-	for _, g := range searcher.AskContext(ctx, q.Words, opts).Groups {
+	answer := searcher.AskContext(ctx, q.Words, opts)
+	out.vague = answer.Closest
+	for _, g := range answer.Groups {
+		out.vague = out.vague || g.More > 0
+		out.hits = append(out.hits, g.Hits...)
 		for _, h := range g.Hits {
 			switch {
 			case h.Person != nil:
@@ -178,5 +210,5 @@ func (q findQuery) search(ctx context.Context, cache *index.Cache) ([]*findMatch
 			}
 		}
 	}
-	return matches, ctx.Err()
+	return out, ctx.Err()
 }

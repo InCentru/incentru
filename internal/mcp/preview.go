@@ -12,6 +12,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
@@ -29,7 +30,32 @@ func (s *server) preview(ctx context.Context, t tool, input map[string]any, read
 	if plan.Read != "" {
 		before, failed = s.readBefore(ctx, t, plan.Read, plan.ReadInput)
 	}
-	return plan.Make(before, failed, time.Now(), hide)
+	out := plan.Make(before, failed, time.Now(), hide)
+	out.Warnings = writtenToo(s.writers(ctx, t), t, input, hide)
+	return out
+}
+
+// writers are the scheduled tasks that may write what a call of t changes, or nil.
+func (s *server) writers(ctx context.Context, t tool) *tasks.Writers {
+	if s.cfg.Tasks == nil || t.readOnly {
+		return nil
+	}
+	return s.cfg.Tasks.Writers(ctx, "")
+}
+
+// writtenToo says which of the tasks write what the call of t with input changes, for the person who
+// approves it.
+func writtenToo(w *tasks.Writers, t tool, input map[string]any, hide func(string) string) []i18n.Msg {
+	if w == nil {
+		return nil
+	}
+	out := w.Of(t.conn.ID, t.action.Key, input)
+	for i := range out {
+		if hide != nil {
+			out[i] = preview.MapValues(out[i], hide)
+		}
+	}
+	return out
 }
 
 // plan is how to preview the change tool t makes with input, without a read unless read is set.

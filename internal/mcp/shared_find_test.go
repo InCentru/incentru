@@ -120,6 +120,19 @@ func TestSharedFindAppliesListPermissionsBeforeLinkingAndReadsRefreshes(t *testi
 	check("Ann Updated")
 }
 
+func TestACompareWorksWhileSearchesAreShared(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{})
+	comparing(t, &cfg, func(crm, _, _ *index.Snapshot) { crm.Accounts[0].Facts[0].Value = "Sales" })
+	calls, _ := serveTestFind(t, &index.Cache{Store: cfg.Index.Store})
+	got, _ := comparedAnn(t, cfg)
+	if len(got.Systems) != 3 || calls.Load() != 0 {
+		t.Fatalf("systems compared: %d, shared searches: %d", len(got.Systems), calls.Load())
+	}
+	if text, failed := resultText(t, session(t, cfg, initialize, call(2, "find", `{"query":"ann example"}`))[2]); failed || !strings.Contains(text, `"found"`) || calls.Load() != 1 {
+		t.Fatalf("shared searches: %d, got %s", calls.Load(), text)
+	}
+}
+
 func TestSharedFindLeavesAPortNobodyHoldsAlone(t *testing.T) {
 	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
 	if err != nil {

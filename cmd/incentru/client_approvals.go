@@ -26,6 +26,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
+	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -133,7 +134,12 @@ func filledPreview(p *approval.Preview, values map[string]any) (*approval.Previe
 		total = filled // the summary names it too
 		out.Rows[i] = r
 	}
-	return &out, total
+	filled = total
+	out.Warnings = make([]i18n.Msg, len(p.Warnings))
+	for i, w := range p.Warnings {
+		out.Warnings[i] = preview.MapValues(w, func(s string) string { return fill(s, short) })
+	}
+	return &out, filled
 }
 
 // shortNames are values with each directory name shortened to its first value.
@@ -251,6 +257,10 @@ func translatePreview(p *approval.Preview, lang string, module func(string) stri
 		out.Rows[i] = r
 	}
 	out.SummaryMsg, out.DoesMsg, out.UndoMsg = nil, nil, nil
+	out.Warnings = make([]i18n.Msg, len(p.Warnings))
+	for i, w := range p.Warnings {
+		out.Warnings[i] = i18n.V(w.In(lang, module))
+	}
 	return &out
 }
 

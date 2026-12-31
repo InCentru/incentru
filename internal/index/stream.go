@@ -145,22 +145,32 @@ func (m shared) facts(list []Fact) {
 	}
 }
 
+func (m shared) kept(k *Kept) {
+	m.all(k.Empty)
+	if k.SyncedFrom != nil {
+		m.of(k.SyncedFrom)
+	}
+}
+
 func (m shared) account(a *Account) {
 	m.of(&a.ID)
 	m.all(a.NotKnown)
 	m.all(a.Groups)
 	m.all(a.Roles)
 	m.facts(a.Facts)
+	m.kept(&a.Kept)
 }
 
 func (m shared) group(g *Group) {
 	m.all(g.Members)
 	m.facts(g.Facts)
+	m.kept(&g.Kept)
 }
 
 func (m shared) record(r *Record) {
 	m.of(&r.Kind, &r.Entry, &r.State)
 	m.facts(r.Facts)
+	m.kept(&r.Kept)
 	for i := range r.Links {
 		l := &r.Links[i]
 		m.of(&l.Label, &l.Kind)
