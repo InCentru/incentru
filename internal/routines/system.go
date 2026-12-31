@@ -96,6 +96,12 @@ func watchRefs(r contract.Routine) []string {
 	return out
 }
 
+// CanStart says whether a routine that waits for a watch has one here to start it.
+func (e *Engine) CanStart(ctx context.Context, r contract.Routine) bool {
+	refs := watchRefs(contract.Routine{When: r.When})
+	return len(refs) == 0 || len(e.resolve(ctx, refs)) > 0
+}
+
 // runBy gives, by ref, the first routine that is on and runs each watch of the connection.
 func (e *Engine) runBy(ctx context.Context, conn string) (map[string]string, error) {
 	items, err := e.List()

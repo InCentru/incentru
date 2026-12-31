@@ -359,6 +359,13 @@ func TestCopyAndRunSomeoneIsLeaving(t *testing.T) {
 	if err != nil || len(form.Routines) != 1 || form.Routines[0].Suggested == nil {
 		t.Fatalf("suggestions: %v %+v", err, form.Routines)
 	}
+	// No system of the example says who is leaving, so nothing would start it.
+	if form.Routines[0].Available || form.Routines[0].Needs == "" {
+		t.Fatalf("offers a routine nothing starts: %+v", form.Routines[0])
+	}
+	if f, err := r.ops.TaskForm(i18n.WithLang(ctx, "ro"), id); err != nil || f.Routines[0].When != "Când cineva este marcat ca plecând" {
+		t.Fatalf("Romanian start: %v %+v", err, f.Routines)
+	}
 	suggestion := form.Routines[0].Suggested
 	if suggestion.Do[0].Task.ID != id || suggestion.Do[0].Task.Input["person"] != "item" {
 		t.Fatalf("what the routine runs: %+v", suggestion.Do[0].Task)

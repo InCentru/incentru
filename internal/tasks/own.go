@@ -334,7 +334,7 @@ func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (St
 		if s.Every != "" && len(slots) == 0 {
 			title := i18n.V(what)
 			if w := b.e.ready().Words.Task(s.Every); w != nil {
-				title = i18n.M(w.Title)
+				title = i18n.F(w.Title)
 			}
 			return st, note(i18n.F("No system here has a task for %s.", title))
 		}

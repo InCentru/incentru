@@ -89,11 +89,12 @@
             {#if r.suggested.if}<span>{t("Only if")} <code>{r.suggested.if}</code></span>{/if}
             {#if r.suggested.do[0]?.task?.systems?.length}<span>{t("Only on")} {r.suggested.do[0].task.systems.join(", ")}</span>{/if}
             {#each r.details || [] as d, i (i)}<span>{d.label} · {d.says}</span>{/each}
+            {#if !r.available && r.needs}<span>{r.needs}</span>{/if}
           {/if}
         </div>
         {#if r.id && (r.on || r.suggested)}
           <Button href={to("routine", r.id)}>{r.on ? t("On · see it") : t("See it")}</Button>
-        {:else}
+        {:else if r.available}
           <Button onclick={() => open(r)}>{opened === r.key ? t("Close") : t("Turn on")}</Button>
         {/if}
         {#if opened === r.key}

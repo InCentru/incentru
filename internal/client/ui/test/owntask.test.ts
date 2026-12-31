@@ -127,6 +127,15 @@ test.each([true, false])("a task's suggested routine keeps its answers and the c
   } });
 });
 
+test("a suggested routine that nothing here can start says so and has no switch", async () => {
+  const suggested = { name: "Leavers", when: { change: { watch: "person_leaving" } }, do: [{ task: { id: "own:leave" } }] };
+  client({ "/api/connections": [] });
+  page = mount(ReadyRoutines, { target: document.body, props: { suggestions: [{ key: "leave", name: "Leavers", when: "", description: "", on: false, available: false, needs: "Nothing here can start it.", suggested }] } });
+  await settle();
+  expect(document.body.textContent).toContain("Nothing here can start it.");
+  expect(button("Turn on")).toBeFalsy();
+});
+
 test("opening a file shows all it holds, and adds it only when asked", async () => {
   client({ "/api/own-tasks/open": look, "/api/own-tasks": { id: "t1", task: look.task, forms: [] } });
   page = mount(OpenTask, { target: document.body });

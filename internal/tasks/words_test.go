@@ -87,6 +87,9 @@ func TestAnUnavailableWordIsNamedByItsTitle(t *testing.T) {
 	if err != nil || d.Problem == nil || !strings.Contains(d.Problem.In("en", nil), "Send an announcement") {
 		t.Fatalf("missing word: %v %v", err, d.Problem)
 	}
+	if ro := d.Problem.In("ro", nil); strings.Contains(ro, "Send an announcement") {
+		t.Fatalf("the title stays English: %s", ro)
+	}
 }
 
 func TestAStepForEverySystemGrowsWithTheSystems(t *testing.T) {

@@ -477,7 +477,10 @@ func (o *nodeOps) suggestedRoutines(ctx context.Context, id string, t contract.O
 		r := w.Routine(id)
 		look := lookAtWhen(i18n.From(ctx), t, w)
 		s := client.ReadyRoutine{Key: w.Key, Name: w.Name, Description: w.Description, When: look.When, Details: look.Details,
-			Task: id, Inputs: w.Asks, Suggested: &r, Available: true}
+			Task: id, Inputs: w.Asks, Suggested: &r, Available: e.CanStart(ctx, r)}
+		if !s.Available {
+			s.Needs = i18n.Tc(ctx, "None of your systems offers what this needs yet.")
+		}
 		for _, it := range items {
 			if it.Name == r.Name && len(it.Do) > 0 && it.Do[0].Task != nil && it.Do[0].Task.ID == id && o.mine(ctx, it.Owner) {
 				s.ID, s.On = it.ID, it.On
