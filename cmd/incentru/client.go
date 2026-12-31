@@ -364,6 +364,9 @@ func uninstallBackground(ctx context.Context, dir string, stdout, stderr io.Writ
 
 // nodeOps are the Client's operations on this node, through the same code as the CLI commands.
 type nodeOps struct {
+	// sampleTime is how long a system has to give the privacy preview a record; 0 is sampleTime.
+	sampleTime time.Duration
+
 	directory, locksFile string
 	explicitDir          bool // the state directory was chosen, by flag or INCENTRU_STATE_DIR
 	getenv               func(string) string
@@ -1457,8 +1460,10 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 			settings.Schemas = agent.PreviewSchemas(o.directory, registry, c.ID, c.Connector, connectionSchema(c))
 		}
 	}
-	masked, _ := masking.Mask(example, masking.NewTable(), settings, conn, "", 1).(map[string]any)
-	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings, conn),
+	sent, _ := sendable(example)
+	record, _ := sent.(map[string]any)
+	masked, _ := masking.Mask(record, masking.NewTable(), settings, conn, "", 1).(map[string]any)
+	return client.Preview{Example: example, Masked: masked, Texts: textChoices(record, settings, conn),
 		Fields: fieldRows(i18n.From(ctx), o.directory, data, settings, registry)}, nil
 }
 
@@ -1596,6 +1601,7 @@ func privacyConnections(ctx context.Context, data local.Data, registry *connecto
 			}
 			pc.Recommended = recommendedView(ctx, data, c, mod)
 		}
+		pc.People = listsPeople(sampleKind(c, registry.Module(c.Connector)))
 		out = append(out, pc)
 	}
 	return out
