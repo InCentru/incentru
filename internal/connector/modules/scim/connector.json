@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 20,
+  "language": 29,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -369,6 +369,12 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "name": {
+            "title": "Name",
+            "x-help": "Shows only users whose name, user name or email address has this text.",
+            "type": "string",
+            "description": "only users whose name, user name or email address contains this text"
+          },
           "start_index": {
             "title": "Start at",
             "x-more": true,
@@ -456,6 +462,7 @@
           "method": "GET",
           "path": "'/Users'",
           "query": {
+            "filter": "present(get(input, 'name')) ? dyn('displayName co ' + toJSON(input.name) + ' or userName co ' + toJSON(input.name) + ' or emails.value co ' + toJSON(input.name)) : dyn(null)",
             "startIndex": "string(int(input.start_index))",
             "count": "string(int(input.count))"
           }
@@ -470,6 +477,12 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "name": {
+            "title": "Name",
+            "x-help": "Shows only groups whose name has this text.",
+            "type": "string",
+            "description": "only groups whose name contains this text"
+          },
           "start_index": {
             "title": "Start at",
             "x-more": true,
@@ -532,6 +545,7 @@
           "method": "GET",
           "path": "'/Groups'",
           "query": {
+            "filter": "present(get(input, 'name')) ? dyn('displayName co ' + toJSON(input.name)) : dyn(null)",
             "startIndex": "string(int(input.start_index))",
             "count": "string(int(input.count))"
           }
@@ -764,6 +778,7 @@
         "input": {
           "count": "200"
         },
+        "find": {"input": {"name": "q", "count": "100"}},
         "rows": "get(out, 'users', [])",
         "next": {
           "input": "start_index",
@@ -787,6 +802,7 @@
         "input": {
           "count": "200"
         },
+        "find": {"input": {"name": "q", "count": "100"}},
         "rows": "get(out, 'groups', [])",
         "next": {
           "input": "start_index",
@@ -802,6 +818,9 @@
   },
   "translations": {
     "ro": {
+      "Name": "Nume",
+      "Shows only users whose name, user name or email address has this text.": "Arată doar utilizatorii al căror nume, nume de utilizator sau adresă de email conține acest text.",
+      "Shows only groups whose name has this text.": "Arată doar grupurile al căror nume conține acest text.",
       "Make an account for {display_name}": "Face un cont pentru {display_name}",
       "Make an account for {user_name}": "Face un cont pentru {user_name}",
       "Turn off {user_id}’s account": "Oprește contul lui {user_id}",
