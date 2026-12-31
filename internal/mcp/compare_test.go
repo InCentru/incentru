@@ -187,3 +187,18 @@ func TestAComparisonKeepsItsListsForApprovalOnlyWhenValuesAreAllowed(t *testing.
 		}
 	}
 }
+
+func TestComparisonChecksTheSideOfAValue(t *testing.T) {
+	for _, tc := range []struct{ list, want string }{
+		{"only_second", "Use item.about"},
+		{"different", "use item.first.about"},
+	} {
+		cfg, _, _, _ := jobConfig(t)
+		job := compareJob(sides(`"by":"user_id"`, `"by":"user_id"`)+`,"fields":["about"]`,
+			`,{"key":"post","system":"shop","action":"write_post","each":{"step":"diff","list":"`+tc.list+`"},"input":{"title":{"item":"second.about"}}}],"stop_if":[{"more_than":5}]`)
+		got := stepSession(t, cfg, initialize, call(2, "run_task", job))
+		if text := compactJSON(got[2]); !strings.Contains(text, tc.want) {
+			t.Errorf("%s: %s", tc.list, text)
+		}
+	}
+}

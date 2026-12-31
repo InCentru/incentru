@@ -30,12 +30,14 @@ type Searcher struct {
 	People  *People
 	Snaps   []*Snapshot
 	entries []entry
-	tokens  []string
-	posts   [][]int32
-	names   []bool // the tokens that are in a person's name
-	kinds   []kindSel
-	facets  facets
-	lookups lookups
+	// byPerson is where each person is among the entries, by id.
+	byPerson map[string]int
+	tokens   []string
+	posts    [][]int32
+	names    []bool // the tokens that are in a person's name
+	kinds    []kindSel
+	facets   facets
+	lookups  lookups
 }
 
 type entry struct {
@@ -64,7 +66,7 @@ func (en entry) label() string {
 
 // NewSearcher indexes the snapshots' entries, with people joined as LinkPeople does.
 func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
-	s := &Searcher{People: LinkPeople(snaps, decisions), Snaps: snaps}
+	s := &Searcher{People: LinkPeople(snaps, decisions), Snaps: snaps, byPerson: map[string]int{}}
 	byToken := map[string][]int32{}
 	add := func(e entry, texts ...string) {
 		n := int32(len(s.entries))
@@ -90,6 +92,7 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 				named[w] = true
 			}
 		}
+		s.byPerson[p.ID] = len(s.entries)
 		add(entry{kind: KindPerson, person: p}, texts...)
 	}
 	for _, sn := range snaps {
@@ -128,6 +131,9 @@ type Options struct {
 	Kinds []string
 	// Limit is the most hits per group, and the most rows of an answer; 0 means 10.
 	Limit int
+	// From is how many of the best hits to leave out, of the rows and of each group, for what
+	// comes after them.
+	From int
 	// Words are the words for states and kinds, and the small words. Without them only names and
 	// the values of the systems are understood.
 	Words *Words

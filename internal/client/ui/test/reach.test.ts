@@ -55,7 +55,7 @@ afterEach(() => {
 
 /**
  * What a person could do in version 0.4.4, and how they get there now, in two presses or fewer. An
- * address alone is in the menu. "box" is one press to open "Find or do" and one to choose. A second
+ * address alone is in the menu. "box" is one press to open Find and one to choose. A second
  * address is a link on the page of the first, or what a short menu on it offers.
  */
 const WAYS: [string, ...string[]][] = [
@@ -77,7 +77,6 @@ const WAYS: [string, ...string[]][] = [
   ["Add many websites", "box", "#add-sites"],
   ["See the clients", "#systems", "#clients"],
   ["Find a person or a thing", "box"],
-  ["See everything found", "box", "#find"],
   ["See who has access", "#systems", "#people"],
   ["Go through an access review", "box", "#reviews"],
   ["See the settings", "#settings"],

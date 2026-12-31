@@ -181,22 +181,17 @@ const click = async (page: HTMLElement, text: string) => {
   flushSync();
 };
 
-test("Find filters by kind, and keeps its results for the way back", async () => {
-  client({ "/api/connections": example().connections, "/api/index": index, "/api/find": { groups: [people, tickets] } });
-  app.route = { name: "find", arg: null, hash: "#find" };
+test("Find keeps its results for the way back", async () => {
+  client({ "/api/connections": example().connections, "/api/index": index, "/api/find": { groups: [people, tickets], total: 5 } });
   finding.text = "priya";
   const page = await show(Find);
-  expect(page.querySelector("[role=status]")!.textContent).toBe("5 found");
-  expect([...page.querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["Everything · 5", "People · 1", "Tickets · 4"]);
-  await click(page, "Tickets · 4");
-  expect(asked.some((a) => a.includes("kinds=ticket"))).toBe(true);
-  expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Tickets in Helpdesk"]);
-  expect(page.querySelector(".list a")!.getAttribute("href")).toBe("#thing/aaaabbbbccccdddd");
+  await vi.waitFor(() => { flushSync(); expect(page.querySelector(".count")?.textContent).toBe("5 found"); });
+  expect([...page.querySelectorAll(".head")].map((h) => h.textContent)).toEqual(["Tickets", "People"]);
   unmount(home!);
   asked.length = 0;
   await show(Find);
-  expect(page.querySelector("h2")!.textContent).toBe("Tickets in Helpdesk");
-  expect(asked.filter((a) => a.includes("/api/find"))).toEqual([]);
+  expect(page.querySelector(".count")!.textContent).toBe("5 found");
+  expect(asked.filter((a) => a.includes("/api/find?"))).toEqual([]);
 });
 
 test("Find says when a system is not listed yet, and offers to do it", async () => {
@@ -204,7 +199,7 @@ test("Find says when a system is not listed yet, and offers to do it", async () 
   const waiting = { systems: [{ system: "Staff", state: "waiting" }] };
   client({ "/api/connections": example().connections, "/api/find": { groups: [] }, "/api/index": waiting, "/api/index/refresh": waiting });
   const page = await show(Find);
-  expect(page.textContent).toContain("Nothing found for “Priya”.");
+  await vi.waitFor(() => { flushSync(); expect(page.textContent).toContain("Nothing in the list fits."); });
   expect(page.textContent).toContain("incentru is still listing what is in Staff");
   await click(page, "Look through them now");
   expect(asked).toContain("POST /api/index/refresh");
@@ -214,6 +209,7 @@ test("Find says when a system gave only a part of its list", async () => {
   finding.text = "Priya";
   client({ "/api/connections": example().connections, "/api/find": { groups: [people] }, "/api/index": { systems: [{ system: "Staff", state: "idle", short: true }, { system: "Helpdesk", state: "idle" }] } });
   const page = await show(Find);
+  await vi.waitFor(() => { flushSync(); expect(page.textContent).toContain("Staff gave only a part"); });
   expect(page.textContent).toContain("Staff gave only a part of its list, so not everything is found here.");
   expect(page.textContent).not.toContain("Helpdesk gave only");
   expect([...page.querySelectorAll("a")].find((a) => a.textContent === "See what to do")!.getAttribute("href")).toBe("#connections/Staff");
@@ -244,18 +240,18 @@ test("a thing's page links to the person it points at", async () => {
 });
 
 test("no name ends up in the address, the window's title or the browser's storage", async () => {
-  client({ "/api/connections": example().connections, "/api/index": index, "/api/find": { groups: [people, tickets] }, [`/api/people/${priya.id}`]: priya });
+  client({ "/api/connections": example().connections, "/api/index": index, "/api/find": { groups: [people, tickets], rows: people.items, total: 5 }, [`/api/people/${priya.id}`]: priya });
   app.phase = "in";
   location.hash = "#find/Priya%20Nair";
   await go();
   const page = await show(App);
-  expect(page.textContent).toContain("priya.nair@example.org");
+  await vi.waitFor(() => { flushSync(); expect(page.textContent).toContain("priya.nair@example.org"); }, 5000);
   expect(location.hash).toBe("#find");
-  location.hash = page.querySelector(".list a")!.getAttribute("href")!;
+  location.hash = page.querySelector(".chosen .top a")!.getAttribute("href")!;
   await go();
   await new Promise((ok) => setTimeout(ok, 20));
   flushSync();
-  expect(page.querySelector("h1")!.textContent).toBe("Priya Nair");
+  await vi.waitFor(() => { flushSync(); expect(page.querySelector("h1")!.textContent).toBe("Priya Nair"); });
   const left = [location.href, document.title, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join(" ");
   expect(left).not.toMatch(/priya|nair/i);
   expect(document.title).toContain("Person");
@@ -289,16 +285,13 @@ const type = async (page: HTMLElement, id: string, text: string) => {
   flushSync();
 };
 
-test("Find offers what can be done, first when the title says it", async () => {
+test("Find offers what can be done beside the people found", async () => {
   const a = example();
-  client({ "/api/connections": a.connections, "/api/index": index, "/api/tasks": a.tasks, "/api/actions": a.actions, "/api/find": { groups: [people] } });
+  client({ "/api/connections": a.connections, "/api/index": index, "/api/tasks": a.tasks, "/api/actions": a.actions, "/api/find": { groups: [people], total: 1 } });
   finding.text = "unlock";
   const page = await show(Find);
-  expect(page.querySelector("[role=status]")!.textContent).toBe("2 found");
-  expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Things you can do", "People"]);
-  expect(page.querySelector("a.row")!.getAttribute("href")).toBe("#task/action%3AStaff%3Aunlock");
-  await click(page, "Things you can do · 1");
-  expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Things you can do"]);
+  await vi.waitFor(() => { flushSync(); expect([...page.querySelectorAll(".head")].map((h) => h.textContent)).toEqual(["Do", "People"]); });
+  expect(page.querySelector("#found .thing")!.textContent).toContain("Unlock an account");
 });
 
 test("Find offers what can be done while no system has a list", async () => {
@@ -306,8 +299,9 @@ test("Find offers what can be done while no system has a list", async () => {
   client({ "/api/connections": a.connections, "/api/index": { systems: [] }, "/api/tasks": [], "/api/actions": a.actions, "/api/find": { groups: [] } });
   finding.text = "tickets";
   const page = await show(Find);
+  await vi.waitFor(() => { flushSync(); expect(page.querySelector("#found .thing")).toBeTruthy(); });
   expect(page.textContent).toContain("List tickets");
-  expect(page.textContent).not.toContain("Nothing found");
+  expect(page.textContent).not.toContain("Nothing in the list fits.");
 });
 
 const system = async (actions: unknown[]) => {

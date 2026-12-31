@@ -4,10 +4,12 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -148,4 +150,52 @@ func TestTheExampleOfATaskWithTablesRuns(t *testing.T) {
 	want(t, "the first run", r.run("own:new-staff"), "Staff: 14 rows from Read a spreadsheet in shared-files", "Accounts: 12 rows from Search entries in staff-directory",
 		"2 changes in 1 system", "Made: 2")
 	want(t, "the second run", r.run("own:new-staff"), "Accounts: 14 rows", "No changes")
+}
+
+func TestComparisonSidesInTheFileAndEditor(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog(), now: time.Now}
+	ctx := context.Background()
+	const doc = `{"version":2,"name":"Titles","systems":{"dir":{"integration":"ldap"}},
+	"tables":[{"key":"staff","label":"Staff","columns":[{"key":"login","label":"Login"},{"key":"title","label":"Title"}]}],
+	"stop_if":[{"more_than":5}],"steps":[
+	{"key":"find","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	{"key":"diff","list":{"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"find","list":"rows","by":"uid"},"fields":["title"]}},
+	{"key":"fix","each":{"step":"diff","list":"LIST","steps":[{"key":"set","system":"dir","action":"modify","input":{
+	"dn":{"item":"second.dn"},"changes":{"formula":"{'title': {'op':'replace','values':[VALUE]}}"}}}]}}]}`
+	for _, tc := range []struct {
+		list, value, want string
+		code              int
+	}{
+		{"only_second", "'New'", "Use item.dn", 1},
+		{"different", "item.second.title", "item.first.title", 0},
+		{"different", "lower(item.second.title)", "", 0},
+	} {
+		file := strings.NewReplacer("LIST", tc.list, "VALUE", tc.value).Replace(doc)
+		path := filepath.Join(t.TempDir(), "titles.json")
+		if err := os.WriteFile(path, []byte(file), 0600); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := invoke(t, env, "tasks", "check", path)
+		if code != tc.code || !strings.Contains(out+errOut, tc.want) || (tc.want == "" && strings.Contains(out, "Warning:")) {
+			t.Errorf("%s: %d %s%s", tc.value, code, out, errOut)
+		}
+		look, err := ops.OpenOwnTask(ctx, file, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		draft, err := ops.DraftOwnTask(ctx, look.Task)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.code != 0 {
+			if !strings.Contains(look.Problem, tc.want) || len(draft.Problems) == 0 || !strings.Contains(draft.Problems[0].Says, tc.want) {
+				t.Errorf("%s: %v", look.Problem, draft.Problems)
+			}
+		} else if look.Problem != "" || len(draft.Problems) != 0 || !strings.Contains(strings.Join(look.Warnings, " "), tc.want) || (tc.want == "") != (len(look.Warnings) == 0) || len(draft.Warnings) != len(look.Warnings) {
+			t.Errorf("%s: %v %v %v %v", tc.value, look.Problem, draft.Problems, look.Warnings, draft.Warnings)
+		} else if len(draft.Warnings) > 0 && (draft.Warnings[0].Step != "set" || draft.Warnings[0].Part != "input.changes") {
+			t.Errorf("the warning is at %+v", draft.Warnings[0])
+		}
+	}
 }

@@ -555,6 +555,9 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	}
 	t.Systems = systems
 	look.Task = t
+	for _, warning := range d.ComparisonWarnings() {
+		look.Warnings = append(look.Warnings, warning.InStep().In(lang, nil))
+	}
 	if look.Problem = missing; missing == "" && d.Problem != nil {
 		look.Problem = d.Problem.In(lang, nil)
 	} else if err := checkWhens(t); missing == "" && err != nil {

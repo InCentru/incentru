@@ -68,6 +68,7 @@
     if (table) return e.problemsOf(table.key).filter((p) => !own(p.part || ""));
     return e.problemsOf(at.step, at.part.startsWith("list") ? "list" : at.part).filter((p) => !own(p.part || ""));
   });
+  const warnings = $derived(at?.step ? e.warningsOf(at.step, at.part) : []);
   const elsewhere = $derived(at?.step && step ? e.problemsOf(at.step).filter((p) => !wrong.includes(p) && !((p.part || "") + ".").startsWith(at.part + ".")) : []);
 
   /** The parts of the step, as a name and what it is now. */
@@ -167,7 +168,7 @@
         {#key JSON.stringify(e.adding)}<AddPart {e} where={e.adding} />{/key}
         {@render apart()}
       {:else if at}
-        {#each wrong as p, i (i)}<p class="problem"><Dot state="warn" />{p.says}</p>{/each}
+        {#each [...wrong, ...warnings] as p, i (i)}<p class="problem"><Dot state="warn" />{p.says}</p>{/each}
         {#if step}
           {#key at.step}<StepPart {e} {step} part={at.part} />{/key}
           {#each elsewhere as p, i (i)}<p class="problem"><Dot state="warn" />{p.says}</p>{/each}
