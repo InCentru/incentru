@@ -28,6 +28,8 @@ import (
 const (
 	// askTime is how long each system has to answer when it is asked for a name.
 	askTime = 8 * time.Second
+	// askGrace is how much longer a system's connector has to hand over what it got by then.
+	askGrace = 500 * time.Millisecond
 	// askWait is the longest a request waits for the next answer of a system.
 	askWait = 20 * time.Second
 	// askKept is how long the answers are kept once all are in.
@@ -61,13 +63,10 @@ type askStep struct {
 
 func (a *systemAsk) done() bool { return a.left == 0 }
 
-// set changes the i-th step, once: an answer that comes after the time ran out changes nothing.
+// set ends the i-th step.
 func (a *systemAsk) set(i int, change func(*askStep)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.steps[i].state != client.AskAsking {
-		return
-	}
 	change(&a.steps[i])
 	a.left--
 	if a.done() {
@@ -150,6 +149,8 @@ func (o *nodeOps) AskSystems(ctx context.Context, q string, systems []string) (c
 	if err != nil {
 		return client.FindAsk{}, err
 	}
+	// A system's schema is read with its lists: here it would take time from the answer.
+	r.Read = indexRead(o.directory, o.locksFile, o.getenv, func(*contract.Index) time.Duration { return -1 })
 	conns, err := r.Conns()
 	if err != nil {
 		return client.FindAsk{}, err
@@ -232,7 +233,12 @@ func (o *nodeOps) askSystem(ctx context.Context, r *index.Refresher, a *systemAs
 	select {
 	case got = <-answers:
 	case <-ctx.Done():
-		got.err = context.Cause(ctx)
+		// One of its lists may have answered before the time was up.
+		select {
+		case got = <-answers:
+		case <-time.After(askGrace):
+			got.err = context.Cause(ctx)
+		}
 	}
 	a.set(step, func(s *askStep) {
 		s.took, s.got = time.Since(start), got.got
@@ -326,9 +332,6 @@ func (o *nodeOps) StopAsking(ctx context.Context, id string) (client.FindAsk, er
 		return client.FindAsk{}, err
 	}
 	a.cancel()
-	for i := range a.steps {
-		a.set(i, func(s *askStep) { s.state, s.problem = client.AskFailed, "stopped" })
-	}
-	<-a.over // at once: nobody waits for a system after the stop
+	<-a.over // within askGrace: nobody waits longer for a system after the stop
 	return a.view(ctx), nil
 }

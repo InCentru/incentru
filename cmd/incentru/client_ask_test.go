@@ -4,13 +4,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/doing"
@@ -139,5 +142,76 @@ func TestFindAsksTheSystemsThemselves(t *testing.T) {
 	}
 	if _, err := ops.SystemsAsked(rules.As(t.Context(), "somebody.else"), a.ID, ""); err == nil {
 		t.Fatal("somebody else sees what was asked")
+	}
+}
+
+func TestFindAsksOnlyWhatThePersonMaySee(t *testing.T) {
+	// Its users are there at once, and its groups never.
+	var mu sync.Mutex
+	asked := map[string]int{}
+	release := make(chan struct{})
+	system := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked[r.URL.Path]++
+		mu.Unlock()
+		if r.URL.Path != "/Users" {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "application/scim+json")
+		_, _ = w.Write([]byte(`{"totalResults":1,"Resources":[{"id":"7","userName":"ana","displayName":"Ana Popescu"}]}`))
+	}))
+	defer system.Close()
+	defer close(release)
+	ops := testOps(t, nil)
+	ops.askTime = time.Second
+	for _, name := range []string{"accounts", "payroll"} {
+		if _, err := ops.SaveConnection(t.Context(), client.ConnectionEdit{New: true, Name: name, Connector: "scim",
+			Set: map[string]any{"base_url": system.URL}, Secrets: map[string]string{"token": "example"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask := func(ctx context.Context, systems ...string) client.FindAsk {
+		t.Helper()
+		a, err := ops.AskSystems(ctx, "ana", systems)
+		for err == nil && !a.Done {
+			a, err = ops.SystemsAsked(ctx, a.ID, a.Revision)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+
+	// What one list gave counts when the time ran out on the other.
+	a := ask(t.Context(), "accounts")
+	if len(a.Systems) != 1 || a.Systems[0].State != client.AskFound || a.New != 1 || !strings.Contains(a.Systems[0].Problem, "did not answer in time") {
+		t.Fatalf("half an answer: %+v", a)
+	}
+	mu.Lock()
+	if asked["/Users"] != 1 || asked["/Groups"] != 1 || len(asked) != 2 {
+		t.Fatalf("asked: %v", asked)
+	}
+	mu.Unlock()
+
+	signRules(t, ops.directory, 1, contract.Rule{Who: contract.RuleWho{Person: "priya"}, System: "accounts",
+		Level: contract.LevelLook, Actions: []string{"list_users"}})
+	mu.Lock()
+	clear(asked)
+	mu.Unlock()
+	a = ask(rules.As(t.Context(), "priya"))
+	if len(a.Systems) != 1 || a.Systems[0].System != "accounts" || a.Systems[0].Problem != "" || a.Found != 1 {
+		t.Fatalf("for somebody who may see the users of one system: %+v", a)
+	}
+	mu.Lock()
+	if asked["/Users"] != 1 || len(asked) != 1 {
+		t.Fatalf("asked: %v", asked)
+	}
+	mu.Unlock()
+	if a = ask(rules.As(t.Context(), "tomas")); len(a.Systems) != 0 {
+		t.Fatalf("for somebody who may see nothing: %+v", a)
 	}
 }
