@@ -25,7 +25,8 @@ type fileObject = map[string]any
 
 type fileInput struct {
 	file     contract.OwnTask
-	systems  map[string]*agentv2.TaskSystem
+	targets  fileObject
+	every    map[string]bool
 	conns    []tasks.Conn
 	settings fileObject
 	def      tasks.Def
@@ -39,28 +40,57 @@ func (a *Agent) fileInput(ctx context.Context, f *agentv2.TaskFile) (*fileInput,
 	if err != nil {
 		return nil, err
 	}
-	in := &fileInput{file: file, systems: map[string]*agentv2.TaskSystem{}, settings: fileObject{}}
+	in := &fileInput{file: file, targets: fileObject{}, settings: fileObject{}, every: map[string]bool{}}
+	// Only an unrestricted word can use connections beyond the file's named systems.
+	// Keep them out of file.Systems so explicit references still mean what the file says.
+	allowExtra := false
+	for _, step := range file.Steps {
+		if step.Every != "" {
+			in.every[step.Key] = true
+			allowExtra = allowExtra || len(step.Systems) == 0
+		}
+	}
+	systems := map[string]*agentv2.TaskSystem{}
+	for short := range file.Systems {
+		systems[short] = nil // DESCRIBE needs only the integration named in the file.
+	}
 	for _, sys := range f.Systems {
 		short := sys.GetSystem()
-		target, ok := file.Systems[short]
-		if !ok || in.systems[short] != nil || sys.GetConnector() != target.Integration {
+		target, named := file.Systems[short]
+		switch {
+		case systems[short] != nil:
+			return nil, errors.New("Give each connection a different short name.")
+		case named && sys.GetConnector() != target.Integration, !named && !allowExtra:
 			return nil, errors.New("Give each system in the file its own matching connection.")
+		case !named && (local.ValidName(short) != nil || sys.GetConnector() == ""):
+			return nil, errors.New("Give each extra connection a valid short name and integration.")
 		}
-		in.systems[short] = sys
+		systems[short] = sys
 	}
-	for _, short := range slices.Sorted(maps.Keys(file.Systems)) {
-		target := file.Systems[short]
-		sys := in.systems[short]
-		c, ok := a.cfg.Registry.Get(target.Integration)
+	if len(in.every) > 0 && len(systems) > tasks.MaxSystems && f.Op != agentv2.TaskFile_OP_DESCRIBE {
+		return nil, fmt.Errorf("Choose at most %d systems at once.", tasks.MaxSystems)
+	}
+	ids := map[string]bool{}
+	for _, short := range slices.Sorted(maps.Keys(systems)) {
+		sys := systems[short]
+		target, named := file.Systems[short]
+		integration := cmp.Or(sys.GetConnector(), target.Integration)
+		c, ok := a.cfg.Registry.Get(integration)
 		if !ok {
-			return nil, fmt.Errorf("The integration %s is not installed here.", target.Integration)
+			if !named && f.Op == agentv2.TaskFile_OP_DESCRIBE {
+				continue // a candidate that cannot match
+			}
+			return nil, fmt.Errorf("The integration %s is not installed here.", integration)
 		}
 		id := sys.GetConnection().GetId()
 		if f.Op == agentv2.TaskFile_OP_DESCRIBE {
 			id = short
 		} else if id == "" {
 			return nil, fmt.Errorf("Choose a connection for %s.", short)
+		} else if len(in.every) > 0 && ids[id] {
+			return nil, errors.New("Choose each connection only once.")
 		}
+		ids[id] = true
 		settings := fileObject{}
 		if raw := sys.GetConnection().GetConfigJson(); len(raw) > 0 {
 			if json.Unmarshal(raw, &settings) != nil || settings == nil {
@@ -72,13 +102,30 @@ func (a *Agent) fileInput(ctx context.Context, f *agentv2.TaskFile) (*fileInput,
 				}
 			}
 		}
-		in.settings[short] = []any{id, target.Integration, settings}
+		in.settings[short] = []any{id, integration, settings}
 		// Use a stable connection name even when its display name changes.
-		in.conns = append(in.conns, tasks.Conn{C: c, Connection: local.Connection{ID: id, Connector: target.Integration, Name: short, Config: settings}})
-		file.Systems[short] = contract.OwnSystem{ID: id, Integration: target.Integration}
+		in.conns = append(in.conns, tasks.Conn{C: c, Connection: local.Connection{ID: id, Connector: integration, Name: short, Config: settings}})
+		if named {
+			in.targets[short] = id
+			file.Systems[short] = contract.OwnSystem{ID: id, Integration: integration}
+		} else {
+			// A saved run also binds integrations the file itself does not name.
+			in.targets[short] = []string{id, integration}
+		}
 	}
 	in.def, err = tasks.New(tasks.Config{Conns: in.connections}).OwnDef(ctx, file)
 	return in, err
+}
+
+// unused is a connection beyond the file's named systems that no step runs on, or "".
+func (in *fileInput) unused() string {
+	used := in.def.Systems()
+	for _, c := range in.conns {
+		if _, named := in.file.Systems[c.Name]; !named && !slices.Contains(used, c.Name) {
+			return c.Name
+		}
+	}
+	return ""
 }
 
 func (in *fileInput) connections() ([]tasks.Conn, error) { return slices.Clone(in.conns), nil }
@@ -133,9 +180,6 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 		if s.Watch != nil {
 			problem(s.Key, "A node cannot check local watches. Name the systems and use their actions in this step.")
 		}
-		if s.Every != "" {
-			problem(s.Key, "Name the systems and use their actions in this step. A node cannot run a task on every system that has it.")
-		}
 		if _, held := file.Held(s); held {
 			problem(s.Key, "A node cannot keep a message until somebody gives an OK. Let the step send it.")
 		}
@@ -146,9 +190,9 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 		d := stages[s.Key].Def
 		for _, p := range d.Parts {
 			for _, x := range p.Task.Steps {
-				add(s.System, x.Action)
+				add(p.Conn.Name, x.Action)
 				if x.WaitDays > 0 {
-					problem(s.Key, "A node cannot wait for another day between steps.")
+					problem(s.Key, fmt.Sprintf("A node cannot wait for another day between steps, as the task on %s does.", p.Conn.Name))
 				}
 			}
 		}
@@ -156,7 +200,11 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 		if a := d.ActionOf(); a != nil && len(a.Says) > 0 {
 			says = a.Says[0].Text
 		}
-		steps = append(steps, fileObject{"key": s.Key, "system": s.System, "title": cutText(cmp.Or(d.Title, s.Key), 200), "says": cutText(says, 500), "depth": depth})
+		step := fileObject{"key": s.Key, "system": s.System, "title": cutText(cmp.Or(d.Title, s.Key), 200), "says": cutText(says, 500), "depth": depth}
+		if s.Every != "" {
+			step["systems"] = append([]string{}, d.Systems()...)
+		}
+		steps = append(steps, step)
 	})
 	if len(problems) == 0 && in.def.Problem != nil {
 		problem("", in.def.Problem.English())
@@ -164,6 +212,9 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 	kinds := []string{}
 	away, can, cannot := false, false, false
 	for _, c := range in.conns {
+		if _, named := file.Systems[c.Name]; !named && len(acts[c.Name]) == 0 {
+			continue
+		}
 		changes := false
 		for _, name := range acts[c.Name] {
 			m := c.Module()

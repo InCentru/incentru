@@ -595,7 +595,7 @@ func (a *Agent) hello() *agentv2.Hello {
 		// and RetireOrgKey, which makes it forget an earlier key.
 		// session-records: the node takes Oversight, sends SessionRecord to an organisation whose
 		// administrators signed that it collects them, and runs View.sessions and OpenSession.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire", "task-file", "session-records")
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire", "task-file", "task-file-every", "session-records")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends

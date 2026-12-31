@@ -42,6 +42,7 @@ func strongest(k tasks.Kinds) string {
 type fileRow struct {
 	N       int    `json:"n"`
 	Step    string `json:"step"`
+	System  string `json:"system,omitempty"`
 	Name    string `json:"name"`
 	State   string `json:"state"`
 	Why     string `json:"why"`
@@ -60,8 +61,16 @@ func (r fileRow) matches(pick *agentv2.TaskUndo) bool {
 	return (pick.GetBlock() == "" || pick.Block == r.Step) && (pick.GetState() == "" || pick.State == r.State) && (len(pick.GetNumbers()) == 0 || slices.Contains(pick.Numbers, uint32(r.N)))
 }
 
+// Only an every step needs a system on each row to distinguish its targets.
+func (in *fileInput) rowSystem(s *tasks.System) string {
+	if in.every[s.Stage] {
+		return s.Conn
+	}
+	return ""
+}
+
 func (in *fileInput) plain(s *tasks.System, st *tasks.Step, it *tasks.Item, check bool) fileRow {
-	row := fileRow{Step: s.Stage, item: it, Name: st.Title, State: "changed", Changes: 1}
+	row := fileRow{Step: s.Stage, System: in.rowSystem(s), item: it, Name: st.Title, State: "changed", Changes: 1}
 	if it.Preview != nil {
 		row.Name = cmp.Or(it.Preview.Target, it.Preview.Does, row.Name)
 	}
@@ -239,7 +248,8 @@ func (in *fileInput) output(e *tasks.Engine, p *tasks.Plan, check bool) (fileObj
 	counts := fileCounts{}
 	var ordinary, problems rowList
 	var good, bad []fileRow
-	groups := map[string]fileObject{}
+	type group struct{ step, system string }
+	groups := map[group]fileObject{}
 	preview := []fileObject{}
 	lists := []fileObject{}
 	listed := map[string]bool{}
@@ -249,17 +259,16 @@ func (in *fileInput) output(e *tasks.Engine, p *tasks.Plan, check bool) (fileObj
 			listed[key] = true
 		}
 	}
-	short := map[string]string{}
-	in.file.Walk(func(s contract.OwnStep, _ int) { short[s.Key] = s.System })
 	for _, s := range p.Systems {
 		if s.Things != nil {
 			addList(s.Things.Source, s.Things.Read)
 		} else if s.Each != nil {
 			addList(s.Each.Step, s.Each.Read)
 		}
-		if check && groups[s.Stage] == nil {
-			g := fileObject{"key": s.Stage, "system": short[s.Stage], "title": cutText(s.StageTitle, 200), "counts": fileCounts{}, "samples": []fileObject{}}
-			groups[s.Stage] = g
+		key := group{s.Stage, in.rowSystem(s)}
+		if check && groups[key] == nil {
+			g := fileObject{"key": s.Stage, "system": s.Conn, "title": cutText(s.StageTitle, 200), "counts": fileCounts{}, "samples": []fileObject{}}
+			groups[key] = g
 			preview = append(preview, g)
 		}
 	}
@@ -267,7 +276,7 @@ func (in *fileInput) output(e *tasks.Engine, p *tasks.Plan, check bool) (fileObj
 	err := in.walk(e, p, check, func(r fileRow) {
 		counts.add(r)
 		if check {
-			groups[r.Step]["counts"].(fileCounts).add(r)
+			groups[group{r.Step, r.System}]["counts"].(fileCounts).add(r)
 		}
 		r.Name = cutText(r.Name, 256)
 		r.Why = cutText(r.Why, 512)
@@ -362,7 +371,7 @@ func (in *fileInput) output(e *tasks.Engine, p *tasks.Plan, check bool) (fileObj
 			out["truncated"] = true
 			break
 		}
-		g := groups[r.Step]
+		g := groups[group{r.Step, r.System}]
 		g["samples"] = append(g["samples"].([]fileObject), sample)
 	}
 	out["preview"] = fileObject{"steps": preview}
