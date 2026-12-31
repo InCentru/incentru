@@ -205,8 +205,48 @@
     {"key": "turn_on", "title": "Turn an account back on", "family": "people", "job": "turn_on", "fits": ["off"],
      "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
      "steps": [{"key": "on", "title": "Turn on the account", "action": "enable", "input": {"dn": "input.person.id"}}]},
-    {"key": "inactive", "title": "Find accounts nobody uses", "request": "In {system}, list the accounts that haven't signed in for 90 days, with when each last signed in.", "actions": ["search"]},
-    {"key": "group_members", "title": "See who is in a group", "request": "In {system}, who is in the Finance group?", "actions": ["search"]},
+    {"key": "inactive", "title": "Find accounts nobody uses", "description": "Lists the accounts that are on and have not been signed in to for some days.",
+     "request": "In {system}, list the accounts that haven't signed in for 90 days, with when each last signed in.", "actions": ["list_unused_accounts"], "family": "people",
+     "inputs": [{"key": "days", "label": "Days without a sign-in", "type": "number", "default": 90, "required": true},
+                {"key": "never", "label": "Those who never signed in too", "type": "yes_no"}],
+     "steps": [{"key": "find", "title": "Find the accounts nobody uses", "action": "list_unused_accounts", "input": {"days": "input.days", "with_never": "input.never"},
+      "show": {"label": "Accounts nobody uses", "rows": "present(get(out, 'why_not', '')) ? [{'name': out.why_not}] : out.accounts",
+        "columns": [{"label": "Name", "value": "row.name"},
+                    {"label": "Login", "value": "get(row, 'login', '')"},
+                    {"label": "Email address", "value": "get(row, 'email', '')"},
+                    {"label": "Last sign-in", "value": "present(get(row, 'last_sign_in')) ? text(row.last_sign_in).substring(0, 10) : ''"},
+                    {"label": "Created", "value": "present(get(row, 'created_at')) ? text(row.created_at).substring(0, 10) : ''"}]}}]},
+    {"key": "passwords_ending", "title": "See passwords that end soon", "description": "Lists the accounts whose password ends in the next days, with the day.",
+     "request": "In {system}, whose password ends in the next 14 days?", "actions": ["list_passwords_ending"], "family": "people",
+     "inputs": [{"key": "days", "label": "Days from now", "type": "number", "default": 14, "required": true}],
+     "steps": [{"key": "find", "title": "Find the passwords that end soon", "action": "list_passwords_ending", "input": {"days": "input.days"},
+      "show": {"label": "Passwords that end soon", "rows": "present(get(out, 'why_not', '')) ? [{'name': out.why_not}] : out.accounts",
+        "columns": [{"label": "Name", "value": "row.name"},
+                    {"label": "Login", "value": "get(row, 'login', '')"},
+                    {"label": "Email address", "value": "get(row, 'email', '')"},
+                    {"label": "Password ends", "value": "present(get(row, 'pw_ends')) ? text(row.pw_ends).substring(0, 10) : ''"}]}}]},
+    {"key": "locked", "title": "See locked accounts", "description": "Lists the accounts that are locked after too many failed sign-ins.",
+     "request": "In {system}, which accounts are locked now?", "actions": ["list_locked_accounts"], "family": "people",
+     "steps": [{"key": "find", "title": "Find the locked accounts", "action": "list_locked_accounts",
+      "show": {"label": "Locked accounts", "rows": "present(get(out, 'why_not', '')) ? [{'name': out.why_not}] : out.accounts",
+        "columns": [{"label": "Name", "value": "row.name"},
+                    {"label": "Login", "value": "get(row, 'login', '')"},
+                    {"label": "Email address", "value": "get(row, 'email', '')"}]}}]},
+    {"key": "group_members", "title": "See who is in a group", "description": "Lists everybody in a group, with those in the groups inside it.",
+     "request": "In {system}, who is in the Finance group?", "actions": ["list_group_members"], "family": "people",
+     "inputs": [{"key": "group", "label": "Group", "type": "group", "required": true}],
+     "steps": [{"key": "find", "title": "List who is in the group", "action": "list_group_members", "input": {"group_dn": "input.group.id"},
+      "show": {"label": "In the group", "rows": "out.members",
+        "columns": [{"label": "Name", "value": "row.name"},
+                    {"label": "Login", "value": "row.login"},
+                    {"label": "Email address", "value": "row.email"},
+                    {"label": "Kind", "value": "row.kind"},
+                    {"label": "Through", "value": "row.way.join(' > ')"}]}}]},
+    {"key": "set_members", "title": "Set who is in a group", "description": "Makes a list of people the only members of a group. You see who joins and who leaves before anything changes.",
+     "request": "In {system}, make Jane Doe and John Smith the only members of the Finance group.", "actions": ["compare_group_members", "set_group_members"], "family": "people",
+     "inputs": [{"key": "group", "label": "Group", "type": "group", "required": true},
+                {"key": "members", "label": "Everybody who should be in it", "help": "Logins, email addresses or names, one on each line. Everybody else is taken out.", "type": "list", "required": true}],
+     "steps": [{"key": "set", "title": "Set who is in the group", "action": "set_group_members", "input": {"group_dn": "input.group.id", "members": "input.members"}}]},
     {"key": "leaver", "title": "Disable the account of someone who left", "request": "In {system}, disable the account of John Smith, who has left Example Org, and remove them from their groups.", "actions": ["search", "disable", "group_remove_member"]},
     {"key": "reset_password", "title": "Set a new password", "family": "people", "job": "set_password",
      "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true},
@@ -282,9 +322,9 @@
           "facts": {
             "title": "Facts",
             "x-help": "What a directory knows about an account, whatever type of directory it is.",
-            "x-options": {"last_sign_in": "Last sign-in", "turned_off": "Turned off", "locked_out": "Locked", "pw_changed": "Password changed", "pw_must_change": "Password must be changed", "end_date": "End date", "created_at": "Created"},
-            "description": "everyday facts about each account, the same on every type of directory: last_sign_in (LastLogonDate, lastLogon, lastLogonTimestamp, authTimestamp), turned_off (Enabled is the opposite), locked_out (LockedOut), pw_changed (PasswordLastSet), pw_must_change (PasswordExpired), end_date (AccountExpirationDate), created_at (whenCreated). Each is a date, true or false, or null when not known; never read null as an old date or as no",
-            "items": {"enum": ["last_sign_in", "turned_off", "locked_out", "pw_changed", "pw_must_change", "end_date", "created_at"], "type": "string"},
+            "x-options": {"last_sign_in": "Last sign-in", "turned_off": "Turned off", "locked_out": "Locked", "pw_changed": "Password changed", "pw_must_change": "Password must be changed", "pw_ends": "Password ends", "end_date": "End date", "created_at": "Created"},
+            "description": "everyday facts about each account, the same on every type of directory: last_sign_in (LastLogonDate, lastLogon, lastLogonTimestamp, authTimestamp), turned_off (Enabled is the opposite), locked_out (LockedOut), pw_changed (PasswordLastSet), pw_must_change (PasswordExpired), pw_ends (when the password ends), end_date (AccountExpirationDate), created_at (whenCreated). Each is a date, true or false, or null when not known; never read null as an old date or as no",
+            "items": {"enum": ["last_sign_in", "turned_off", "locked_out", "pw_changed", "pw_must_change", "pw_ends", "end_date", "created_at"], "type": "string"},
             "type": "array"
           },
           "attributes": {
@@ -333,6 +373,7 @@
                     "locked_out": {"title": "Locked", "x-fact": "facts", "description": "whether the account is locked after failed sign-ins; null when not known", "type": ["boolean", "null"]},
                     "pw_changed": {"title": "Password changed", "x-fact": "facts", "description": "when the password was last changed; null when not known", "type": ["string", "null"], "format": "date-time"},
                     "pw_must_change": {"title": "Password must be changed", "x-fact": "facts", "description": "whether the person has to choose a new password; null when not known", "type": ["boolean", "null"]},
+                    "pw_ends": {"title": "Password ends", "x-fact": "facts", "description": "when the password ends; null when it never ends or this is not known", "type": ["string", "null"], "format": "date-time"},
                     "end_date": {"title": "End date", "x-fact": "facts", "description": "when the account stops working by itself; null when not known", "type": ["string", "null"], "format": "date-time"},
                     "created_at": {"title": "Created", "x-fact": "facts", "description": "when the account was created; null when not known", "type": ["string", "null"], "format": "date-time"}
                   }
@@ -354,6 +395,7 @@
                 "locked_out": {"title": "Locked", "x-fact": "facts", "description": "whether the account is locked after failed sign-ins; null when not known", "type": ["boolean", "null"]},
                 "pw_changed": {"title": "Password changed", "x-fact": "facts", "description": "when the password was last changed; null when not known", "type": ["string", "null"], "format": "date-time"},
                 "pw_must_change": {"title": "Password must be changed", "x-fact": "facts", "description": "whether the person has to choose a new password; null when not known", "type": ["boolean", "null"]},
+                "pw_ends": {"title": "Password ends", "x-fact": "facts", "description": "when the password ends; null when it never ends or this is not known", "type": ["string", "null"], "format": "date-time"},
                 "end_date": {"title": "End date", "x-fact": "facts", "description": "when the account stops working by itself; null when not known", "type": ["string", "null"], "format": "date-time"},
                 "created_at": {"title": "Created", "x-fact": "facts", "description": "when the account was created; null when not known", "type": ["string", "null"], "format": "date-time"},
                 "dn": {"type": "string"}
@@ -367,7 +409,7 @@
           "next": {"type": "string", "description": "the page to ask for next, when reading in pages"}
         }
       },
-      "classes": {"attributes": "personal", "created_at": "organisational", "dn": "identifier", "end_date": "personal", "last_sign_in": "personal", "locked_out": "organisational", "more": "organisational", "more_values": "organisational", "next": "organisational", "not_kept": "organisational", "pw_changed": "personal", "pw_must_change": "organisational", "rows": "personal", "turned_off": "organisational"}
+      "classes": {"attributes": "personal", "created_at": "organisational", "dn": "identifier", "end_date": "personal", "last_sign_in": "personal", "locked_out": "organisational", "more": "organisational", "more_values": "organisational", "next": "organisational", "not_kept": "organisational", "pw_changed": "personal", "pw_ends": "personal", "pw_must_change": "organisational", "rows": "personal", "turned_off": "organisational"}
     },
     "add": {
       "title": "Add an entry",
@@ -989,6 +1031,442 @@
       },
       "classes": {"group_dn": "identifier", "joined": "identifier", "left": "identifier", "missing": "identifier", "changed": "organisational"}
     },
+    "list_unused_accounts": {
+      "title": "List accounts nobody uses",
+      "description": "Lists the accounts whose last sign-in is more than some days ago, on any type of directory. Where the directory doesn't keep the last sign-in, is_kept is false and nobody is listed.",
+      "read_only": true,
+      "parts": {"ask": "page", "first": "", "next": "next"},
+      "input_schema": {
+        "properties": {
+          "days": {"title": "Days without a sign-in", "description": "how many days without a sign-in count as unused (default 90)", "default": 90, "type": "integer", "minimum": 1, "maximum": 36500},
+          "with_never": {"title": "Also never signed in", "description": "also accounts older than that with no sign-in at all (default false)", "default": false, "type": "boolean"},
+          "with_turned_off": {"title": "Also turned off", "x-more": true, "description": "also accounts that are turned off (default false)", "default": false, "type": "boolean"},
+          "page": {"title": "Page", "x-more": true, "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes", "type": "string"}
+        },
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "description": "the accounts nobody uses",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "name": {"title": "Name", "type": "string"},
+                "login": {"title": "Login", "type": "string"},
+                "email": {"title": "Email address", "type": "string"},
+                "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "description": "whether the account is turned off; null when not known"},
+                "last_sign_in": {"title": "Last sign-in", "type": ["string", "null"], "description": "when the person last signed in, on Active Directory up to 14 days behind; null when not known", "format": "date-time"},
+                "created_at": {"title": "Created", "type": ["string", "null"], "description": "when the account was created; null when not known", "format": "date-time"}
+              }
+            }
+          },
+          "no_date": {"type": "integer", "description": "how many of the accounts read so far have no such date"},
+          "how_exact": {"type": "string", "description": "how exact the dates of this directory are; missing when they are exact"},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next; missing on the last one"},
+          "is_kept": {"type": ["boolean", "null"], "description": "false when this directory doesn't keep this or the sign-in account may not see it, so no rows says nothing; null when it didn't answer in time"},
+          "why_not": {"type": "string", "description": "the reason in words, for people, when is_kept is not true"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "login": "identifier", "email": "personal", "turned_off": "organisational", "last_sign_in": "personal", "created_at": "organisational", "no_date": "organisational", "how_exact": "organisational", "count": "organisational", "more": "organisational", "next": "organisational", "is_kept": "organisational", "why_not": "organisational"}
+    },
+    "list_passwords_ending": {
+      "title": "List passwords that end soon",
+      "description": "Lists the accounts that are on and whose password ends within some days, with the day, by the directory's own password rules. Where the directory doesn't keep them, is_kept is false and nobody is listed.",
+      "read_only": true,
+      "parts": {"ask": "page", "first": "", "next": "next"},
+      "input_schema": {
+        "properties": {
+          "days": {"title": "Days from now", "description": "how many days from now to look ahead (default 14)", "default": 14, "type": "integer", "minimum": 1, "maximum": 36500},
+          "with_ended": {"title": "Also already ended", "description": "also accounts whose password has ended already (default false)", "default": false, "type": "boolean"},
+          "page": {"title": "Page", "x-more": true, "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes", "type": "string"}
+        },
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "description": "the accounts whose password ends soon",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "name": {"title": "Name", "type": "string"},
+                "login": {"title": "Login", "type": "string"},
+                "email": {"title": "Email address", "type": "string"},
+                "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "description": "whether the account is turned off; null when not known"},
+                "pw_ends": {"title": "Password ends", "type": ["string", "null"], "description": "when the password ends and a new one is needed; null when it never ends or this is not known", "format": "date-time"},
+                "pw_changed": {"title": "Password changed", "type": ["string", "null"], "description": "when the password was last changed; null when not known", "format": "date-time"}
+              }
+            }
+          },
+          "no_date": {"type": "integer", "description": "how many of the accounts read so far have no such date"},
+          "how_exact": {"type": "string", "description": "how exact the dates of this directory are; missing when they are exact"},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next; missing on the last one"},
+          "is_kept": {"type": ["boolean", "null"], "description": "false when this directory doesn't keep this or the sign-in account may not see it, so no rows says nothing; null when it didn't answer in time"},
+          "why_not": {"type": "string", "description": "the reason in words, for people, when is_kept is not true"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "login": "identifier", "email": "personal", "turned_off": "organisational", "pw_ends": "personal", "pw_changed": "personal", "no_date": "organisational", "how_exact": "organisational", "count": "organisational", "more": "organisational", "next": "organisational", "is_kept": "organisational", "why_not": "organisational"}
+    },
+    "list_locked_accounts": {
+      "title": "List locked accounts",
+      "description": "Lists the accounts that are locked now after too many failed sign-ins. Where the directory doesn't say, is_kept is false and nobody is listed.",
+      "read_only": true,
+      "parts": {"ask": "page", "first": "", "next": "next"},
+      "input_schema": {
+        "properties": {
+          "page": {"title": "Page", "x-more": true, "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes", "type": "string"}
+        },
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "description": "the locked accounts",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "name": {"title": "Name", "type": "string"},
+                "login": {"title": "Login", "type": "string"},
+                "email": {"title": "Email address", "type": "string"},
+                "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "description": "whether the account is turned off; null when not known"},
+                "locked_out": {"title": "Locked", "type": ["boolean", "null"], "description": "whether the account is locked after failed sign-ins; null when not known"}
+              }
+            }
+          },
+          "how_exact": {"type": "string", "description": "how exact the dates of this directory are; missing when they are exact"},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next; missing on the last one"},
+          "is_kept": {"type": ["boolean", "null"], "description": "false when this directory doesn't keep this or the sign-in account may not see it, so no rows says nothing; null when it didn't answer in time"},
+          "why_not": {"type": "string", "description": "the reason in words, for people, when is_kept is not true"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "login": "identifier", "email": "personal", "turned_off": "organisational", "locked_out": "organisational", "how_exact": "organisational", "count": "organisational", "more": "organisational", "next": "organisational", "is_kept": "organisational", "why_not": "organisational"}
+    },
+    "create_group": {
+      "title": "Make a group",
+      "description": "Makes a group of the same kind and in the same place as the directory's other groups, with its members if you give them. Nothing is made when a member is unknown or not clear.",
+      "undo": {"action": "delete", "input": {"dn": "out.dn", "if_unchanged": "out.after"}},
+      "undo_note": "Undoing deletes the group if it is still as it was made.",
+      "input_schema": {
+        "properties": {
+          "name": {"title": "Name", "description": "the name of the new group", "type": "string"},
+          "description": {"title": "Description", "description": "what the group is for", "type": "string"},
+          "members": {
+            "title": "Members",
+            "x-help": "Who is in it from the start. Some directories don't allow an empty group.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "who is in it from the start, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "parent_dn": {"title": "In folder", "x-more": true, "x-help": "Left empty, it goes where most groups are.", "description": "the folder it goes in, by DN or name (default: where most groups are)", "type": "string"},
+          "kind": {"title": "Kind of group", "x-more": true, "x-options": {"security": "Security", "mail": "Email only"}, "description": "on Active Directory: security, which can also be given rights (default), or mail, for email alone", "enum": ["security", "mail"], "type": "string"},
+          "scope": {"title": "Used in", "x-more": true, "x-options": {"global": "Global", "domain_local": "This domain only", "universal": "Universal"}, "description": "on Active Directory: global (default), domain_local or universal", "enum": ["global", "domain_local", "universal"], "type": "string"}
+        },
+        "required": ["name"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string", "description": "the new entry's DN"},
+          "name": {"type": "string"},
+          "created": {"type": "boolean"},
+          "members": {"type": "integer", "description": "how many members it got"},
+          "after": {"type": "string", "description": "the state of the new entry, to undo it only while it is unchanged"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "created": "organisational", "members": "organisational", "after": "personal"}
+    },
+    "update_group": {
+      "title": "Change what a group is for",
+      "description": "Sets the description of a group.",
+      "undo": {"action": "restore", "input": {"dn": "out.dn", "before": "out.before", "if_unchanged": "out.after"}},
+      "undo_note": "Undoing puts the old description back if the group has not changed since.",
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group: its DN, name or email address",
+            "type": "string"
+          },
+          "description": {"title": "Description", "description": "what the group is for; empty takes the description away", "type": "string"}
+        },
+        "required": ["group_dn", "description"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "name": {"type": "string"},
+          "modified": {"type": "boolean"},
+          "before": {"type": "object", "description": "the previous values"},
+          "after": {"type": "string", "description": "the state after the change"}
+        }
+      },
+      "classes": {"dn": "identifier", "modified": "organisational", "before": "personal", "after": "personal", "name": "personal"}
+    },
+    "delete_group": {
+      "title": "Delete a group",
+      "description": "Deletes a group. Its members stay in the directory. A group that has members is deleted only when with_members says so.",
+      "undo": {"action": "put_back", "input": {"dn": "out.dn", "id": "out.id", "before": "out.before"}},
+      "undo_note": "Undoing makes the group again with its members and in its groups. On Active Directory it is the same group with its rights; elsewhere it is a new one with the same details.",
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group: its DN, name or email address",
+            "type": "string"
+          },
+          "with_members": {"title": "Even with members", "description": "delete it although it has members (default false)", "default": false, "type": "boolean"}
+        },
+        "required": ["group_dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "name": {"type": "string"},
+          "deleted": {"type": "boolean"},
+          "members": {"type": "integer", "description": "how many members it had"},
+          "id": {"type": "string", "description": "its id on Active Directory"},
+          "before": {"type": "object", "description": "everything the entry held that can be put back"},
+          "not_kept": {"type": "object", "description": "details it had that can't be put back, such as pictures, each as {\"jpegPhoto\": true}"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "deleted": "organisational", "members": "organisational", "id": "identifier", "before": "personal", "not_kept": "organisational"}
+    },
+    "create_folder": {
+      "title": "Make a folder",
+      "description": "Makes a folder (organizational unit) for people, groups and other folders.",
+      "undo": {"action": "delete", "input": {"dn": "out.dn", "if_unchanged": "out.after"}},
+      "undo_note": "Undoing deletes the folder if it is still empty and as it was made.",
+      "input_schema": {
+        "properties": {
+          "name": {"title": "Name", "description": "the name of the new folder", "type": "string"},
+          "description": {"title": "Description", "description": "what the folder is for", "type": "string"},
+          "parent_dn": {"title": "In folder", "x-more": true, "x-help": "Left empty, it goes at the top.", "description": "the folder it goes in, by DN or name (default: the top of the directory)", "type": "string"}
+        },
+        "required": ["name"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string", "description": "the new entry's DN"},
+          "name": {"type": "string"},
+          "created": {"type": "boolean"},
+          "after": {"type": "string", "description": "the state of the new entry, to undo it only while it is unchanged"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "created": "organisational", "after": "personal"}
+    },
+    "rename_folder": {
+      "title": "Rename a folder",
+      "description": "Renames a folder (organizational unit). The full name of everything in it changes with it, and groups keep their members.",
+      "undo": {"action": "rename_folder_back", "input": {"dn": "out.new_dn", "name": "out.old_name"}},
+      "undo_note": "Undoing gives the folder its old name again.",
+      "input_schema": {
+        "properties": {
+          "dn": {"title": "Folder", "x-help": "The folder's name, or its full name such as OU=Offices,DC=example,DC=org.", "description": "the folder (organizational unit): its DN or its name", "type": "string"},
+          "name": {"title": "New name", "description": "the new name", "type": "string"}
+        },
+        "required": ["dn", "name"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string", "description": "its DN before"},
+          "new_dn": {"type": "string", "description": "its DN now"},
+          "old_name": {"type": "string"},
+          "name": {"type": "string"},
+          "moved": {"type": "boolean"},
+          "links_fixed": {"type": "integer", "description": "how many groups and other entries now name its people by their new DN"},
+          "links_left": {"type": "integer", "description": "how many groups and other entries still name its people by their old DN"},
+          "all_checked": {"type": "boolean", "description": "false when not all groups could be looked at"}
+        }
+      },
+      "classes": {"dn": "identifier", "new_dn": "identifier", "old_name": "personal", "name": "personal", "moved": "organisational", "links_fixed": "organisational", "links_left": "organisational", "all_checked": "organisational"}
+    },
+    "rename_folder_back": {
+      "title": "Give a folder its old name",
+      "description": "Gives a renamed folder its old name again, with everything in it.",
+      "expert": true,
+      "undo": false,
+      "input_schema": {
+        "properties": {
+          "dn": {"title": "Folder", "description": "the folder's DN now", "type": "string"},
+          "name": {"title": "Old name", "description": "the name it had", "type": "string"}
+        },
+        "required": ["dn", "name"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string", "description": "its DN before"},
+          "new_dn": {"type": "string", "description": "its DN now"},
+          "old_name": {"type": "string"},
+          "name": {"type": "string"},
+          "moved": {"type": "boolean"},
+          "links_fixed": {"type": "integer", "description": "how many groups and other entries now name its people by their new DN"},
+          "links_left": {"type": "integer", "description": "how many groups and other entries still name its people by their old DN"},
+          "all_checked": {"type": "boolean", "description": "false when not all groups could be looked at"}
+        }
+      },
+      "classes": {"dn": "identifier", "new_dn": "identifier", "old_name": "personal", "name": "personal", "moved": "organisational", "links_fixed": "organisational", "links_left": "organisational", "all_checked": "organisational"}
+    },
+    "delete_folder": {
+      "title": "Delete an empty folder",
+      "description": "Deletes a folder (organizational unit) with nothing in it.",
+      "undo": {"action": "put_back", "input": {"dn": "out.dn", "id": "out.id", "before": "out.before"}},
+      "undo_note": "Undoing makes the folder again with its details.",
+      "input_schema": {
+        "properties": {
+          "dn": {"title": "Folder", "x-help": "The folder's name, or its full name such as OU=Offices,DC=example,DC=org.", "description": "the folder (organizational unit): its DN or its name", "type": "string"}
+        },
+        "required": ["dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "name": {"type": "string"},
+          "deleted": {"type": "boolean"},
+          "id": {"type": "string", "description": "its id on Active Directory"},
+          "before": {"type": "object", "description": "everything the entry held that can be put back"},
+          "not_kept": {"type": "object", "description": "details it had that can't be put back, each as {\"jpegPhoto\": true}"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "deleted": "organisational", "id": "identifier", "before": "personal", "not_kept": "organisational"}
+    },
+    "put_back": {
+      "title": "Put back what was deleted",
+      "description": "Makes a deleted group or folder again from what its deletion gave: its details, the members that still exist and the groups it was in.",
+      "expert": true,
+      "undo": false,
+      "input_schema": {
+        "properties": {
+          "dn": {"title": "Full name (DN)", "description": "dn from the deletion", "type": "string"},
+          "id": {"title": "Id", "description": "id from the deletion", "type": "string"},
+          "before": {"title": "What it held", "description": "before from the deletion", "type": "object"}
+        },
+        "required": ["dn", "before"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "created": {"type": "boolean"},
+          "same_entry": {"type": "boolean", "description": "whether it is the same entry with its rights, not a new one"},
+          "missing": {"type": "array", "description": "members and groups that could not be put back", "items": {"type": "string"}},
+          "not_kept": {"type": "object", "description": "details that could not be put back, each as {\"jpegPhoto\": true}"}
+        }
+      },
+      "classes": {"dn": "identifier", "created": "organisational", "same_entry": "organisational", "missing": "identifier", "not_kept": "organisational"}
+    },
+    "list_deleted": {
+      "title": "List what was deleted",
+      "description": "Lists the people, groups and folders deleted from Active Directory that can still be restored. Other directories don't keep them, and is_kept is false.",
+      "read_only": true,
+      "parts": {"ask": "page", "first": "", "next": "next"},
+      "input_schema": {
+        "properties": {
+          "query": {"title": "Name", "description": "part of the name or login; empty lists everything", "type": "string"},
+          "id": {"title": "Id", "x-more": true, "description": "only the entry with this id", "type": "string"},
+          "page": {"title": "Page", "x-more": true, "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes", "type": "string"}
+        },
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "description": "what was deleted",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "id": {"type": "string", "description": "what restoring takes"},
+                "name": {"title": "Name", "type": "string"},
+                "login": {"title": "Login", "type": "string"},
+                "kind": {"title": "Kind", "type": "string", "description": "person, group, folder or other"},
+                "was_in": {"title": "Was in", "type": "string", "description": "the folder it was in"},
+                "deleted_at": {"title": "Deleted", "type": ["string", "null"], "description": "when it was deleted", "format": "date-time"}
+              }
+            }
+          },
+          "keeps_all": {"type": "boolean", "description": "whether deleted entries come back with all their details and groups (the recycle bin is on)"},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next; missing on the last one"},
+          "is_kept": {"type": ["boolean", "null"], "description": "false when this directory doesn't keep this or the sign-in account may not see it, so no rows says nothing; null when it didn't answer in time"},
+          "why_not": {"type": "string", "description": "the reason in words, for people, when is_kept is not true"}
+        }
+      },
+      "classes": {"dn": "identifier", "id": "identifier", "name": "personal", "login": "identifier", "kind": "organisational", "was_in": "identifier", "deleted_at": "organisational", "keeps_all": "organisational", "count": "organisational", "more": "organisational", "next": "organisational", "is_kept": "organisational", "why_not": "organisational"}
+    },
+    "restore_deleted": {
+      "title": "Restore what was deleted",
+      "description": "Restores a person, group or folder deleted from Active Directory. Without its recycle bin, the password, groups and most details don't come back, and not_back says which.",
+      "undo": {"action": "delete", "input": {"dn": "out.dn", "if_unchanged": "out.after"}},
+      "undo_note": "Undoing deletes it again if nothing about it changed since.",
+      "input_schema": {
+        "properties": {
+          "id": {"title": "Id", "description": "id from the list of deleted entries", "type": "string"},
+          "parent_dn": {"title": "In folder", "x-more": true, "x-help": "Left empty, it goes back where it was.", "description": "the folder it goes in, by DN or name (default: where it was)", "type": "string"}
+        },
+        "required": ["id"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string", "description": "its DN now"},
+          "name": {"type": "string"},
+          "created": {"type": "boolean"},
+          "keeps_all": {"type": "boolean", "description": "whether it came back with all its details"},
+          "turned_off": {"type": ["boolean", "null"], "description": "whether the account is turned off now; null when it is not an account"},
+          "not_back": {"type": "object", "description": "what did not come back, each as {\"password\": true}: password, groups, members, details"},
+          "after": {"type": "string", "description": "the state of the new entry, to undo it only while it is unchanged"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "created": "organisational", "keeps_all": "organisational", "turned_off": "organisational", "not_back": "organisational", "after": "personal"}
+    },
     "find_available": {
       "title": "Find an available value",
       "description": "Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added.",
@@ -1425,7 +1903,114 @@
       "add the copy to the source's groups (default true)": "adaugă copia în grupurile sursei (implicit da)",
       "Attributes to skip": "Atribute de sărit",
       "more attributes not to copy": "alte atribute care nu se copiază",
-      "Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups.": "Creează o intrare nouă ca o copie a atributelor uneia existente, cu modificări, și o adaugă, dacă vrei, în aceleași grupuri."
+      "Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups.": "Creează o intrare nouă ca o copie a atributelor uneia existente, cu modificări, și o adaugă, dacă vrei, în aceleași grupuri.",
+      "Lists the accounts that are on and have not been signed in to for some days.": "Listează conturile active în care nu s-a autentificat nimeni de câteva zile.",
+      "Days without a sign-in": "Zile fără autentificare",
+      "Those who never signed in too": "Și cei care nu s-au autentificat niciodată",
+      "Find the accounts nobody uses": "Găsește conturile pe care nu le folosește nimeni",
+      "Accounts nobody uses": "Conturi pe care nu le folosește nimeni",
+      "Name": "Nume",
+      "See passwords that end soon": "Vezi parolele care expiră curând",
+      "Lists the accounts whose password ends in the next days, with the day.": "Listează conturile a căror parolă expiră în zilele următoare, cu data.",
+      "In {system}, whose password ends in the next 14 days?": "În {system}, cui îi expiră parola în următoarele 14 zile?",
+      "Days from now": "Zile de acum înainte",
+      "Find the passwords that end soon": "Găsește parolele care expiră curând",
+      "Passwords that end soon": "Parole care expiră curând",
+      "Password ends": "Parola expiră",
+      "See locked accounts": "Vezi conturile blocate",
+      "Lists the accounts that are locked after too many failed sign-ins.": "Listează conturile blocate după prea multe autentificări eșuate.",
+      "In {system}, which accounts are locked now?": "În {system}, ce conturi sunt blocate acum?",
+      "Find the locked accounts": "Găsește conturile blocate",
+      "Locked accounts": "Conturi blocate",
+      "Lists everybody in a group, with those in the groups inside it.": "Listează pe toți cei dintr-un grup, inclusiv pe cei din grupurile aflate în el.",
+      "List who is in the group": "Listează cine este în grup",
+      "In the group": "În grup",
+      "Kind": "Tip",
+      "Through": "Prin",
+      "Set who is in a group": "Stabilește cine este într-un grup",
+      "Makes a list of people the only members of a group. You see who joins and who leaves before anything changes.": "Face dintr-o listă de persoane singurii membri ai unui grup. Vezi cine intră și cine iese înainte să se schimbe ceva.",
+      "In {system}, make Jane Doe and John Smith the only members of the Finance group.": "În {system}, fă ca Jane Doe și John Smith să fie singurii membri ai grupului Finance.",
+      "Everybody who should be in it": "Toți cei care trebuie să fie în el",
+      "Logins, email addresses or names, one on each line. Everybody else is taken out.": "Nume de utilizator, adrese de e-mail sau nume, câte unul pe rând. Toți ceilalți sunt scoși.",
+      "Set who is in the group": "Stabilește cine este în grup",
+      "Make a folder": "Creează un dosar",
+      "Undoing deletes the folder if it is still empty and as it was made.": "Anularea șterge dosarul dacă este încă gol și așa cum a fost creat.",
+      "Description": "Descriere",
+      "In folder": "În dosarul",
+      "Left empty, it goes at the top.": "Lăsat gol, ajunge la nivelul cel mai de sus.",
+      "Make a group": "Creează un grup",
+      "Undoing deletes the group if it is still as it was made.": "Anularea șterge grupul dacă este încă așa cum a fost creat.",
+      "Who is in it from the start. Some directories don't allow an empty group.": "Cine este în el de la început. Unele directoare nu permit un grup gol.",
+      "Left empty, it goes where most groups are.": "Lăsat gol, ajunge acolo unde sunt cele mai multe grupuri.",
+      "Kind of group": "Tipul grupului",
+      "Email only": "Doar e-mail",
+      "Security": "Securitate",
+      "Used in": "Folosit în",
+      "This domain only": "Doar acest domeniu",
+      "Global": "Global",
+      "Universal": "Universal",
+      "Delete an empty folder": "Șterge un dosar gol",
+      "Undoing makes the folder again with its details.": "Anularea creează din nou dosarul, cu detaliile lui.",
+      "Folder": "Dosar",
+      "The folder's name, or its full name such as OU=Offices,DC=example,DC=org.": "Numele dosarului sau numele lui complet, de exemplu OU=Offices,DC=example,DC=org.",
+      "Delete a group": "Șterge un grup",
+      "Undoing makes the group again with its members and in its groups. On Active Directory it is the same group with its rights; elsewhere it is a new one with the same details.": "Anularea creează din nou grupul, cu membrii lui și în grupurile în care era. În Active Directory este același grup, cu drepturile lui; în altă parte este unul nou, cu aceleași detalii.",
+      "Even with members": "Chiar dacă are membri",
+      "List what was deleted": "Listează ce a fost șters",
+      "Id": "Id",
+      "List locked accounts": "Listează conturile blocate",
+      "List passwords that end soon": "Listează parolele care expiră curând",
+      "Also already ended": "Și cele deja expirate",
+      "List accounts nobody uses": "Listează conturile nefolosite",
+      "Also never signed in": "Și cei niciodată autentificați",
+      "Also turned off": "Și cele dezactivate",
+      "Put back what was deleted": "Pune la loc ce a fost șters",
+      "What it held": "Ce conținea",
+      "Rename a folder": "Redenumește un dosar",
+      "Undoing gives the folder its old name again.": "Anularea îi dă dosarului numele vechi.",
+      "New name": "Numele nou",
+      "Give a folder its old name": "Dă-i unui dosar numele vechi",
+      "Old name": "Numele vechi",
+      "Restore what was deleted": "Restaurează ce a fost șters",
+      "Undoing deletes it again if nothing about it changed since.": "Anularea îl șterge din nou dacă nu s-a schimbat nimic la el între timp.",
+      "Left empty, it goes back where it was.": "Lăsat gol, revine acolo unde era.",
+      "Change what a group is for": "Schimbă descrierea unui grup",
+      "Undoing puts the old description back if the group has not changed since.": "Anularea pune la loc descrierea veche dacă grupul nu s-a schimbat între timp.",
+      "Deletes a folder (organizational unit) with nothing in it.": "Șterge un dosar (unitate organizațională) în care nu este nimic.",
+      "Deletes a group. Its members stay in the directory. A group that has members is deleted only when with_members says so.": "Șterge un grup. Membrii lui rămân în director. Un grup care are membri este șters doar când with_members spune asta.",
+      "Gives a renamed folder its old name again, with everything in it.": "Îi dă unui dosar redenumit numele vechi, cu tot ce este în el.",
+      "Lists the accounts that are locked now after too many failed sign-ins. Where the directory doesn't say, is_kept is false and nobody is listed.": "Listează conturile blocate acum după prea multe autentificări eșuate. Când directorul nu spune asta, is_kept este false și nu apare nimeni.",
+      "Lists the accounts that are on and whose password ends within some days, with the day, by the directory's own password rules. Where the directory doesn't keep them, is_kept is false and nobody is listed.": "Listează conturile active a căror parolă expiră în câteva zile, cu data, după regulile de parolă ale directorului. Când directorul nu le ține, is_kept este false și nu apare nimeni.",
+      "Lists the accounts whose last sign-in is more than some days ago, on any type of directory. Where the directory doesn't keep the last sign-in, is_kept is false and nobody is listed.": "Listează conturile a căror ultimă autentificare este mai veche de un număr de zile, în orice tip de director. Când directorul nu ține ultima autentificare, is_kept este false și nu apare nimeni.",
+      "Lists the people, groups and folders deleted from Active Directory that can still be restored. Other directories don't keep them, and is_kept is false.": "Listează persoanele, grupurile și dosarele șterse din Active Directory care mai pot fi restaurate. Alte directoare nu le păstrează, iar is_kept este false.",
+      "Makes a deleted group or folder again from what its deletion gave: its details, the members that still exist and the groups it was in.": "Creează din nou un grup sau un dosar șters, din ce a dat ștergerea lui: detaliile, membrii care mai există și grupurile în care era.",
+      "Makes a folder (organizational unit) for people, groups and other folders.": "Creează un dosar (unitate organizațională) pentru persoane, grupuri și alte dosare.",
+      "Makes a group of the same kind and in the same place as the directory's other groups, with its members if you give them. Nothing is made when a member is unknown or not clear.": "Creează un grup de același tip și în același loc ca celelalte grupuri din director, cu membrii lui, dacă îi dai. Nu se creează nimic când un membru este necunoscut sau neclar.",
+      "Renames a folder (organizational unit). The full name of everything in it changes with it, and groups keep their members.": "Redenumește un dosar (unitate organizațională). Odată cu el se schimbă numele complet al fiecărui lucru din el, iar grupurile își păstrează membrii.",
+      "Restores a person, group or folder deleted from Active Directory. Without its recycle bin, the password, groups and most details don't come back, and not_back says which.": "Restaurează o persoană, un grup sau un dosar șters din Active Directory. Fără coșul lui de reciclare, parola, grupurile și cele mai multe detalii nu revin, iar not_back spune care.",
+      "Sets the description of a group.": "Stabilește descrierea unui grup.",
+      "also accounts older than that with no sign-in at all (default false)": "și conturile mai vechi de atât, fără nicio autentificare (implicit false)",
+      "also accounts that are turned off (default false)": "și conturile dezactivate (implicit false)",
+      "also accounts whose password has ended already (default false)": "și conturile a căror parolă a expirat deja (implicit false)",
+      "before from the deletion": "before din ștergere",
+      "delete it although it has members (default false)": "șterge-l chiar dacă are membri (implicit false)",
+      "dn from the deletion": "dn din ștergere",
+      "how many days from now to look ahead (default 14)": "câte zile înainte să se uite (implicit 14)",
+      "how many days without a sign-in count as unused (default 90)": "după câte zile fără autentificare un cont este considerat nefolosit (implicit 90)",
+      "id from the deletion": "id din ștergere",
+      "id from the list of deleted entries": "id din lista cu ce a fost șters",
+      "on Active Directory: global (default), domain_local or universal": "în Active Directory: global (implicit), domain_local sau universal",
+      "on Active Directory: security, which can also be given rights (default), or mail, for email alone": "în Active Directory: security, care poate primi și drepturi (implicit), sau mail, doar pentru e-mail",
+      "only the entry with this id": "doar intrarea cu acest id",
+      "part of the name or login; empty lists everything": "o parte din nume sau din numele de utilizator; gol listează tot",
+      "the folder's DN now": "DN-ul actual al dosarului",
+      "the name it had": "numele pe care îl avea",
+      "the name of the new folder": "numele dosarului nou",
+      "the name of the new group": "numele grupului nou",
+      "the new name": "numele nou",
+      "what the folder is for": "la ce folosește dosarul",
+      "what the group is for": "la ce folosește grupul",
+      "what the group is for; empty takes the description away": "la ce folosește grupul; gol șterge descrierea"
     }
   }
 }

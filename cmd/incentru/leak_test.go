@@ -520,6 +520,8 @@ func (ai *aiSide) checkCoverage() {
 			// The website's checks read only its public pages and certificate; TestDemoWebsite drives them.
 		case ai.calls[name] == 0:
 			ai.t.Errorf("%s is never called: drive it in driveEveryTool", name)
+		case ai.ok[name] == 0 && name == demoDirectoryName+"__restore_deleted":
+			// Only Active Directory keeps what was deleted, so the sample directory always refuses.
 		case ai.ok[name] == 0:
 			ai.t.Errorf("%s never succeeds in driveEveryTool", name)
 		case ai.tools[name] && ai.dry[name] == 0:
@@ -803,6 +805,23 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.change(ldap("change_group_members"), map[string]any{"group_dn": groupDN, "add": []string{bDN}, "remove": []string{aDN}})
 	ai.change(ldap("set_group_members"), map[string]any{"group_dn": groupDN, "members": []string{aDN, bDN}})
 	ai.change(ldap("restore_group_members"), map[string]any{"group_dn": groupDN, "joined": []string{bDN}, "left": []string{}})
+	ai.change(ldap("create_group"), map[string]any{"name": "Quiet Readers", "description": "Reads together", "members": []string{aDN, bMail}})
+	ai.action(ldap("create_group"), map[string]any{"name": "Quiet Readers", "members": []string{aDN}})
+	ai.change(ldap("update_group"), map[string]any{"group_dn": "Quiet Readers", "description": "Reads a book a month"})
+	ai.action(ldap("delete_group"), map[string]any{"group_dn": "Quiet Readers"})
+	ai.change(ldap("delete_group"), map[string]any{"group_dn": "Quiet Readers", "with_members": true})
+	ai.action(ldap("list_unused_accounts"), map[string]any{"days": 1, "with_never": true})
+	ai.action(ldap("list_passwords_ending"), map[string]any{})
+	ai.action(ldap("list_locked_accounts"), map[string]any{})
+	ai.action(ldap("list_deleted"), map[string]any{})
+	ai.change(ldap("create_folder"), map[string]any{"name": "Quiet Rooms"})
+	ai.change(ldap("rename_folder"), map[string]any{"dn": "Quiet Rooms", "name": "Loud Rooms"})
+	ai.change(ldap("rename_folder_back"), map[string]any{"dn": "ou=Loud Rooms," + demo.BaseDN, "name": "Quiet Rooms"})
+	ai.action(ldap("restore_deleted"), map[string]any{"id": "6f9619ff-8b86-d011-b42d-00c04fc964ff"})
+	ai.change(ldap("put_back"), map[string]any{"dn": "ou=Old Rooms," + demo.BaseDN,
+		"before": map[string]any{"attributes": map[string]any{"objectClass": []string{"top", "organizationalUnit"}, "ou": []string{"Old Rooms"}}}})
+	ai.action(ldap("delete_folder"), map[string]any{"dn": "ou=people," + demo.BaseDN})
+	ai.change(ldap("delete_folder"), map[string]any{"dn": "Quiet Rooms"})
 	ai.change(ldap("set_password"), map[string]any{"dn": aDN, "password": "Chosen-by-the-model-1"})
 	ai.action(ldap("set_password"), map[string]any{"dn": aDN})
 	for _, act := range []string{"unlock", "disable", "enable"} {

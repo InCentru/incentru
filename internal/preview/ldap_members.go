@@ -116,10 +116,10 @@ func membersPlan(action string, in map[string]any, names map[string]string) (*co
 			rows := []connector.PreviewRow{connector.Row(i18n.F("Members"), i18n.V(strconv.Itoa(stays+len(joins)))).
 				WithBefore(i18n.V(strconv.Itoa(stays + len(leaves))))}
 			if unknown := strs(before["unknown"]); len(unknown) > 0 {
-				rows = append(rows, connector.Row(i18n.F("Not in the directory, so nothing will change"), list(unknown)))
+				rows = append(rows, connector.Row(i18n.F("Not in the directory, so nothing will change"), i18n.F("not found")).WithBefore(list(unknown)))
 			}
 			if unclear := strs(before["unclear"]); len(unclear) > 0 {
-				rows = append(rows, connector.Row(i18n.F("More than one entry has this name, so nothing will change"), list(unclear)))
+				rows = append(rows, connector.Row(i18n.F("More than one entry has this name, so nothing will change"), i18n.F("not clear")).WithBefore(list(unclear)))
 			}
 			return cmp.Or(str(before["name"]), group), append(rows, moveRows(joins, leaves)...), nil
 		}}, i18n.F("Take out who joined and put back who left.")), verb

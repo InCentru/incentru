@@ -136,7 +136,7 @@ func TestDiscoverSaysWhichFactsADirectoryKeeps(t *testing.T) {
 	}
 	facts := out["facts"].(map[string]any)
 	signIn, end := facts["last_sign_in"].(map[string]any), facts["end_date"].(map[string]any)
-	if len(facts) != 7 || signIn["is_kept"] != true || fmt.Sprint(signIn["read_from"]) != "map[authTimestamp:true]" || signIn["how_exact"] == nil {
+	if len(facts) != 8 || signIn["is_kept"] != true || fmt.Sprint(signIn["read_from"]) != "map[authTimestamp:true]" || signIn["how_exact"] == nil {
 		t.Errorf("last sign-in: %v", signIn)
 	}
 	if end["is_kept"] != false || !strings.HasPrefix(end["why_not"].(string), "This directory does not keep an account's end date") {

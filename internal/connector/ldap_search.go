@@ -215,7 +215,7 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 		values = pageValues
 	}
 	entries, rows := []any{}, []any{}
-	unknown, fromKerberos, now := slices.Clone(facts), false, time.Now()
+	unknown, fromKerberos, now, policies := slices.Clone(facts), false, time.Now(), policyAges{}
 	if err := s.take(sizeLimit, values, func(e *ldap.Entry) error {
 		next := joinRanges(e)
 		if paged {
@@ -225,7 +225,7 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 		}
 		var about map[string]any
 		if len(facts) > 0 {
-			about, fromKerberos = factsOf(e, now), fromKerberos || LDAPKerberosAccount(e)
+			about, fromKerberos = policies.facts(s.c, e, now), fromKerberos || LDAPKerberosAccount(e)
 			dropUnasked(e, attributes, facts)
 		}
 		attrs, row := entryJSON(e)

@@ -586,8 +586,17 @@ func (d *Directory) rename(op *ber.Packet) (uint16, string) {
 		}
 		e.set(name, append(vals, value))
 	}
+	below, was := ","+normDN(e.dn), len(normRDNs(e.dn))
 	e.dn = newDN
 	d.entries[i] = e
+	for j, x := range d.entries {
+		if j != i && strings.HasSuffix(normDN(x.dn), below) {
+			rdns := strings.Split(x.dn, ",")
+			x = x.clone()
+			x.dn = strings.Join(rdns[:len(rdns)-was], ",") + "," + newDN
+			d.entries[j] = x
+		}
+	}
 	d.log("directory: moved %s to %s", dn, newDN)
 	return ldap.LDAPResultSuccess, ""
 }

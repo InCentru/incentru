@@ -155,6 +155,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   make a list of up to 10,000 people the only members, or add some and take out others: you see who joins and who leaves
   before you approve, and can undo it. A login, an email address or a name is enough. See
   [Who is in a group](docs/tasks.md#who-is-in-a-group-of-a-directory).
+- **Make, rename and delete groups and folders in a directory, with undo.** On Active Directory, OpenLDAP, 389 Directory Server and
+  FreeIPA alike, incentru makes a group like the others with its members, sets its description and deletes it, and makes, renames
+  and deletes folders (organizational units). Groups keep their members when a folder gets a new name. It also lists the accounts
+  nobody uses, the passwords that end soon and the locked accounts, and restores what was deleted from Active Directory.
+  **Find accounts nobody uses** and **See who is in a group** now run without an AI tool, and there are new tasks to set who is
+  in a group and to see passwords that end soon and locked accounts.
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

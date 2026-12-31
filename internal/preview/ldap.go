@@ -275,6 +275,8 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 			verb
 	case "set_group_members", "change_group_members", "restore_group_members":
 		return membersPlan(action, in, names)
+	case "create_group", "update_group", "delete_group", "create_folder", "rename_folder", "rename_folder_back", "delete_folder", "put_back", "restore_deleted":
+		return foldersPlan(action, in, names)
 	case "move":
 		parent := str(in["new_parent_dn"])
 		old := ""

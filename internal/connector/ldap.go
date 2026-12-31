@@ -163,6 +163,30 @@ func (l LDAP) run(ctx context.Context, call Call) (map[string]any, error) {
 		return l.changeMembers(ctx, conn, in, call.Action == "set_group_members")
 	case "restore_group_members":
 		return l.restoreMembers(ctx, conn, in)
+	case "list_unused_accounts":
+		return l.unusedAccounts(ctx, conn, in)
+	case "list_passwords_ending":
+		return l.passwordsEnding(ctx, conn, in)
+	case "list_locked_accounts":
+		return l.lockedAccounts(ctx, conn, in)
+	case "list_deleted":
+		return l.listDeleted(ctx, conn, in)
+	case "restore_deleted":
+		return l.restoreDeleted(ctx, conn, in)
+	case "create_group":
+		return l.createGroup(ctx, conn, in)
+	case "update_group":
+		return l.updateGroup(ctx, conn, in)
+	case "delete_group":
+		return l.deleteEntry(ctx, conn, in, "group_dn")
+	case "create_folder":
+		return l.createFolder(ctx, conn, in)
+	case "rename_folder", "rename_folder_back":
+		return l.renameFolder(ctx, conn, in)
+	case "delete_folder":
+		return l.deleteEntry(ctx, conn, in, "dn")
+	case "put_back":
+		return l.putBack(ctx, conn, in)
 	case "find_available":
 		return l.findAvailable(ctx, conn, in)
 	case "clone":
@@ -882,7 +906,7 @@ func saysIs389(c *ldap.Conn) bool {
 }
 
 // readOne reads the requested attributes of the entry dn, and says why when it can't.
-func readOne(c *ldap.Conn, dn string, attrs ...string) (*ldap.Entry, error) {
+func readOne(c ldapReader, dn string, attrs ...string) (*ldap.Entry, error) {
 	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
 		1, 0, false, "(objectClass=*)", attrs, nil))
 	if err != nil {
@@ -1284,34 +1308,45 @@ func describeFacts(ctx context.Context, c ldapReader, conn map[string]any, base 
 	_ = kept.look(ctx, func() (ldapReader, error) { return c, nil }, base, ldapFactNames())
 	out := map[string]any{}
 	for _, f := range ldapFacts {
-		from, has, sure := kept.sources(f)
-		about := map[string]any{"is_kept": has}
-		switch {
-		case has:
-			var names, exact []string
-			for _, s := range from {
-				names = append(names, s.attr)
-				if s.exact != "" {
-					exact = append(exact, s.attr+": "+s.exact)
-				}
-			}
-			if len(names) > 0 { // else nobody has the attribute now, which is a "no" in this directory
-				about["read_from"] = asKeys(names)
-			}
-			if len(exact) > 0 {
-				about["how_exact"] = strings.Join(exact, " ")
-			}
-		case !sure:
-			about["is_kept"] = nil
-			about["why_not"] = "The directory did not say in time whether it keeps " + f.words + "."
-		case kept.kerberos() && ipaNotKept[f.name] != "":
-			about["why_not"] = ipaNotKept[f.name]
-		default:
-			about["why_not"] = "This directory does not keep " + f.words + ", or the sign-in account may not read it."
-		}
-		out[f.name] = about
+		out[f.name] = kept.describe(f)
 	}
 	return out
+}
+
+// describeFact is describeFacts for one fact.
+func describeFact(ctx context.Context, c ldapReader, conn map[string]any, base, name string) map[string]any {
+	kept := keptOf(conn, base)
+	_ = kept.look(ctx, func() (ldapReader, error) { return c, nil }, base, []string{name})
+	return kept.describe(ldapFacts[slices.IndexFunc(ldapFacts, func(f ldapFact) bool { return f.name == name })])
+}
+
+func (k *keptNames) describe(f ldapFact) map[string]any {
+	from, has, sure := k.sources(f)
+	about := map[string]any{"is_kept": has}
+	switch {
+	case has:
+		var names, exact []string
+		for _, s := range from {
+			names = append(names, s.attr)
+			if s.exact != "" {
+				exact = append(exact, s.attr+": "+s.exact)
+			}
+		}
+		if len(names) > 0 { // else nobody has the attribute now, which is a "no" in this directory
+			about["read_from"] = asKeys(names)
+		}
+		if len(exact) > 0 {
+			about["how_exact"] = strings.Join(exact, " ")
+		}
+	case !sure:
+		about["is_kept"] = nil
+		about["why_not"] = "The directory did not say in time whether it keeps " + f.words + "."
+	case k.kerberos() && ipaNotKept[f.name] != "":
+		about["why_not"] = ipaNotKept[f.name]
+	default:
+		about["why_not"] = "This directory does not keep " + f.words + ", or the sign-in account may not read it."
+	}
+	return about
 }
 
 // namesInUse are the names of the attributes that a sample of people has. A directory that doesn't

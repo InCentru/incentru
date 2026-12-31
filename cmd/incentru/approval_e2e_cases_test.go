@@ -454,12 +454,14 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 	dir := func(action string) string { return demoDirectoryName + "__" + action }
 	suite := func(action string) string { return demoSuiteName + "__" + action }
 	in := func(input map[string]any) map[string]any { return map[string]any{"input": input} }
+	// cannot marks a change that the sample system doesn't offer: approved, it runs and is refused.
+	const cannot = -1
 	// changes are the tools that change a system, in the order they run, each with an input that
 	// works. A tool that changes something and is missing here fails the test.
 	changes := []struct {
 		tool   string
 		args   map[string]any
-		writes int // how many changes of the sample systems one run makes
+		writes int // how many changes of the sample systems one run makes, or cannot
 	}{
 		{dir("restore"), in(restoreGroupInput(t)), 1},
 		{dir("modify"), modifyInput("Reviewed"), 1},
@@ -475,6 +477,16 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		{dir("set_group_members"), in(map[string]any{"group_dn": engineering, "members": []string{"hana.sato", "tomas.rivera", "priya.nair"}}), 1},
 		{dir("change_group_members"), in(map[string]any{"group_dn": engineering, "add": []string{"mei.chen"}, "remove": []string{"priya.nair"}}), 1},
 		{dir("restore_group_members"), in(map[string]any{"group_dn": engineering, "joined": []string{person("mei.chen")}, "left": []string{person("priya.nair")}}), 1},
+		{dir("create_group"), in(map[string]any{"name": "book club", "description": "Reads together", "members": []string{"mei.chen"}}), 1},
+		{dir("update_group"), in(map[string]any{"group_dn": "book club", "description": "Reads a book a month"}), 1},
+		{dir("delete_group"), in(map[string]any{"group_dn": "book club", "with_members": true}), 1},
+		{dir("create_folder"), in(map[string]any{"name": "Workshops"}), 1},
+		{dir("rename_folder"), in(map[string]any{"dn": "Workshops", "name": "Studios"}), 1},
+		{dir("rename_folder_back"), in(map[string]any{"dn": "ou=Studios," + demo.BaseDN, "name": "Workshops"}), 1},
+		{dir("delete_folder"), in(map[string]any{"dn": "Workshops"}), 1},
+		{dir("put_back"), in(map[string]any{"dn": "ou=Workshops," + demo.BaseDN,
+			"before": map[string]any{"attributes": map[string]any{"objectClass": []string{"top", "organizationalUnit"}, "ou": []string{"Workshops"}}}}), 1},
+		{dir("restore_deleted"), in(map[string]any{"id": "6f9619ff-8b86-d011-b42d-00c04fc964ff"}), cannot}, // only Active Directory keeps what was deleted
 		{dir("set_password"), in(map[string]any{"dn": person("mei.chen"), "password": "Chosen-by-the-model-1"}), 1},
 		{dir("disable"), in(map[string]any{"dn": person("mei.chen")}), 1},
 		{dir("enable"), in(map[string]any{"dn": person("mei.chen")}), 1},
@@ -511,6 +523,10 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		"read_" + dir("list_group_members"):    in(map[string]any{"group_dn": "engineering"}),
 		"read_" + dir("list_user_groups"):      in(map[string]any{"dn": "mei.chen"}),
 		"read_" + dir("compare_group_members"): in(map[string]any{"group_dn": "engineering", "members": []string{"mei.chen"}}),
+		"read_" + dir("list_unused_accounts"):  in(map[string]any{"days": 1}),
+		"read_" + dir("list_passwords_ending"): in(map[string]any{}),
+		"read_" + dir("list_locked_accounts"):  in(map[string]any{}),
+		"read_" + dir("list_deleted"):          in(map[string]any{}),
 		"read_" + suite("find_user"):           in(map[string]any{"user_name": "mei.chen"}),
 		"read_" + suite("get_user"):            in(map[string]any{"user_id": "u-1"}),
 		"read_" + suite("list_users"):          in(map[string]any{}),
@@ -574,6 +590,12 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		writes := 0
 		for _, c := range changes {
 			r.approve(ids[c.tool])
+			if c.writes == cannot {
+				if a := ai.call(c.tool, c.args); !a.isErr || !strings.Contains(a.text, "only Active Directory does") {
+					t.Errorf("%s: %s", c.tool, a.text)
+				}
+				continue
+			}
 			ran(t, ai.call(c.tool, c.args))
 			writes += c.writes
 		}

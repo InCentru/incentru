@@ -16,8 +16,15 @@ import (
 	"github.com/InCentru/incentru/internal/demo"
 )
 
-// The groups of the sample directory, and of the real ones the other live tests describe.
-func TestLDAPGroupsAgainstRealDirectories(t *testing.T) {
+type realDirectory struct {
+	name     string
+	conn     map[string]any
+	group    string // the class of its groups
+	mayEmpty bool
+}
+
+// realDirectories are the sample directory and the real ones the other live tests describe.
+func realDirectories(t *testing.T) []realDirectory {
 	var ad struct{ LDAPS, CA, Password string }
 	if raw := os.Getenv("INCENTRU_TEST_AD"); raw != "" {
 		if err := json.Unmarshal([]byte(raw), &ad); err != nil {
@@ -35,17 +42,16 @@ func TestLDAPGroupsAgainstRealDirectories(t *testing.T) {
 	}
 	domain := real(ad.LDAPS, "CN=Administrator,CN=Users,DC=example,DC=org", ad.Password)
 	domain["ca_cert"], domain["directory_type"] = ad.CA, "active_directory"
-	for _, d := range []struct {
-		name     string
-		conn     map[string]any
-		group    string // the class of its groups
-		mayEmpty bool
-	}{
+	return []realDirectory{
 		{"sample", sample, "groupOfNames", false},
 		{"OpenLDAP", real(os.Getenv("INCENTRU_TEST_LDAP_URI"), "cn=admin,dc=example,dc=org", "admin"), "groupOfNames", false},
 		{"389 Directory Server", real(os.Getenv("INCENTRU_TEST_389"), "cn=Directory Manager", "Test-Admin-Pass1"), "groupOfNames", true},
 		{"Active Directory", domain, "group", true},
-	} {
+	}
+}
+
+func TestLDAPGroupsAgainstRealDirectories(t *testing.T) {
+	for _, d := range realDirectories(t) {
 		t.Run(d.name, func(t *testing.T) {
 			if d.conn["uri"] == "" {
 				t.Skip("no address for this directory")

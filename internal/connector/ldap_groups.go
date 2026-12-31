@@ -204,6 +204,8 @@ type listing struct {
 	step func() error
 	end  bool
 	cut  bool // the directory gave only a part
+	// says is what the answer has besides the rows of the part.
+	says map[string]any
 }
 
 func (s *listing) add(row map[string]any) { s.ready = append(s.ready, row) }
@@ -252,6 +254,7 @@ func (l LDAP) listPart(ctx context.Context, conn, in map[string]any, key string,
 	s.ready = slices.Clone(s.ready[n:])
 	left := len(s.ready) > 0 || !s.end
 	out := map[string]any{key: rows, "count": n, "more": left || s.cut}
+	maps.Copy(out, s.says)
 	if left {
 		keep, out["next"] = true, held.hold(s)
 	}

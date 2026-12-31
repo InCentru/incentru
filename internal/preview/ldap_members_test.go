@@ -38,7 +38,7 @@ func TestMembersPreviewNamesWhoComesAndGoes(t *testing.T) {
 	if n := strings.Count(long, "\n") + 1; n > MaxRows || !strings.Contains(long, "Joins:  > and 4983 more") || !strings.HasSuffix(long, "Leaves: and 83 more > ") {
 		t.Errorf("%d rows:\n%s", n, long)
 	}
-	if got := rowsOf(p, map[string]any{"stays": 2, "unknown": []any{"ann"}}); !strings.Contains(got, "Not in the directory, so nothing will change:  > ann") {
+	if got := rowsOf(p, map[string]any{"stays": 2, "unknown": []any{"ann"}}); !strings.Contains(got, "Not in the directory, so nothing will change: ann > not found") {
 		t.Errorf("an unknown name:\n%s", got)
 	}
 	if got := rowsOf(p, nil); got != "Members:  > 2" {
