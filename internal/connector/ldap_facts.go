@@ -262,7 +262,7 @@ func (a account) day(name string) time.Time {
 func (a account) after(start, seconds string) time.Time {
 	t := a.generalized(start)
 	n, _ := a.number(seconds)
-	if t.IsZero() || n <= 0 || n > 1e10 {
+	if t.IsZero() || n <= 0 || n > 9e9 {
 		return time.Time{}
 	}
 	return known(t.Add(time.Duration(n) * time.Second))

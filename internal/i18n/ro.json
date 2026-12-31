@@ -741,6 +741,11 @@
  "Delete the group %s": "Șterge grupul %s",
  "Make the folder again.": "Creează din nou dosarul.",
  "Delete the folder %s": "Șterge dosarul %s",
+ "more than %d": {
+  "one": "mai mult de %d",
+  "few": "mai mult de %d",
+  "other": "mai mult de %d"
+ },
  "In it, with a new full name each": "În el, fiecare cu un nume complet nou",
  "Give it its old name again.": "Dă-i din nou numele vechi.",
  "Rename the folder %s": "Redenumește dosarul %s",

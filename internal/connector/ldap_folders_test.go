@@ -39,6 +39,18 @@ func TestLDAPMakesAGroupLikeTheOthers(t *testing.T) {
 	}
 }
 
+// A login that a group lists can be taken out after its account is gone.
+func TestLDAPTakesOutALoginWithoutAnAccount(t *testing.T) {
+	_, conn := serve(t, func(d *demo.Directory) {
+		d.Add("cn=ops,"+base, "objectClass", "posixGroup", "cn", "ops", "gidNumber", "5004", "memberUid", "ann", "memberUid", "gone")
+		d.Add("uid=ann,"+base, "objectClass", "inetOrgPerson", "uid", "ann", "cn", "Ann Example")
+	})
+	out := runLDAP(t, conn, "change_group_members", map[string]any{"group_dn": "ops", "remove": []any{"gone"}})
+	if fmt.Sprint(out["left"]) != "[gone]" || out["stays"] != 1 {
+		t.Errorf("changed %v", out)
+	}
+}
+
 // A group with more members than one request takes is made, deleted and put back whole.
 func TestLDAPMakesALargeGroup(t *testing.T) {
 	const size = 1100

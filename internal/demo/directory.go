@@ -567,7 +567,7 @@ func (d *Directory) rename(op *ber.Packet) (uint16, string) {
 		parent = text(sup)
 	}
 	newDN := newRDN + "," + parent
-	if d.find(newDN) >= 0 {
+	if at := d.find(newDN); at >= 0 && at != i {
 		return ldap.LDAPResultEntryAlreadyExists, "an entry has that name already"
 	}
 	e := d.entries[i].clone()

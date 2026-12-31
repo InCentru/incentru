@@ -191,9 +191,14 @@ func (l LDAP) restoreDeleted(ctx context.Context, conn, in map[string]any) (map[
 		return nil, err
 	}
 	name := nameBefore(e)
+	from, there := wasIn(e)
+	if from != "" {
+		if err := boundary(conn, from, "the folder it was in"); err != nil {
+			return nil, err
+		}
+	}
 	if place == "" {
-		there := false
-		if place, there = wasIn(e); !there {
+		if place = from; !there {
 			return nil, invalidf("the folder %q was in is gone too: say where it goes with 'parent_dn'", name)
 		}
 	} else if !isDN(place) {

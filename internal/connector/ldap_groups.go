@@ -445,7 +445,7 @@ func (d theDirectory) membersByRule(s *listing, root *ldap.Entry, nested, onlyPe
 		if via != nil && via != top {
 			way = via.onward()
 		}
-		s.add(memberRow(e.DN, e, way, via == top))
+		s.add(memberRow(e.DN, e, way, via == top || !nested))
 		return nil
 	}
 	return nil

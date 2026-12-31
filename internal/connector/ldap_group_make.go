@@ -27,7 +27,7 @@ const groupSample = 500
 
 // adScopes are the numbers of Active Directory's group scopes in groupType, and adSecurity the bit
 // of a group that can be given rights.
-var adScopes = map[string]int32{"": 2, "global": 2, "domaparentslocal": 4, "universal": 8}
+var adScopes = map[string]int32{"": 2, "global": 2, "domain_local": 4, "universal": 8}
 
 const adSecurity = -1 << 31
 
@@ -50,19 +50,45 @@ func placeInput(conn, in map[string]any, key string) (string, error) {
 	return place, nil
 }
 
+// ipaGroupClasses are the object classes of a group of people in FreeIPA. It gives such a group its
+// number and its id by itself when they are written as ipaNumber and ipaNewID.
+var ipaGroupClasses = []string{"groupOfNames", "nestedGroup", "ipaUserGroup", "ipaObject", "posixGroup"}
+
+const (
+	ipaNumber = "-1"
+	ipaNewID  = "autogenerate"
+)
+
 // likeOthers is what a new group has to be like the other groups: their object classes and where
-// most of them are. place is "" when there are none.
-func (d theDirectory) likeOthers(c ldapReader, conn map[string]any) (classes []string, place string, err error) {
-	filter := anyClass(groupClasses...)
+// most of them are. place is "" when there are none. near is the number of a group there, "" when
+// they have none.
+func (d theDirectory) likeOthers(c ldapReader, conn map[string]any) (classes []string, place, near string, err error) {
+	sample := func(filter string) (*ldap.SearchResult, error) {
+		res, err := c.Search(ldap.NewSearchRequest(d.within(conn), ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, groupSample, 0, false,
+			filter, []string{"objectClass", "gidNumber"}, nil))
+		if !usable(res, err) {
+			return nil, ldapError("search", err)
+		}
+		return res, nil
+	}
+	var res *ldap.SearchResult
+	ipa := false
 	if d.ad {
-		filter = "(&(objectClass=group)(!(isCriticalSystemObject=TRUE)))"
+		res, err = sample("(&(objectClass=group)(!(isCriticalSystemObject=TRUE)))")
+	} else {
+		// FreeIPA keeps its own roles and permissions as groups too, more of them than groups of people.
+		if d.is389 {
+			res, err = sample("(objectClass=ipaUserGroup)")
+			ipa = err == nil && len(res.Entries) > 0
+		}
+		if !ipa {
+			res, err = sample(anyClass(groupClasses...))
+		}
 	}
-	res, err := c.Search(ldap.NewSearchRequest(d.within(conn), ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, groupSample, 0, false,
-		filter, []string{"objectClass"}, nil))
-	if !usable(res, err) {
-		return nil, "", ldapError("search", err)
+	if err != nil {
+		return nil, "", "", err
 	}
-	kinds, places, written := map[string]int{}, map[string]int{}, map[string]string{}
+	kinds, places, written, numbers := map[string]int{}, map[string]int{}, map[string]string{}, map[string]string{}
 	for _, e := range res.Entries {
 		var has []string
 		for _, class := range groupClasses {
@@ -74,6 +100,7 @@ func (d theDirectory) likeOthers(c ldapReader, conn map[string]any) (classes []s
 		at := parentDN(e.DN)
 		places[normDN(at)]++
 		written[normDN(at)] = at
+		numbers[normDN(at)] = cmp.Or(numbers[normDN(at)], e.GetEqualFoldAttributeValue("gidNumber"))
 	}
 	most := func(count map[string]int) string {
 		if len(count) == 0 {
@@ -83,7 +110,11 @@ func (d theDirectory) likeOthers(c ldapReader, conn map[string]any) (classes []s
 			return cmp.Or(count[b]-count[a], strings.Compare(a, b))
 		})[0]
 	}
-	return strings.Fields(most(kinds)), written[most(places)], nil
+	at := most(places)
+	if ipa {
+		return ipaGroupClasses, written[at], "", nil
+	}
+	return strings.Fields(most(kinds)), written[at], numbers[at], nil
 }
 
 func (l LDAP) createGroup(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
@@ -97,7 +128,7 @@ func (l LDAP) createGroup(ctx context.Context, conn, in map[string]any) (map[str
 	}
 	scope, ok := adScopes[str(in["scope"])]
 	if !ok {
-		return nil, invalidf("'scope' is global, domaparentslocal or universal")
+		return nil, invalidf("'scope' is global, domain_local or universal")
 	}
 	kind := cmp.Or(str(in["kind"]), "security")
 	if kind != "security" && kind != "mail" {
@@ -122,7 +153,7 @@ func (l LDAP) createGroup(ctx context.Context, conn, in map[string]any) (map[str
 	if kind == "mail" && !d.ad {
 		return nil, invalidf("only Active Directory has groups that are for mail alone: leave 'kind' out")
 	}
-	classes, usual, err := d.likeOthers(c, conn)
+	classes, usual, near, err := d.likeOthers(c, conn)
 	if err != nil {
 		return nil, err
 	}
@@ -176,8 +207,11 @@ func (l LDAP) createGroup(ctx context.Context, conn, in map[string]any) (map[str
 	} else if len(classes) == 0 {
 		classes = []string{"groupOfNames"}
 	}
-	if hasFold(classes, "posixGroup") {
-		free, err := nextNumber(c, d.base, "gidNumber", "group", "")
+	switch {
+	case hasFold(classes, "ipaObject"):
+		attrs["ipaUniqueID"], attrs["gidNumber"] = []string{ipaNewID}, []string{ipaNumber}
+	case hasFold(classes, "posixGroup"):
+		free, err := nextNumber(c, d.base, "gidNumber", "group", near)
 		if err != nil {
 			return nil, err
 		}
@@ -435,6 +469,9 @@ func (l LDAP) putBack(ctx context.Context, conn, in map[string]any) (map[string]
 	classes := take("objectClass")
 	if len(classes) == 0 {
 		return nil, invalidf("'before' is required, as the deletion gave it")
+	}
+	if hasFold(classes, "ipaObject") && len(take("ipaUniqueID")) > 0 {
+		attrs["ipaUniqueID"] = []string{ipaNewID} // FreeIPA lets nobody choose it
 	}
 	groups, _ := strings_(before["groups"])
 	c, err := l.open(ctx, conn)

@@ -158,6 +158,12 @@ func TestLDAPFoldersAgainstRealDirectories(t *testing.T) {
 			}
 			do("rename_folder_back", map[string]any{"dn": moved["new_dn"], "name": moved["old_name"]})
 			same("giving a folder its old name", full)
+			// A name that differs only in its case is the same DN, so no group is out of date.
+			moved = do("rename_folder", map[string]any{"dn": "Test People", "name": "TEST people"})
+			if moved["links_fixed"] != 0 || moved["links_left"] != 0 || moved["all_checked"] != true {
+				t.Errorf("a new case said %v", moved)
+			}
+			do("rename_folder_back", map[string]any{"dn": moved["new_dn"], "name": moved["old_name"]})
 			refused("already", "rename_folder", map[string]any{"dn": "Test People", "name": "Test Groups"})
 
 			if !isAD {
@@ -166,6 +172,22 @@ func TestLDAPFoldersAgainstRealDirectories(t *testing.T) {
 				}
 				refused("only Active Directory", "restore_deleted", map[string]any{"id": "6f9619ff-8b86-d011-b42d-00c04fc964ff"})
 				return
+			}
+			for kind, types := range map[string]map[string]string{
+				"security": {"": "-2147483646", "global": "-2147483646", "domain_local": "-2147483644", "universal": "-2147483640"},
+				"mail":     {"global": "2", "domain_local": "4", "universal": "8"},
+			} {
+				for scope, want := range types {
+					in := map[string]any{"name": "Office Scope", "parent_dn": groups, "kind": kind}
+					if scope != "" {
+						in["scope"] = scope
+					}
+					g := do("create_group", in)
+					if !strings.Contains(state(), "groupType[["+want+"]]") {
+						t.Errorf("%s %s made\n%s", kind, scope, state())
+					}
+					do("delete", map[string]any{"dn": g["dn"], "if_unchanged": g["after"]})
+				}
 			}
 			do("delete", map[string]any{"dn": "cn=Office Ann," + people})
 			without := state()

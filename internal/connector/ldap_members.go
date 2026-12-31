@@ -334,7 +334,12 @@ func (d theDirectory) compare(c *ldap.Conn, conn map[string]any, m membersInput)
 		}
 		var ask []string
 		for _, t := range texts {
-			if g.attr != "memberUid" && isDN(t) {
+			if g.attr == "memberUid" {
+				if _, in := g.now[t]; in {
+					put(aMember{value: t, name: t})
+					continue
+				}
+			} else if isDN(t) {
 				if v, in := g.now[normDN(t)]; in {
 					put(aMember{value: v, dn: v, name: firstValue(v)})
 					continue

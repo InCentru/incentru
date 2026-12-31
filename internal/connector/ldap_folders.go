@@ -163,7 +163,7 @@ func (l LDAP) renameFolder(ctx context.Context, conn, in map[string]any) (map[st
 		return nil, ldapError("rename", err)
 	}
 	out := map[string]any{"dn": dn, "new_dn": newDN, "old_name": old, "name": name, "moved": true, "links_fixed": 0, "links_left": 0}
-	if !d.ad { // which follows a new name everywhere by itself
+	if !d.ad && normDN(dn) != normDN(newDN) { // which follows a new name everywhere by itself
 		fixed, left, whole := d.followRename(c, conn, dn, newDN)
 		out["links_fixed"], out["links_left"], out["all_checked"] = fixed, left, whole
 	} else {
