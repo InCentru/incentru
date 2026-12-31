@@ -130,6 +130,9 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 		if s.Recipe != "" {
 			problem(s.Key, "Use actions in this step. A node cannot run a ready-made recipe.")
 		}
+		if s.Watch != nil {
+			problem(s.Key, "A node cannot check local watches. Name the systems and use their actions in this step.")
+		}
 		if s.Every != "" {
 			problem(s.Key, "Name the systems and use their actions in this step. A node cannot run a task on every system that has it.")
 		}

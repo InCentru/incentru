@@ -74,6 +74,8 @@ type Config struct {
 	Activity func(activity.Entry)
 	// Index, when set, returns the index's searcher, which binds people and records.
 	Index func(context.Context) (*index.Searcher, error)
+	// Watches resolves topics to the parts to check against the rules and a read of those watches.
+	Watches func(context.Context, *Engine, *rules.Source, []string) ([]Part, ReadWatches)
 	// Rules, when set, says who may do what: the engine shows and runs only what the rules in force
 	// allow to the caller in a context (package rules).
 	Rules *rules.Source

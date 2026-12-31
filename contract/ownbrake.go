@@ -20,9 +20,9 @@ type OwnStop struct {
 	Of string `json:"of,omitempty"`
 }
 
-// OwnResult says what the table of what a task did has: a row for each thing of the blocks.
+// OwnResult says what the table of what a task did has: a row for each thing or finding.
 type OwnResult struct {
-	// Of are the keys of steps at the top of the task that go through a list; empty for all.
+	// Of names blocks or watch steps. Empty selects all blocks, or all watch steps if there are no blocks.
 	Of      []string          `json:"of,omitempty"`
 	Columns []OwnResultColumn `json:"columns"`
 }
@@ -68,11 +68,16 @@ func (t OwnTask) hasBlock() bool {
 	return slices.ContainsFunc(t.Steps, func(s OwnStep) bool { return s.Each != nil })
 }
 
-// ResultBlocks are the steps at the top of the task whose things are in its result.
+// ResultBlocks are the blocks and watch steps whose rows are in the result.
 func (t OwnTask) ResultBlocks() []OwnStep {
 	var out []OwnStep
+	blocks := t.hasBlock()
 	for _, s := range t.Steps {
-		if s.Each != nil && (t.Result == nil || len(t.Result.Of) == 0 || slices.Contains(t.Result.Of, s.Key)) {
+		include := s.Each != nil || !blocks && s.Watch != nil
+		if t.Result != nil && len(t.Result.Of) > 0 {
+			include = slices.Contains(t.Result.Of, s.Key)
+		}
+		if include {
 			out = append(out, s)
 		}
 	}
@@ -85,8 +90,8 @@ func (o ownSight) result() error {
 		return nil
 	}
 	for i, k := range r.Of {
-		if !slices.ContainsFunc(o.t.Steps, func(s OwnStep) bool { return s.Key == k && s.Each != nil }) {
-			return fmt.Errorf("of: %q is not a step of the task that goes through a list", k)
+		if !slices.ContainsFunc(o.t.Steps, func(s OwnStep) bool { return s.Key == k && (s.Each != nil || s.Watch != nil) }) {
+			return fmt.Errorf("of: %q is not a step that goes through a list or checks watches", k)
 		}
 		if slices.Contains(r.Of[:i], k) {
 			return fmt.Errorf("of: %q is there twice", k)

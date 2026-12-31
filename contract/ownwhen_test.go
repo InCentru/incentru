@@ -56,3 +56,26 @@ func TestAFileRunsAWordAndSuggestsWhen(t *testing.T) {
 		}
 	}
 }
+
+func TestWatchSteps(t *testing.T) {
+	const file = `{"version":2,"name":"Check","steps":[{"key":"check","watch":["site_down","custom_topic"]},
+		{"key":"sites","list":{"step":"check","list":"items","do":"keep","fields":["system"]}}],
+		"result":{"of":["check"],"columns":[{"name":"System","value":{"item":"system"}}]}}`
+	if _, err := ParseOwnTask([]byte(file)); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range [][2]string{
+		{`"version":2,`, ""},
+		{`["site_down","custom_topic"]`, `[]`},
+		{`"custom_topic"`, `"site_down"`},
+		{`"custom_topic"`, `"system:watch"`},
+		{`"watch":`, `"every":"announcement","watch":`},
+		{`"watch":`, `"input":{"x":{"always":"x"}},"watch":`},
+		{`"watch":`, `"each":{"step":"a"},"watch":`},
+		{`"of":["check"]`, `"of":["sites"]`},
+	} {
+		if _, err := ParseOwnTask([]byte(strings.Replace(file, change[0], change[1], 1))); err == nil {
+			t.Errorf("accepted %v", change)
+		}
+	}
+}

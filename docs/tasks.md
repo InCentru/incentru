@@ -387,7 +387,7 @@ and the file's name without `.json`.
   not in incentru's list yet, such as a new order's, goes to the system as it is.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
   for several systems) on its `systems`. With `"version": 2` a step can also run a word on
-  [every system that has it](#every-system-that-can). `optional` lets you leave it out, `off` leaves it out unless you turn
+  [every system that has it](#every-system-that-can) or [check your watches](#look-at-what-your-watches-find). `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
 - `input`: for each detail, `always` (a value), `ask` (the key of an input), `from` (an earlier
   step, where the value stands in what it gives, and `take`: `first` or `all`), `days_ago` (a date that many
@@ -466,6 +466,39 @@ with `every`.
 
 The ready-made tasks are such files themselves. `incentru tasks file recipe:announcement` prints one, to read or to
 start your own from.
+
+### Look at what your watches find
+
+With `"version": 2`, a step with `watch` checks the [watches](connector-contract.md#watches) of your systems, such as whether each
+website answers, and gives a list of what they find:
+
+```json
+{
+  "version": 2,
+  "name": "Websites that are down",
+  "steps": [
+    {"key": "check", "watch": ["site_down", "site_expiring"]}
+  ],
+  "result": {"columns": [
+    {"name": "System", "value": {"item": "system"}},
+    {"name": "What", "value": {"item": "says"}}
+  ]}
+}
+```
+
+- `watch`: the topics to check, from the [list of topics](connector-contract.md#watches) or an integration's own. The step checks every
+  watch about them that is switched on, on each system you may use. When no system has one, the task cannot run.
+- The step names no system and takes no `input`. It can have `if`, but only about what is known before anything changes. It
+  runs once, so it cannot be inside an `each` step.
+- It gives `items` and `count`, like a step with `list`. Each item has `system`, `topic`, `watch`, `says` (one sentence), `count` and
+  `items` (the things found, with the fields that watch reads). A later step can go through them, or work on them with `list`.
+- Nothing found is an empty list. A watch that cannot be checked stops the task, so that a system that does not answer never
+  looks like one where all is well.
+- `result` can have a row for each finding. In a task that also goes through things with an `each` step, name the watch step in `of`.
+  Without `result`, the columns are the system, the topic and the finding.
+
+It looks at how things are now, and at the last 24 hours for what changed. Running such a task does not count as having told you:
+a routine about the same watch still tells you. AI tools get placeholders for the findings. An enrolled node does not run these steps.
 
 ### Everyday facts of an account
 

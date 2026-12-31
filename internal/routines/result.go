@@ -50,7 +50,7 @@ func (e *Engine) result(ctx context.Context, r contract.Routine, run *Run, d con
 			return false
 		}
 	}
-	if tr == nil || len(tr.Plan.Blocks()) == 0 {
+	if tr == nil || !tr.Plan.HasResult() {
 		run.Did = append(run.Did, i18n.F("There is no result: nothing had to change."))
 		return true
 	}

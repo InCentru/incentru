@@ -54,7 +54,7 @@ func newSites(t *testing.T) *sites {
 	s.conns = []tasks.Conn{{Connection: local.Connection{ID: "c1", Name: "Website", Connector: "site",
 		Config: map[string]any{"addresses": "example.org example.com"}}, C: fakeConn{m}}}
 	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return s.conns, nil }, Now: w.clock,
-		Store: tasks.NewStore(w.dir, w.e.cfg.Env),
+		Store: tasks.NewStore(w.dir, w.e.cfg.Env), Own: tasks.NewOwnStore(w.dir, nil), Watches: TaskWatches(&index.Cache{Store: w.idx}),
 		Run: func(_ context.Context, task *agentv2.Task) (*agentv2.Result, string) {
 			if task.GetInvoke().GetAction() != "watch_down" {
 				w.mu.Lock()
@@ -331,7 +331,7 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 
 func TestAQuietCheckSaysWhatItLookedAt(t *testing.T) {
 	s := newSites(t)
-	s.want("interval", Cadence(contract.ReadyRoutineByKey("site_down").Routine).English(), "every 15 minutes")
+	s.want("interval", Cadence(ready.Bundled().Routine("site_down").Routine).English(), "every 15 minutes")
 	check := func(lang string) string {
 		t.Helper()
 		r, err := s.e.RunNow(t.Context(), "site-down")
@@ -408,5 +408,77 @@ func TestOnlyChecksThatWorkWithASystemAreOffered(t *testing.T) {
 	conns, _ := w.tasks.Conns(t.Context())
 	if name := conns[0].Name; offers(w, "new_admin", name) || offers(w, "orders_not_shipped", name) || !offers(w, "orders_not_shipped") {
 		t.Fatal("a system that is left out offers no checks")
+	}
+}
+
+func TestWatchStepGivesFindingsToListsAndResults(t *testing.T) {
+	s := newSites(t)
+	ctx := t.Context()
+	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Check websites","steps":[
+		{"key":"check","watch":["site_down"]},
+		{"key":"sites","list":{"step":"check","list":"items.items","do":"keep","fields":["address"]}}],
+		"result":{"of":["check"],"columns":[{"name":"System","value":{"item":"system"}},
+		{"name":"Down","value":{"item":"items.address"}}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err = s.tasks.Own().Save(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := func() *tasks.Plan {
+		t.Helper()
+		p, err := s.tasks.Plan(ctx, tasks.PrefixOwn+task.ID, tasks.Request{Seen: func(_ string, v any) any { return v }}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	s.down = []string{"example.org", "example.com"}
+	p := plan()
+	if b := p.Blocked(); len(b) != 0 || !p.Report || !p.HasResult() || s.checks != 1 {
+		t.Fatalf("blocked %v, report %v, checks %d", b, p.Report, s.checks)
+	}
+	addresses := p.Systems[1].Steps[0].Items[0].Out.(map[string]any)["items"].([]any)
+	if len(addresses) != 2 || addresses[1].(map[string]any)["address"] != "example.com" {
+		t.Fatal(addresses)
+	}
+	seen, ok := p.SeenList(p.Systems[1])
+	raw, _ := json.Marshal(seen)
+	if !ok || strings.Contains(string(raw), "example.") {
+		t.Fatalf("list shown: %s", raw)
+	}
+	result, err := s.tasks.Result(ctx, &tasks.Run{Plan: p}, "", i18n.Msg.English, nil)
+	if err != nil || len(result.Rows) != 1 || !slices.Equal(result.Rows[0].Cells, []string{"Website", "example.org, example.com"}) || !result.Rows[0].Hidden[1] {
+		t.Fatalf("result %+v, %v", result, err)
+	}
+	s.down = nil
+	if p := plan(); len(p.Blocked()) != 0 || p.Systems[0].Steps[0].Items[0].Out.(map[string]any)["count"] != float64(0) {
+		t.Fatal("expected an empty list")
+	}
+	s.fails = true
+	if len(plan().Blocked()) == 0 {
+		t.Fatal("a failed check cannot count as an empty list")
+	}
+	s.conns[0].WatchOff = []string{"down"}
+	if _, err := s.tasks.Plan(ctx, tasks.PrefixRecipe+"site_down", tasks.Request{}, nil); err == nil || s.checks != 3 {
+		t.Fatalf("disabled watch: %v, checks %d", err, s.checks)
+	}
+}
+
+func TestSavedWebsiteWatchKeepsAnOpenOutage(t *testing.T) {
+	s := newSites(t)
+	r := contract.Routine{ID: "site-down", Ready: "site_down", Name: "My websites",
+		When: contract.When{Found: &contract.WhenFound{Watches: []string{"site_down"}, Every: "15m", Back: true}},
+		Do:   []contract.Do{{Tell: &contract.DoTell{Here: true, Summary: true}}}}
+	if _, err := s.e.Save(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	s.want("down", s.after(0, "example.org"), "example.org is down")
+	s.e = New(s.e.cfg)
+	s.want("still down", s.after(quarter, "example.org"), "")
+	s.want("back", s.after(quarter), "example.org is back. It was down for about 30 minutes.")
+	if it, err := s.e.Get(r.ID); err != nil || !it.On || it.Ready != r.Ready || it.Name != r.Name || s.checks != 3 {
+		t.Fatalf("saved routine %+v, %v, checks %d", it, err, s.checks)
 	}
 }

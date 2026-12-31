@@ -589,6 +589,9 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 	tx := texts{lang: lang, module: d.Module()}
 	form := map[string]contract.TaskInput{}
 	switch {
+	case st.Watch != nil:
+		v.Title, v.Known, v.Changes = tasks.WatchTitle().In(lang, nil), true, false
+		v.Watch = o.watchWords(lang, st.Watch)
 	case len(d.Parts) > 0:
 		v.Title, v.Known, v.Changes = tx.of(d.Title), true, d.Changes()
 		if !d.Action {
@@ -709,6 +712,19 @@ func (o *nodeOps) wordOf(key string) *contract.Word {
 		return nil
 	}
 	return e.Ready().Words.Task(key)
+}
+
+// watchWords say what a step that checks watches looks for.
+func (o *nodeOps) watchWords(lang string, topics []string) []string {
+	words := contract.BundledWords()
+	if e, err := o.taskEngine(); err == nil {
+		words = e.Ready().Words
+	}
+	var out []string
+	for _, m := range tasks.WatchWords(words, topics) {
+		out = append(out, m.In(lang, nil))
+	}
+	return out
 }
 
 // everyWords says where a step that runs a word does so.

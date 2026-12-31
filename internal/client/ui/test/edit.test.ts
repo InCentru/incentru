@@ -4,8 +4,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { addRun, askFacts, atKey, blank, canMove, History, lists, move, newList, open, outcomes, put, question, remove, sources, spot, tidy, walk, type Forms } from "../src/lib/edit";
-import { changes, type Seen } from "../src/lib/editwords";
+import { addRun, askFacts, atKey, blank, canMove, History, lists, move, newList, open, outcomes, put, question, remove, run as runForm, sources, spot, tidy, walk, type Forms } from "../src/lib/edit";
+import { changes, told, type Seen } from "../src/lib/editwords";
 import { parse, parseText, write, writeText } from "../src/lib/formula";
 import type { OwnTaskDraft, OwnTaskFile, OwnTaskShape, TaskForm, TaskInput } from "../src/lib/types";
 
@@ -182,4 +182,14 @@ test("steps on paired rows leave the choice of either login to the person", () =
   expect(outcomes(task, of).map((b) => b.each?.list)).toEqual(["different", "same"]);
   expect(task.steps.at(-1)?.key).toBe(next);
   expect(tidy(open(task))).toEqual(task);
+});
+
+test("a step that checks watches says what it looks for, and can be made another", () => {
+  const task: OwnTaskFile = { version: 2, name: "Check", steps: [{ key: "check", watch: ["site_down", "own_topic"] }] };
+  const e: Seen = { task, forms: FORMS, draft: { ...draft({}), steps: { check: { watch: ["When a website stops answering", "Own topic"] } } } };
+  expect(told(e, task.steps[0])).toBe("Check your systems: When a website stops answering, Own topic");
+  expect(told({ task, forms: FORMS, draft: undefined }, task.steps[0])).toBe("Check your systems: Site down, Own topic");
+  runForm(task, task.steps[0], run("action:Staff:close"));
+  expect(task.steps[0].watch).toBeUndefined();
+  expect(task.steps[0].action).toBe("close");
 });

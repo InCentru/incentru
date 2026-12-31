@@ -33,6 +33,7 @@ import (
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/sessions"
@@ -160,6 +161,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	} else {
 		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
 	}
+	taskCfg.Watches = routines.TaskWatches(cfg.Index)
 	cfg.Tasks = tasks.New(taskCfg)
 	cfg.UsualJobs = func() []repeats.Job {
 		jobs, err := usualJobs(ctx, directory, cfg.Tasks)

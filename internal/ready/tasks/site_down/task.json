@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "name": "Check whether the websites answer",
+  "description": "Looks at each of your websites now and lists those that do not work.",
+  "steps": [
+    {
+      "key": "check",
+      "watch": [
+        "site_down"
+      ]
+    }
+  ],
+  "when": [
+    {
+      "key": "site_down",
+      "name": "Tell me when the website is down",
+      "description": "Checks your websites every 15 minutes. Tells you once when one stops working and once when it is back, with how long it was down.",
+      "on": {
+        "found": {
+          "watches": [
+            "site_down"
+          ],
+          "every": "15m",
+          "back": true
+        }
+      },
+      "then": [
+        {
+          "tell": {
+            "here": true,
+            "summary": true
+          }
+        }
+      ]
+    }
+  ]
+}

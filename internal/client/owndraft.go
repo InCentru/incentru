@@ -52,10 +52,12 @@ type OwnTaskProblem struct {
 // OwnTaskPlace is what is known of a step or a table.
 type OwnTaskPlace struct {
 	// Form is the id of the form of what it runs, for GET /api/tasks/{id}.
-	Form    string `json:"form,omitempty"`
-	Title   string `json:"title,omitempty"`
-	System  string `json:"system,omitempty"`
-	Changes bool   `json:"changes,omitempty"`
+	Form  string `json:"form,omitempty"`
+	Title string `json:"title,omitempty"`
+	// Watch says what a step that checks watches looks for.
+	Watch   []string `json:"watch,omitempty"`
+	System  string   `json:"system,omitempty"`
+	Changes bool     `json:"changes,omitempty"`
 	// Gives is what it found or made, and Item what is known of each thing it goes through.
 	Gives *OwnTaskShape `json:"gives,omitempty"`
 	Item  *OwnTaskShape `json:"item,omitempty"`

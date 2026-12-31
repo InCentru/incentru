@@ -547,6 +547,7 @@ func TestTaskFileRejectsUnsupportedStepsWithoutRunningThem(t *testing.T) {
 	for _, file := range []string{
 		`{"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","recipe":"leaver","systems":["desk"]}]}`,
 		`{"version":2,"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","every":"announcement","systems":["desk"],"input":{"message":{"always":"Hello"}}}]}`,
+		`{"version":2,"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"check","watch":["site_down"]},{"key":"send","recipe":"leaver","systems":["desk"]}]}`,
 		strings.Replace(blockFile, `"columns"`, `"from":{"result":{"task":"own:previous"}},"columns"`, 1),
 		`{"version":2,"name":"Example","systems":{"desk":{"integration":"desk"}},"messages":{"m":{"name":"Hello","hold":true,"texts":{"en":{"text":"Hello"}}}},"steps":[{"key":"send","system":"desk","action":"note","message":{"use":"m","text":"id"}}]}`,
 	} {
@@ -554,6 +555,9 @@ func TestTaskFileRejectsUnsupportedStepsWithoutRunningThem(t *testing.T) {
 		got := s.op(t, agentv2.TaskFile_OP_DESCRIBE, false)
 		if len(got["problems"].([]any)) == 0 {
 			t.Fatal(got)
+		}
+		if strings.Contains(file, `"watch"`) && !strings.Contains(fmt.Sprint(got["problems"]), "local watches") {
+			t.Fatal(got["problems"])
 		}
 		s.sendFile(t, agentv2.TaskFile_OP_CHECK, true)
 		r := s.receive(t)

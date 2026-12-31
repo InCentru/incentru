@@ -32,6 +32,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `incentru tasks messages` shows a message with one of your records, sends it to you alone as a test, keeps its earlier
   versions, and keeps messages until you say they can go. A message that would show a password is refused unless you allow it
   for that message, and a task you share leaves the names and addresses in its messages out.
+- **A task can look at your watches.** In a task's file, a step with `watch`, such as `["site_down"]`, gives the list of what is wrong
+  now, for later steps and the result. "Morning check" and the other ready-made routines that only check are now such files, which you
+  can read and copy. Those you turned on go on as before. See
+  [Look at what your watches find](docs/tasks.md#look-at-what-your-watches-find).
 - **See where a task gets each detail.** When you open a task file in the app, a step that uses a field from
   each row names the field. For a row from a comparison, it also says which list the field comes from.
 - **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**
