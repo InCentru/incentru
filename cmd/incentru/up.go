@@ -505,6 +505,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		} else {
 			fmt.Fprintln(stdout, "heartbeat:      never")
 		}
+		printDoing(directory, getenv, stdout)
 		return 0
 	}
 	if err != nil {
@@ -541,6 +542,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	} else {
 		fmt.Fprintln(stdout, "last contact:   never")
 	}
+	printDoing(directory, getenv, stdout)
 	return 0
 }
 

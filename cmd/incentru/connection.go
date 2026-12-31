@@ -26,6 +26,7 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -1284,6 +1285,8 @@ func (t testConnectionFailed) Error() string { return "does not work: " + t.mess
 // returns the test's output, or a testConnectionFailed when the connection does not work.
 func testConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
 	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) ([]byte, error) {
+	ctx, job := doing.Start(ctx, directory, doing.Work{Kind: doing.Test, System: c.Name})
+	defer job.End()
 	r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, log, "local-test-",
 		func(conn *agentv2.Connection) *agentv2.Task {
 			return &agentv2.Task{Kind: &agentv2.Task_TestConnection{

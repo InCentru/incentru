@@ -14,6 +14,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -265,6 +266,8 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 	if err != nil {
 		return client.SampleView{}, err
 	}
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Sample, System: c.Name})
+	defer job.End()
 	ctx, cancel := context.WithTimeout(ctx, sampleTime)
 	defer cancel()
 	r, err := runOnConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, quietLog(), "local-sample-",
@@ -272,14 +275,15 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 			return &agentv2.Task{TimeoutMs: uint64(sampleTime.Milliseconds()), Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 				Connector: c.Connector, Action: action, InputJson: input, Connection: conn}}}
 		})
+	if ctx.Err() == context.Canceled {
+		return v, stoppedProblem(ctx)
+	}
 	switch {
 	case err != nil:
-		v.Problem = i18n.Tc(ctx, "The records could not be read: %s", err.Error())
+		v.Problem = problemSentence(ctx, classifyFailure(0, err.Error()))
 	case r.GetFailed() != nil:
-		v.Problem = i18n.Tc(ctx, "The system did not give any records.")
-		if msg := r.GetFailed().GetError().GetMessage(); msg != "" {
-			v.Problem = i18n.Tc(ctx, "The system did not give any records: %s", msg)
-		}
+		f := r.GetFailed().GetError()
+		v.Problem = problemSentence(ctx, classifyFailure(f.GetCode(), f.GetMessage()))
 	default:
 		var out any
 		if err := json.Unmarshal(r.GetSucceeded().GetOutputJson(), &out); err != nil {

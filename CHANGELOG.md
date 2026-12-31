@@ -10,6 +10,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
+  the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
+  can wait for progress and stop a read, search or connection test.
 - **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See

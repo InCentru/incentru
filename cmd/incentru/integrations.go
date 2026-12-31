@@ -20,6 +20,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
 )
@@ -536,6 +537,9 @@ func stays(s integrations.Standing) string {
 }
 
 func integrationsUpdate(ctx context.Context, l localFlags, getenv func(string) string, directory string, keys []string, all bool, stdout, stderr io.Writer) int {
+	ctx, job := doing.Start(ctx, directory, doing.Work{Kind: doing.Integrations})
+	defer job.End()
+
 	src := marketSource(directory, getenv)
 	ix, err := marketIndex(ctx, src, stderr)
 	if err != nil {
@@ -546,6 +550,7 @@ func integrationsUpdate(ctx context.Context, l localFlags, getenv func(string) s
 		if in, ok := installed[keys[0]]; ok && in.Source != connector.SourceMarketplace {
 			return complain(stderr, 1, "%s is installed from a folder, not the marketplace", keys[0])
 		}
+		job.Step(keys[0], "", 1, 1)
 		res, err := integrations.InstallNewest(ctx, src, ix, integrations.Dir(directory), keys[0])
 		if err != nil {
 			return complain(stderr, 1, "%s: %v", keys[0], err)
@@ -590,7 +595,8 @@ func showOffers(list []integrations.Standing, stdout io.Writer) {
 // fails does not stop the others.
 func updateAll(ctx context.Context, l localFlags, getenv func(string) string, directory string, src *integrations.Source, ix *marketplace.Index, list []integrations.Standing, stdout, stderr io.Writer) int {
 	code, changed := 0, false
-	for _, s := range list {
+	for i, s := range list {
+		doing.Current(ctx).Step(s.Name, "", i+1, len(list))
 		res, err := integrations.InstallNewest(ctx, src, ix, integrations.Dir(directory), s.Key)
 		if err != nil {
 			code = complain(stderr, 1, "%s: %v", s.Key, err)

@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
@@ -92,6 +93,9 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	// The checks finish even when the page that asked goes away, so the next one finds them.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), healthWait)
 	defer cancel()
+	if !force {
+		ctx = doing.Automatic(ctx)
+	}
 	var wg sync.WaitGroup
 	askReleases := false
 	if _, data, err := o.open(); err == nil {

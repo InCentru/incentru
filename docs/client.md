@@ -505,6 +505,28 @@ organisation first: it keeps track of the activity record, so a deleted record w
 changed one. When the system service holds the state directory, only an administrator can delete
 it. From a terminal: `incentru data delete --yes`.
 
+## Work in progress
+
+Run `incentru status` against the same state directory as the running program to see current work
+and what is due next. The Client, the server and AI sessions share this information on this machine.
+The Client API requires a full session and, where rules are in force, permission to manage the machine.
+
+- `GET /api/doing` returns `now`, `just`, `next`, `problems` and a `revision`. Send that revision as
+  `GET /api/doing?after=…` to wait for a change for up to 20 seconds. The answer is a fresh view.
+- Each entry in `now` has an `id`, a description (`what`), who asked (`who` and `asked_by`), when it
+  began (`since`), a `count` and whether it is `stoppable`. A task shows its current `step` and
+  `system`. A list counts rows read so far. A task or integration update counts the current step
+  or integration. A `total` appears only when known.
+- Send `{"id":"…"}` to `POST /api/doing/stop` to request cancellation of a stoppable entry.
+  To read a stopped list again, use the usual `POST /api/index/refresh` with `{"system":"…"}`.
+  It starts again from the last saved list. A first read starts over. Manage changes through the task.
+- `just` describes recent activity, with `when`, `outcome` and the duration in `took_ms` if measured.
+  In `next`, a time is when work becomes due. Checks that depend on opening the app may have no time.
+  The `problems` table gives each problem a title and a suggested fix in the requested language.
+
+Only work with a live writer appears. The descriptions use setup names and can include words typed in
+Find. They contain no rows, action arguments or system replies. This view is not available through MCP.
+
 ## Health and help
 
 **Help**, in Settings (also `#health`), opens **How incentru is doing**: four rows, each with a tick when all is well and an

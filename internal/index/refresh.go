@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -242,6 +243,9 @@ func (r *Refresher) raised(c Conn) int {
 // refreshOne reads the connection's lists, or with dueOnly those that are due, and keeps what the
 // previous snapshot had of the others.
 func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error {
+	ctx, job := doing.Start(ctx, r.Store.State, doing.Work{Kind: doing.List, System: c.Name, Automatic: dueOnly})
+	defer job.End()
+
 	start := r.now()
 	prev, err := r.Store.Load(c.ID)
 	if err != nil {
@@ -342,6 +346,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		var rows []connector.IndexRow
 		counted := newValueCounter()
 		room, cut, n, membersRefused := limit-fetched, false, 0, ""
+		job.Step(c.Name, k.Kind, 0, 0)
 		got, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
 			if r.Changed != nil {
 				if at := r.Changed(); !at.Equal(looked) {
@@ -362,6 +367,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			}
 			rows = append(rows, page...)
 			st.Fetched = fetched + len(rows)
+			job.Progress(len(rows), 0)
 			r.setStatus(c, st, StateRefreshing, "")
 			return !cut
 		})
@@ -375,9 +381,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 				}
 			}
 		}
-		if err != nil && ctx.Err() != nil {
-			r.setStatus(c, st, StateFailed, err.Error())
-			return err
+		if ctx.Err() != nil {
+			r.setStatus(c, st, StateFailed, ctx.Err().Error())
+			return ctx.Err()
 		}
 		l.Tried, l.Error = start, ""
 		if of = listOf(c, k); l.Of != of {
@@ -537,15 +543,55 @@ func (r *Refresher) settle(c Conn, st Status) {
 // often, and otherwise once that time has passed since the system was last asked, when what it
 // lists changed (of, see listOf), or when there is no snapshot. l is the list's status, or nil.
 func (r *Refresher) listDue(l *ListStatus, k *contract.IndexKind, of string, have bool, now time.Time) bool {
-	every := k.Interval()
-	if every == 0 || l == nil || l.Of != of {
-		return true
+	return !now.Before(listTime(l, k, of, have, r.every()))
+}
+
+// listTime is zero when there is no reason to wait for this list.
+func listTime(l *ListStatus, k *contract.IndexKind, of string, have bool, every time.Duration) time.Time {
+	if k.Interval() == 0 || l == nil || l.Of != of {
+		return time.Time{}
 	}
-	since := now.Sub(l.Tried)
 	if l.Error != "" {
-		return since >= min(every, retryAfter)
+		return l.Tried.Add(min(k.Interval(), retryAfter))
 	}
-	return !have || since >= ListEvery(k, r.every())
+	if !have {
+		return time.Time{}
+	}
+	return l.Tried.Add(ListEvery(k, every))
+}
+
+// NextRead gives the earliest time a scheduled refresh may read a list of c.
+// Zero means the next pass can read it now.
+func NextRead(c Conn, st Status, every time.Duration, have bool) time.Time {
+	if st.Limit != c.Limit {
+		return time.Time{}
+	}
+	earliest := st.Last
+	if st.State == StateFailed {
+		earliest = st.Tried
+	}
+	if !earliest.IsZero() {
+		earliest = earliest.Add(every)
+	}
+	var next time.Time
+	for i := range c.Spec.Kinds {
+		k := &c.Spec.Kinds[i]
+		l := st.List(k)
+		at := listTime(l, k, listOf(c, k), have, every)
+		if at.IsZero() {
+			return earliest
+		}
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+		if l.Cut {
+			break
+		}
+	}
+	if next.Before(earliest) {
+		return earliest
+	}
+	return next
 }
 
 // ListEvery is how often the entry's list is read: as often as it says, but never more often than

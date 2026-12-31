@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/named"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -161,6 +162,9 @@ func stageLatest(ctx context.Context, directory, locksFile string, getenv func(s
 
 // stageRelease is stageLatest that also returns the release it staged, or nil.
 func stageRelease(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, *latest, error) {
+	ctx, job := doing.Start(ctx, directory, doing.Work{Kind: doing.Update})
+	defer job.End()
+
 	rel, err := latestRelease(ctx, getenv)
 	if err != nil {
 		return "", nil, err

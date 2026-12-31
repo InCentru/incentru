@@ -28,6 +28,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -50,6 +51,9 @@ import (
 
 // Config is what Serve runs with.
 type Config struct {
+	// StateDir shares live calls with the local Client.
+	StateDir string
+
 	// Load reads the local connections; it is called on every tools/list and tools/call, so
 	// edits made with `incentru connection` show up at once.
 	Load func() (local.Data, error)
@@ -764,6 +768,27 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		}
 	}
 	var out any
+	started := time.Now()
+	// A task owns its progress through planning and execution, even if the call returns first.
+	if t.name != toolRunTask {
+		w := doing.Work{Kind: doing.Call, Tool: aiTool(s.client)}
+		if t.conn != nil {
+			w.System = t.conn.Name
+		} else if t.name == toolTest || t.name == toolSearch || t.name == toolDiscover {
+			if conn, err := s.find(args); err == nil {
+				w.System = conn.Name
+			}
+		}
+		switch t.name {
+		case toolTest:
+			w.Kind = doing.Test
+		case toolSearch:
+			w.Kind = doing.Search
+		}
+		var job *doing.Job
+		ctx, job = doing.Start(ctx, s.cfg.StateDir, w)
+		defer job.End()
+	}
 	e := activity.Entry{Tool: s.client, Change: !t.readOnly}
 	switch t.name {
 	case toolConnections:
@@ -829,6 +854,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		out, err = answer, nil
 	}
 	m, _ := out.(map[string]any)
+	e.TookMS = new(time.Since(started).Milliseconds())
 	if m[recordedKey] != true {
 		s.record(e, out, err)
 	}

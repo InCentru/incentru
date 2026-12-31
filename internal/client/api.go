@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/suggest"
 
@@ -345,6 +346,22 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
 	})
 	s.indexRoutes(mux)
+	mux.HandleFunc("GET /api/doing", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (doing.View, error) { return s.ops.Doing(r.Context(), r.URL.Query().Get("after")) }))
+	})
+	mux.HandleFunc("POST /api/doing/stop", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (map[string]bool, error) {
+			err := s.ops.StopDoing(r.Context(), in.ID)
+			return map[string]bool{"stopped": err == nil}, err
+		}))
+	})
+
 	s.peopleAccessRoutes(mux)
 	s.reviewRoutes(mux)
 	s.checkUpRoutes(mux)

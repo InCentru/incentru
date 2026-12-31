@@ -22,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
@@ -688,6 +689,8 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	if d.Written != nil {
 		d.Title = WrittenTitle
 	}
+	ctx, job := e.showTask(ctx, d.Title, req.By, false)
+	defer job.End()
 	searcher := from.searcher
 	file := ""
 	if d.Own != nil && d.Version2() {
@@ -898,8 +901,9 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 	unknown := map[string]bool{} // steps whose output is not known before the run
 	results := map[string]any{}
 	changed := s.after
-	for _, cs := range task.Steps {
+	for i, cs := range task.Steps {
 		st := e.addStep(s, cs, req)
+		doing.Current(ctx).TaskStep(s.Conn, st.Title, i+1, len(task.Steps), s.conn.Module())
 		if !st.On || s.LeftOut != nil || s.Off {
 			if cs.Admin && s.LeftOut == nil && !s.Off {
 				if _, names, ok := e.each(ctx, s, cs, unknown, results); ok {
@@ -1325,6 +1329,7 @@ func (p *previews) run(ctx context.Context, limit time.Duration) {
 }
 
 type callInfo struct {
+	started         time.Time
 	task, run, step string
 	by              By
 	undo            bool
@@ -1364,6 +1369,7 @@ func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, 
 	id := fmt.Sprintf("task-%d", e.seq)
 	e.mu.Unlock()
 	t.TaskId, t.DryRun, t.Kind = id, dry, &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}
+	info.started = time.Now()
 	var r *agentv2.Result
 	var detail string
 	streamed := false
@@ -1428,7 +1434,11 @@ func (e *Engine) record(info callInfo, s *System, action string, change, ok, pre
 	if previewRead {
 		tool = activityPreviewTool
 	}
-	e.cfg.Activity(activityEntry(e.cfg.Now(), tool, s.Conn, action, change, ok, info))
+	entry := activityEntry(e.cfg.Now(), tool, s.Conn, action, change, ok, info)
+	if !info.started.IsZero() {
+		entry.TookMS = new(time.Since(info.started).Milliseconds())
+	}
+	e.cfg.Activity(entry)
 }
 
 // shown is what a read step's item shows.

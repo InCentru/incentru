@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
@@ -548,6 +549,20 @@ func (e *Engine) save(r *Run) error {
 	return e.cfg.Store.Save(r)
 }
 
+func (e *Engine) showTask(ctx context.Context, title string, by By, scheduled bool) (context.Context, *doing.Job) {
+	if e.cfg.Store == nil {
+		return ctx, nil
+	}
+	w := doing.Work{Kind: doing.Task, Name: title, Tool: by.AITool, Automatic: by.Routine != "" || by.Tool == activity.RoutineTool}
+	if w.Tool == "" && !w.Automatic && by.tool() != activity.ClientTool {
+		w.Tool = by.Tool
+	}
+	if scheduled && !w.Automatic {
+		w.Task = title
+	}
+	return doing.Start(ctx, e.cfg.Store.State, w)
+}
+
 // execute runs the run's steps from where it stands, until it is over or waits. unhold lets go
 // of the run's hold once its last state is saved.
 func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold func()) {
@@ -565,6 +580,8 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		}
 	}()
 	ctx = e.as(ctx, r)
+	ctx, job := e.showTask(ctx, r.Plan.Title, r.By, scheduled)
+	defer job.End()
 	if r.Started.IsZero() {
 		r.Started = e.cfg.Now()
 	}
@@ -664,6 +681,7 @@ func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 			s.Next = len(s.Steps)
 			continue
 		}
+		doing.Current(ctx).Step(s.Conn, s.StageTitle, 0, 0)
 		s.now = r.Plan.Created
 		if s.isBlock() {
 			// A thing that failed stops neither the others nor the steps after the block.
@@ -736,6 +754,7 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System) (failed bool)
 			return failed
 		}
 		st := s.Steps[i]
+		doing.Current(ctx).TaskStep(s.Conn, st.Title, i+1, len(s.Steps), s.conn.Module())
 		cs, ok := specOf(specs, st.Key)
 		if !ok {
 			e.stopSystem(s, i18n.F("The task changed since it was planned."))

@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
@@ -157,6 +158,9 @@ func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (
 	if !integrations.ValidKey(key) {
 		return client.IntegrationResult{}, client.Problemf(http.StatusBadRequest, "%q is not a known integration.", key)
 	}
+	ctx, job := doing.Start(ctx, o.directory, doing.Work{Kind: doing.Integrations})
+	defer job.End()
+	job.Step(key, "", 1, 1)
 	o.installMu.Lock()
 	res, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
 	o.installMu.Unlock()

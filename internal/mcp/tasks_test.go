@@ -13,10 +13,12 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -38,6 +40,13 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 	p := &people{}
 	ran := 0
 	cfg, st, _ := holding(t, p, &ran)
+	cfg.StateDir = t.TempDir()
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := tasks.NewStore(cfg.StateDir, env)
+
 	tp := taskPeople{p, m}
 	cfg.Registry = connector.NewRegistry(tp)
 	removed := 0
@@ -45,10 +54,14 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 	cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
 		if !task.GetDryRun() && task.GetInvoke().GetAction() == "remove" {
 			removed++
+			now, _ := doing.Snapshot(ctx, cfg.StateDir, "")
+			if len(now) != 1 || now[0].System != "crm" || now[0].Step != "Remove them" || now[0].Who != "t" || now[0].AskedBy != "tool" || now[0].Stoppable {
+				t.Errorf("live task: %+v", now)
+			}
 		}
 		return counted(ctx, task)
 	}
-	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Conns: func() ([]tasks.Conn, error) {
+	cfg.Tasks = tasks.New(tasks.Config{Store: store, Run: cfg.Run, Conns: func() ([]tasks.Conn, error) {
 		return []tasks.Conn{{Connection: local.Connection{ID: "c1", Name: "crm", Connector: "people"}, C: tp}}, nil
 	}})
 	run := `{"task":"recipe:someone_leaving","inputs":{"person":"ann@example.com"}}`

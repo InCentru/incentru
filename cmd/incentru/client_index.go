@@ -14,6 +14,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -147,6 +148,13 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	if strings.TrimSpace(q) == "" && len(systems) == 0 {
 		return res, nil
 	}
+	work := doing.Work{Kind: doing.Search}
+	if len(systems) == 1 {
+		work.System = systems[0]
+		work.Query = q
+	}
+	ctx, job := doing.Start(ctx, o.directory, work)
+	defer job.End()
 	s, registry, err := o.searcher(ctx)
 	if err != nil || s == nil {
 		return res, err
@@ -161,7 +169,11 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 			return res, taskProblem(ctx, err)
 		}
 	}
-	for _, g := range s.Search(q, opts) {
+	groups := s.SearchContext(ctx, q, opts)
+	if ctx.Err() != nil {
+		return res, stoppedProblem(ctx)
+	}
+	for _, g := range groups {
 		label := kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind)
 		if g.Kind != index.KindPerson && g.Kind != index.KindGroup && g.Label != "" {
 			label = moduleText(ctx, registry, g.Hits[0].Snap, g.Label)
@@ -633,6 +645,9 @@ func indexWords(ctx context.Context, state string, st index.Status, limit int) s
 		}
 		return i18n.Tc(ctx, "Looking through the system.")
 	case index.StateFailed:
+		if kind := classifyFailure(0, st.Error); kind != "failed" {
+			return problemSentence(ctx, kind)
+		}
 		return i18n.Tc(ctx, "The system could not be looked through. incentru will try again.")
 	case index.StateOff:
 		return i18n.Tc(ctx, "Turned off: nothing is kept from this system.")

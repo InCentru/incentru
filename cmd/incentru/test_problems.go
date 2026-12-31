@@ -13,8 +13,8 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
-// classifyFailure names the kind of failure a test reported, from its code and, for the
-// failures to reach the system, from the words of its message: one of contract.ProblemKinds.
+// classifyFailure uses the code and diagnostic to choose a shared problem.
+// Only the problem's own wording is needed to explain it.
 func classifyFailure(code agentv2.ErrorCode, message string) string {
 	m := strings.ToLower(message)
 	has := func(words ...string) bool {
@@ -24,6 +24,12 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 			}
 		}
 		return false
+	}
+	if has("context canceled", "context cancelled") {
+		return "stopped"
+	}
+	if has("http 403", "forbidden", "not allowed", "insufficient access") {
+		return "not_allowed"
 	}
 	switch code {
 	case agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED:
@@ -38,6 +44,10 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 		return "timeout"
 	}
 	switch {
+	case has("http 401", "unauthorized", "invalid credentials"):
+		return "denied"
+	case has("http 429", "too many requests"):
+		return "rate_limited"
 	case has("no such host", "server misbehaving", "name resolution", "nodename nor servname"):
 		return "address_unknown"
 	case has("connection refused", "actively refused"):
@@ -56,9 +66,12 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 	return "failed"
 }
 
-// problemTexts are the plain explanations of each kind of failed test. "{name}" becomes the
+// problemTexts are the shared explanations of problems reaching a system. "{name}" becomes the
 // system's name.
 var problemTexts = map[string]contract.ProblemText{
+	"stopped":     {Title: i18n.T(i18n.English, "Stopped by you."), Fix: i18n.T(i18n.English, "Start it again when you are ready.")},
+	"not_allowed": {Title: i18n.T(i18n.English, "This account is not allowed to do that."), Fix: i18n.T(i18n.English, "Ask the system administrator for access.")},
+
 	"address_unknown": {Title: i18n.T(i18n.English, "This address could not be found."),
 		Fix: i18n.T(i18n.English, "Check the spelling of the address, such as https://www.example.org.")},
 	"refused": {Title: i18n.T(i18n.English, "Nothing answers at this address."),

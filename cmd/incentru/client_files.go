@@ -120,17 +120,15 @@ func (o *nodeOps) AddFile(ctx context.Context, add client.FileAdd) (client.Given
 	if err != nil {
 		return client.GivenFile{}, err
 	}
-	if add.Again != "" {
-		if err := store.Remove(add.Again); err != nil && !errors.Is(err, files.ErrNotFound) {
-			return client.GivenFile{}, err
-		}
-	}
 	who := rules.From(ctx)
 	if set := o.rulesInForce(); set != nil {
 		who = set.Asker(who)
 	}
-	f, err := store.Add(ctx, filepath.Base(add.Name), bytes.NewReader(b), files.Options{NoHeader: add.NoHeader, By: who.Person})
+	f, err := store.Add(ctx, filepath.Base(add.Name), bytes.NewReader(b), files.Options{Replace: add.Again, NoHeader: add.NoHeader, By: who.Person})
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return client.GivenFile{}, stoppedProblem(ctx)
+		}
 		return client.GivenFile{}, fileProblem(err)
 	}
 	return o.fileView(store, data, f.ID)
