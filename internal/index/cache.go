@@ -8,15 +8,19 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Cache keeps the Searchers for the snapshots as they are on disk, and builds one again only when
 // a snapshot or a decision changed.
 type Cache struct {
 	Store *Store
+	// Idle, when positive, releases searchers after this long without a lookup.
+	Idle time.Duration
 
 	// making is held while a searcher is built, which takes seconds with many thousands of people,
 	// and mu only while kept or ahead is looked at.
@@ -27,6 +31,8 @@ type Cache struct {
 	kept []keptSearcher
 	// ahead is set while Recent has a searcher built.
 	ahead bool
+	// expiry waits to release the searchers, when Idle is set.
+	expiry *time.Timer
 }
 
 type keptSearcher struct {
@@ -167,6 +173,7 @@ func (c *Cache) has(key string) *Searcher {
 	}
 	k := c.kept[i]
 	c.kept = append(slices.Delete(c.kept, i, i+1), k)
+	c.expireAfterIdle()
 	return k.s
 }
 
@@ -203,7 +210,37 @@ func (c *Cache) make(w wanted) (*Searcher, error) {
 	if len(c.kept) > maxKept {
 		c.kept = slices.Delete(c.kept, 0, 1)
 	}
+	c.expireAfterIdle()
 	return s, nil
+}
+
+// expireAfterIdle runs with mu held. A timer already waiting for mu must
+// leave a more recent lookup's searchers alone.
+func (c *Cache) expireAfterIdle() {
+	if c.Idle <= 0 {
+		return
+	}
+	if c.expiry != nil {
+		c.expiry.Stop()
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(c.Idle, func() {
+		c.mu.Lock()
+		if c.expiry != timer {
+			c.mu.Unlock()
+			return
+		}
+		c.expiry = nil
+		large := slices.ContainsFunc(c.kept, func(k keptSearcher) bool { return len(k.s.entries) >= 10000 })
+		c.kept = nil
+		c.mu.Unlock()
+		if large {
+			// A process waiting for its next call may make no allocations
+			// to trigger collection of a large directory.
+			debug.FreeOSMemory()
+		}
+	})
+	c.expiry = timer
 }
 
 // Shows reports whether the snapshot holds the things of kind that entry of its integration lists;

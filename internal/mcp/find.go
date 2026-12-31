@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -40,7 +41,7 @@ func findTool() tool {
 
 // findTool searches the index over the connections this session may use. Each connection's
 // hits are masked as a read from it would be, so the placeholders match the session's others.
-func (s *server) findTool(args map[string]any) (any, error) {
+func (s *server) findTool(ctx context.Context, args map[string]any) (any, error) {
 	q, _ := args["query"].(string)
 	if strings.TrimSpace(q) == "" {
 		return textResult("give words to look for in query", true), nil
@@ -81,53 +82,36 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		words := fmt.Sprint(revealed)
 		queries[words] = append(queries[words], conns[i].ID)
 	}
-	type hits struct {
-		People []map[string]any `json:"people,omitempty"`
-		Groups []map[string]any `json:"groups,omitempty"`
-		Things []map[string]any `json:"things,omitempty"`
-	}
-	per := map[string]*hits{}
+	compare, _ := args["compare"].(bool)
+	var matches []*findMatch
 	var matched []index.Hit
-	closest, more := false, false // the names are only like the one asked for; more fit than limit
-	var order []string
-	at := func(conn string) *hits {
-		if per[conn] == nil {
-			per[conn] = &hits{}
-			order = append(order, conn)
-		}
-		return per[conn]
-	}
+	vague := false // the names are only like the one asked for, or more fit than limit
 	for words, ids := range queries {
-		searcher, err := s.cfg.Index.SearcherOf(s.kinds(conns, func(id string) bool { return slices.Contains(ids, id) }))
+		q := findQuery{Words: words, Kinds: kinds, Limit: limit, Visible: make(map[string]index.Kinds)}
+		sees := s.kinds(conns, func(id string) bool { return slices.Contains(ids, id) })
+		for _, id := range ids {
+			if k, ok := sees(id); ok {
+				q.Visible[id] = k
+			}
+		}
+		if len(q.Visible) == 0 {
+			continue
+		}
+		var found *findFound
+		if compare {
+			// A comparison goes on from the entries that matched, which only a search here gives.
+			found, err = q.search(ctx, s.cfg.Index)
+		} else {
+			found, err = q.lookup(ctx, s.cfg.Index)
+		}
 		if err != nil {
 			return nil, err
 		}
-		found := searcher.Ask(words, index.Options{Kinds: kinds, Limit: limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)})
-		closest = closest || found.Closest
-		for _, g := range found.Groups {
-			more = more || g.More > 0
-			for _, h := range g.Hits {
-				matched = append(matched, h)
-				switch {
-				case h.Person != nil:
-					for _, r := range h.Person.Accounts {
-						a := r.Account
-						p := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "off": a.Off,
-							"admin": a.Admin, "groups": searcher.People.AccountGroups(r)}
-						at(r.Snap.Conn).People = append(at(r.Snap.Conn).People, p)
-					}
-				case h.Group != nil:
-					at(h.Snap.Conn).Groups = append(at(h.Snap.Conn).Groups,
-						map[string]any{"id": h.Group.ID, "name": h.Group.Name, "email": h.Group.Email})
-				case h.Record != nil:
-					r := h.Record
-					th := map[string]any{"kind": r.Kind, "id": r.ID, "title": r.Title, "state": r.State}
-					at(h.Snap.Conn).Things = append(at(h.Snap.Conn).Things, th)
-				}
-			}
-		}
+		matches = append(matches, found.matches...)
+		matched = append(matched, found.hits...)
+		vague = vague || found.vague
 	}
-	if compare, _ := args["compare"].(bool); compare && !closest && !more {
+	if compare && !vague {
 		out, err := s.compareFound(conns, byID, data.Connections, matched)
 		if out != nil || err != nil {
 			return out, err
@@ -135,9 +119,9 @@ func (s *server) findTool(args map[string]any) (any, error) {
 	}
 	var parts []string
 	var taint *readInfo
-	for _, id := range order {
-		conn := byID[id]
-		raw, err := json.Marshal(per[id])
+	for _, m := range matches {
+		conn := byID[m.Conn]
+		raw, err := json.Marshal(m.Found)
 		if err != nil {
 			return nil, err
 		}
@@ -155,4 +139,76 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		out[readKey] = *taint
 	}
 	return out, nil
+}
+
+// Visible limits the search before people are linked across systems. A missing
+// connection allows nothing, an explicit nil allows all its lists.
+type findQuery struct {
+	Words   string
+	Kinds   []string
+	Limit   int
+	Visible map[string]index.Kinds
+}
+
+type findMatch struct {
+	Conn  string
+	Found findHits
+}
+
+// findFound is what a search found. Only matches come back from a shared search.
+type findFound struct {
+	matches []*findMatch
+	hits    []index.Hit
+	vague   bool
+}
+
+type findHits struct {
+	People []map[string]any `json:"people,omitempty"`
+	Groups []map[string]any `json:"groups,omitempty"`
+	Things []map[string]any `json:"things,omitempty"`
+}
+
+func (q findQuery) search(ctx context.Context, cache *index.Cache) (*findFound, error) {
+	searcher, err := cache.SearcherOf(func(id string) (index.Kinds, bool) {
+		k, ok := q.Visible[id]
+		return k, ok
+	})
+	if err != nil {
+		return nil, err
+	}
+	per := map[string]*findMatch{}
+	out := &findFound{}
+	at := func(conn string) *findHits {
+		if per[conn] == nil {
+			per[conn] = &findMatch{Conn: conn}
+			out.matches = append(out.matches, per[conn])
+		}
+		return &per[conn].Found
+	}
+	opts := index.Options{Kinds: q.Kinds, Limit: q.Limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)}
+	answer := searcher.AskContext(ctx, q.Words, opts)
+	out.vague = answer.Closest
+	for _, g := range answer.Groups {
+		out.vague = out.vague || g.More > 0
+		out.hits = append(out.hits, g.Hits...)
+		for _, h := range g.Hits {
+			switch {
+			case h.Person != nil:
+				for _, r := range h.Person.Accounts {
+					a := r.Account
+					p := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "off": a.Off,
+						"admin": a.Admin, "groups": searcher.People.AccountGroups(r)}
+					at(r.Snap.Conn).People = append(at(r.Snap.Conn).People, p)
+				}
+			case h.Group != nil:
+				at(h.Snap.Conn).Groups = append(at(h.Snap.Conn).Groups,
+					map[string]any{"id": h.Group.ID, "name": h.Group.Name, "email": h.Group.Email})
+			case h.Record != nil:
+				r := h.Record
+				th := map[string]any{"kind": r.Kind, "id": r.ID, "title": r.Title, "state": r.State}
+				at(h.Snap.Conn).Things = append(at(h.Snap.Conn).Things, th)
+			}
+		}
+	}
+	return out, ctx.Err()
 }
