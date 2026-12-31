@@ -72,6 +72,8 @@ type MatchText struct {
 type Formula struct {
 	Source string
 	Refs   []Named
+	// Copies are paths returned unchanged, on their own or as values in lists and objects.
+	Copies [][]string
 	// Whole says the result only puts whole values together: it changes capitals, accents and
 	// spaces, and never takes a part of a value, compares it or counts with it.
 	Whole bool
@@ -145,6 +147,7 @@ func ParseFormula(source string) (*Formula, error) {
 	if w.err != nil {
 		return nil, w.err
 	}
+	f.copies(root)
 	checked, iss := env.Check(parsed)
 	if iss.Err() != nil {
 		return nil, errorf("%s", celProblem(iss))
@@ -341,6 +344,23 @@ func placeOf(e ast.Expr, vars map[string][]string) ([]string, bool) {
 		}
 	}
 	return nil, false
+}
+
+func (f *Formula) copies(e ast.Expr) {
+	switch e.Kind() {
+	case ast.ListKind:
+		for _, x := range e.AsList().Elements() {
+			f.copies(x)
+		}
+	case ast.MapKind:
+		for _, x := range e.AsMap().Entries() {
+			f.copies(x.AsMapEntry().Value())
+		}
+	default:
+		if path, ok := placeOf(e, nil); ok && !slices.Contains(path, element) && !slices.ContainsFunc(f.Copies, func(p []string) bool { return slices.Equal(p, path) }) {
+			f.Copies = append(f.Copies, path)
+		}
+	}
 }
 
 // add notes that the formula reads the path.

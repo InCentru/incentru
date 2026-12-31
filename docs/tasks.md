@@ -630,6 +630,10 @@ It gives:
 | `different` | `first` and `second`, the two rows, and `fields`: each `field` that differs, with what is in `first` and in `second` |
 | `same` | `first` and `second` |
 
+A step over `only_first` or `only_second` uses the row's own fields, such as `item.uid`. Over `different` and `same` it names the
+side: `item.first.title` or `item.second.title`. The check refuses a side where there is none, and warns when a step gives a
+system the value it already has.
+
 `counts` has the number of rows in each, and of `first`, `second` and `apart`.
 
 **What is not certain is set apart**, and no step can use it: a row with nothing to compare by, one whose value is in its

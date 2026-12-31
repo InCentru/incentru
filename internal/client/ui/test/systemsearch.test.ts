@@ -63,14 +63,13 @@ test("family matches fill a short list and disappear at five stronger matches", 
   expect(pickable(all, "helpdesk", "").map((p) => p.key)).toEqual(helpdesks);
 });
 
-test("Find or do searches configured names, products and categories together", () => {
+test("Find searches configured names, products and categories together", () => {
   const connectors = [
     { key: "slack", name: "Slack", category: "chat" },
     { key: "desk", name: "ServiceNow", category: "helpdesk" },
   ];
   const connections = [{ name: "Chat", connector: "slack" }, { name: "IT", connector: "desk" }];
-  const systems = (q: string) => local({ connectors, connections }, q)
-    .find((group) => group.key === "systems")?.hits.map((h) => h.title);
+  const systems = (q: string) => local({ connectors, connections }, q).goes.filter((h) => h.side?.kind === "system").map((h) => h.title);
   expect(systems("helpdesk")).toEqual(["IT", "Chat"]);
   expect(systems("IT service")).toEqual(["IT"]);
 });

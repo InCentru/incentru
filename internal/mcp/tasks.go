@@ -402,7 +402,7 @@ func optionValues(in contract.TaskInput) []string {
 	return out
 }
 
-func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
+func (s *server) runTask(ctx context.Context, args map[string]any) (result any, err error) {
 	writing := args["job"] != nil
 	if writing {
 		run, answer, err := s.writeJob(ctx, args)
@@ -431,6 +431,13 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	if d.Written != nil && d.Written.For != "" {
 		return refuse(sessions.WhyInput, handedBack), nil
+	}
+	if writing {
+		defer func() {
+			if answer, ok := result.(map[string]any); ok {
+				s.comparisonNotes(answer, d)
+			}
+		}()
 	}
 	var rowsFor map[string]tasks.TableGiven
 	// running says the run may ask from outside a call what the AI tool may see.

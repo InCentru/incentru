@@ -31,7 +31,7 @@
     { place: "activity", href: "#activity", name: "activity" },
     { place: "systems", href: "#systems", name: "systems" },
   ];
-  const here = $derived(SCREENS[app.route.name].place);
+  const here = $derived(app.over ? undefined : SCREENS[app.route.name].place);
   const waiting = $derived(waitingNow());
   const ai = $derived(aiLine(overview()));
   const themeWord = $derived(theme.now === "dark" ? t("Dark") : t("Light"));
@@ -64,7 +64,7 @@
 
 <nav class="rail" aria-label={t("Main")}>
   <a class="logo" href="#tasks" aria-label={t("incentru, tasks")}><Logo /><span class="label">{"incentru"}</span></a>
-  <button type="button" class="item find" title={t("Find or do")} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onclick={search}>
+  <button type="button" class="item find" title={t("Find or do")} aria-current={app.over ? "page" : undefined} aria-keyshortcuts="Control+K Meta+K" onclick={search}>
     {@render picture(DRAW.find)}<span class="label">{t("Find or do")}</span><kbd aria-hidden="true">{shortcut}</kbd>
   </button>
   {#if viewing.servers.length}
@@ -101,6 +101,7 @@
   .item:hover,a.ai:hover{background:var(--hov);color:var(--t1)}
   .item[aria-current]{background:var(--btn);color:var(--t1)}
   button.find{margin-bottom:10px;background:var(--btn);font-weight:400}
+  button.find[aria-current]{background:var(--sel);color:var(--t1)}
   button.find:hover{background:var(--btnh)}
   kbd{margin-left:auto;color:var(--t3);font-family:var(--mono);font-size:11px}
   .find:hover kbd{color:var(--t2)}

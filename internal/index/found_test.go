@@ -116,3 +116,49 @@ func TestWhatASystemNamesStaysInItsListUntilAReadSettlesIt(t *testing.T) {
 		t.Fatalf("removed: %v %v", err, s.Known())
 	}
 }
+
+func TestRecentAnswersWhileAListIsTakenIn(t *testing.T) {
+	s := testStore(t)
+	save := func(names ...string) {
+		t.Helper()
+		sn := &Snapshot{Format: snapFormat, Conn: "c1", ConnName: "Directory", Connector: "directory", At: time.Now()}
+		for i, n := range names {
+			sn.Accounts = append(sn.Accounts, Account{ID: string(rune('1' + i)), Name: n})
+		}
+		if err := s.Save(sn); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond) // the next file has another time
+	}
+	all := func(string) (Kinds, bool) { return nil, true }
+	cache := &Cache{Store: s}
+	total := func(got *Searcher, q string) int { return got.Ask(q, Options{Exact: true}).Total }
+	save("Mei Chen")
+	if got, behind, err := cache.Recent(all); err != nil || behind || total(got, "mei") != 1 {
+		t.Fatalf("first: behind %v, %v", behind, err)
+	}
+	save("Mei Chen", "Ana Popescu")
+	if got, behind, err := cache.Recent(all); err != nil || !behind || total(got, "ana") != 0 {
+		t.Fatalf("while it is taken in: behind %v, %v", behind, err)
+	}
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		got, behind, err := cache.Recent(all)
+		if err != nil || time.Now().After(end) {
+			t.Fatalf("never taken in: %v", err)
+		}
+		if !behind {
+			if total(got, "ana") != 1 {
+				t.Fatal("the new list lacks Ana Popescu")
+			}
+			break
+		}
+	}
+	// What somebody may not see any more is gone at once.
+	save("Mei Chen")
+	if got, behind, err := cache.Recent(func(string) (Kinds, bool) { return Kinds{}, true }); err != nil || behind || total(got, "mei") != 0 {
+		t.Fatalf("not allowed: behind %v, %v", behind, err)
+	}
+	if got, behind, err := cache.Recent(func(string) (Kinds, bool) { return nil, false }); err != nil || behind || total(got, "mei") != 0 {
+		t.Fatalf("not there: behind %v, %v", behind, err)
+	}
+}

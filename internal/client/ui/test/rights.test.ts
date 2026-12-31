@@ -98,3 +98,11 @@ test("the bar of a page offers only what they may do", async () => {
   await open("#tasks", { rules: true }, true);
   expect([...seen(), resume()]).toEqual([false, false, false]);
 });
+
+test("somebody the rules do not name is told so on Find", async () => {
+  await open("#find", { rules: true, named: false });
+  expect(document.querySelector("#find")).toBeNull();
+  const heads = [...document.querySelectorAll("h1")].filter((h) => !h.closest("[hidden]")).map((h) => h.textContent);
+  expect(new Set(heads)).toEqual(new Set(["You don't have access here yet"]));
+  expect(document.body.textContent).not.toContain("Opening");
+});

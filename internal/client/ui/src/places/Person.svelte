@@ -9,7 +9,7 @@
   import { t, tn } from "../lib/i18n";
   import { setPicked } from "../lib/picked";
   import { to } from "../lib/router";
-  import { answers, app, ask, finding } from "../lib/store.svelte";
+  import { answers, app, ask, find, finding } from "../lib/store.svelte";
   import type { Account, FindItem, PersonView, TaskRun } from "../lib/types";
   import { names, when } from "../lib/when";
   import { keeps } from "../lib/target.svelte";
@@ -30,7 +30,7 @@
   import Section from "../parts/Section.svelte";
   import SideHead from "../parts/SideHead.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
-  import { actionsFor, fitting, forAccount, runsAbout, states } from "./fits";
+  import { actionsFor, forAccount, forPerson, runsAbout } from "./fits";
   import { single } from "./tasks";
   import Wait from "../parts/Wait.svelte";
 
@@ -76,15 +76,7 @@
 
   const all = $derived(answers().tasks || []);
   const tasks = $derived(single(all));
-  /** The tasks for this person; one that fits the state of an account comes first. */
-  const fits = $derived.by(() => {
-    if (!person) return [];
-    const found = fitting(all, "person", person.accounts.map((a) => a.system), person.accounts.flatMap(states));
-    const urgent = person.accounts
-      .flatMap((a) => { const k = forAccount(tasks, a); return k ? [k.id, k.every] : []; })
-      .find((id) => id && found.some((f) => f.id === id));
-    return urgent ? [...found.filter((f) => f.id === urgent), ...found.filter((f) => f.id !== urgent)] : found;
-  });
+  const fits = $derived(person ? forPerson(all, person) : { fits: [] });
   const more = $derived(person ? actionsFor(answers().actions || [], answers().tasks || [], "person", "", person.accounts.map((a) => a.system)) : []);
   const done = $derived(person ? runsAbout(runs, (a) => a.kind === "person" && a.id === person?.id) : []);
 
@@ -168,8 +160,9 @@
   {@const who = person}
   {@const me: FindItem = { kind: "person", id: who.id, title: who.name, detail: who.email }}
   {#key who.id}
+    {#if who.namesakes}<p class="note">{tn(who.namesakes, "One other person has the same name.", "{n} others have the same name.")} <button type="button" class="link" onclick={() => find(who.name)}>{t("Show them all")}</button></p>{/if}
     {#if failed}<ErrorBox text={failed} />{/if}
-    <TaskButtons {fits} item={me} />
+    <TaskButtons fits={fits.fits} main={fits.main} item={me} />
     <MoreActions actions={more} item={me} />
 
     {#if Differences}<Differences person={who.id} accounts={who.accounts.length} />{/if}
@@ -237,4 +230,6 @@
   .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px}
   .joined p{flex:1 1 280px}
   .joined p,.note{color:var(--t2)}
+  .link{padding:0;border:0;background:none;color:var(--acl);font-weight:500;cursor:pointer}
+  .link:hover{text-decoration:underline}
 </style>

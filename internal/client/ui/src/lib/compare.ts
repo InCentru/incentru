@@ -82,7 +82,7 @@ export const lineTitle = (l: ComparedLine): string => (l.group ? t("Group {name}
 /** systemWords says how a system stands: found or not, on or off, and when it was changed and read. */
 export function systemWords(s: ComparedSystem, person: boolean): string {
   const read = when(s.read_at);
-  const seen = read ? t("read {when}", { when: read }) : "";
+  const seen = read ? t("last read {when}", { when: read }) : "";
   if (s.found === "not_found") return [t("Not found"), seen].filter(Boolean).join(" · ");
   if (s.found === "not_known") return [t("Not known: its list was not read whole"), seen].filter(Boolean).join(" · ");
   const changed = when(s.updated);

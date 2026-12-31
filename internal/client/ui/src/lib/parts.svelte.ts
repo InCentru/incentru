@@ -15,6 +15,7 @@ import { unsaved } from "./unsaved";
 
 type Page = { default: Component<any> };
 const PARTS = {
+  find: (): Promise<Page> => import("../pages/Find.svelte"),
   run: (): Promise<Page> => import("../pages/Run.svelte"),
   activity: (): Promise<Page> => import("../pages/Activity.svelte"),
   systems: (): Promise<Page> => import("../pages/Systems.svelte"),
@@ -40,7 +41,7 @@ const OF: Record<string, Part> = {
   task: "run", beside: "run", "task-list": "run", list: "run", run: "run", "open-task": "run", copy: "run",
   activity: "activity", approvals: "activity", sessions: "activity",
   systems: "systems", connections: "systems", connect: "systems", "add-sites": "systems", clients: "systems", client: "systems",
-  find: "people", people: "people", reviews: "people", review: "people",
+  find: "find", people: "people", reviews: "people", review: "people",
   routine: "editors", "own-task": "script",
   settings: "settings", safety: "settings", notifications: "settings", privacy: "settings", "ai-tools": "settings",
   data: "settings", server: "settings", cloud: "settings", health: "settings",
