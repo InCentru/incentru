@@ -55,3 +55,17 @@ func TestStoppingAReadKeepsTheListsReadBeforeIt(t *testing.T) {
 		}
 	}
 }
+
+func TestAStoppedSearchFindsNothing(t *testing.T) {
+	s := NewSearcher([]*Snapshot{{Conn: "c1", ConnName: "Directory", Accounts: []Account{{ID: "1", Name: "Ada Example"}}}}, nil)
+	if a := s.AskContext(t.Context(), "ada", Options{}); a.Total != 1 {
+		t.Fatalf("found %+v", a)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	for _, q := range []string{"ada", "adda", ""} {
+		if a := s.AskContext(ctx, q, Options{List: true}); a.Total != 0 || len(a.Groups) != 0 {
+			t.Errorf("%q still found %+v", q, a)
+		}
+	}
+}

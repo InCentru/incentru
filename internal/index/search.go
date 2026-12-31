@@ -25,18 +25,24 @@ const (
 )
 
 // Searcher finds people, groups and records by any word of their names, emails, logins, titles
-// and ids: by the start of a word, or with a typo when nothing starts that way.
+// and ids, by the start of a word, and by what the systems say of them. See Ask.
 type Searcher struct {
 	People  *People
 	Snaps   []*Snapshot
 	entries []entry
 	tokens  []string
 	posts   [][]int32
+	names   []bool // the tokens that are in a person's name
+	kinds   []kindSel
+	facets  facets
 	lookups lookups
 }
 
 type entry struct {
 	key    string // the folded title, for sorting
+	name   string // the words of the title, as wordKeyOf gives them
+	parts  []part // what each system says of it
+	seen   int64  // when the person last signed in anywhere, or 0
 	kind   string
 	person *Person
 	snap   *Snapshot
@@ -62,7 +68,8 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 	byToken := map[string][]int32{}
 	add := func(e entry, texts ...string) {
 		n := int32(len(s.entries))
-		e.key = Fold(Hit{Person: e.person, Group: e.group, Record: e.record}.title())
+		title := Hit{Person: e.person, Group: e.group, Record: e.record}.title()
+		e.key, e.name = Fold(title), wordKeyOf(title)
 		s.entries = append(s.entries, e)
 		for _, t := range texts {
 			for _, tok := range tokens(t) {
@@ -72,16 +79,27 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 			}
 		}
 	}
+	named := map[string]bool{}
 	for _, p := range s.People.List {
 		var texts []string
 		for _, r := range p.Accounts {
 			a := r.Account
 			texts = append(texts, a.Name, a.Login, a.ID)
 			texts = append(texts, a.AllEmails()...)
+			for _, w := range pieces(Fold(a.Name)) {
+				named[w] = true
+			}
 		}
 		add(entry{kind: KindPerson, person: p}, texts...)
 	}
 	for _, sn := range snaps {
+		if len(sn.Accounts) > 0 {
+			s.kinds = append(s.kinds, kindSel{kind: KindPerson, snap: sn})
+		}
+		if len(sn.Groups) > 0 {
+			s.kinds = append(s.kinds, kindSel{kind: KindGroup, snap: sn})
+		}
+		labels := map[[2]string]bool{}
 		for i := range sn.Groups {
 			g := &sn.Groups[i]
 			add(entry{kind: KindGroup, snap: sn, group: g}, g.Name, g.Email, g.ID)
@@ -89,13 +107,18 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 		for i := range sn.Records {
 			r := &sn.Records[i]
 			add(entry{kind: r.Kind, snap: sn, record: r}, r.Title, r.ID)
+			if k := [2]string{r.Kind, sn.EntryLabel(r.Kind, r.Entry)}; !labels[k] {
+				labels[k] = true
+				s.kinds = append(s.kinds, kindSel{kind: k[0], label: k[1], snap: sn})
+			}
 		}
 	}
 	s.tokens = slices.Sorted(maps.Keys(byToken))
-	s.posts = make([][]int32, len(s.tokens))
+	s.posts, s.names = make([][]int32, len(s.tokens)), make([]bool, len(s.tokens))
 	for i, t := range s.tokens {
-		s.posts[i] = byToken[t]
+		s.posts[i], s.names[i] = byToken[t], named[t]
 	}
+	s.facet()
 	return s
 }
 
@@ -103,8 +126,19 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 type Options struct {
 	// Kinds are the kinds wanted (person, group, order...); none means all.
 	Kinds []string
-	// Limit is the most hits per group; 0 means 10.
+	// Limit is the most hits per group, and the most rows of an answer; 0 means 10.
 	Limit int
+	// Words are the words for states and kinds, and the small words. Without them only names and
+	// the values of the systems are understood.
+	Words *Words
+	// Exact leaves out the closest names when nothing fits.
+	Exact bool
+	// WholeWords understands what the systems say of somebody only by whole words without digits,
+	// or by the whole value, so that a value can't be spelled out letter by letter. Names and
+	// addresses are still found by the start of a word.
+	WholeWords bool
+	// Narrow asks for the values that would narrow the result.
+	Narrow bool
 	// SplitOther gives things of kind "other" a group for each label, such as coupons and
 	// shared mailboxes.
 	SplitOther bool
@@ -125,8 +159,9 @@ type Hit struct {
 	Snap   *Snapshot
 	Group  *Group
 	Record *Record
-	score  int
-	key    string
+	// Differ are up to two facts that tell it from the other hits with the same name.
+	Differ []Value
+	entry  int32
 }
 
 // ResultGroup is the hits of one kind, from every system.
@@ -137,125 +172,18 @@ type ResultGroup struct {
 	Kind  string
 	Label string
 	Hits  []Hit
-	// More is how many more hits the group has past the limit.
-	More int
+	// Total is how many hits the group has, and More how many of them are past the limit.
+	Total, More int
 	// Systems are the names of the connections with hits, those past the limit included; a
 	// person's are in none.
 	Systems []string
 }
 
-// Search finds the entries that match every word of q.
-func (s *Searcher) Search(q string, o Options) []ResultGroup {
-	return s.SearchContext(context.Background(), q, o)
-}
-
-// SearchContext lets a person stop a search while it goes through a large list.
-func (s *Searcher) SearchContext(ctx context.Context, q string, o Options) []ResultGroup {
-	words := strings.Fields(Fold(q))
-	if (len(words) == 0 && !o.List) || len(s.entries) == 0 {
-		return nil
-	}
-	var expanded []string
-	for _, w := range words {
-		if !s.hasPrefix(w) {
-			if ps := pieces(w); len(ps) != 1 || ps[0] != w {
-				expanded = append(expanded, ps...)
-				continue
-			}
-		}
-		expanded = append(expanded, w)
-	}
-	if len(expanded) == 0 && !o.List {
-		return nil
-	}
-	if len(expanded) > 8 {
-		expanded = expanded[:8]
-	}
-	cnt := make([]uint8, len(s.entries))
-	score := make([]int32, len(s.entries))
-	for wi, w := range expanded {
-		s.match(ctx, w, func(post []int32, q int32) {
-			for _, e := range post {
-				if cnt[e] == uint8(wi) {
-					cnt[e]++
-					score[e] += q
-				}
-			}
-		})
-	}
-	want := func(kind string) bool { return len(o.Kinds) == 0 || slices.Contains(o.Kinds, kind) }
-	limit := cmp.Or(o.Limit, 10)
-	better := func(a, b Hit) bool { return a.score > b.score || (a.score == b.score && a.key < b.key) }
-	var groups []ResultGroup
-	find := func(en entry) *ResultGroup {
-		key := en.kind
-		if (o.SplitOther && key == KindOther) || (en.record != nil && en.record.Entry != "") {
-			key += ":" + en.label()
-		}
-		for i := range groups {
-			if groups[i].Key == key {
-				return &groups[i]
-			}
-		}
-		g := ResultGroup{Key: key, Kind: en.kind}
-		g.Label = en.label()
-		groups = append(groups, g)
-		return &groups[len(groups)-1]
-	}
-	for e, c := range cnt {
-		if e%512 == 0 && ctx.Err() != nil {
-			return nil
-		}
-
-		if int(c) != len(expanded) {
-			continue
-		}
-		en := s.entries[e]
-		if !want(en.kind) || !s.inSystems(en, o.Systems) {
-			continue
-		}
-		if o.Only != nil && en.person == nil && !o.Only(en.snap, en.group, en.record) {
-			continue
-		}
-		h := Hit{en.kind, en.person, en.snap, en.group, en.record, int(score[e]), en.key}
-		g := find(en)
-		if en.snap != nil && !slices.Contains(g.Systems, en.snap.ConnName) {
-			g.Systems = append(g.Systems, en.snap.ConnName)
-		}
-		// Keep the best hits only, in order: most hits are passed over at the first comparison.
-		if len(g.Hits) == limit {
-			g.More++
-			if !better(h, g.Hits[limit-1]) {
-				continue
-			}
-			g.Hits = g.Hits[:limit-1]
-		}
-		i := len(g.Hits)
-		for i > 0 && better(h, g.Hits[i-1]) {
-			i--
-		}
-		g.Hits = slices.Insert(g.Hits, i, h)
-	}
-	order := func(kind string) int {
-		switch kind {
-		case KindPerson:
-			return 0
-		case KindGroup:
-			return 1
-		}
-		return 2
-	}
-	slices.SortStableFunc(groups, func(a, b ResultGroup) int {
-		if c := cmp.Compare(order(a.Kind), order(b.Kind)); c != 0 {
-			return c
-		}
-		return cmp.Compare(b.Hits[0].score, a.Hits[0].score)
-	})
-	return groups
-}
+// Search finds what q asks for, as Ask does, by kind.
+func (s *Searcher) Search(q string, o Options) []ResultGroup { return s.Ask(q, o).Groups }
 
 // inSystems tells whether the entry belongs to one of systems, or systems is empty.
-func (s *Searcher) inSystems(en entry, systems []string) bool {
+func (s *Searcher) inSystems(en *entry, systems []string) bool {
 	if len(systems) == 0 {
 		return true
 	}
@@ -292,7 +220,8 @@ func (s *Searcher) Kinds(system string) []KindCount {
 		}
 		out = append(out, KindCount{Kind: kind, Label: label, Count: 1})
 	}
-	for _, en := range s.entries {
+	for i := range s.entries {
+		en := &s.entries[i]
 		if !s.inSystems(en, []string{system}) {
 			continue
 		}
@@ -331,29 +260,30 @@ func (s *Searcher) hasPrefix(w string) bool {
 }
 
 // match calls f with the postings of the tokens w matches and how well: 3 for the whole token,
-// 2 for its start, 1 for a token within a typo or two.
-func (s *Searcher) match(ctx context.Context, w string, f func([]int32, int32)) {
-	i := sort.SearchStrings(s.tokens, w)
+// 2 for its start or another ending of it, and, when typos of up to k letters are allowed, 1 for
+// a token so close.
+func (s *Searcher) match(ctx context.Context, w string, k int, f func([]int32, int32)) {
 	found := false
-	for j := i; j < len(s.tokens) && strings.HasPrefix(s.tokens[j], w); j++ {
+	for j := sort.SearchStrings(s.tokens, w); j < len(s.tokens) && strings.HasPrefix(s.tokens[j], w); j++ {
 		if j%512 == 0 && ctx.Err() != nil {
 			return
 		}
-
+		found = true
 		q := int32(2)
 		if s.tokens[j] == w {
 			q = 3
 		}
 		f(s.posts[j], q)
-		found = true
 	}
-	n := utf8.RuneCountInString(w)
-	if found || n < 4 {
+	// "laptops" are what is called a laptop. A person's name has no such endings.
+	for cut := 1; !found && !hasDigit(w) && cut <= 2 && len(w)-cut >= 4; cut++ {
+		if j, ok := slices.BinarySearch(s.tokens, w[:len(w)-cut]); ok && !s.names[j] {
+			f(s.posts[j], 2)
+			found = true
+		}
+	}
+	if k == 0 {
 		return
-	}
-	k := 1
-	if n >= 8 {
-		k = 2
 	}
 	prev := ""
 	for j, t := range s.tokens {
@@ -403,9 +333,14 @@ func within(a, b string, k int) bool {
 		prev[j] = j
 	}
 	for i := 1; i <= la; i++ {
-		cur[0] = i
-		best := cur[0]
-		for j := 1; j <= lb; j++ {
+		// Only what is at most k off the diagonal can be k edits or fewer.
+		lo, hi := max(1, i-k), min(lb, i+k)
+		cur[lo-1] = k + 1
+		if lo == 1 {
+			cur[0] = i
+		}
+		best := cur[lo-1]
+		for j := lo; j <= hi; j++ {
 			cost := 1
 			if a[i-1] == b[j-1] {
 				cost = 0
@@ -416,6 +351,9 @@ func within(a, b string, k int) bool {
 			}
 			cur[j] = v
 			best = min(best, v)
+		}
+		if hi < lb {
+			cur[hi+1] = k + 1
 		}
 		if best > k {
 			return false

@@ -5,6 +5,7 @@ package index
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -84,8 +85,8 @@ func TestSearchFindsByPrefixTypoAndAccents(t *testing.T) {
 	if g := s.Search("1042", Options{}); len(g) != 1 || g[0].Hits[0].Record.ID != "T-1042" {
 		t.Fatalf("id: %+v", g)
 	}
-	if g := s.Search("finance", Options{Kinds: []string{KindPerson}}); len(g) != 0 {
-		t.Fatalf("kinds: %+v", g)
+	if g := s.Search("finance", Options{Kinds: []string{KindPerson}}); len(g) != 1 || g[0].Total != 1 || g[0].Hits[0].Person.Name != "Ada Lovelace" {
+		t.Fatalf("the people of a group: %+v", g)
 	}
 	if g := s.Search(" / ", Options{}); len(g) != 0 {
 		t.Fatalf("only punctuation is an empty search: %+v", g)
@@ -175,5 +176,47 @@ func TestSearchGroupsAKindListedTwiceByLabel(t *testing.T) {
 	}
 	if s.ThingByID("c3", "issue", "1") != a {
 		t.Fatal("a link should find the first entry's record")
+	}
+}
+
+func TestWithinCountsEdits(t *testing.T) {
+	// edits is the plain count, with every cell of the table filled in.
+	edits := func(a, b string) int {
+		d := make([][]int, len(a)+1)
+		for i := range d {
+			d[i] = make([]int, len(b)+1)
+			for j := range d[i] {
+				switch {
+				case i == 0 || j == 0:
+					d[i][j] = i + j
+					continue
+				case a[i-1] == b[j-1]:
+					d[i][j] = d[i-1][j-1]
+				default:
+					d[i][j] = d[i-1][j-1] + 1
+				}
+				d[i][j] = min(d[i][j], d[i-1][j]+1, d[i][j-1]+1)
+				if i > 1 && j > 1 && a[i-1] == b[j-2] && a[i-2] == b[j-1] {
+					d[i][j] = min(d[i][j], d[i-2][j-2]+1)
+				}
+			}
+		}
+		return d[len(a)][len(b)]
+	}
+	rnd := rand.New(rand.NewPCG(1, 2))
+	word := func() string {
+		b := make([]byte, 1+rnd.IntN(8))
+		for i := range b {
+			b[i] = "abc"[rnd.IntN(3)]
+		}
+		return string(b)
+	}
+	for range 50_000 {
+		a, b := word(), word()
+		for k := 1; k <= 2; k++ {
+			if got := within(a, b, k); got != (edits(a, b) <= k) {
+				t.Fatalf("within(%q, %q, %d) is %v, and they are %d edits apart", a, b, k, got, edits(a, b))
+			}
+		}
 	}
 }
