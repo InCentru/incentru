@@ -375,6 +375,7 @@ export function pages(at) {
         names.setData("text/plain", "Priya Nair\nMei Chen\nNobody Atall");
         document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: names, bubbles: true, cancelable: true }));
       });
+      await p.locator("main .buttons button:enabled").first().waitFor();
       await p.waitForTimeout(900);
     }],
     ["find", "find"],
