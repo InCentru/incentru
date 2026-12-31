@@ -116,6 +116,9 @@ func printEnded(w io.Writer, e *tasks.Engine, r *tasks.Run) {
 		fmt.Fprintf(w, "  %s\n", s.StageTitle)
 		printThings(w, e, s)
 	}
+	if n := r.HeldOf(); n > 0 {
+		fmt.Fprintf(w, "%s Read and send them with: incentru tasks messages waiting\n", tasks.HeldMsg(n).English())
+	}
 	if r.State == tasks.RunPaused {
 		if r.Why != nil {
 			fmt.Fprintln(w, r.Why.English())

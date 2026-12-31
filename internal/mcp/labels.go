@@ -176,6 +176,10 @@ func (s *server) detailTells(st tasks.Stage, v contract.OwnValue, query string, 
 	case v.Formula != "":
 		f, err := vals.ParseFormula(v.Formula)
 		return err != nil || hides && !f.Whole
+	case v.Worded != nil:
+		// Which language a message is in would say what a hidden value is.
+		by, err := vals.ParseText(v.Worded.Language)
+		return err != nil || slices.ContainsFunc(vals.TextReads(by), func(r vals.Named) bool { return !s.readClear(st, r, asked) })
 	case v.Text != "" && query == contract.QueryLDAP:
 		parts, err := vals.ParseText(v.Text)
 		return err != nil || (hides || len(masking.Tokens(v.Text)) > 0) && comparesPart(parts)
@@ -259,7 +263,7 @@ func (s *server) worked(seen []any, field string, real any) {
 // fillText fills in the placeholders in the fixed words of a text. A value that is put into a
 // query is escaped, as those the text names are.
 func fillText(text, query string, fill func(token string) (any, map[string]any, error)) (string, map[string]any, error) {
-	parts, err := vals.ParseText(text)
+	parts, err := vals.ParseTextUpTo(text, contract.MaxMessageHTML)
 	if err != nil {
 		return "", nil, invalid("the job: %s", err)
 	}

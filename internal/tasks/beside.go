@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -95,7 +96,7 @@ func (e *Engine) Besides(ctx context.Context, task string) (*BesideList, error) 
 	if d.Own.Script != nil {
 		out.Script = d.Own.Script.Name
 	}
-	sum := fileSum(d.Own)
+	sum := besideSum(d.Own)
 	// First, because one that turns out to have stopped is remembered.
 	for _, h := range e.cfg.Store.besidesOf(d.ID) {
 		if e.besideSees(ctx, h) {
@@ -191,7 +192,7 @@ func (e *Engine) GetBeside(ctx context.Context, id string) (*Beside, error) {
 	if err != nil {
 		return nil, err
 	}
-	return e.besideNow(h, fileSum(d.Own)), nil
+	return e.besideNow(h, besideSum(d.Own)), nil
 }
 
 // startBeside does the work of a comparison in the background, with the lock of its task. The
@@ -315,6 +316,7 @@ func (e *Engine) DeleteOwn(ctx context.Context, id string) error {
 	if err := e.cfg.Own.Delete(id); err != nil || e.cfg.Store == nil {
 		return err
 	}
+	_ = os.Remove(e.cfg.Store.notePath(versionsDir, noteName(id))) // the earlier versions of its messages
 	for _, h := range e.cfg.Store.besidesOf(PrefixOwn + id) {
 		e.mu.Lock()
 		job := e.besides[h.ID]
@@ -557,7 +559,7 @@ func (e *Engine) ChooseBeside(ctx context.Context, id string, group int, choice 
 	if err := e.cfg.Store.saveBeside(h); err != nil {
 		return nil, err
 	}
-	return e.besideNow(h, fileSum(d.Own)), nil
+	return e.besideNow(h, besideSum(d.Own)), nil
 }
 
 // besideInput is what a person gave, as it is kept with a comparison: again it is planned with the
@@ -628,4 +630,11 @@ func (e *Engine) keptGiven(id string) (BesideGiven, error) {
 		g.Tables[key] = t
 	}
 	return g, nil
+}
+
+// besideSum stands for what the task does. The words of its messages are not part of that.
+func besideSum(t *contract.OwnTask) string {
+	x := *t
+	x.Messages = nil
+	return fileSum(&x)
 }

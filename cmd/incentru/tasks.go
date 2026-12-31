@@ -92,6 +92,21 @@ Commands:
                              have changed. The task changes nothing
   beside again <task>        compare the script's file once more, with the task as it is now
   beside delete <task>       delete what the comparisons read; it goes by itself after 7 days
+  messages <own:id>          the messages a task sends: write once, look at one with a real record, test it
+    show [<message>]         the words of its messages; --json prints them for edit
+    look [<message>]         the message as the task would send it now, for the first thing of its list
+      --number <n>           for this one of the list instead
+      --language <code>      in this language instead of the one the task would choose
+      --input, --rows        what you would give to run the task; --rows takes a .csv file
+    test [<message>] --to <address or channel>
+                             send what look shows there, and to nobody else
+    edit <message> --file <file>
+                             put the message in the file in its place, or add it
+    versions [<message>]     its earlier versions
+    restore <message> [<n>]  go back to one of them
+  messages waiting           the messages that wait for your OK
+  messages send <id>|--all   send them; --again sends one that may have been sent already
+  messages drop <id>         do not send it
   file <task>                print the file of a ready-made task, or of one of your own as it is kept
                              here: change it and put it in tasks.d, or save one from it in the app
   check <file>               say whether a task you wrote as a file is right, for the systems here
@@ -197,6 +212,14 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&columns, "column", "what a column of the spreadsheet fills in, as name=input")
 	l.flags.Var(&inputs, "input", "an input, as key=value")
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
+	var message messageFlags
+	if cmd == "messages" {
+		l.flags.IntVar(&message.number, "number", 0, "the message for this one of the list")
+		l.flags.StringVar(&message.language, "language", "", "the message in this language")
+		l.flags.StringVar(&message.to, "to", "", "the address or channel a test goes to")
+		l.flags.BoolVar(&message.all, "all", false, "send all that wait")
+		l.flags.BoolVar(&message.again, "again", false, "send a message that may have been sent already")
+	}
 	var hide, show repeated
 	var hand, keep bool
 	out := ""
@@ -243,6 +266,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			made = tasks.NewMadePasswords() // for the file of --save
 		}
 	}
+	if cmd == "messages" {
+		if err := ensureLocalKey(directory); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
 	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made, nil, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
@@ -255,6 +283,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		return positional[0], true
 	}
 	switch cmd {
+	case "messages":
+		message.file, message.inputs, message.rows, message.json = *file, inputs, rows, *asJSON
+		return tasksMessages(ctx, e, positional, message, stdout, stderr)
 	case "check":
 		if len(positional) != 1 {
 			return complain(stderr, 2, "name the file: incentru tasks check <file>")
@@ -553,7 +584,7 @@ func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stder
 		return complain(stderr, 1, "%s: %s", path, d.Problem.English())
 	}
 	fmt.Fprintf(stdout, "%s: right: %d steps on %s\n", path, len(t.Steps), strings.Join(d.Systems(), ", "))
-	for _, warning := range d.ComparisonWarnings() {
+	for _, warning := range d.AllWarnings() {
 		fmt.Fprintf(stdout, "Warning: %s\n", warning.InStep().English())
 	}
 	showTables(stdout, d)
@@ -674,7 +705,7 @@ func tasksSave(ctx context.Context, e *tasks.Engine, id, name, over string, stdo
 	if name != "" {
 		x.Task.Name = name
 	}
-	t, err := e.SaveWritten(key, x.Task)
+	t, err := e.SaveWritten(key, x.Task, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -729,6 +760,8 @@ func showStage(w io.Writer, d tasks.Def, st tasks.Stage, titles map[string]strin
 			fmt.Fprintf(w, indent+"    %s: %s of each one\n", in.Label, v.Item)
 		case v.DaysAgo != nil:
 			fmt.Fprintf(w, indent+"    %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
+		case v.Worded != nil:
+			fmt.Fprintf(w, indent+"    %s: from the message %q\n", in.Label, v.Worded.Name)
 		case v.Text != "":
 			fmt.Fprintf(w, indent+"    %s: the text %q\n", in.Label, v.Text)
 		case v.Formula != "":

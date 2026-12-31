@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
@@ -357,7 +358,7 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 	case later && e.cfg.Store == nil:
 		e.mu.Unlock()
 		return nil, ErrNoSchedule
-	case later && len(p.Passwords) > 0:
+	case later && len(p.Passwords)+len(p.MessagePasswords) > 0:
 		e.mu.Unlock()
 		return nil, ErrPassword
 	}
@@ -938,6 +939,15 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		}
 		in, pw := e.sent(r, s, cs, it.Input)
 		out, msg := any(nil), ""
+		if st.Changes && s.Holds != "" {
+			it.Ended = e.cfg.Now()
+			if id, err := e.keepMessage(r, s, st, it, in, pw); err != nil {
+				it.State, it.Note, failed = StateFailed, msgOf(err), true
+			} else {
+				it.State, it.Held, it.Unchanged, it.Note = StateDone, id, true, note(i18n.F("Kept until you say it can be sent."))
+			}
+			continue
+		}
 		if st.Changes {
 			out, msg = e.call(ctx, s, in, st.Action, false, r.info(it.ID, r.By))
 		} else {
@@ -1409,6 +1419,8 @@ func (e *Engine) Due(ctx context.Context) error {
 	e.cfg.Store.dropOldChecks(used, now)
 	e.cfg.Store.dropOldTables(tables, now)
 	e.cfg.Store.dropOldNotes(now)
+	e.dropOldHeld(now)
+	e.dropOldVersions(now)
 	e.cfg.Store.dropOldBeside(now)
 	return e.dueLists(now)
 }
@@ -1495,8 +1507,12 @@ func (e *Engine) stopped(r *Run) {
 
 // forgetPasswords removes the password inputs from a run that is over.
 func (r *Run) forgetPasswords() {
-	if len(r.Plan.Passwords) == 0 {
+	r.Plan.MessagePasswords = append(r.Plan.MessagePasswords, r.messageSecrets()...)
+	if len(r.Plan.Passwords) == 0 && len(r.Plan.MessagePasswords) == 0 {
 		return
+	}
+	if r.Block != "" {
+		r.Plan.Inputs = nil // the answers are with the whole run
 	}
 	values := r.passwords()
 	for _, k := range r.Plan.Passwords {
@@ -1506,7 +1522,10 @@ func (r *Run) forgetPasswords() {
 		}
 	}
 	r.Plan.redactValues(values)
-	r.Plan.Passwords = nil
+	if r.Thing != nil {
+		r.Thing.Real, r.Thing.Seen = redact(r.Thing.Real, values), redact(r.Thing.Seen, values)
+	}
+	r.Plan.Passwords, r.Plan.MessagePasswords = nil, nil
 }
 
 // redactValues replaces the values wherever the plan holds what a person typed or a step
@@ -1526,6 +1545,10 @@ func (p *Plan) redactValues(values []string) {
 		for k, v := range s.Known {
 			s.Known[k] = redact(v, values)
 		}
+		for k, a := range s.Answers {
+			a.Value = redact(a.Value, values)
+			s.Answers[k] = a
+		}
 		for _, st := range s.Steps {
 			st.Title = redactString(st.Title, values)
 			for i, it := range st.Items {
@@ -1537,6 +1560,18 @@ func (p *Plan) redactValues(values []string) {
 
 // itemFrame are the item fields incentru itself sets, which never hold a value.
 var itemFrame = []string{"id", "state", "due", "started", "ended", "undo_action", "unchanged"}
+
+// hidePreview takes the values out of the item's preview.
+func (it *Item) hidePreview(values []string) {
+	if it.Preview == nil {
+		return
+	}
+	b, _ := json.Marshal(it.Preview)
+	var v any
+	_ = json.Unmarshal(b, &v)
+	b, _ = json.Marshal(redact(v, values))
+	_ = json.Unmarshal(b, it.Preview)
+}
 
 // redacted returns the item with the values replaced in everything but its frame.
 func (it *Item) redacted(values []string) *Item {
@@ -1572,6 +1607,7 @@ func (p *Plan) passwordValues() []string {
 			out = append(out, s)
 		}
 	}
+	out = append(out, p.MessagePasswords...)
 	// The longest first, so that no part of one is left where a shorter one was inside it.
 	slices.SortFunc(out, func(a, b string) int { return len(b) - len(a) })
 	return out
@@ -1611,8 +1647,27 @@ func redactString(s string, values []string) string {
 			s = strings.ReplaceAll(s, v, Redacted)
 		}
 	}
+	return redactCut(s, values)
+}
+
+// redactCut takes out the beginning of a value at the end of a text that was cut short.
+func redactCut(s string, values []string) string {
+	text, short := strings.CutSuffix(s, "…")
+	if !short {
+		return s
+	}
+	for _, v := range values {
+		for end := len(v) - 1; end >= minCut; end-- {
+			if utf8.RuneStart(v[end]) && strings.HasSuffix(text, v[:end]) {
+				return strings.TrimSuffix(text, v[:end]) + Redacted + "…"
+			}
+		}
+	}
 	return s
 }
+
+// minCut is how many bytes of a value count as its beginning. Fewer are often there by chance.
+const minCut = 3
 
 // hasRedacted says a password was taken out somewhere in v.
 func hasRedacted(v any) bool { return holds(v, Redacted) }

@@ -224,6 +224,9 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			case aside != besideTooMany:
 				t, err = e.planThing(ctx, clk, p, d, st, s, sc, row.both, searcher)
 			}
+			if t != nil {
+				t.hidePreviews()
+			}
 			var line Thing
 			if aside == 0 {
 				line = judgeThing(t, err)
@@ -239,7 +242,11 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				t = p.inner(sc, s, row.both)
 			}
 			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed(e)
-			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}, line.todo())
+			kept := &Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}
+			if !line.todo() {
+				kept.forgetPasswords()
+			}
+			saveErr := packs.save(kept, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
 			all[i] = line

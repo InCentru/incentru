@@ -133,6 +133,9 @@ func (in *fileInput) describe() (fileObject, []fileObject) {
 		if s.Every != "" {
 			problem(s.Key, "Name the systems and use their actions in this step. A node cannot run a task on every system that has it.")
 		}
+		if _, held := file.Held(s); held {
+			problem(s.Key, "A node cannot keep a message until somebody gives an OK. Let the step send it.")
+		}
 		if s.Each != nil && s.Each.Only == contract.OnlyChanged {
 			problem(s.Key, "A node cannot compare rows with the last run. Include every row.")
 		}

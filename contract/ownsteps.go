@@ -253,6 +253,8 @@ const (
 	EndedLeftOut = "left_out"
 	EndedFailed  = "failed"
 	EndedCheck   = "check"
+	// EndedHeld is a thing whose message waits for a person's OK, when nothing else was done for it.
+	EndedHeld = "held"
 )
 
 // The fields of each thing a block gives.
@@ -286,7 +288,7 @@ func (s OwnStep) Block() []OwnStep {
 	case len(s.Each.Steps) > 0:
 		return s.Each.Steps
 	}
-	return []OwnStep{{Key: s.Key, System: s.System, Action: s.Action, Input: s.Input}}
+	return []OwnStep{{Key: s.Key, System: s.System, Action: s.Action, Input: s.Input, Message: s.Message}}
 }
 
 // Walk visits every step of the task in order, those of a block after the block's own. depth is
@@ -340,6 +342,8 @@ func (v OwnValue) Reads() []values.Named {
 		return []values.Named{{Path: append([]string{values.NameSteps, v.From.Step}, strings.Split(v.From.Value, ".")...)}}
 	case v.Item != "":
 		return []values.Named{{Path: append([]string{values.NameItem}, strings.Split(v.Item, ".")...)}}
+	case v.Worded != nil:
+		return v.Worded.reads()
 	case v.Text != "":
 		parts, _ := values.ParseText(v.Text)
 		return values.TextReads(parts)
@@ -386,6 +390,8 @@ func (s OwnStep) newWord() string {
 		return "if"
 	case s.List != nil:
 		return "list"
+	case s.Message != nil:
+		return "message"
 	case s.Each != nil && len(s.Each.Steps) > 0:
 		return "each.steps"
 	case s.Each != nil && s.Each.Table != "":
@@ -426,6 +432,24 @@ func checkOwnSteps2(t OwnTask, inputs map[string]OwnInput) error {
 }
 
 func checkOwnSteps2In(o ownSight) error {
+	if err := checkOwnWorded(o.t, o.wrong); err != nil {
+		return err
+	}
+	if o.draft == nil {
+		if k, err := checkMessages(o.t); k != "" {
+			return fmt.Errorf("the message %q: %w", k, err)
+		} else if err != nil {
+			return err
+		}
+	} else {
+		if len(o.t.Messages) > MaxOwnMessages {
+			_ = o.wrong("", "messages", fmt.Errorf("a task has at most %d messages", MaxOwnMessages))
+		}
+		for _, k := range ownKeys(o.t.Messages) {
+			_ = o.wrong("", "message."+k, checkMessageKey(k, o.t.Messages[k]))
+		}
+	}
+	o.t = o.t.WithMessages()
 	t, n := o.t, 0
 	t.Walk(func(OwnStep, int) { n++ })
 	if n > MaxOwnSteps2 {
@@ -505,7 +529,7 @@ func (o ownSight) step(s OwnStep) error {
 	}
 	switch {
 	case s.List != nil:
-		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 {
+		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 || s.Message != nil {
 			return errors.New("a list step has only list and if")
 		}
 		if err := checkOwnTarget(o.t, s); err != nil {
@@ -513,7 +537,7 @@ func (o ownSight) step(s OwnStep) error {
 		}
 		return o.wrong(s.Key, "list", o.list(*s.List))
 	case block:
-		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || len(s.Work) > 0 {
+		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || len(s.Work) > 0 || s.Message != nil {
 			return errors.New("a step with each.steps has no system or input of its own: they belong to its steps")
 		}
 		if err := checkOwnTarget(o.t, s); err != nil {
@@ -606,6 +630,9 @@ func (s OwnStep) usesItem(block string) bool {
 }
 
 func (o ownSight) details(s OwnStep) error {
+	if err := o.wrong(s.Key, "message", o.message(s)); err != nil {
+		return fmt.Errorf("message: %w", err)
+	}
 	for _, k := range ownKeys(s.Input) {
 		if err := o.wrong(s.Key, "input."+k, ownText("a detail's key", k, 128, true, false)); err != nil {
 			return err
@@ -618,6 +645,9 @@ func (o ownSight) details(s OwnStep) error {
 }
 
 func (o ownSight) value(v OwnValue) error {
+	if v.Worded != nil {
+		return o.worded(*v.Worded)
+	}
 	n := 0
 	for _, set := range []bool{v.Always != nil, v.Ask != "", v.From != nil, v.Item != "", v.DaysAgo != nil, v.Text != "", v.Formula != ""} {
 		if set {
@@ -723,10 +753,17 @@ func (o ownSight) gives(key string) error {
 	switch {
 	case !ok:
 		return NotEarlierError(key)
+	case o.holds(src):
+		return fmt.Errorf("%q sends a message that waits for an OK, so it gives nothing to later steps", key)
 	case src.Task != "" || src.Recipe != "" || src.Every != "":
 		return fmt.Errorf("%q runs a task, and only a step that runs a single action, a list or a block gives values to later steps", key)
 	}
 	return nil
+}
+
+func (o ownSight) holds(s OwnStep) bool {
+	_, held := o.t.Held(s)
+	return held
 }
 
 // listOf checks the list at the path in what a step gives, or the table a list is.

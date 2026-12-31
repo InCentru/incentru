@@ -105,7 +105,7 @@ func TestAJobNoTaskDoesIsOfferedByItsSteps(t *testing.T) {
 	if o, err = ops.JobOffer(ctx); err != nil || o == nil || o.Written != tasks.PrefixWritten+w.ID || o.Times != 4 || o.Title != "Say it b" || !slices.Equal(o.Systems, []string{"demo"}) {
 		t.Fatalf("offer of a written one: %+v %v", o, err)
 	}
-	if _, err := te.SaveWritten(w.ID, w.Task); err != nil {
+	if _, err := te.SaveWritten(w.ID, w.Task, nil); err != nil {
 		t.Fatal(err)
 	}
 	if o, err = ops.JobOffer(ctx); err != nil || o == nil || o.Written != "" {

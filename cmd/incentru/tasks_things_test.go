@@ -88,7 +88,7 @@ func TestTheAppGoesThroughAListAndUndoesAPart(t *testing.T) {
 	if got, err := ops.SampleOwnTask(ctx, look.Task); err != nil || len(got.Steps) != 3 || len(got.Steps[2].Steps) != 1 {
 		t.Errorf("tried on the first one: %v %+v", err, got)
 	}
-	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task)
+	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
