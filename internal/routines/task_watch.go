@@ -16,13 +16,14 @@ import (
 
 // TaskWatches resolves a task's topics once, so the actions checked against the
 // caller's rules are the ones the step reads. A preview never marks a finding seen.
-func TaskWatches(cache *index.Cache) func(context.Context, *tasks.Engine, *rules.Source, []string) ([]tasks.Part, tasks.ReadWatches) {
-	return func(ctx context.Context, te *tasks.Engine, source *rules.Source, topics []string) ([]tasks.Part, tasks.ReadWatches) {
+func TaskWatches(cache *index.Cache) func(context.Context, *tasks.Engine, []tasks.Conn, *rules.Source, []string) ([]tasks.Part, tasks.ReadWatches) {
+	return func(ctx context.Context, te *tasks.Engine, conns []tasks.Conn, source *rules.Source, topics []string) ([]tasks.Part, tasks.ReadWatches) {
 		cfg := Config{Tasks: te, Rules: source}
 		if cache != nil {
 			cfg.Index = func() *index.Store { return cache.Store }
 		}
 		e := New(cfg)
+		e.fixed = conns // tasks are listed often, and reading the connections again each time is slow
 		ws := e.resolve(ctx, topics)
 		if len(ws) == 0 {
 			return nil, nil
@@ -42,6 +43,7 @@ func TaskWatches(cache *index.Cache) func(context.Context, *tasks.Engine, *rules
 			at := cfg
 			at.Now = func() time.Time { return now }
 			e := New(at)
+			e.fixed = conns
 			v := e.view(ctx, now.Add(-24*time.Hour))
 			each, looks, errs := e.runWatches(ctx, ws, v, by)
 			var findings []found

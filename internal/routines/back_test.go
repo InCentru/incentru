@@ -486,7 +486,7 @@ func TestSavedWebsiteWatchKeepsAnOpenOutage(t *testing.T) {
 func TestAWatchStepSaysWhichSystemHasNotBeenRead(t *testing.T) {
 	now := time.Now()
 	w, _ := systemWorld(t, now)
-	_, read := TaskWatches(&index.Cache{Store: w.idx})(t.Context(), w.tasks, nil, []string{"new_admin"})
+	_, read := TaskWatches(&index.Cache{Store: w.idx})(t.Context(), w.tasks, w.e.conns(t.Context()), nil, []string{"new_admin"})
 	found, warnings, err := read(t.Context(), tasks.By{}, now)
 	if err != nil || len(found) != 0 || len(warnings) != 1 ||
 		warnings[0].English() != "Example Shop has not been read yet, so not everything could be checked there." {

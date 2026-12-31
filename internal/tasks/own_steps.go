@@ -109,7 +109,7 @@ func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Sta
 		st.Gives = watchShape()
 		st.facts = st.factsOf(nil)
 		if b.e.cfg.Watches != nil {
-			st.Def.Parts, st.watch = b.e.cfg.Watches(ctx, b.e, b.e.cfg.Rules, s.Watch)
+			st.Def.Parts, st.watch = b.e.cfg.Watches(ctx, b.e, b.cs, b.e.cfg.Rules, s.Watch)
 		}
 		if st.watch == nil {
 			return st, b.trouble(s.Key, "watch", note(i18n.F("None of your systems offers this check.")))

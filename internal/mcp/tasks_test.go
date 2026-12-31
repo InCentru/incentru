@@ -381,7 +381,7 @@ func TestAWatchStepTellsTheAIToolHowManyThereAre(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Own: own, Conns: func() ([]tasks.Conn, error) { return nil, nil },
-		Watches: func(context.Context, *tasks.Engine, *rules.Source, []string) ([]tasks.Part, tasks.ReadWatches) {
+		Watches: func(context.Context, *tasks.Engine, []tasks.Conn, *rules.Source, []string) ([]tasks.Part, tasks.ReadWatches) {
 			return nil, func(context.Context, tasks.By, time.Time) ([]any, []i18n.Msg, error) {
 				return []any{map[string]any{"system": "crm", "topic": "site_down", "says": "ann@example.com is down", "count": 1,
 					"items": []any{map[string]any{"email": "ann@example.com"}}}}, []i18n.Msg{i18n.F("%s was not read.", i18n.V("desk"))}, nil
