@@ -241,11 +241,7 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 	}
 	// Never attach a saved change or undo to a different target. The settings of a connection may
 	// have been edited since, which matters for what is still to be changed but not for an undo.
-	ids := map[string]string{}
-	for short, sys := range in.systems {
-		ids[short] = sys.GetConnection().GetId()
-	}
-	target, exact := jsonHash(f.File, ids), jsonHash(f.File, in.settings)
+	target, exact := jsonHash(f.File, in.targets), jsonHash(f.File, in.settings)
 	if r != nil && (r.Plan.GivenTarget != target || !r.Over() && f.Op == agentv2.TaskFile_OP_START && r.Plan.GivenSettings != exact) {
 		return fileBad("Use the file and connections this run started with.")
 	}

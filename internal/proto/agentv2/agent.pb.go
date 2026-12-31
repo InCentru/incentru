@@ -4818,7 +4818,8 @@ func (*Task_OpenSession) isTask_Kind() {}
 func (*Task_MarketTasks) isTask_Kind() {}
 
 // Work on a whole task file (contract.OwnTask) with the agent's own task engine. Sent only to
-// agents that declare "task-file". May carry seal_run_data and a Scope, as a run step does.
+// agents that declare "task-file". A file with an `every` step also needs "task-file-every".
+// May carry seal_run_data and a Scope, as a run step does.
 //
 // START and UNDO are safe to send again. With the same run_key, the agent continues the run it
 // holds or returns the same result. It never makes a change twice. A change whose outcome is
@@ -4829,7 +4830,7 @@ func (*Task_MarketTasks) isTask_Kind() {}
 //
 // In the outputs below, M is run data: a marker with its blob in `sealed` when the task seals
 // (see Task.seal_run_data), else the value itself. Everything that is not M stays clear, so it
-// holds only numbers, fixed words, and names that stand in the file.
+// holds only numbers, fixed words, and names from the file or TaskSystem.system.
 //
 // DESCRIBE says what the file does. It never seals and calls no system. Its output:
 //
@@ -4839,6 +4840,10 @@ func (*Task_MarketTasks) isTask_Kind() {}
 //	 "steps":[{"key","system","title","says","depth"}],
 //	 "kinds":["made","changed","turned_off","removed"],"may_take_away","stop_if":[],
 //	 "undo":"yes|partly|no","problems":[{"step","text"}]}
+//
+// For an `every` step, "system" is empty and "systems" lists the matching short names. DESCRIBE
+// accepts candidate systems without credentials. It omits extra systems that match no step.
+// A step without a match is a problem.
 //
 // The counts object has keys "things", "made", "changed", "turned_off", "removed", "already",
 // "left_out", "wrong", "failed", "check", "not_run" and "undone". A missing count is 0.
@@ -4854,11 +4859,12 @@ func (*Task_MarketTasks) isTask_Kind() {}
 //
 //	"samples":[{"n","name","state","why","fields":[{"field","before","after"}]}]}]}.
 //
-// It has at most 200 samples, with problems first.
+// A step has one entry per system it runs on. There are at most 200 samples, with problems first.
 // "report" is true when no step of the task changes anything. "brake" is the stop_if rule that
 // stopped the check, or null.
-// The things value is {"rows":[{"n","step","name","state","why","changes"}]}, with problems
-// first. It is cut to 3 MiB, with truncated set to true if cut.
+// The things value is {"rows":[{"n","step","system","name","state","why","changes"}]}, with
+// problems first. Only rows of an `every` step carry "system", the short name. The list is cut
+// to 3 MiB, with truncated set to true if cut.
 //
 // START makes the changes of the approved check. Its output, also in Cancelled.output_json:
 //
@@ -4882,7 +4888,11 @@ type TaskFile struct {
 	File []byte `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
 	// Names the run on this agent: the same for its CHECK, START and UNDO.
 	RunKey string `protobuf:"bytes,3,opt,name=run_key,json=runKey,proto3" json:"run_key,omitempty"`
-	// One for each entry of the file's `systems`.
+	// One for each entry of the file's `systems` (optional for DESCRIBE). A step with `every`
+	// and no `systems` runs on all matching entries here, including named systems. It matches
+	// the word and any `work` filter against installed integrations. A step with `systems` runs
+	// only on those named. With `every`, at most 200 connections, each once. Outside DESCRIBE,
+	// each extra connection must match a step. START and UNDO take the same selection.
 	Systems []*TaskSystem `protobuf:"bytes,4,rep,name=systems,proto3" json:"systems,omitempty"`
 	// Input key to value, with value references resolved against Task.scope.
 	AnswersJson []byte `protobuf:"bytes,5,opt,name=answers_json,json=answersJson,proto3" json:"answers_json,omitempty"`
@@ -5000,10 +5010,11 @@ func (x *TaskFile) GetUndo() *TaskUndo {
 	return nil
 }
 
-// The connection that one of the file's systems stands for.
+// One connection selected for the task.
 type TaskSystem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The short name the steps use.
+	// The unique short name the steps use. For extra connections give a stable alias of 1 to 63
+	// lower-case letters, digits, '-' or '_', starting with a letter or digit.
 	System    string `protobuf:"bytes,1,opt,name=system,proto3" json:"system,omitempty"`
 	Connector string `protobuf:"bytes,2,opt,name=connector,proto3" json:"connector,omitempty"`
 	// What people call the connection.
@@ -5165,9 +5176,8 @@ func (x *TaskUndo) GetNumbers() []uint32 {
 // of the newest release.
 // "needs" has the integrations the file names, each with its name and the lowest version that
 // works.
-// "fits" is "newer" when the task needs a newer incentru, "every" when one of its steps uses
-// `every` or `recipe`, which run on whichever systems have such a task and which an enrolled
-// agent refuses, and "yes" otherwise.
+// "fits" is "newer" when the task needs a newer incentru, "every" for an unsupported `recipe`
+// step, and "yes" otherwise. A task with `every` can fit even before connections are chosen.
 // "releases" has the newest first, at most 20. Their order is the only sign of which is newer.
 // "size" is the file's, in bytes. "withdrawn" is the reason, and absent for a release that is not
 // withdrawn.

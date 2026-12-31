@@ -45,6 +45,7 @@ type noteDesk struct {
 	m                *contract.Module
 	mu               sync.Mutex
 	changes          []string
+	offices          []string
 	entered, release chan struct{}
 	refuse           func(action string) error
 }
@@ -65,6 +66,9 @@ func (d *noteDesk) Invoke(ctx context.Context, c connector.Call) (fileObject, er
 	}
 	d.mu.Lock()
 	d.changes = append(d.changes, fmt.Sprint(c.Action, " ", c.Input["id"]))
+	if office, ok := c.Connection["office"].(string); ok {
+		d.offices = append(d.offices, office)
+	}
 	wait := d.entered != nil && len(d.changes) == 1
 	d.mu.Unlock()
 	if wait {
@@ -186,6 +190,11 @@ func TestTaskFileStream(t *testing.T) {
 		s.f.Binding = check["binding"].(string)
 		if len(s.f.Binding) != 64 || check["changes"] != float64(2) || len(s.desk.changes) != 0 {
 			t.Fatal(check)
+		}
+		for _, row := range check["things"].(fileObject)["rows"].([]any) {
+			if _, ok := row.(fileObject)["system"]; ok {
+				t.Fatalf("unexpected system on a row of a single-target step: %v", row)
+			}
 		}
 		for range 2 {
 			start := s.op(t, agentv2.TaskFile_OP_START, true)

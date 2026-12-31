@@ -149,6 +149,17 @@ Checking, starting and undoing a run need the organisation's key. The control pl
 file and connections with each request. When an input picks a person or record, give its id.
 The node does not search the local index for it.
 
+A node with `task-file-every` can run a step on [every system that has a task for a
+word](tasks.md#every-system-that-can). The task page chooses the connections for the run.
+To find matches, send the candidate integrations and a different short name for each
+connection with DESCRIBE. No credentials are needed. The node lists the matching names
+for each step, taking account of its `work` filter.
+
+For the check, send the chosen connections, up to 200, each once. Include the systems named
+in the file. A step with `every` uses all matching connections in that selection, including
+named systems, unless the step lists its own `systems`. Keep the same short names and
+connections when starting, continuing or undoing the run.
+
 A check reads the systems and shows what would change. The node keeps the plan in memory for
 30 minutes. If the plan is gone when the run starts, the node checks again. If the changes
 differ, it returns the new check for approval. A run that exceeds a brake also needs an explicit
