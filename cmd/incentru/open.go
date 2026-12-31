@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/background"
@@ -76,11 +77,17 @@ func headlessText(installed bool) string {
 Run 'incentru help' for the commands.
 `
 	}
+	install := installInstructions()
+	pair := asAdmin("incentru server pair")
+	if strings.Contains(install, "\n") {
+		// Pair using the copy the first command installs.
+		pair = machineCommand("incentru server pair")
+	}
 	return `This machine has no screen to open incentru on. On a server, incentru runs as a service:
 it runs your routines day and night, and a team can share it.
 
-  ` + asAdmin("incentru server install") + `   run incentru as a service on this machine
-  ` + asAdmin("incentru server pair") + `      then connect the incentru app on your computer to it
+  ` + install + `   run incentru as a service on this machine
+  ` + pair + `      then connect the incentru app on your computer to it
                                 (in the app: Settings, Server and team, Connect to a server)
 
 To open this machine's own incentru through an SSH tunnel instead, run 'incentru client --no-browser'.

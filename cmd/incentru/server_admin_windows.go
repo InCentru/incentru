@@ -30,6 +30,10 @@ var seeAsAdmin = i18n.T(i18n.English, "Run it in a terminal opened as administra
 // asAdmin is a command line as an administrator types it.
 func asAdmin(command string) string { return command }
 
+func serviceBinary(string) bool            { return true }
+func remoteAdmin(command string) string    { return command }
+func machineCommand(command string) string { return command }
+
 // runWindowsService runs serve under the Windows service manager when this process was started
 // by it, writing its messages to logFile, and reports true; otherwise it reports false.
 func runWindowsService(serve func(ctx context.Context, stdout, stderr io.Writer) int, logFile string) (int, bool) {
