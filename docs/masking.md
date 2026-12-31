@@ -28,7 +28,9 @@ integration are never searched: only the values put into them are hidden.
 New installations start at `layout` (Hide everything). Updates keep the existing choice: an
 installation made with version 0.4.4 or earlier stays at `masked` (Hide people) until you choose
 something else. InCentru Cloud can change the settings, but never past `INCENTRU_MASKING_FLOOR` when
-it is set. Field names (object keys) are never masked, so data used as a key is sent as it is. The object
+it is set. Field names (object keys) are never masked, so data used as a key is sent as it is. The
+first row of a spreadsheet gives such names, unless incentru sees that it holds data or you say so: see
+[Column names](spreadsheets.md#column-names). The object
 classes of a directory entry say what kind of entry it is, so they are shown at every level too. A rule for
 `objectClass` hides them.
 

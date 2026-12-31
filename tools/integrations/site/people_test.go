@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/ready"
 )
 
 func TestConnect(t *testing.T) {
@@ -49,11 +50,11 @@ func TestReports(t *testing.T) {
 		}
 		return r[0].In
 	}
-	weekly := contract.Recipe("helpdesk_report").Title
+	weekly := ready.Bundled().Title("helpdesk_report")
 	if !slices.Contains(in("helpdesk"), weekly) {
 		t.Error("the helpdesk report lacks a helpdesk's section")
 	}
-	if got := in("website"); slices.Contains(got, weekly) || !slices.Contains(got, contract.Recipe(contract.RecipeReport).Title) {
+	if got := in("website"); slices.Contains(got, weekly) || !slices.Contains(got, ready.Bundled().Title(contract.RecipeReport)) {
 		t.Errorf("a website's section is in %v", got)
 	}
 }

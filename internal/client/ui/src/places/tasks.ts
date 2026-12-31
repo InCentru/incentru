@@ -273,7 +273,7 @@ export const choosing = (form: Pick<TaskForm, "steps_by_system">): boolean =>
  */
 export const undoing = (systems: TaskSystemView[] | null): "all" | "some" | "" => {
   const undos = [
-    ...(systems || []).filter((s) => !s.things).flatMap((s) => (s.steps || []).filter((k) => changing(k) && !still(k))).map((st) => st.undo),
+    ...(systems || []).filter((s) => !s.off && !s.left_out && !s.things).flatMap((s) => (s.steps || []).filter((k) => changing(k) && !still(k))).map((st) => st.undo),
     ...lists(systems).flatMap((s) => (s.things!.undo ? [s.things!.undo as string] : [])),
   ];
   const yes = undos.filter((u) => u === "yes").length;

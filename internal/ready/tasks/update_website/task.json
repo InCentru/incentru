@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "name": "Update the website safely",
+  "description": "Back up the site, install the updates, check that it still opens, and roll back if it doesn't.",
+  "steps": [
+    {
+      "key": "update_website",
+      "every": "update_website"
+    }
+  ]
+}

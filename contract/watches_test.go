@@ -38,13 +38,13 @@ func TestParseReadsWatches(t *testing.T) {
 func TestParseRefusesBadWatches(t *testing.T) {
 	for want, from := range map[string]string{
 		"only reads":          `"action":"orders","items"`,
-		"unknown topic":       `"topic":"orders_not_shipped"`,
+		"is not a word":       `"topic":"orders_not_shipped"`,
 		"only {count}":        `{count} paid orders haven't`,
 		`needs "language": 7`: `"language":7`,
 	} {
 		to := map[string]string{
 			"only reads":          `"action":"ship","items"`,
-			"unknown topic":       `"topic":"party"`,
+			"is not a word":       `"topic":"Party time"`,
 			"only {count}":        `{total} paid orders haven't`,
 			`needs "language": 7`: `"language":6`,
 		}[want]

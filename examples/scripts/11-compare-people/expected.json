@@ -1,0 +1,43 @@
+{
+  "report": [
+    {
+      "columns": ["Only in the first", "Only in the second", "Different", "The same", "Set apart"],
+      "rows": [["8", "8", "0", "4", "0"]]
+    },
+    {
+      "columns": ["Mail"],
+      "rows": [
+        ["amara.okafor@example.org"],
+        ["daniel.mensah@example.org"],
+        ["felix.novak@example.org"],
+        ["hana.sato@example.org"],
+        ["jonas.berg@example.org"],
+        ["omar.haddad@example.org"],
+        ["sofia.lindqvist@example.org"],
+        ["tomas.rivera@example.org"]
+      ]
+    },
+    {
+      "columns": ["Email"],
+      "rows": [
+        ["aiko.tanaka@example.net"],
+        ["best.deals.4471@example.net"],
+        ["clara.weiss@example.net"],
+        ["crypto.win.88@example.net"],
+        ["martin.kovac@example.com"],
+        ["promo2207@example.com"],
+        ["rank.fast.seo@example.com"],
+        ["viktor.olsen@example.org"]
+      ]
+    },
+    {
+      "columns": ["Name"],
+      "rows": [
+        ["ines.duarte@example.org"],
+        ["lena.hartmann@example.org"],
+        ["mei.chen@example.org"],
+        ["priya.nair@example.org"]
+      ]
+    }
+  ]
+}

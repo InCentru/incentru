@@ -170,3 +170,20 @@ func TestWhyARowIsSetApartTellsNoHiddenValue(t *testing.T) {
 		t.Errorf("the answer holds a hidden value: %s", all)
 	}
 }
+
+func TestAComparisonKeepsItsListsForApprovalOnlyWhenValuesAreAllowed(t *testing.T) {
+	for _, hidden := range []bool{false, true} {
+		cfg, st, _, _ := jobConfig(t)
+		cfg.Locks.NoReveal = hidden
+		job := compareJob(sides(`"by":"user_id"`, `"by":"user_id"`), `,{"key":"post","system":"site","action":"write_post","input":{"title":{"always":"Staff"}}}]`)
+		got := stepSession(t, cfg, initialize, call(2, "run_task", job))
+		list := mustList(t, st)
+		if len(list) != 1 || len(list[0].Comparisons) != 1 {
+			t.Fatalf("the comparison is missing: %s", compactJSON(got[2]))
+		}
+		diff := list[0].Comparisons[0]
+		if len(diff.Rows) != 1 || diff.Rows[0][3] != "3" || (len(diff.Parts) == 0) != hidden {
+			t.Errorf("hidden %t: %s", hidden, compactJSON(diff))
+		}
+	}
+}

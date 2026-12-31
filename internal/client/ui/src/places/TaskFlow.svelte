@@ -74,7 +74,8 @@
   /** The tables read from a system that take a file this time. */
   let byFile = $state<Record<string, boolean>>({});
   /** Which things of its lists the task takes. */
-  let which = $state<"all" | "first" | "failed">("all");
+  let which = $state<"all" | "first" | "one" | "failed">("all");
+  let rowID = $state("");
   let later = $state(false);
   let at = $state("");
   let stepsOn = $state<Record<string, boolean>>({});
@@ -89,7 +90,7 @@
   let checkedAgain = $state(false);
   /** Things were left out of the plan before this one, which has them again. */
   let backIn = $state(false);
-  /** What runs, or ran, is only the first one of a list. */
+  /** The person tried the task with one thing. */
   let triedOne = $state(false);
   const progress = follow();
   const revert = takeBack(progress, (message) => (error = message));
@@ -197,14 +198,14 @@
   const byHand = $derived(tables.some((x) => x.given));
   const onePage = $derived(!!form && !form.changes && !chooses && !optional.length);
   /** Something that only looks and asks nothing starts with which systems to look at. */
-  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !tables.length && !optional.length);
+  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !tables.length && !form.pick_one && !optional.length);
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
   const stops = $derived(straight ? [1, 2] : chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
   const repeats = $derived((!form?.suggests || !!ready) && !group.length && !form?.written && !byHand);
-  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && given.every((x) => givenRows(x, rowsFor[x.key])) && (!later || !!at));
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && given.every((x) => givenRows(x, rowsFor[x.key])) && (which !== "one" || !!rowID.trim()) && (!later || !!at));
   const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && needed(i, stepsOn) && !(group.length && i.key === form?.many)));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more && needed(i, stepsOn)));
   // An action picks people and things from its own system only.
@@ -272,7 +273,9 @@
   /** some is what the person gives for the tables, and which things of the lists to take. */
   const some = () => ({
     tables: given.length ? Object.fromEntries(given.map((x) => [x.key, givenRows(x, rowsFor[x.key])])) : undefined,
-    pick: which === "first" ? { first: 1 } : which === "failed" ? { failed_last: true } : undefined,
+    pick: which === "one" ? { ids: [rowID.trim()] }
+      : which === "first" ? { first: 1 }
+      : which === "failed" ? { failed_last: true } : undefined,
   });
 
   async function check(): Promise<boolean> {
@@ -352,7 +355,7 @@
     else toCheck();
   }
 
-  /** all checks everything the task goes through, after it ran for the first one. */
+  /** all checks everything the task goes through, after it ran for one. */
   function all() {
     which = "all";
     revert.clear();
@@ -383,7 +386,7 @@
         // What is there now was not seen yet, so an earlier yes is not for it.
         if (over || plan.brake || rows.length || through.length || plan.blocked?.length) return;
       }
-      const one = which === "first";
+      const one = which === "first" || which === "one";
       progress.start(await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined, over_brake: over || undefined }));
       triedOne = one;
       show(3);
@@ -531,7 +534,7 @@
   {/if}
 
   {#if step === 0}
-    {#if !onePage || form.inputs.length || tables.length}
+    {#if !onePage || form.inputs.length || tables.length || form.pick_one}
     <form class="panel" onsubmit={next}>
       {#if group.length}
         <div class="group">
@@ -584,15 +587,23 @@
           </div>
         {/if}
       {/each}
-      {#if form.through}
+      {#if form.pick_one || form.through}
         <fieldset>
           <legend>{t("Which ones?")}</legend>
           <label class="choice"><input type="radio" name="which" checked={which === "all"} onchange={() => (which = "all")} />{t("All of them")}</label>
-          <label class="choice"><input type="radio" name="which" checked={which === "first"} onchange={() => (which = "first")} />{t("Try it with one")}</label>
+          {#if form.through}<label class="choice"><input type="radio" name="which" checked={which === "first"} onchange={() => (which = "first")} />{t("Try it with one")}</label>{/if}
+          {#if form.pick_one}
+            <label class="choice"><input type="radio" name="which" checked={which === "one"} onchange={() => (which = "one")} />{t("Only for one")}</label>
+            {#if which === "one"}
+              <label class="one">{t("Value that identifies the row, such as a login or email address")}
+                <input class="in" bind:value={rowID} required />
+              </label>
+            {/if}
+          {/if}
           {#if form.failed_last}<label class="choice"><input type="radio" name="which" checked={which === "failed"} onchange={() => (which = "failed")} />{tn(form.failed_last, "Only the one that didn't work last time", "Only the {n} that didn't work last time")}</label>{/if}
         </fieldset>
       {/if}
-      {#if !form.inputs.length && !tables.length}
+      {#if !form.inputs.length && !tables.length && !form.pick_one}
         <p class="quiet">{t("This task needs nothing from you. Go on to see what it will do.")}</p>
       {/if}
       {#if form.can_schedule && !onePage && !form.starts}
@@ -811,6 +822,7 @@
   .what{display:flex;flex-direction:column}
   .note{color:var(--t2);font-size:var(--f-2)}
   .at{max-width:240px}
+  .one{max-width:460px}
   .group{display:flex;flex-direction:column;gap:6px}
   .group ul{max-height:300px;overflow-y:auto}
   .group li{justify-content:space-between}

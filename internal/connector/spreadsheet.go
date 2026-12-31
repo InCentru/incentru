@@ -11,12 +11,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -89,6 +92,12 @@ type sheetPlace struct {
 	Folder string
 	Only   string
 	Save   string
+	conn   map[string]any
+}
+
+// firstRow is the rule for the first rows of a spreadsheet of the place.
+func (pl sheetPlace) firstRow(f sheetFile) firstRow {
+	return headless(pl.conn, filepath.Join(pl.Folder, f.Name))
 }
 
 func (s Spreadsheet) place(conn map[string]any) (sheetPlace, error) {
@@ -105,7 +114,7 @@ func (s Spreadsheet) place(conn map[string]any) (sheetPlace, error) {
 		return sheetPlace{}, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
 			Message: fmt.Sprintf("incentru can't open %s: %v", p, errors.Unwrap(err))}
 	}
-	pl := sheetPlace{Folder: p}
+	pl := sheetPlace{Folder: p, conn: conn}
 	if !info.IsDir() {
 		pl.Folder, pl.Only = filepath.Dir(p), filepath.Base(p)
 	}
@@ -255,7 +264,7 @@ func (pl sheetPlace) read(f sheetFile) ([]Table, error) {
 	if err != nil {
 		return nil, invalidf("incentru can't read %s: %v", f.Name, err)
 	}
-	return readTables(f.Name, b)
+	return readTables(f.Name, b, pl.firstRow(f))
 }
 
 // pickSheet is the sheet the input names, or the first one.
@@ -481,7 +490,8 @@ func (s Spreadsheet) recordsAction(pl sheetPlace, conn, in map[string]any) (map[
 	people := columnList(conn["people"])
 	isPeople := func(file, sheet string, t Table) bool {
 		if len(people) == 0 {
-			return t.column(emailColumns...) >= 0
+			email, _ := t.peopleColumns()
+			return email >= 0
 		}
 		for _, p := range people {
 			if strings.EqualFold(p, file) || strings.EqualFold(p, sheet) || strings.EqualFold(p, file+"/"+sheet) {
@@ -513,9 +523,35 @@ func (s Spreadsheet) recordsAction(pl sheetPlace, conn, in map[string]any) (map[
 		"more": more || len(persons)+len(things) >= limit}, nil
 }
 
+// peopleColumns finds the columns with people's addresses and names, or -1. Without headings, the
+// cells tell: the first column with an email address near its top, and the first other one that
+// starts with words.
+func (t Table) peopleColumns() (email, name int) {
+	if !t.NoHeader {
+		return t.column(emailColumns...), t.column(nameColumns...)
+	}
+	email, name = -1, -1
+	top := t.Rows[:min(len(t.Rows), 50)]
+	for c := range t.Columns {
+		if slices.ContainsFunc(top, func(row []string) bool { return masking.Detect(cellAt(row, c)) == masking.DetectEmail }) {
+			email = c
+			break
+		}
+	}
+	for c := range t.Columns {
+		i := slices.IndexFunc(top, func(row []string) bool { return cellAt(row, c) != "" })
+		if c == email || i < 0 {
+			continue
+		}
+		if v := cellAt(top[i], c); strings.ContainsFunc(v, unicode.IsLetter) && !strings.ContainsFunc(v, unicode.IsDigit) && !strings.Contains(v, "@") {
+			return email, c
+		}
+	}
+	return email, name
+}
+
 func peopleOf(file string, t Table, limit int) []any {
-	email := t.column(emailColumns...)
-	name := t.column(nameColumns...)
+	email, name := t.peopleColumns()
 	first, last := t.column("first name", "given name"), t.column("last name", "surname", "family name")
 	var out []any
 	for i, row := range t.Rows {

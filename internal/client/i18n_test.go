@@ -21,6 +21,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/ready"
 )
 
 // A string literal, in JavaScript or Go double quotes.
@@ -96,34 +97,42 @@ func textKeys(t *testing.T) map[string]string {
 			}
 		}
 	}
-	// The ready-made tasks are incentru's own texts.
-	for _, r := range contract.Recipes() {
-		for _, k := range []string{r.Title, r.Description} {
-			keys[k] = "contract/recipes.json"
-		}
-		for _, in := range r.Inputs {
-			for _, k := range []string{in.Label, in.Help} {
-				if k != "" {
-					keys[k] = "contract/recipes.json"
-				}
+	// So are the texts of the ready-made tasks and of the words.
+	set := ready.Bundled()
+	own := func(from string, texts ...string) {
+		for _, k := range texts {
+			if k != "" {
+				keys[k] = from
 			}
 		}
 	}
-	// So are the jobs.
-	for _, j := range contract.Jobs() {
-		for _, k := range []string{j.Title, j.Description} {
-			keys[k] = "contract/jobs.json"
-		}
-		for _, in := range j.Inputs {
-			for _, k := range []string{in.Label, in.Help} {
-				if k != "" {
-					keys[k] = "contract/jobs.json"
-				}
+	for _, r := range contract.Recipes() {
+		if contract.BuiltIn(r.Key) {
+			own("contract/recipes.json", r.Title, r.Description)
+			for _, in := range r.Inputs {
+				own("contract/recipes.json", in.Label, in.Help)
 			}
 		}
+	}
+	for _, k := range set.Keys() {
+		if t := set.Task(k); t != nil {
+			own("internal/ready/tasks/"+k, t.File.Name, t.File.Description)
+			for _, in := range t.File.Inputs {
+				own("internal/ready/tasks/"+k, in.Label, in.Help)
+			}
+		}
+	}
+	for _, w := range set.Words.Tasks {
+		own("contract/words.json", w.Title, w.Description)
+		for _, in := range w.Inputs {
+			own("contract/words.json", in.Label, in.Help)
+		}
+	}
+	for _, w := range slices.Concat(set.Words.Work, set.Words.Watches) {
+		own("contract/words.json", w.Title)
 	}
 	// So are the ready-made routines.
-	for _, r := range contract.ReadyRoutines() {
+	for _, r := range set.Routines() {
 		for _, k := range []string{r.Name, r.Description} {
 			keys[k] = "contract/routines.json"
 		}

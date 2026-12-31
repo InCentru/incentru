@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	recipeAnnouncement = "announcement"
+	wordAnnouncement = "announcement"
 	// ChannelField is the connection setting that holds the channel announcements go to.
 	ChannelField = "announcement_channel"
 	// maxMessage is how many characters a chat message has at most, the link aside.
@@ -47,7 +47,7 @@ func PosterOf(m *contract.Module) (Poster, bool) {
 		return Poster{}, false
 	}
 	for _, t := range m.Tasks {
-		if t.Recipe != recipeAnnouncement {
+		if !slices.Contains(contract.WordsOf(t), wordAnnouncement) {
 			continue
 		}
 		var on []contract.Step

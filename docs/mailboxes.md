@@ -95,6 +95,10 @@ Microsoft 365 mailboxes, can't be read this way: this connector signs in with a 
 | Mark messages read (`mark_read`) | Only when changes are allowed. |
 | Move messages (`move`) | Only when changes are allowed and the server can move messages in one step. |
 
+Your AI tool reads the names of a spreadsheet's columns. An attachment whose first row has an email address, a phone
+number or an account number is read as one without headings. List attachments that start with other data, such as people's
+names, under **Spreadsheets without column headings**. See [Column names](spreadsheets.md#column-names).
+
 Ready-made tasks: **How much unread mail?**, **Find mail from someone**, and **List this week's
 form messages as a table**, which you give to your AI tool.
 

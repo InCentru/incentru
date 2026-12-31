@@ -71,7 +71,7 @@ export function stepName(e: Seen, key: string): string {
   if (!s) return t("a step that is gone");
   if (s.list) return s.list.do === "compare" ? t("the comparison") : listName(e, { step: key, list: "items" });
   if (s.each && !runs(s)) return t("each of {list}", { list: listName(e, s.each) });
-  return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || key;
+  return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || s.every || key;
 }
 
 /** comesFrom is the list a list was made of, before any step sorted it, kept some of it and so on. */
@@ -218,8 +218,8 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
   }
   if (s.each && !runs(s)) return eachSentence(e, s);
   const place = e.draft?.steps[s.key];
-  const title = place?.title || (s.recipe ? e.forms["recipe:" + s.recipe]?.title : undefined) || stepName(e, s.key);
-  if (s.recipe) return { text: "{action}", parts: { action: hole("run", title) } };
+  const title = place?.title || (s.recipe || s.every ? e.forms[formOf(e.task, s)]?.title : undefined) || stepName(e, s.key);
+  if (s.recipe || s.every) return { text: "{action}", parts: { action: hole("run", title) } };
   return { text: N_("{action} in {system}"), parts: { action: hole("run", title), system: hole("system", place?.system || e.task.systems?.[s.system || ""]?.name || "") } };
 }
 
@@ -327,7 +327,7 @@ export function changes(was: Seen, now: Seen): Change[] {
     inputs();
     const through = (x: OwnTaskFileStep) => ({ ...x.each, steps: undefined });
     if (!seen) {
-      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "if", "list"]));
+      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "every", "work", "if", "list"]));
       add(k, t("Goes through"), ...differs(through(old), through(s)));
     } else {
       if (s.list?.do === "compare") add(k, t("Step"), ...differs(old.list, s.list));

@@ -157,7 +157,7 @@ func (w *writer) column(name string) (int, error) {
 	if len(sh.Columns) >= MaxColumns {
 		return 0, refuse("The file has more than %d columns, which is the most a file may have.", MaxColumns)
 	}
-	if name = cleanName(name); name == "" || isData(name) {
+	if name = cleanName(name); name == "" || masking.IsValue(name) {
 		name = fmt.Sprintf("Column %d", len(sh.Columns)+1)
 	}
 	free := name
@@ -296,11 +296,10 @@ func (w *writer) done(name string) (File, error) {
 	return w.f, nil
 }
 
-// isData says a text is a value that no column is named by, or has an email address in it, as the line
-// above a table that says who made it.
-func isData(text string) bool { return masking.Detect(text) != "" || masking.HasEmail(text) }
-
-func holdsData(first []string) bool { return slices.ContainsFunc(first, isData) }
+// holdsData says the first row of a table has a value in it that no column is named by.
+func holdsData(first []string) bool {
+	return slices.ContainsFunc(first, masking.IsValue)
+}
 
 func (w *writer) read(ctx context.Context, name string, r io.Reader, noHeader bool) error {
 	var err error

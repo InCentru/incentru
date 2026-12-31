@@ -524,6 +524,8 @@ export interface TaskForm extends TaskSummary {
   tables?: TaskTable[];
   /** It goes through a list, so it can take only some of it. */
   through?: boolean;
+  /** One row can be chosen by the value that names it. */
+  pick_one?: boolean;
   /** How many things of its lists did not work the last time. */
   failed_last?: number;
 }
@@ -945,6 +947,9 @@ export interface OwnTaskFileStep {
   action?: string;
   task?: string;
   recipe?: string;
+  /** A word: the step runs the task for it on every system that has one, of the kinds of work alone when there are any. */
+  every?: string;
+  work?: string[];
   optional?: boolean;
   off?: boolean;
   choices?: Record<string, boolean>;
@@ -1146,13 +1151,15 @@ export interface OwnTaskLook {
   reads?: string;
   task: OwnTaskFile;
   systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];
-  questions: { lines?: string; label: string; type: string; required?: boolean; preset?: string }[];
+  questions: { lines?: string; label: string; help?: string; type: string; required?: boolean; preset?: string }[];
   /** What it reads before its first step. Without from, the person gives the rows. */
   tables?: { label: string; from?: string; details?: OwnTaskLookStep["details"]; columns: string[] }[];
   steps: OwnTaskLookStep[];
   /** When it stops, and what the table of its result has. */
   stops?: string[];
   result?: string[];
+  /** The routines it suggests, which nobody turned on. The expressions are as the file has them. */
+  whens?: { name: string; description?: string; when: string; if?: string; systems?: string[]; details: OwnTaskLookStep["details"]; asks?: string[] }[];
   problem?: string;
 }
 
@@ -1160,6 +1167,8 @@ export interface OwnTaskLookStep {
   lines?: string;
   title: string;
   known: boolean;
+  /** Where a step for every system that has a task for something runs, in words. */
+  every?: string;
   systems: string[];
   changes: boolean;
   optional?: boolean;
@@ -1550,6 +1559,8 @@ export interface RoutineReport {
 
 export interface RoutineDetail extends RoutineSummary {
   routine: Routine;
+  /** answers are what the person filled in when they turned a ready-made routine on. */
+  answers?: { label: string; value: string }[];
   runs: RoutineRun[] | null;
 }
 

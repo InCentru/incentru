@@ -102,7 +102,7 @@ func (s Spreadsheet) Stream(ctx context.Context, call Call, each func(map[string
 		return true, err
 	}
 	defer h.Close()
-	return true, StreamTable(ctx, f.Name, h, call.Input, func(part map[string]any) error {
+	return true, streamTable(ctx, f.Name, h, call.Input, pl.firstRow(f), func(part map[string]any) error {
 		part["file"] = f.Name
 		return each(part)
 	})
@@ -112,7 +112,12 @@ func (s Spreadsheet) Stream(ctx context.Context, call Call, each func(map[string
 // shape of the spreadsheet's rows action. The input's columns, match and search count as they do
 // there, and its offset and limit do not. name gives the format by its extension.
 func StreamTable(ctx context.Context, name string, r io.Reader, in map[string]any, each func(part map[string]any) error) error {
-	g := &tableParts{in: in, each: each, search: strings.ToLower(strings.TrimSpace(str(in["search"])))}
+	return streamTable(ctx, name, r, in, nil, each)
+}
+
+// streamTable is StreamTable, where data says which first rows hold data.
+func streamTable(ctx context.Context, name string, r io.Reader, in map[string]any, data firstRow, each func(part map[string]any) error) error {
+	g := &tableParts{in: in, each: each, data: data, search: strings.ToLower(strings.TrimSpace(str(in["search"])))}
 	g.match, _ = in["match"].(map[string]any)
 	take := func(rec, raw []string, number int) error {
 		if err := ctx.Err(); err != nil {
@@ -173,8 +178,8 @@ type tableParts struct {
 	search   string
 	sheet    string
 	date1904 bool
-	// noHeader, when set, says the first row holds data and no names of columns.
-	noHeader func(first []string) bool
+	// data, when set, says which first rows hold data and no names of columns.
+	data firstRow
 	// closes says a sheet always ends with a part without "more", an empty one if need be.
 	closes bool
 
@@ -186,11 +191,8 @@ type tableParts struct {
 }
 
 func (g *tableParts) row(rec, raw []string, number int) error {
-	had := g.t.Columns != nil
-	if !had && g.noHeader != nil && !blankRow(rec) && g.noHeader(rec) {
-		g.t.Columns, had = columnNames(make([]string, len(rec))), true
-	}
-	if !g.t.add(rec, number, tableRead{full: true}) || !had || len(g.t.Rows) == 0 {
+	g.t.Name = g.sheet
+	if !g.t.add(rec, number, tableRead{full: true, data: g.data}) || len(g.t.Rows) == 0 {
 		return nil
 	}
 	values := g.t.record(0)
@@ -430,8 +432,12 @@ type SheetOptions struct {
 // StreamSheets is StreamTable for every visible sheet of the file, one after the other: each part
 // says which sheet it is of. A sheet without rows gives one part.
 func StreamSheets(ctx context.Context, name string, r io.Reader, o SheetOptions, each func(part map[string]any) error) error {
+	var data firstRow
+	if o.NoHeader != nil {
+		data = func(_ string, first []string) bool { return o.NoHeader(first) }
+	}
 	parts := func(sheet string) *tableParts {
-		return &tableParts{in: map[string]any{}, each: each, sheet: sheet, noHeader: o.NoHeader, closes: true}
+		return &tableParts{in: map[string]any{}, each: each, sheet: sheet, data: data, closes: true}
 	}
 	taker := func(g *tableParts) func(rec, raw []string, number int) error {
 		return func(rec, raw []string, number int) error {
@@ -479,15 +485,6 @@ func StreamSheets(ctx context.Context, name string, r io.Reader, o SheetOptions,
 		return err
 	}
 	return invalidf("%s can't be read: %v", filepath.Base(name), err)
-}
-
-func blankRow(rec []string) bool {
-	for _, c := range rec {
-		if strings.TrimSpace(c) != "" {
-			return false
-		}
-	}
-	return true
 }
 
 // PlainReader reads a text file as UTF-8, whether it is written in UTF-8 or Windows-1252, and leaves
