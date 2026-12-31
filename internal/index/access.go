@@ -209,6 +209,9 @@ func (s *Store) keepAccess(ids map[string]bool) error {
 }
 
 func (s *Store) dropAccess(gone func(conn string) bool) error {
+	if err := s.dropPairs(gone); err != nil {
+		return err
+	}
 	if s.AccessStamp().IsZero() {
 		return nil
 	}

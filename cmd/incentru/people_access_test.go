@@ -44,7 +44,7 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 		}
 	}
 	left := look(client.PeopleAccessQuery{Filter: "left"})
-	if left.Main == nil || left.Main.System != demoDirectoryName || left.Main.Chosen || !left.Main.Whole {
+	if left.Main == nil || left.Main.System != demoDirectoryName || !left.Main.Chosen || !left.Main.Whole {
 		t.Fatalf("main list: %+v", left.Main)
 	}
 	if accessNames(left) != "Viktor Olsen" || left.Rows[0].Words != "Not in staff-directory, but has an address at example.org" {
@@ -71,7 +71,7 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 	for _, c := range []struct{ filter, people, found string }{
 		{"no_two_step", "Lena Hartmann", "helpdesk"},
 		{"unused", "Mei Chen, Viktor Olsen", "helpdesk devices"},
-		{"off_elsewhere", "Daniel Mensah", "devices helpdesk staff-directory"},
+		{"off_elsewhere", "Daniel Mensah", "devices helpdesk office-suite staff-directory"},
 		{"not_in_main", "Viktor Olsen", "devices website-admin"},
 	} {
 		v := look(client.PeopleAccessQuery{Filter: c.filter})

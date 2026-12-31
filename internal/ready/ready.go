@@ -27,7 +27,7 @@ var bundled embed.FS
 // order is the order the ready-made tasks incentru ships are listed in. Any other comes after
 // them, by its key. The two that are no files are contract recipes.
 var order = []string{"update_website", "refund_order", "someone_leaving", contract.RecipeJoining, contract.RecipeChanging,
-	contract.RecipeAdmins, "announcement", contract.RecipeReport, "helpdesk_report", "website_report"}
+	contract.RecipeUpToDate, contract.RecipeAdmins, "announcement", contract.RecipeReport, "helpdesk_report", "website_report"}
 
 // folder is what the folder of a task can be called, which is the task's key.
 var folder = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,59}$`)

@@ -461,7 +461,7 @@ func TestDemoSomeoneIsJoiningEverywhere(t *testing.T) {
 		}
 	}
 	slices.Sort(on)
-	if !slices.Equal(on, []string{"chat", "devices", "helpdesk", demoDirectoryName, "website-admin"}) {
+	if !slices.Equal(on, []string{"chat", "devices", "helpdesk", demoSuiteName, demoDirectoryName, "website-admin"}) {
 		t.Fatalf("systems: %v", on)
 	}
 	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{}, false)

@@ -56,7 +56,8 @@
         26,
         27,
         28,
-        29
+        29,
+        30
       ]
     },
     "host": {
@@ -1847,7 +1848,7 @@
         },
         "fields": {
           "type": "object",
-          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step, last_sign_in and outside (language 12: a customer or contact rather than one of the organisation's own people) are a person's; a field that is left out or null is not known. email and members a group's. ref (language 18), for every kind but person, is what the system's other calls name the thing by when that is neither its id nor its title, such as an issue's number. within (language 19), also for every kind but person, is what the thing is inside, such as an issue's repository, as the value an input that takes that other thing is sent.",
+          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step, last_sign_in and outside (language 12: a customer or contact rather than one of the organisation's own people) are a person's; a field that is left out or null is not known. email and members a group's. ref (language 18), for every kind but person, is what the system's other calls name the thing by when that is neither its id nor its title, such as an issue's number. within (language 19), also for every kind but person, is what the thing is inside, such as an issue's repository, as the value an input that takes that other thing is sent. updated is when the thing was last changed. synced_from (language 30) names the system that keeps the thing's details here by a sync of its own, \"\" when nothing does; left out or null, it is not known. key (language 30), for every kind but person and group, is what names the same thing in other systems, such as a serial number.",
           "properties": {
             "id": {
               "type": "string"
@@ -1906,6 +1907,12 @@
             "outside": {
               "type": "string"
             },
+            "synced_from": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
             "members": {
               "type": "string"
             }
@@ -1914,6 +1921,22 @@
           "required": [
             "id"
           ]
+        },
+        "set": {
+          "type": "object",
+          "description": "How a standard field of a thing is changed (language 30), by its name: title, for a person or a group also email, and for a person also login.",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/IndexSet"
+            },
+            "email": {
+              "$ref": "#/$defs/IndexSet"
+            },
+            "login": {
+              "$ref": "#/$defs/IndexSet"
+            }
+          },
+          "additionalProperties": false
         },
         "facts": {
           "type": "array",
@@ -1954,7 +1977,15 @@
         "value": {
           "type": "string",
           "minLength": 1,
-          "description": "A CEL value with row bound, shown as text."
+          "description": "A CEL value with row bound, shown as text. null when the system does not say, an empty text when it says there is none."
+        },
+        "detail": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$",
+          "description": "A word for what the fact says (language 30), such as job_title: facts of the same word in two systems are the same detail. Without it, facts with the same label are. none says that the fact is only about this system and is never compared."
+        },
+        "set": {
+          "$ref": "#/$defs/IndexSet"
         }
       },
       "additionalProperties": false,
@@ -2044,6 +2075,30 @@
         "action",
         "rows",
         "member"
+      ]
+    },
+    "IndexSet": {
+      "type": "object",
+      "description": "The action that changes one detail of a thing (language 30). It has to be one that can be undone, and that leaves every other detail as it is.",
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The key of an action of the module that changes something and has undo."
+        },
+        "input": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "The whole input of the call, each value a CEL expression with id, value and conn bound: id is the thing's, value the text to set, an empty one to leave the detail empty. The input has to read both.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "input"
       ]
     },
     "IndexFind": {

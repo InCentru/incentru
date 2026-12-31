@@ -128,10 +128,14 @@ func (s *System) teamSteps(d Def, snap *index.Snapshot) {
 		}
 		for _, it := range st.Items {
 			if id, _ := it.Item.(string); id != "" && snap != nil && onlyMember(snap, person["id"], id) {
-				it.Warnings = append(it.Warnings, i18n.F("They are the only member of this group: nobody else would have its access, and some systems refuse to empty a group."))
+				it.Warnings = append(it.Warnings, onlyMemberMsg())
 			}
 		}
 	}
+}
+
+func onlyMemberMsg() i18n.Msg {
+	return i18n.F("They are the only member of this group: nobody else would have its access, and some systems refuse to empty a group.")
 }
 
 // onlyMember says nobody but the account with the id account is in the group.

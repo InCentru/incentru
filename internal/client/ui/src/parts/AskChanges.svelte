@@ -83,6 +83,7 @@
 {#if steps.length && !listed}
   <div class="notes">
     {#if failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
+    {#each new Set(steps.flatMap((s) => (s.p.warnings || []).map((w) => w.value))) as w (w)}<p>{w}</p>{/each}
     {#each undo as p, i (i)}
       {#if p.undo === "yes"}<p><strong>{t("Can be undone.")}</strong> {p.undo_how || ""}</p>
       {:else if p.undo === "no"}<p class="bad"><strong>{t("Can’t be undone.")}</strong> {p.undo_how || ""}</p>

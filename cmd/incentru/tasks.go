@@ -981,24 +981,24 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 			case len(st.Left) > 0:
 				fmt.Fprintf(w, "  - Left out: administrator rights (%s)\n", strings.Join(st.Left, ", "))
 			case !st.On:
-				fmt.Fprintf(w, "  - %s (off)\n", st.Title)
+				fmt.Fprintf(w, "  - %s (off)\n", st.Words())
 			case st.Skipped:
-				fmt.Fprintf(w, "  - %s (not needed)\n", st.Title)
+				fmt.Fprintf(w, "  - %s (not needed)\n", st.Words())
 			case st.Blocked != nil:
-				fmt.Fprintf(w, "  ! %s: %s\n", st.Title, st.Blocked.English())
+				fmt.Fprintf(w, "  ! %s: %s\n", st.Words(), st.Blocked.English())
 			case st.Later && len(st.Does) > 0:
-				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
+				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Words())
 				for _, m := range st.Does {
 					fmt.Fprintf(w, "      %s\n", m.English())
 				}
 			case st.Later:
-				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
+				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Words())
 			case st.State == tasks.StateFailed:
 				printFailed(w, st)
 			case !st.Changes:
-				fmt.Fprintf(w, "  = %s\n", st.Title)
+				fmt.Fprintf(w, "  = %s\n", st.Words())
 			default:
-				fmt.Fprintf(w, "  * %s\n", st.Title)
+				fmt.Fprintf(w, "  * %s\n", st.Words())
 			}
 			for _, it := range st.Items {
 				if pr := it.Preview; pr != nil && st.Changes {

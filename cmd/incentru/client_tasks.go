@@ -449,6 +449,11 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 		f.StepsBySystem = stageSteps(lang, d)
 	} else {
 		f.StepsBySystem = formSteps(lang, d.Parts, "", d.Inputs)
+		if d.ID == tasks.UpToDate { // its steps are known once it is known what differs
+			for i := range f.StepsBySystem {
+				f.StepsBySystem[i].Steps = []client.TaskFormStep{}
+			}
+		}
 	}
 	for _, out := range tasks.Outputs(d.ActionOf()) {
 		f.Outputs = append(f.Outputs, taskOutput(t, out))
@@ -732,6 +737,9 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			step := client.TaskStepView{ID: st.ID, Title: t.of(st.Title), State: st.State, Changes: st.Changes,
 				Optional: st.Optional, On: st.On, Later: st.Later, Skipped: st.Skipped, Undo: st.Undo, Own: st.Own,
 				WaitDays: st.WaitDays, Items: []client.TaskItemView{}}
+			if st.Says != nil {
+				step.Title = st.Says.In(lang, t.fn())
+			}
 			step.Names = st.Names
 			for _, m := range st.Does {
 				step.Does = append(step.Does, m.In(lang, t.fn()))

@@ -23,7 +23,8 @@ func findTool() tool {
 			"across every connection at once, from the list incentru keeps on this machine, by any word of " +
 			"their name, email address, login, title or id, and by plain words for what the systems say of " +
 			"them, such as \"contractors in finance\", \"disabled accounts\" or \"group of ann example\". When " +
-			"nothing fits, the closest names come back. Values come as placeholders, as from any other " +
+			"nothing fits, the closest names come back. With `compare`, it shows where one person or thing " +
+			"differs between systems. Values come as placeholders, as from any other " +
 			"read; use a connection's own tools to read or change what you found.",
 		schema: map[string]any{"type": "object", "properties": map[string]any{
 			"query": map[string]any{"type": "string", "description": "what to look for: a part of a name, or who or what is wanted in plain words"},
@@ -31,6 +32,9 @@ func findTool() tool {
 				"description": "only these kinds, such as person, group, ticket or order; empty for every kind"},
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": maxFind,
 				"description": "at most this many of each kind (default 10)"},
+			"compare": map[string]any{"type": "boolean", "description": "when exactly one person or thing fits, compare what each " +
+				"system says of it: details and groups that are the same, different, only in one, not known or, " +
+				"where a value is hidden from you, not_told"},
 		}, "required": []string{"query"}}}
 }
 
@@ -83,6 +87,8 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		Things []map[string]any `json:"things,omitempty"`
 	}
 	per := map[string]*hits{}
+	var matched []index.Hit
+	closest, more := false, false // the names are only like the one asked for; more fit than limit
 	var order []string
 	at := func(conn string) *hits {
 		if per[conn] == nil {
@@ -96,8 +102,12 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, g := range searcher.Search(words, index.Options{Kinds: kinds, Limit: limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)}) {
+		found := searcher.Ask(words, index.Options{Kinds: kinds, Limit: limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)})
+		closest = closest || found.Closest
+		for _, g := range found.Groups {
+			more = more || g.More > 0
 			for _, h := range g.Hits {
+				matched = append(matched, h)
 				switch {
 				case h.Person != nil:
 					for _, r := range h.Person.Accounts {
@@ -115,6 +125,12 @@ func (s *server) findTool(args map[string]any) (any, error) {
 					at(h.Snap.Conn).Things = append(at(h.Snap.Conn).Things, th)
 				}
 			}
+		}
+	}
+	if compare, _ := args["compare"].(bool); compare && !closest && !more {
+		out, err := s.compareFound(conns, byID, data.Connections, matched)
+		if out != nil || err != nil {
+			return out, err
 		}
 	}
 	var parts []string

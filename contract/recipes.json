@@ -17,6 +17,18 @@
     ]
   },
   {
+    "key": "up_to_date",
+    "title": "Bring someone up to date",
+    "description": "Where your systems say something different about one person or thing, make the others say what the right one says.",
+    "family": "people",
+    "inputs": [
+      {"key": "person", "label": "Who", "type": "person"},
+      {"key": "right", "label": "Which system is right", "help": "The others are changed to say what it says.", "type": "text", "required": true},
+      {"key": "details", "label": "Only these details", "help": "Leave it empty for everything that differs.", "type": "list"},
+      {"key": "ref", "label": "Or a group or a thing", "help": "Its name in the system that is right.", "type": "text"}
+    ]
+  },
+  {
     "key": "administrators",
     "title": "Who is an administrator?",
     "description": "Everyone with administrator rights in each system, from the list of people incentru keeps.",

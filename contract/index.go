@@ -38,6 +38,11 @@ const WithinLanguage = 19
 // FindLanguage is the declarative language version a module needs for an index entry's find.
 const FindLanguage = 29
 
+// SameLanguage is the declarative language version a module needs to say which details are the same
+// as another system's and how they are changed: an index entry's set, a fact's detail and set, and
+// the fields synced_from and key.
+const SameLanguage = 30
+
 // MinIndexEvery and MaxIndexEvery bound an index entry's every.
 const (
 	MinIndexEvery = 15 * time.Minute
@@ -86,6 +91,8 @@ type IndexKind struct {
 	Since *IndexSince `json:"since,omitempty"`
 	// Fields map each standard field (KnownFields) to a CEL value with row bound.
 	Fields map[string]string `json:"fields"`
+	// Set says how a standard field (title, email or login) of a thing is changed, by its name.
+	Set map[string]IndexSet `json:"set,omitempty"`
 	// Facts are a few key facts worth showing and comparing, such as a price or who can open a
 	// file. A change of one between refreshes is noticed.
 	Facts []IndexFact `json:"facts,omitempty"`
@@ -139,7 +146,27 @@ func (m *Module) checkFind(where string, k *IndexKind) error {
 type IndexFact struct {
 	// Label names the fact for people, such as "Price". It is translatable.
 	Label string `json:"label"`
+	// Value is null when the system does not say, and "" when it says there is none.
 	Value string `json:"value"`
+	// Detail is a word for what the fact says, such as job_title: facts of the same word in two
+	// systems are the same detail. Without it, facts with the same label are. NoDetail says that
+	// the fact is only about this system.
+	Detail string `json:"detail,omitempty"`
+	// Set says how the fact is changed.
+	Set *IndexSet `json:"set,omitempty"`
+}
+
+// NoDetail is the Detail of a fact that is never compared with another system's.
+const NoDetail = "none"
+
+// IndexSet is the action that changes one detail of a thing, which has to be one that can be
+// undone and that leaves every other detail as it is.
+type IndexSet struct {
+	// Action is the key of an action of the module.
+	Action string `json:"action"`
+	// Input is the action's whole input, each value a CEL expression with id, value and conn bound:
+	// id is the thing's, value the text to set, "" to leave the detail empty.
+	Input map[string]string `json:"input"`
 }
 
 // IndexLink points from a thing to things of another kind.
@@ -183,12 +210,18 @@ var (
 	IndexKinds = []string{"person", "group", "page", "post", "comment", "order", "product", "ticket", "issue",
 		"task", "file", "device", "licence", "plugin", "site", "domain", "dns_record", "message", "event", "other"}
 	// IndexFields are the fields every kind may map; id and title are required.
-	IndexFields = []string{"id", "title", "state", "open", "created", "updated", "url"}
+	// updated is when the thing was last changed. synced_from names the system that keeps the
+	// thing's details here by a sync of its own, "" when nothing does; left out or null, it is not
+	// known.
+	IndexFields = []string{"id", "title", "state", "open", "created", "updated", "url", "synced_from"}
 	// IndexThingFields are the further fields every kind but person may map. ref is what the
 	// system's other calls name the thing by when that is neither its id nor its title, such as an
 	// issue's number. within says what the thing is inside, such as an issue's repository: the
 	// value an action's input is sent for that other thing.
 	IndexThingFields = []string{"ref", "within"}
+	// IndexRecordFields are the further fields every kind but person and group may map. key is what
+	// names the same thing in other systems, such as a serial number or an article number.
+	IndexRecordFields = []string{"key"}
 	// IndexPersonFields are the further fields a person may map. A person needs one of title,
 	// email and login rather than a title. outside says the person is a customer, a subscriber or
 	// a contact rather than one of the organisation's own people. A field that is left out or
@@ -218,7 +251,91 @@ func (k *IndexKind) KnownFields() []string {
 	case "group":
 		return slices.Concat(IndexFields, IndexThingFields, IndexGroupFields)
 	}
-	return slices.Concat(IndexFields, IndexThingFields)
+	return slices.Concat(IndexFields, IndexThingFields, IndexRecordFields)
+}
+
+// SetFields are the standard fields whose change an entry's set may say.
+func (k *IndexKind) SetFields() []string {
+	switch k.Kind {
+	case "person":
+		return []string{"title", "email", "login"}
+	case "group":
+		return []string{"title", "email"}
+	}
+	return []string{"title"}
+}
+
+// sets are the entry's sets, by where each stands.
+func (k *IndexKind) sets() map[string]*IndexSet {
+	out := map[string]*IndexSet{}
+	for f, s := range k.Set {
+		out["set."+f] = &s
+	}
+	for i := range k.Facts {
+		if s := k.Facts[i].Set; s != nil {
+			out[fmt.Sprintf("facts.%d.set", i)] = s
+		}
+	}
+	return out
+}
+
+// same is the first key of the entry that needs SameLanguage, or "".
+func (k *IndexKind) same() string {
+	switch {
+	case len(k.sets()) > 0:
+		return "an index entry's set"
+	case slices.ContainsFunc(k.Facts, func(f IndexFact) bool { return f.Detail != "" }):
+		return "a fact's detail"
+	}
+	for _, f := range []string{"synced_from", "key"} {
+		if k.Fields[f] != "" {
+			return "an index entry's field " + f
+		}
+	}
+	return ""
+}
+
+// readsID and readsValue find id and value read as names of their own in an expression.
+var (
+	readsID    = regexp.MustCompile(`(^|[^\w.'"])id($|[^\w'"])`)
+	readsValue = regexp.MustCompile(`(^|[^\w.'"])value($|[^\w'"])`)
+)
+
+// checkSets refuses a set that could not change its detail, or whose change could not be undone.
+func (m *Module) checkSets(where string, k *IndexKind) error {
+	for f := range k.Set {
+		if !slices.Contains(k.SetFields(), f) {
+			return fmt.Errorf("%s: set has no field %q: the fields are %s", where, f, strings.Join(k.SetFields(), ", "))
+		}
+	}
+	sets := k.sets()
+	for _, at := range slices.Sorted(maps.Keys(sets)) {
+		s, where := sets[at], where+"."+at
+		a := m.Actions[s.Action]
+		switch {
+		case s.Action == "":
+			return fmt.Errorf("%s: names no action", where)
+		case a == nil:
+			return fmt.Errorf("%s: the module has no action %q", where, s.Action)
+		case a.ReadOnly:
+			return fmt.Errorf("%s: action %q only reads", where, s.Action)
+		case a.Undo.Action == "":
+			return fmt.Errorf("%s: action %q has no undo", where, s.Action)
+		}
+		known, _ := m.InputSchema(s.Action)["properties"].(map[string]any)
+		id, value := false, false
+		for _, key := range slices.Sorted(maps.Keys(s.Input)) {
+			if _, ok := known[key]; !ok {
+				return fmt.Errorf("%s: action %q has no input %q", where, s.Action, key)
+			}
+			id = id || readsID.MatchString(s.Input[key])
+			value = value || readsValue.MatchString(s.Input[key])
+		}
+		if !id || !value {
+			return fmt.Errorf("%s: the input has to read id, the thing to change, and value, the text to set", where)
+		}
+	}
+	return nil
 }
 
 // checkIndex refuses an index section whose shape is wrong. It does not compile the CEL.
@@ -287,6 +404,12 @@ func (m *Module) checkIndex() error {
 			if f.Label == "" || f.Value == "" {
 				return fmt.Errorf("%s: every fact needs a label and a value", where)
 			}
+			if f.Detail != "" && !IsWord(f.Detail) {
+				return fmt.Errorf("%s: the detail %q is not a word: use small letters, digits and _", where, f.Detail)
+			}
+		}
+		if err := m.checkSets(where, k); err != nil {
+			return err
 		}
 		for _, l := range k.Links {
 			if l.Label == "" || l.Value == "" || !slices.Contains(IndexKinds, l.Kind) {

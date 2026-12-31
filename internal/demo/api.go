@@ -68,15 +68,17 @@ func (t *Ticket) setAssignee(email string) {
 
 // API is Example Org's helpdesk: tickets raised by people, which the API key may list, read,
 // open and change. It answers in two ways: as a small API of its own, and under /api/v2 as
-// Zendesk does. The equipment list, the chat and the shared files listen on the same address. It is
-// for the demo only.
+// Zendesk does. The equipment list, the chat, the shared files and the office suite listen on the
+// same address. It is for the demo only.
 type API struct {
 	// Key is the API key callers send in X-API-Key, and HelpdeskUser's API token under /api/v2.
 	Key string
-	// Devices, Chat and Files answer under /devices, /chat and /files. Each has its own key.
+	// Devices, Chat, Files and Suite answer under /devices, /chat, /files and /suite. Each has its
+	// own key.
 	Devices *Devices
 	Chat    *Chat
 	Files   *Files
+	Suite   *Suite
 	// Log is told about each change, with the values the API received.
 	Log func(format string, a ...any)
 
@@ -100,7 +102,7 @@ func NewAPI(key string) *API {
 	at := func(day, hour int) time.Time { return week.Add(days(day) + time.Duration(hour)*time.Hour) }
 	hana, mei := Email("hana.sato"), Email("mei.chen")
 	a := &API{Key: key, now: now, articles: slices.Clone(articles), jobs: map[string]any{}, nextID: 9001,
-		Devices: NewDevices(now), Chat: NewChat(now), Files: NewFiles(now)}
+		Devices: NewDevices(now), Chat: NewChat(now), Files: NewFiles(now), Suite: NewSuite(now)}
 	for _, t := range []struct {
 		subject, requester, assignee, state, note, priority string
 		created, updated                                    time.Time
@@ -201,6 +203,9 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "files":
 		a.Files.ServeHTTP(w, r)
+		return
+	case "suite":
+		a.Suite.ServeHTTP(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

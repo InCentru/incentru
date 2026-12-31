@@ -829,6 +829,24 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	// A plan written with the placeholders, for the user to read with the real values.
 	ai.tool("show_user", map[string]any{"title": "Plan", "text": "Check [email 1] and [name 1] before the change."})
 
+	// The office suite: an account made for the marked person, changed and removed again.
+	office := func(action string) string { return demoSuiteName + "__" + action }
+	text, _ = ai.change(office("create_user"), map[string]any{"user_name": aUID, "email": aMail, "display_name": aCN})
+	account := field(parsed(text), "user_id")
+	text, _ = ai.action("read_"+office("find_group"), map[string]any{"name": "sales"})
+	team := field(parsed(text), "group_id")
+	if account == "" || team == "" {
+		t.Fatalf("no account or group in the office suite: %q %q", account, team)
+	}
+	member := map[string]any{"user_id": account, "group_id": team}
+	ai.change(office("add_to_group"), member)
+	ai.change(office("remove_from_group"), member)
+	ai.change(office("deactivate_user"), map[string]any{"user_id": account})
+	ai.change(office("activate_user"), map[string]any{"user_id": account})
+	ai.change(office("update_details"), map[string]any{"user_id": account, "job_title": "Reviewer", "department": "Support"})
+	ai.change(office("put_back_details"), map[string]any{"user_id": account, "job_title": "Tester", "department": ""})
+	ai.change(office("delete_user"), map[string]any{"user_id": account})
+
 	// Calls the server turns down before they reach a system.
 	ai.tool("show_user", map[string]any{"text": " "})
 	ai.tool("no_such_tool", nil)
