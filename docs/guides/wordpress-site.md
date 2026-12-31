@@ -39,7 +39,7 @@ check-up and the routine.
 2. Type your **Site address** and click **Sign in with WordPress** again. Your site opens in the
    browser.
 3. Sign in there as an administrator and approve incentru. There is nothing to copy.
-4. Close that page and come back to incentru. If the form is still open, click **Add WordPress**.
+4. Close that page and return to the app. incentru checks the sign-in and adds your site.
 
 ![The form to add WordPress, with the steps for making the password yourself beside it](../images/guide-site-connect.png)
 
@@ -48,7 +48,7 @@ password you sign in with, and you can take it back at any time: in WordPress, o
 **Profile**, and look under **Application Passwords**.
 
 On a WordPress older than 7.0 you make that password yourself. Click **or make the password
-yourself** in the form, and follow the steps beside it.
+yourself** in the form, follow the steps beside it and click **Add WordPress**.
 
 ## In the first week
 

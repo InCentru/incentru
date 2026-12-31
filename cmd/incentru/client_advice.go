@@ -165,7 +165,7 @@ func (o *nodeOps) noteUpdate(c client.UpdateCheck) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.newer = ""
-	if c.Newer {
+	if c.Waiting() {
 		o.newer = c.Latest
 	}
 }

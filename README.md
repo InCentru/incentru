@@ -38,7 +38,8 @@ stay on your computer.
 - **Windows**: [installer](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe). Run it.
 - **macOS**: [disk image](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg). Drag InCentru to Applications.
 - **Linux**: [AppImage](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage). Allow it to run as a program in its
-  properties, then open it. Or install the [.deb](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or
+  properties, then open it. That installs InCentru: you find it among your apps, and you can delete the
+  file you downloaded. Or install the [.deb](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or
   [.rpm](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm).
 
 What incentru connects to, and what it keeps: [Privacy](docs/privacy.md). Which files are signed, and by

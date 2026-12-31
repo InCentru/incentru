@@ -572,7 +572,13 @@ type UpdateCheck struct {
 	Command string `json:"command,omitempty"`
 	// CanApply is set when the Client can install the release itself (ApplyUpdate).
 	CanApply bool `json:"can_apply"`
+	// WindowOnly is set when the Client is the latest release and only the app's window is older.
+	WindowOnly bool `json:"window_only,omitempty"`
 }
+
+// Waiting says that a newer release is there to tell the owner of unasked. A window that only its
+// package, or a new download, can update is told of when the owner looks for updates.
+func (c UpdateCheck) Waiting() bool { return c.Newer && (c.CanApply || !c.WindowOnly) }
 
 // UpdateResult is a release installed for the Client and AI tools.
 type UpdateResult struct {

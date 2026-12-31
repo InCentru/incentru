@@ -45,7 +45,8 @@ const pageScript = `(function () {
   window.incentruApp = {
     open: function (u) { outside(String(new URL(u, location.href))); },
     signIn: function () { post({ signIn: true }); },
-    front: function () { post({ front: true }); }
+    front: function () { post({ front: true }); },
+    again: function () { post({ again: true }); }
   };
   // The page's content policy lets it fetch no blob: address, so the files it makes are kept
   // here until it lets go of them.
@@ -95,6 +96,8 @@ type pageMessage struct {
 	SignIn bool   `json:"signIn"`
 	// Front asks for the window, once the person is done with a page in the browser.
 	Front bool `json:"front"`
+	// Again asks for another try at starting the Client, from the page that says it did not start.
+	Again bool `json:"again"`
 	Save  *struct {
 		Name string `json:"name"`
 		// Data is the file's bytes as base64.
@@ -117,7 +120,9 @@ func (a *app) fromPage(raw string) {
 	case m.SignIn:
 		a.signIn()
 	case m.Front:
-		a.win.show("", "")
+		a.showWindow("", "")
+	case m.Again:
+		a.tryAgain()
 	case m.Save != nil:
 		data, err := base64.StdEncoding.DecodeString(m.Save.Data)
 		if err != nil {

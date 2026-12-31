@@ -186,7 +186,7 @@ func (o *nodeOps) healthState(ctx context.Context, here client.HealthLocal) (hea
 		s.Clock, s.ClockKnown = o.health.clock, o.health.clockKnown
 	}
 	if u := o.health.update; u != nil && !s.Update.Off {
-		s.Update.Known, s.Update.Newer, s.Update.Latest, s.Update.CanApply = true, u.Newer, u.Latest, u.CanApply
+		s.Update.Known, s.Update.Newer, s.Update.Latest, s.Update.CanApply = true, u.Waiting(), u.Latest, u.CanApply
 	}
 	for _, c := range data.Connections {
 		sys := health.System{Name: c.Name}

@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,6 +60,12 @@ func releaseServer(t *testing.T, want, body []byte) string {
 		return "incentru 999.0.0 " + runtime.GOOS + "/" + runtime.GOARCH + "\n", nil
 	}
 	return srv.URL
+}
+
+// stageLatest is stageRelease without the release.
+func stageLatest(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, error) {
+	v, _, err := stageRelease(ctx, directory, locksFile, getenv, log)
+	return v, err
 }
 
 func TestStageLatest(t *testing.T) {
