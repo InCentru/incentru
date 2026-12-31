@@ -479,6 +479,21 @@ in the app, with a link in the answer. At level `real`, when no floor is stricte
 hides a field, text that is not JSON is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
 still come back in the part `incentru` writes.
 
+### Files you give
+
+About a [file you give](files.md), the model learns the names of the file, its sheets and its columns, how many rows it has, and for each column
+how many cells are empty and how many values differ. It also learns how many rows meet a condition, and which rows a comparison found.
+
+- A name you give a file or a column is not hidden, except that one with an email address in it is replaced. A first row that holds an address, a phone number or another value incentru
+  recognises is taken for data. A first row that holds only people's names is not recognised: `--no-header` says so.
+- A condition on a hidden column is refused with the same words whatever the column holds, unless it asks for empty cells or for a
+  placeholder the file gave.
+- Comparing two lists that are both hidden tells the model which rows are in both. It can tell that a placeholder of the file and one of the
+  system stand for the same value.
+- Comparing a readable column with hidden values is refused. Where only some values of a readable column are hidden, a row that would tell
+  the model something counts as unsure.
+- Its values are filled in on a system only after `incentru files allow`.
+
 ### Jobs that pick by a hidden value
 
 An AI tool can [write a job](tasks.md#jobs-an-ai-tool-writes) that goes through a list and picks things by
@@ -590,6 +605,17 @@ What still gets through:
   almost right.
 - **A field sent as it is can hold a value hidden elsewhere**, such as a name in a title. A ready-made task's
   filter on that field still finds it.
+
+### Tasks that run on every system that can
+
+A [step with `every`](tasks.md#every-system-that-can) finds its systems when it runs, so an integration you add later can join it:
+
+- **You see each system and each change before it runs**, as in any task. A routine asks for your OK again when what it would
+  change is no longer what you said OK to.
+- **A password goes only to systems the step names.** A file with a password in such a step and no `systems` is refused.
+- **Administrator rights are apart.** Making someone's groups like a colleague's never adds the colleague's administrator groups
+  unless you tick them, and leaves out a system whose groups incentru could not read in full.
+- **A system you may not see is not named**, neither in the task nor in what it says when something is missing.
 
 ## What incentru does not protect against
 

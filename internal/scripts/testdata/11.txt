@@ -1,0 +1,18 @@
+# Example of an old script. Don't run it.
+# Copyright 2026 The InCentru owners
+# SPDX-License-Identifier: Apache-2.0
+
+import subprocess
+import requests
+
+listing = subprocess.check_output([
+    "ldapsearch", "-LLL", "-x", "-H", "ldap://[server 1]",
+    "-b", "[folder 1]", "(objectClass=inetOrgPerson)", "mail"
+], text=True)
+directory = {line[6:].lower() for line in listing.splitlines() if line.startswith("mail: ")}
+users = requests.get("https://[server 2]/wp-json/wp/v2/users?context=edit",
+                     auth=("[login 1]", "[password 1]")).json()
+website = {user["email"].lower() for user in users}
+print("Directory only", directory - website)
+print("Website only", website - directory)
+print("Both", directory & website)

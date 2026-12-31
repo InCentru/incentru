@@ -4,8 +4,10 @@
 import { get } from "../lib/api";
 import type { Integrations } from "../lib/systemtypes";
 
+/** Marketplace is the list of systems the marketplace has, read again when load is called. */
 export class Marketplace {
   entries = $state.raw<Integrations["entries"]>([]);
+  /** The list could not be read and none is kept on this computer. */
   problem = $state(false);
   loading = $state(false);
 
@@ -15,7 +17,8 @@ export class Marketplace {
     try {
       const market = await get<Integrations>("/api/integrations");
       this.entries = market.entries || [];
-      this.problem = !!market.problem;
+      // A kept list has its serial: with one, everything the marketplace had then is listed.
+      this.problem = !!market.problem && !market.serial;
     } catch {
       this.problem = true;
     } finally {

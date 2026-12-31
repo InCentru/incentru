@@ -42,6 +42,7 @@ func (e *Engine) Loop(ctx context.Context) {
 		due := e.cfg.Now().Round(0).Sub(e.last) >= time.Minute
 		e.mu.Unlock()
 		if due {
+			e.nights(ctx)
 			if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {
 				e.cfg.Log.Warn("the routines could not run", "error", err)
 			}
@@ -792,7 +793,7 @@ func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id strin
 	if !strings.HasPrefix(id, tasks.PrefixOwn) && !strings.HasPrefix(id, tasks.PrefixWritten) {
 		c.Title = title.English()
 	}
-	p.Describe(&c)
+	p.Describe(&c, e.cfg.NoReveal != nil && e.cfg.NoReveal())
 	if b := p.Brake; b != nil {
 		m := b.Plain()
 		c.Stopped = &m

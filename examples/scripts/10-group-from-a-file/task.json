@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "name": "Keep Engineering members in line with a spreadsheet",
+  "systems": {"dir": {"integration": "ldap"}},
+  "tables": [
+    {
+      "key": "sheet",
+      "label": "Spreadsheet",
+      "id": "login",
+      "columns": [{"key": "login", "label": "Login", "required": true}]
+    },
+    {
+      "key": "members",
+      "label": "Engineering members",
+      "id": "uid",
+      "columns": [
+        {"key": "uid", "label": "Login"},
+        {"key": "dn", "label": "Entry"}
+      ],
+      "from": {
+        "system": "dir",
+        "action": "search",
+        "list": "rows",
+        "input": {
+          "filter": {"always": "(memberOf=cn=engineering,ou=groups,dc=example,dc=org)"},
+          "attributes": {"always": ["uid"]}
+        }
+      }
+    }
+  ],
+  "stop_if": [{"more_than": 1, "of": "removed"}, {"more_than": 5}],
+  "steps": [
+    {
+      "key": "diff",
+      "list": {
+        "do": "compare",
+        "first": {"table": "sheet", "by": "login"},
+        "second": {"table": "members", "by": "uid"}
+      }
+    },
+    {
+      "key": "join",
+      "each": {
+        "step": "diff",
+        "list": "only_first",
+        "steps": [
+          {
+            "key": "add",
+            "system": "dir",
+            "action": "group_add_member",
+            "input": {
+              "group_dn": {"always": "cn=engineering,ou=groups,dc=example,dc=org"},
+              "member_dn": {"text": "uid={item.login},ou=people,dc=example,dc=org"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "leave",
+      "each": {
+        "step": "diff",
+        "list": "only_second",
+        "steps": [
+          {
+            "key": "remove",
+            "system": "dir",
+            "action": "group_remove_member",
+            "input": {
+              "group_dn": {"always": "cn=engineering,ou=groups,dc=example,dc=org"},
+              "member_dn": {"item": "dn"}
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

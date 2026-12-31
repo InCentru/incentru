@@ -175,6 +175,11 @@ every system, and only over the connections the session may use. Its answer is g
 connection and masked exactly as a read from that connection is, so a person found with `find`
 has the same placeholders as in that connection's own tools.
 
+### Lists you give
+
+The tool `files` works with a list you gave with `incentru files add`: it looks rows up, counts them, compares a column with one of
+your systems and saves the rows it picked, without the list going through the AI's model. See [Files you give your AI tool](files.md).
+
 ### Tasks
 
 A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three tools offer them:

@@ -201,6 +201,13 @@ func bothAt(x both, path []string) []both {
 	return []both{x}
 }
 
+// Meets says a value meets the condition, whatever field that names. seen is the copy of the value an
+// AI tool may read: a value whose copy is not the value itself meets no condition.
+func Meets(w contract.OwnWhere, value, seen any, now time.Time) bool {
+	w.Field = "value"
+	return meets(w, both{map[string]any{"value": value}, map[string]any{"value": seen}}, now)
+}
+
 // meets says the thing meets the condition. A value whose copy is not the value itself meets no
 // condition, whichever it is, so that nothing can be learned of it by what is picked. The one
 // exception is what a value looks like, when its copy says so.
@@ -418,6 +425,12 @@ func (e *Engine) fillEach(p *Plan, s *System, d Def, part Part, shared map[strin
 func (e *Engine) fillAll(p *Plan, s *System, d Def, part Part, checked map[string]any, left []string, rows []both, searcher *index.Searcher) error {
 	if s.Each != nil {
 		return e.fillEach(p, s, d, part, checked, left, rows, searcher)
+	}
+	if err := checkTeams(d, checked, searcher); err != nil {
+		return err
+	}
+	if s.LeftOut == nil {
+		d.Inputs, checked, left, s.LeftOut = d.form(part, checked, left, e.cfg.Now())
 	}
 	s.fill(d, part, checked, left, searcher)
 	return nil

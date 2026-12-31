@@ -58,7 +58,9 @@ type scriptExpected struct {
 	} `json:"run"`
 	// Saved is the table the task saves to a file, in this order.
 	Saved *scriptTable `json:"saved"`
-	After []scriptRead `json:"after"`
+	// Report is what a task that only reads shows, in any row order.
+	Report []scriptTable `json:"report"`
+	After  []scriptRead  `json:"after"`
 	// Undo says that undoing the run must bring back what After read before it.
 	Undo bool `json:"undo"`
 }
@@ -117,12 +119,13 @@ func testScriptExamples(t *testing.T, how string) {
 	hand := how == "hand"
 	root := filepath.Join("..", "..", "examples", "scripts")
 	readme := string(readScriptExampleFile(t, filepath.Join(root, "README.md")))
-	dirs, err := filepath.Glob(filepath.Join(root, "[1-9]-*"))
-	if err != nil || len(dirs) != 9 {
-		t.Fatalf("want nine example folders, got %v: %v", dirs, err)
+	dirs, err := filepath.Glob(filepath.Join(root, "[1-9]*-*"))
+	if err != nil || len(dirs) != 11 {
+		t.Fatalf("want eleven example folders, got %v: %v", dirs, err)
 	}
 	for _, dir := range dirs {
-		if hand && !strings.ContainsAny(filepath.Base(dir)[:1], "237") {
+		number, _, _ := strings.Cut(filepath.Base(dir), "-")
+		if hand && !slices.Contains([]string{"2", "3", "7"}, number) {
 			continue
 		}
 		t.Run(filepath.Base(dir), func(t *testing.T) {
@@ -147,10 +150,13 @@ func testScriptExamples(t *testing.T, how string) {
 			if err := dec.Decode(new(any)); err != io.EOF {
 				t.Fatalf("expected.json must contain one object, got trailing data: %v", err)
 			}
-			if len(want.After) == 0 && want.Saved == nil {
-				t.Fatal("expected.json must say what the task saves or what to read after it")
+			if len(want.After) == 0 && want.Saved == nil && len(want.Report) == 0 {
+				t.Fatal("expected.json must say what to check in the report, saved file or systems")
 			}
-			tables := []scriptTable{}
+			tables := slices.Clone(want.Report)
+			for _, table := range want.Report {
+				slices.SortFunc(table.Rows, slices.Compare[[]string])
+			}
 			if want.Saved != nil {
 				tables = append(tables, *want.Saved)
 			}
@@ -210,6 +216,17 @@ func testScriptExamples(t *testing.T, how string) {
 				r.run("action:"+action.System+":"+action.Action, scriptInputs(t, action.Input)...)
 			}
 			r.refresh()
+			if len(want.Report) > 0 {
+				plan, err := r.ops.PreviewTask(context.Background(), taskID, client.TaskRequest{Inputs: want.Run.Input})
+				if err != nil || !plan.Report || plan.Changes != 0 {
+					t.Fatalf("want a report without changes: %v %+v", err, plan)
+				}
+				for _, table := range want.Report {
+					if got := scriptTableRows(t, plan.Results, table.Columns); !slices.EqualFunc(got, table.Rows, slices.Equal[[]string]) {
+						t.Errorf("report (%v): got %q, want %q", table.Columns, got, table.Rows)
+					}
+				}
+			}
 			var before [][][]string
 			if want.Undo {
 				for _, read := range want.After {
@@ -367,20 +384,25 @@ func scriptResultRows(r *demoRig, read scriptRead) [][]string {
 	if err := json.Unmarshal([]byte(r.read(read.System+":"+read.Action, read.Input)), &plan); err != nil {
 		r.t.Fatal(err)
 	}
-	tables := slices.Clone(plan.Results)
-	for _, result := range plan.Results {
+	return scriptTableRows(r.t, plan.Results, read.Columns)
+}
+
+func scriptTableRows(t *testing.T, results []client.TaskShown, names []string) [][]string {
+	t.Helper()
+	tables := slices.Clone(results)
+	for _, result := range results {
 		tables = append(tables, result.Parts...)
 	}
 	for _, table := range tables {
 		var columns []int
-		for _, name := range read.Columns {
+		for _, name := range names {
 			columns = append(columns, slices.Index(table.Columns, name))
 		}
 		if slices.Contains(columns, -1) {
 			continue
 		}
 		if table.More > 0 || table.Cut {
-			r.t.Fatalf("%s:%s returned an incomplete table", read.System, read.Action)
+			t.Fatalf("incomplete table: %s", table.Label)
 		}
 		var rows [][]string
 		for _, row := range table.Rows {
@@ -393,7 +415,7 @@ func scriptResultRows(r *demoRig, read scriptRead) [][]string {
 		slices.SortFunc(rows, slices.Compare[[]string])
 		return rows
 	}
-	r.t.Fatalf("%s:%s did not show columns %v: %+v", read.System, read.Action, read.Columns, plan.Results)
+	t.Fatalf("did not show columns %v: %+v", names, results)
 	return nil
 }
 

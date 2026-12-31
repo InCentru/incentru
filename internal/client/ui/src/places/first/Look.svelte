@@ -68,11 +68,12 @@
   const listed = $derived(word ? fitting(systems, word) : typed.trim() && !isAddress ? pickable(systems, typed, "") : []);
   const shown = $derived(all ? listed : listed.slice(0, MANY));
   const script = $derived(first.script);
+  const nothing = $derived(!listed.length);
   // Somebody still typing is not told that nothing was found.
   let paused = $state(false);
   $effect(() => {
     paused = false;
-    if ((!typed.trim() && !word) || isAddress || listed.length) return;
+    if ((!typed.trim() && !word) || isAddress || !nothing) return;
     const timer = setTimeout(() => (paused = true), 1000);
     return () => clearTimeout(timer);
   });
@@ -223,7 +224,9 @@
 {:else if paused && !isAddress}
   {#if market.problem}
     <MarketplaceProblem {market} />
-  {:else if !market.loading}
+  {:else if market.loading}
+    <p class="quiet" role="status">{t("Looking…")}</p>
+  {:else}
     <p class="quiet" role="status">{addressStart ? t("Type the whole address, such as example.org") : t("Nothing goes by that name. Type its address, or pick one of these.")}</p>
   {/if}
 {/if}

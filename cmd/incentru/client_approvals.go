@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/extras"
+	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -52,6 +53,7 @@ func (o *nodeOps) approvals() (*approval.Store, locks.Locks, error) {
 	if err != nil {
 		return nil, inForce, err
 	}
+	files.New(o.directory, env).Sweep()
 	gone, err := st.Sweep()
 	if err != nil {
 		o.log.Warn("expired approvals could not be cleared", "error", err)
@@ -503,6 +505,16 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	}
 	d.Field = o.approvalField(ctx, c)
 	shown := d.Filled
+	for _, comparison := range c.Comparisons {
+		sh := *comparison
+		if !d.ValuesKept {
+			sh.Parts = nil
+		}
+		for _, part := range sh.Parts {
+			shown += len(part.Rows)
+		}
+		d.Comparisons = append(d.Comparisons, shownView(texts{lang: lang}, &sh))
+	}
 	o.stoppedRuns(ctx, c, &d)
 	if w := o.writtenOf(c); w != nil {
 		d.Written = o.approvalWritten(ctx, w)

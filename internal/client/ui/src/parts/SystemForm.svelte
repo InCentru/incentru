@@ -222,6 +222,24 @@
     showKey = byHand = true;
   }
 
+  /** withButton goes back to the button, and empties the fields it fills. */
+  function withButton() {
+    for (const f of rows) {
+      if (!signInFields.has(f.name)) continue;
+      if (f.secret) secretVals[f.name] = "";
+      else vals[f.name] = start[f.name];
+      errs[f.name] = "";
+    }
+    showKey = byHand = false;
+    problem = problemDetail = "";
+    changed();
+  }
+
+  /** signed says whether the person signed in with the button in this form. */
+  export function signed(): boolean {
+    return !!signedIn;
+  }
+
   function typed(f: Row, v: string | boolean) {
     vals[f.name] = v;
     // A password a site made for incentru is of no use at another address.
@@ -411,12 +429,17 @@
         <p class="kept" role="status">{t("Signed in · stored encrypted on this computer")}</p>
         <div><Button kind="quiet" disabled={busy} onclick={() => signInNow(openWindow())}>{t("Sign in again")}</Button></div>
       {:else}
-        {#if edit}
-          <Button kind="primary" disabled={busy} onclick={() => signInNow(openWindow())}>{connector.sign_in}</Button>
-        {:else if !showKey && !waiting}
-          <Button kind="quiet" disabled={busy} onclick={instead}>{password ? t("or make the password yourself") : t("or paste an access key instead")}</Button>
-        {/if}
+        {#if edit}<Button disabled={busy} onclick={() => signInNow(openWindow())}>{connector.sign_in}</Button>{/if}
         {#if connector.sign_in_note}<p class="note">{connector.sign_in_note}</p>{/if}
+        {#if !edit && !waiting}
+          <div class="other">
+            {#if showKey}
+              <Button kind="quiet" disabled={busy} onclick={withButton}>{t("or use the sign-in button")}</Button>
+            {:else}
+              <Button kind="quiet" disabled={busy} onclick={instead}>{password ? t("or make the password yourself") : t("or paste an access key instead")}</Button>
+            {/if}
+          </div>
+        {/if}
         {#if waiting}
           <SignInWait system={connector} onstop={() => { instead(); waiting?.abort(); }}
             byHand={connector.sign_in_type === "wordpress" ? t("WordPress shows an error? Make the password yourself") : t("Make the password yourself")} />
@@ -551,6 +574,8 @@
   .switch{display:flex;align-items:center;gap:9px}
   .kept{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .signin{display:grid;gap:8px;justify-items:start}
+  /* The words of a button without a background start where the text above them does. */
+  .other{margin-left:-8px}
   details{font-size:var(--f-2)}
   .where{margin-top:4px;font-size:var(--f-2)}
   .link{font-size:var(--f-2);color:var(--acl);text-decoration:none}

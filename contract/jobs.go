@@ -4,8 +4,6 @@
 package contract
 
 import (
-	_ "embed"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -25,46 +23,30 @@ const (
 	JobChangeGroups = "change_groups"
 )
 
-// Job is a piece of work many systems have a task for, such as setting a password. Tasks of
-// different modules that do the same job are shown as one, and run on the systems the person
-// chooses.
-type Job struct {
-	Key         string `json:"key"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Family      string `json:"family"`
-	// Recipe is the recipe that does the job on every system at once, as part of more.
-	Recipe string `json:"recipe,omitempty"`
-	// Fits are the states of an account the job is for, as a task's fits.
-	Fits []string `json:"fits,omitempty"`
-	// Inputs are what a person fills in once for every system. A job without inputs differs too
-	// much between systems to be one task.
-	Inputs []TaskInput `json:"inputs,omitempty"`
-}
+// jobWords are the words a task can name as its job. A task names any other word with for.
+var jobWords = []string{JobSetPassword, JobUnlock, JobTurnOn, JobTurnOff, JobAddPerson, JobChangeGroups}
 
-//go:embed jobs.json
-var jobsJSON []byte
-
-var jobs = func() []Job {
-	var j []Job
-	if err := json.Unmarshal(jobsJSON, &j); err != nil {
-		panic("contract: jobs.json: " + err.Error())
-	}
-	return j
-}()
+// Job is a word a task can name as its job. A job without inputs differs too much between systems
+// to be one task.
+type Job = Word
 
 // Jobs are the jobs a module's task can say it does.
-func Jobs() []Job { return slices.Clone(jobs) }
+func Jobs() []Job {
+	var out []Job
+	for _, w := range words.Tasks {
+		if isJob(w.Key) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
 
 // JobByKey is the job with the key, or nil.
 func JobByKey(key string) *Job {
-	for i := range jobs {
-		if jobs[i].Key == key {
-			j := jobs[i]
-			return &j
-		}
+	if !isJob(key) {
+		return nil
 	}
-	return nil
+	return words.Task(key)
 }
 
 // knownJobs are the jobs of tasks whose module does not name one, by the task's key.
@@ -88,6 +70,9 @@ func JobOf(t Task) string {
 	if t.Job != "" {
 		return t.Job
 	}
+	if i := slices.IndexFunc(t.For, isJob); i >= 0 {
+		return t.For[i]
+	}
 	job := knownJobs[t.Key]
 	if job == "" || len(t.Steps) == 0 || t.Recipe != "" {
 		return ""
@@ -108,12 +93,13 @@ var jobAliases = map[string]string{"add": "add_to", "remove": "remove_from"}
 // false when the job's inputs are not enough to run the task, or the task does not take what the
 // job needs.
 func JobInputs(t Task, job Job) (map[string]string, bool) {
-	from, err := jobInputs(t, job, true)
+	from, err := wordInputs(t, job, true)
 	return from, err == nil
 }
 
-func jobInputs(t Task, job Job, aliases bool) (map[string]string, error) {
-	if len(job.Inputs) == 0 {
+// wordInputs is JobInputs for any word. aliases also takes the other keys modules use.
+func wordInputs(t Task, job Word, aliases bool) (map[string]string, error) {
+	if len(job.Inputs) == 0 && isJob(job.Key) {
 		return nil, fmt.Errorf("the job %q has no inputs of its own", job.Key)
 	}
 	out, taken := map[string]string{}, map[string]bool{}
@@ -122,15 +108,19 @@ func jobInputs(t Task, job Job, aliases bool) (map[string]string, error) {
 		if a := jobAliases[key]; aliases && a != "" {
 			key = a
 		}
-		if slices.ContainsFunc(job.Inputs, func(x TaskInput) bool { return x.Key == key && x.Type == in.Type }) && !taken[key] {
+		if slices.ContainsFunc(job.Inputs, func(x TaskInput) bool { return x.Key == key && x.Type == in.Type && x.Like == in.Like }) && !taken[key] {
 			out[in.Key], taken[key] = key, true
 		} else if in.Required {
-			return nil, fmt.Errorf("the job %q does not fill in the required input %q", job.Key, in.Key)
+			return nil, fmt.Errorf("%q does not fill in the required input %q", job.Key, in.Key)
 		}
 	}
 	for _, in := range job.Inputs {
 		if in.Required && !taken[in.Key] {
-			return nil, fmt.Errorf("the job %q needs an input %q of type %s", job.Key, in.Key, in.Type)
+			like := ""
+			if in.Like != "" {
+				like = fmt.Sprintf(", with \"like\": %q", in.Like)
+			}
+			return nil, fmt.Errorf("%q needs an input %q of type %s%s", job.Key, in.Key, in.Type, like)
 		}
 	}
 	return out, nil
@@ -143,11 +133,7 @@ func checkJob(t Task) error {
 	job := JobByKey(t.Job)
 	switch {
 	case job == nil:
-		var keys []string
-		for _, j := range jobs {
-			keys = append(keys, j.Key)
-		}
-		return fmt.Errorf("task %q: there is no job %q: the jobs are %s", t.Key, t.Job, strings.Join(keys, ", "))
+		return fmt.Errorf("task %q: there is no job %q: the jobs are %s", t.Key, t.Job, strings.Join(jobWords, ", "))
 	case t.Recipe != "":
 		return fmt.Errorf("task %q joins a recipe, so it names no job", t.Key)
 	case len(t.Steps) == 0:
@@ -155,7 +141,7 @@ func checkJob(t Task) error {
 	case len(job.Inputs) == 0:
 		return nil
 	}
-	if _, err := jobInputs(t, *job, false); err != nil {
+	if _, err := wordInputs(t, *job, false); err != nil {
 		return fmt.Errorf("task %q: %w", t.Key, err)
 	}
 	return nil

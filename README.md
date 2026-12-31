@@ -127,7 +127,7 @@ Stop the demo from **Systems**, **Stop Example Org**.
 To run routines day and night, or to share one incentru with a team, install it on a server:
 
 ```sh
-curl -fsSL https://get.incentru.com | sh
+curl -fsSL https://get.incentru.com | sudo sh
 sudo incentru server install
 ```
 

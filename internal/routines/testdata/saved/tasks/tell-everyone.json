@@ -1,0 +1,25 @@
+{
+  "name": "Tell everyone",
+  "inputs": [
+    {
+      "key": "what",
+      "label": "What?",
+      "type": "long_text",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "tell",
+      "recipe": "announcement",
+      "input": {
+        "message": {
+          "ask": "what"
+        },
+        "title": {
+          "always": "News"
+        }
+      }
+    }
+  ]
+}

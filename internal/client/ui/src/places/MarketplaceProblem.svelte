@@ -10,5 +10,11 @@
   let { market }: { market: Marketplace } = $props();
 </script>
 
-<span role="status">{t("The marketplace couldn't be read just now, so only what comes with incentru is listed.")}</span>
-<Button size="small" disabled={market.loading} onclick={() => market.load()}>{t("Try again")}</Button>
+<div>
+  <span role="status">{t("The marketplace couldn't be read just now, so only what comes with incentru is listed.")}</span>
+  <Button size="small" disabled={market.loading} onclick={() => market.load()}>{market.loading ? t("Working…") : t("Try again")}</Button>
+</div>
+
+<style>
+  div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--t2)}
+</style>

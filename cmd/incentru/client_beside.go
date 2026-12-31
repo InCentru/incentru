@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -49,7 +50,11 @@ func (o *nodeOps) Besides(ctx context.Context, task string) (client.BesideListVi
 		kept[b.ID] = true
 	}
 	for _, p := range l.Past {
-		v.Past = append(v.Past, client.BesidePast{ID: p.ID, Kind: p.Kind, At: p.At, Verdict: p.Verdict, Kept: kept[p.ID], BesideCounts: client.BesideCounts(p.BesideCounts)})
+		var missed string
+		if p.Missed != nil {
+			missed = p.Missed.In(i18n.From(ctx), nil)
+		}
+		v.Past = append(v.Past, client.BesidePast{ID: p.ID, ScriptAt: p.ScriptAt, Missed: missed, Kind: p.Kind, At: p.At, Verdict: p.Verdict, Kept: kept[p.ID], BesideCounts: client.BesideCounts(p.BesideCounts)})
 	}
 	if len(l.Kept) > 0 {
 		now, err := o.besideNow(ctx, e, l.Kept[0].ID)
@@ -70,6 +75,14 @@ func (o *nodeOps) Besides(ctx context.Context, task string) (client.BesideListVi
 	if err != nil {
 		return client.BesideListView{}, err
 	}
+	night, err := re.BesideNight(ctx, d.ID)
+	if err != nil {
+		return client.BesideListView{}, err
+	}
+	v.Night = (*client.BesideNight)(night)
+	if why := d.NightProblem(); why != nil && (l.Changes || night != nil) {
+		v.NightProblem = why.In(i18n.From(ctx), nil)
+	}
 	items, err := re.List()
 	if err != nil {
 		return client.BesideListView{}, err
@@ -80,6 +93,17 @@ func (o *nodeOps) Besides(ctx context.Context, task string) (client.BesideListVi
 		}
 	}
 	return v, nil
+}
+
+func (o *nodeOps) SetBesideNight(ctx context.Context, task string, night *client.BesideNight) (client.BesideListView, error) {
+	re, err := o.routineEngine()
+	if err != nil {
+		return client.BesideListView{}, err
+	}
+	if err := re.SetBesideNight(ctx, task, (*routines.Night)(night)); err != nil {
+		return client.BesideListView{}, taskProblem(ctx, err)
+	}
+	return o.Besides(ctx, task)
 }
 
 // replaces says whether the task a was written for the same script as b.
@@ -132,7 +156,7 @@ func besideView(ctx context.Context, b *tasks.Beside, at tasks.Checking) client.
 	}
 	v := client.BesideView{ID: b.ID, Task: b.Task, Kind: b.Kind, State: b.State, File: b.File, Sheet: b.Sheet, By: b.By, Columns: b.Columns,
 		ScriptColumns: b.ScriptColumns, TaskColumns: b.TaskColumns, ScriptOnly: b.ScriptOnly, TaskOnly: b.TaskOnly,
-		Started: b.Started, BeforeDone: b.BeforeDone, AfterStart: b.AfterStart, Finished: b.Finished, Kept: b.Started.Add(tasks.BesideKept),
+		ScriptAt: b.ScriptAt, Started: b.Started, BeforeDone: b.BeforeDone, AfterStart: b.AfterStart, Finished: b.Finished, Kept: b.Started.Add(tasks.BesideKept),
 		Verdict: b.Verdict, Why: say(b.Why), Notes: say(b.Notes), BesideCounts: client.BesideCounts(b.BesideCounts),
 		ByScript: kinds(b.ByScript), ByTask: kinds(b.ByTask), Groups: []client.BesideGroup{}, Marks: b.Marks, Current: b.Current}
 	if b.Error != nil {

@@ -20,7 +20,7 @@ import (
 // TaskPath is where a task goes in the repository: a folder named after it.
 func TaskPath(key string) string { return "tasks/" + key + "/task.json" }
 
-var taskKeyRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
+var taskKeyRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,59}$`)
 
 // taskKey is the folder of a task called name: its letters without their marks, its digits, and
 // hyphens.

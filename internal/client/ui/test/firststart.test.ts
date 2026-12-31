@@ -114,11 +114,15 @@ test.each(["first start", "Add a system"])("%s offers to retry the marketplace o
     vi.useRealTimers();
   }
   expect(page().textContent).toContain(message);
+  // A second failure leaves the message where it is.
+  answers[path] = { problem: "offline", entries: [] };
+  await press("Try again");
+  expect(page().textContent).toContain(message);
   answers[path] = { entries: [{ key: "helpdesk", name: "Helpdesk Pro", latest: "1" }] };
   await press("Try again");
   expect(page().textContent).toContain("Helpdesk Pro");
   expect(page().textContent).not.toContain(message);
-  expect(sent.filter((r) => r.asked === path)).toHaveLength(2);
+  expect(sent.filter((r) => r.asked === path)).toHaveLength(3);
 });
 
 const wordpress = {
@@ -127,6 +131,16 @@ const wordpress = {
   sign_in_note: "Approve as an administrator.",
   fields: [field("base_url"), field("username"), field("app_password", true)].map((f) => ({ ...f, type: "string", group: "", placeholder: f.name })),
 };
+
+test("a marketplace list kept on this computer still answers a search while the marketplace is out of reach", async () => {
+  answers["GET /api/integrations"] = { problem: "offline", serial: 7, cached: true, entries: [] };
+  answers["GET /api/integrations/updates"] = { offers: [], stays: [], run: { done: [], failed: [], broken: [] } };
+  screen = mount(AddSystem, { target: document.body });
+  await settle();
+  type("input[type=search]", "helpdesk");
+  expect(page().textContent).toContain("No system matches.");
+  expect(button("Try again")).toBeFalsy();
+});
 
 test.each(["button", "password"])("WordPress has one primary action when adding by %s", async (method) => {
   answers["GET /api/connectors"] = [wordpress];
@@ -143,6 +157,12 @@ test.each(["button", "password"])("WordPress has one primary action when adding 
   if (method === "password") {
     await press("or make the password yourself");
     expect(primary()).toEqual(["Add WordPress"]);
+    // The way back to the button leaves nothing typed behind.
+    type(".panel input[type=password]", "mistyped");
+    await press("or use the sign-in button");
+    expect(primary()).toEqual([wordpress.sign_in]);
+    await press("or make the password yourself");
+    expect((page().querySelector(".panel input[type=password]") as HTMLInputElement).value).toBe("");
     type(".panel input[placeholder=username]", "admin");
     type(".panel input[type=password]", PASSWORD);
     await press("Add WordPress");
@@ -162,8 +182,9 @@ test.each(["button", "password"])("WordPress has one primary action when adding 
 test("editing WordPress keeps the form's sign-in button", async () => {
   screen = mount(SystemForm, { target: document.body, props: { connector: wordpress, mode: "edit" } });
   flushSync();
-  expect(page().querySelectorAll("button.primary")).toHaveLength(1);
   expect(button(wordpress.sign_in)).toBeTruthy();
+  // The page's own "Save changes" is the primary one.
+  expect(page().querySelectorAll("button.primary")).toHaveLength(0);
 });
 
 async function addWebsite() {

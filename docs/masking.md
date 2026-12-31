@@ -28,7 +28,9 @@ integration are never searched: only the values put into them are hidden.
 New installations start at `layout` (Hide everything). Updates keep the existing choice: an
 installation made with version 0.4.4 or earlier stays at `masked` (Hide people) until you choose
 something else. InCentru Cloud can change the settings, but never past `INCENTRU_MASKING_FLOOR` when
-it is set. Field names (object keys) are never masked, so data used as a key is sent as it is. The object
+it is set. Field names (object keys) are never masked, so data used as a key is sent as it is. The
+first row of a spreadsheet gives such names, unless incentru sees that it holds data or you say so: see
+[Column names](spreadsheets.md#column-names). The object
 classes of a directory entry say what kind of entry it is, so they are shown at every level too. A rule for
 `objectClass` hides them.
 
@@ -328,6 +330,11 @@ starts from the level and its own choices.
 A connector module can offer controls for groups of its fields, such as the text of tickets or help
 articles ([Connector contract](connector-contract.md#privacy)). A control sets an exception on each
 of its fields for that connection; a credential is still never sent and the floor still applies.
+
+### Files you give
+
+The columns of a [file you give](files.md) are masked by the same rules as the fields of a system, from their names and from all of their
+values. `incentru files column <file> <column> --show` lets your AI tool read one.
 
 ## Free text
 

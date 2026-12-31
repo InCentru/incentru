@@ -75,7 +75,7 @@ With "version":2 a job can decide and compute:
 - {"formula":"plain(lower(item.first + '.' + ask.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accent), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
 - each.steps: several steps for each thing in a list, at most 10,000. It gives {"item", "ended", "steps"} for each; ended is made, changed, already, read, left_out, failed or check. A failure does not stop the others. A step in it can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step can work on a list, with no action: {"key":"sales","list":{"step":"find","list":"users","do":"filter","where":[{"field":"title","is":"is","value":"Sales"}]}}. do: filter (where, fixed values), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
-- {"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"list","list":"users","by":"uid"},"fields":["title"]}: compare (by or formula, fields) gives only_first, only_second, different, same (each {first, second}) and counts. To act on only_second, set stop_if.
+- {"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"list","list":"users","by":"uid"},"fields":["title"]}: compare (by/formula, fields) gives only_first, only_second (item.uid), different, same (item.first.uid) and counts. To act on only_second, set stop_if.
 - tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (several values, split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
 - "stop_if":[{"more_than":20,"of":"removed"},{"more_than_percent":10}] asks the user before the job changes more; of is made, changed, turned_off or removed.
 - from without take needs one value: a search that finds two changes neither.
@@ -533,7 +533,7 @@ func (s *server) mayUse(d tasks.Def) (map[string]any, error) {
 		return nil, err
 	}
 	if d.Version2() {
-		return s.mayUse2(d, data), nil
+		return s.mayUse2(d, data, false), nil
 	}
 	for _, st := range d.Stages {
 		for _, k := range slices.Sorted(maps.Keys(st.Input)) {
@@ -740,6 +740,7 @@ func (s *server) seen(conn string, out any) any {
 		for _, c := range data.Connections {
 			if c.Name == conn {
 				id = c.ID
+				break // a file with the same name comes after the connections
 			}
 		}
 	}

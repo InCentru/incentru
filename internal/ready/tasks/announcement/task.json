@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "name": "Send an announcement",
+  "description": "Post the same message on several channels at once.",
+  "inputs": [
+    {
+      "key": "title",
+      "label": "Title",
+      "type": "text"
+    },
+    {
+      "key": "message",
+      "label": "Message",
+      "type": "long_text",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "announcement",
+      "every": "announcement",
+      "input": {
+        "title": {
+          "ask": "title"
+        },
+        "message": {
+          "ask": "message"
+        }
+      }
+    }
+  ],
+  "when": [
+    {
+      "key": "big_orders",
+      "name": "Post big orders to a channel",
+      "description": "When an order over an amount is paid, post it to a channel.",
+      "on": {
+        "change": {
+          "watch": "paid_order"
+        }
+      },
+      "if": "amount(fact(item, 'Total')) >= double(input.amount)",
+      "asks": [
+        {
+          "key": "amount",
+          "label": "Orders over",
+          "type": "number",
+          "required": true,
+          "default": 500
+        },
+        {
+          "key": "post_to",
+          "label": "Post to",
+          "help": "Where the message goes.",
+          "type": "connection",
+          "family": "messages",
+          "required": true
+        }
+      ],
+      "input": {
+        "title": "'Big order'",
+        "message": "'Order ' + item.title + ', ' + fact(item, 'Total')"
+      },
+      "systems": [
+        "input.post_to"
+      ]
+    }
+  ]
+}

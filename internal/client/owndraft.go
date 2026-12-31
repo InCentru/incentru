@@ -94,6 +94,9 @@ type OwnTaskExampleOf struct {
 	Value  contract.OwnValue `json:"value"`
 	Side   *contract.OwnSide `json:"side"`
 	Inputs map[string]any    `json:"inputs"`
+	// Compare requests the rows of one comparison. Tables holds pasted text for this preview only.
+	Compare string            `json:"compare"`
+	Tables  map[string]string `json:"tables"`
 }
 
 // OwnTaskExamples are what a value comes to for the first things.
@@ -107,7 +110,8 @@ type OwnTaskExamples struct {
 	// Counts are how many things each step gives, by its key and the path of the list.
 	Counts map[string]map[string]int `json:"counts"`
 	// Unread says why there is no number for a step or table, by its key.
-	Unread map[string]string `json:"unread,omitempty"`
+	Unread     map[string]string `json:"unread,omitempty"`
+	Comparison *TaskShown        `json:"comparison,omitempty"`
 }
 
 // OwnTaskExample is what the value comes to for one thing, or why there is none.

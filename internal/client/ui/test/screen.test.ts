@@ -463,9 +463,10 @@ test("a routine's page starts with what its last run found, each with a link to 
   const orders = { system: "Shop", topic: "orders_not_shipped", says: "Paid orders that haven't shipped in 2 days: 7", count: 7, items: ["Order 1042", "Order 1043"] };
   const left = { system: "Staff", topic: "left_with_access", says: "People who left and still have an account in Staff: 1", count: 1, items: ["[person 1]"] };
   const routine = { name: "Morning check", when: { schedule: { every: "day", at: "08:00" } }, do: [{ tell: { here: true } }], ask_first: true };
-  client({ "/api/routines/morning-check": { id: "morning-check", name: "Morning check", on: true, routine, runs: [run("b", [orders, left]), run("a", [orders])] }, "/api/watches": [] });
+  client({ "/api/routines/morning-check": { id: "morning-check", name: "Morning check", on: true, routine, answers: [{ label: "Orders over", value: "500" }], runs: [run("b", [orders, left]), run("a", [orders])] }, "/api/watches": [] });
   app.route = { name: "routine", arg: "morning-check", hash: "#routine/morning-check" };
   const page = await show(Routine);
+  expect(page.querySelector("fieldset.editor .panel")!.textContent).toContain("Orders over: 500");
   const [last, older] = [...page.querySelectorAll("ul.runs")].filter((u) => u.querySelector("a.run[href^='#connections']"));
   expect([...last.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
     ["#connections/Shop", "Paid orders that haven't shipped in 2 days: 7Order 1042, Order 1043, and 5 more"],

@@ -7,8 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -214,6 +217,86 @@ func TestTaskReturnsBeforeFieldClassification(t *testing.T) {
 	})
 }
 
+func TestFieldQuestionsCoverEveryUnclassifiedField(t *testing.T) {
+	model := &fieldModel{}
+	a := New(Config{Registry: connector.NewRegistry(listing{}), FieldModel: model})
+	defer a.StopFieldClassification()
+	f := a.classes
+	fields := map[string]CatalogueField{}
+	for i := range 401 {
+		fields[fmt.Sprintf("field_%03d", i)] = CatalogueField{}
+	}
+	f.mu.Lock()
+	f.conns["l"] = LearnedClasses{Connector: "listing", Fields: fields}
+	f.startQuestion("l")
+	f.mu.Unlock()
+	f.questions.Wait()
+
+	var sizes []int
+	seen := map[string]bool{}
+	for _, asked := range model.asked {
+		sizes = append(sizes, len(asked))
+		for name := range asked {
+			if _, ok := fields[name]; !ok || seen[name] {
+				t.Fatalf("unexpected or repeated field %q", name)
+			}
+			seen[name] = true
+		}
+	}
+	if !slices.Equal(sizes, []int{200, 200, 1}) {
+		t.Fatalf("questions of %v fields, want 200, 200 and 1", sizes)
+	}
+	if left := f.question("l"); len(left) != 0 {
+		t.Fatalf("%d fields left to ask about", len(left))
+	}
+}
+
+// failsSecond is a model that answers its first question and fails the second.
+type failsSecond struct{ fieldModel }
+
+func (m *failsSecond) ClassifyFields(ctx context.Context, fields map[string]string) (map[string]string, error) {
+	if len(m.asked) == 1 {
+		m.asked = append(m.asked, fields)
+		return nil, errors.New("no answer")
+	}
+	return m.fieldModel.ClassifyFields(ctx, fields)
+}
+
+func TestFieldsOfAFailedQuestionAreAskedAboutAgain(t *testing.T) {
+	model := &failsSecond{}
+	f := newFieldClasses(connector.NewRegistry(), t.TempDir(), slog.New(slog.DiscardHandler))
+	f.model = model
+	fields := map[string]CatalogueField{}
+	for i := range 450 {
+		fields[fmt.Sprintf("field_%03d", i)] = CatalogueField{}
+	}
+	f.conns["c1"] = LearnedClasses{Fields: fields}
+	f.ask(t.Context(), "c1")
+	if len(model.asked) != 2 || len(f.question("c1")) != 250 {
+		t.Fatalf("%d questions, %d fields left, want 2 and 250", len(model.asked), len(f.question("c1")))
+	}
+	f.ask(t.Context(), "c1")
+	if len(model.asked) != 4 || len(f.question("c1")) != 0 {
+		t.Fatalf("%d questions, %d fields left, want 4 and 0", len(model.asked), len(f.question("c1")))
+	}
+}
+
+// An entry without askedMark, as versions 0.5.0 and earlier wrote them, may stand for a field the
+// model was never asked about, unless the model gave the field a class.
+func TestUnmarkedFieldsWithoutAnAnswerAreAskedAbout(t *testing.T) {
+	c := LearnedClasses{
+		Fields: map[string]CatalogueField{"answered": {}, "asked": {}, "unsure": {}},
+		Model:  map[string]connector.FieldClass{"answered": {Class: "personal"}},
+		ModelFor: map[string]string{"answered": modelKey("answered", ""), "unsure": modelKey("unsure", ""),
+			"asked": askedMark + modelKey("asked", "")},
+	}
+	f := newFieldClasses(connector.NewRegistry(), "", slog.New(slog.DiscardHandler))
+	f.conns["c1"] = c
+	if got := f.question("c1"); !maps.Equal(got, map[string]string{"unsure": ""}) {
+		t.Fatalf("asks about %v, want only unsure", got)
+	}
+}
+
 func TestFieldQuestionsStopWithAgent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		model := &fieldModel{delay: 2 * time.Hour}
@@ -295,6 +378,26 @@ func TestSchemaEveryCountsTheReadsOfOtherAgents(t *testing.T) {
 		}
 		if n != c.want {
 			t.Errorf("%s: read %d times, want %d", name, n, c.want)
+		}
+	}
+}
+
+// The names kept of a spreadsheet's columns leave out those that are somebody's address.
+func TestLoadFieldClassesLeavesOutValues(t *testing.T) {
+	dir := t.TempDir()
+	const one = `"schema":{"ann@example.org":{},"price":{}},"fields":{"ann@example.org":{},"price":{}},` +
+		`"model":{"ann@example.org":{},"price":{}},"model_for":{"ann@example.org":"x","price":"x"}`
+	if err := os.WriteFile(filepath.Join(dir, FieldClassesFile), []byte(`{"connections":{"lists":{"connector":"spreadsheet",`+one+
+		`},"other":{"connector":"vault",`+one+`}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadFieldClasses(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{"lists": 1, "other": 2} {
+		if c := got[id]; len(c.Schema) != want || len(c.Fields) != want || len(c.Model) != want || len(c.ModelFor) != want {
+			t.Errorf("%s: %+v", id, c)
 		}
 	}
 }

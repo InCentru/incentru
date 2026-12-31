@@ -39,12 +39,12 @@
 
   async function load() {
     error = "";
+    // What is on this computer is shown without waiting for the marketplace.
+    const listed = market.load();
     try {
-      // The marketplace is optional: what is on this computer works without it.
       const [c, h] = await Promise.all([
         get<ConnectorInfo[] | null>("/api/connectors"),
         get<Connection[] | null>("/api/connections").catch(() => []),
-        market.load(),
       ]);
       connectors = c || [];
       have = h || [];
@@ -52,6 +52,7 @@
       error = (e as Error).message;
     }
     loaded = true;
+    await listed;
   }
   // The list above brings the newest list of versions, so what can be updated is asked after it.
   $effect(() => {
@@ -203,6 +204,8 @@
       <li class="none">
         {#if market.problem && query.trim()}
           <MarketplaceProblem {market} />
+        {:else if market.loading}
+          {t("Looking…")}
         {:else}
           {t("No system matches. Try another word.")}
         {/if}

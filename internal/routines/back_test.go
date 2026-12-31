@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/ready"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -273,15 +274,16 @@ func TestReadyRoutinesHaveSomethingToUse(t *testing.T) {
 		}
 		for _, k := range m.Tasks {
 			have[k.Recipe] = true
-			if contract.IsReport(k.Recipe) {
+			if k.Recipe == contract.RecipeReport {
 				sections[k.Family] = true
 			}
 		}
 	}
-	for _, r := range contract.ReadyRoutines() {
+	set := ready.Bundled()
+	for _, r := range set.Routines() {
 		if !slices.ContainsFunc(r.Needs, func(n string) bool {
-			rec := contract.Recipe(n)
-			return n == "accounts" || n == "systems" || have[n] || rec != nil && slices.ContainsFunc(rec.Sections, func(s string) bool { return sections[s] })
+			_, work, _ := set.Task(n).Word()
+			return n == "accounts" || n == "systems" || have[n] || slices.ContainsFunc(work, func(s string) bool { return sections[s] })
 		}) {
 			t.Errorf("no system offers what the ready-made routine %s needs", r.Key)
 		}

@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "Someone is leaving",
+  "description": "Turn off their accounts, hand over their files and tickets, and remove them from groups.",
+  "inputs": [
+    {
+      "key": "person",
+      "label": "Who is leaving",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "successor",
+      "label": "Who takes over their work",
+      "type": "text"
+    }
+  ],
+  "steps": [
+    {
+      "key": "someone_leaving",
+      "every": "someone_leaving",
+      "input": {
+        "person": {
+          "ask": "person"
+        },
+        "successor": {
+          "ask": "successor"
+        }
+      }
+    }
+  ],
+  "when": [
+    {
+      "key": "someone_leaving",
+      "name": "When someone leaves",
+      "description": "When someone is marked as leaving, prepares the leave task and waits for your OK.",
+      "on": {
+        "change": {
+          "watch": "person_leaving"
+        }
+      },
+      "input": {
+        "person": "item"
+      }
+    }
+  ]
+}

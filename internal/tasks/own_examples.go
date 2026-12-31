@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -22,7 +23,7 @@ const MaxExamples = 4
 
 // ExampleOf asks what a value comes to where a step stands.
 type ExampleOf struct {
-	// Step is the step the value is in. Without one, only the counts are worked out.
+	// Step is the step the value is in. Leave it empty for list counts or a comparison.
 	Step  string
 	Value contract.OwnValue
 	// Side is the list a comparison takes the value over, when it is how the things of that list are
@@ -30,6 +31,9 @@ type ExampleOf struct {
 	Side *contract.OwnSide
 	// Inputs answer the task's questions.
 	Inputs map[string]any
+	// Compare asks for the rows of this comparison. Tables supplies pasted rows for its inputs.
+	Compare string
+	Tables  map[string]string
 }
 
 // Examples are what a value comes to for the first things it is worked out for.
@@ -46,6 +50,9 @@ type Examples struct {
 	Counts map[string]map[string]int
 	// Unread says why the lists of a step or table could not be read.
 	Unread map[string]*i18n.Msg
+	// Comparison is the same limited view of the rows as in a run.
+	Comparison *Shown
+	Warnings   []i18n.Msg
 }
 
 // Example is what the value comes to for one thing.
@@ -96,7 +103,24 @@ func (e *Engine) Examples(ctx context.Context, t contract.OwnTask, of ExampleOf)
 		return out, nil
 	}
 	ctx = context.WithValue(ctx, readsKey{}, &e.looks)
-	_, err = e.plan(ctx, d, Request{Inputs: of.Inputs, sample: true, look: l}, nil, planFrom{searcher: e.searcher(ctx), conns: e.conns})
+	tables := map[string]TableGiven{}
+	if of.Compare != "" {
+		// Stop at the chosen comparison, before the steps that act on it.
+		at := slices.IndexFunc(d.Stages, func(st Stage) bool {
+			return st.Key == of.Compare && st.List != nil && st.List.Do == contract.ListCompare
+		})
+		if at < 0 || l.broken[of.Compare] {
+			out.Note = note(i18n.F("Finish the steps before this one to see what it comes to."))
+			return out, nil
+		}
+		d.Stages = d.Stages[:at+1]
+		for _, t := range d.Tables {
+			if text := of.Tables[t.Key]; t.From == nil && text != "" {
+				tables[t.Key] = TableGiven{Text: text}
+			}
+		}
+	}
+	_, err = e.plan(ctx, d, Request{Inputs: of.Inputs, Tables: tables, sample: true, look: l}, nil, planFrom{searcher: e.searcher(ctx), conns: e.conns})
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
@@ -148,6 +172,15 @@ func (l *looking) saw(s *System) {
 			}
 		}
 	}
+	if problem != nil && s.List != nil {
+		// Without one of its lists, the step has the same reason as that list.
+		for _, from := range s.List.Lists() {
+			if unread := l.out.Unread[cmp.Or(from.Step, from.Table)]; unread != nil {
+				problem = unread
+				break
+			}
+		}
+	}
 	if problem != nil {
 		l.went(problem)
 	}
@@ -170,6 +203,10 @@ func (l *looking) saw(s *System) {
 		counts[""] = s.Things.Of
 	} else if out, state := s.output(); state == StateDone && s.LeftOut == nil && s.Blocked == nil {
 		countLists(out, counts)
+	}
+	if l.Compare != "" && s.Stage == l.Compare && len(s.Steps[0].Items) > 0 {
+		it := s.Steps[0].Items[0]
+		l.out.Comparison, l.out.Warnings = it.Shown, it.Warnings
 	}
 	if len(counts) > 0 {
 		l.out.Counts[s.Stage] = counts

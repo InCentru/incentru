@@ -134,7 +134,7 @@ func TestBesideKeepsItsValuesSealedAndForAWeek(t *testing.T) {
 func TestBesideStoppedHasNoOldResult(t *testing.T) {
 	h := &besideHead{}
 	h.State, h.Verdict, h.BesideCounts, h.Rows = BesideChecking, BesideSame, BesideCounts{Of: 1, Same: 1}, 3
-	h.stopped(nil)
+	(&Engine{}).besideStopped(h, nil)
 	if h.State != BesideWaiting || h.Verdict != "" || h.Of != 0 || h.Rows != 0 {
 		t.Errorf("%+v", h)
 	}
@@ -321,5 +321,124 @@ func TestBesideStoppedHalfway(t *testing.T) {
 	e.cfg.Run = run
 	if b := startAfter(t, e, id); b.Verdict != BesideSame || b.Same != 2 {
 		t.Errorf("%s %+v %v", b.Verdict, b.BesideCounts, b.Why)
+	}
+}
+
+func TestNightComparisonsCountOnlyWhenSure(t *testing.T) {
+	w, e, _, again := besideTeams(t)
+	ctx := t.Context()
+	const task = PrefixOwn + "x"
+	manual := startBefore(t, e)
+	for i := range 4 {
+		w.script(map[string]string{"r": "Old red", "g": "Old green"})
+		at := w.now.Add(5 * time.Minute)
+		id, err := e.NightBefore(ctx, task, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := waitBeside(t, e, id); b.State != BesideWaiting {
+			t.Fatalf("%+v", b)
+		}
+		if e.StartAfter(ctx, id) == nil || e.NightAfter(ctx, manual, at) == nil || e.NightAfter(ctx, id, at.AddDate(0, 0, 1)) == nil {
+			t.Fatal("paired the wrong reads")
+		}
+		if i != 2 {
+			w.script(map[string]string{"r": "Crimson", "g": "Olive"})
+		}
+		w.now = at.Add(15 * time.Minute)
+		e = again()
+		if err := e.NightAfter(ctx, id, at); err != nil {
+			t.Fatal(err)
+		}
+		b := waitBeside(t, e, id)
+		if i == 2 {
+			if b.Verdict != BesideUnsure || len(b.Why) == 0 {
+				t.Fatalf("unfinished script: %+v", b)
+			}
+		} else if b.Verdict != BesideSame {
+			t.Fatalf("%+v", b)
+		}
+		w.now = w.now.Add(24 * time.Hour)
+	}
+	if list, err := e.Besides(ctx, task); err != nil || list.InARow != 3 {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if b, err := e.GetBeside(ctx, manual); err != nil || b.State != BesideWaiting {
+		t.Fatalf("manual: %+v %v", b, err)
+	}
+}
+
+func TestNightBeforeMustFinishBeforeTheScript(t *testing.T) {
+	w, e, _, _ := besideTeams(t)
+	at := w.now.Add(time.Minute)
+	run := e.cfg.Run
+	e.cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		w.mu.Lock()
+		w.now = at
+		w.mu.Unlock()
+		return run(ctx, task)
+	}
+	id, err := e.NightBefore(t.Context(), PrefixOwn+"x", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := waitBeside(t, e, id); b.State != BesideFailed || b.Error == nil || e.NightAfter(t.Context(), id, at) == nil {
+		t.Fatalf("%+v", b)
+	}
+	l, err := e.Besides(t.Context(), PrefixOwn+"x")
+	if err != nil || len(l.Past) != 1 || l.Past[0].Missed == nil || l.Past[0].Verdict != BesideUnsure || !l.Past[0].ScriptAt.Equal(at) {
+		t.Fatalf("%+v %v", l, err)
+	}
+}
+
+func TestNightCountsWhatThePersonSaidOfTheScriptsGaps(t *testing.T) {
+	w, e, _, _ := besideTeams(t)
+	ctx := t.Context()
+	at := w.now.Add(5 * time.Minute)
+	id, err := e.NightBefore(ctx, PrefixOwn+"x", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitBeside(t, e, id)
+	w.script(map[string]string{"r": "Crimson"})
+	w.now = at.Add(15 * time.Minute)
+	if err := e.NightAfter(ctx, id, at); err != nil {
+		t.Fatal(err)
+	}
+	b := waitBeside(t, e, id)
+	if b.Verdict != BesideUnsure || len(b.Why) != 1 || len(b.Groups) != 1 || b.Groups[0].State != BesideOnlyTask {
+		t.Fatalf("%+v", b)
+	}
+	for _, x := range []struct{ choice, verdict string }{{BesideFine, BesideSame}, {BesideFix, BesideDifferent}, {"", BesideUnsure}} {
+		if b, err = e.ChooseBeside(ctx, id, 0, x.choice); err != nil || b.Verdict != x.verdict || (len(b.Why) > 0) != (x.choice == "") {
+			t.Fatalf("%q: %+v %v", x.choice, b, err)
+		}
+	}
+}
+
+func TestANightWhoseAfterFailsIsRememberedAsMissed(t *testing.T) {
+	w, e, _, again := besideTeams(t)
+	ctx := t.Context()
+	at := w.now.Add(5 * time.Minute)
+	id, err := e.NightBefore(ctx, PrefixOwn+"x", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitBeside(t, e, id)
+	// The process ended while it compared.
+	h, err := e.cfg.Store.loadBeside(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.State = BesideChecking
+	if err := e.cfg.Store.saveBeside(h); err != nil {
+		t.Fatal(err)
+	}
+	e = again()
+	for range 2 {
+		l, err := e.Besides(ctx, PrefixOwn+"x")
+		if err != nil || len(l.Past) != 1 || l.Past[0].Missed == nil || len(l.Kept) != 1 || l.Kept[0].State != BesideFailed {
+			t.Fatalf("%+v %v", l, err)
+		}
 	}
 }
