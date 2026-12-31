@@ -78,6 +78,14 @@ func TestCompareSaysWhatDiffers(t *testing.T) {
 	}
 }
 
+func TestCompareTakesLoginsWrittenWithOtherMarksAsTheSame(t *testing.T) {
+	for login, want := range map[string]string{"ann-example": LineSame, "ann.exampel": LineDifferent} {
+		a, b := ann("Ann Example"), ann("Ann Example")
+		a.Login, b.Login = "ann.example", login
+		wantLine(t, compare(t, nil, nil, whole("x", []Account{a}, nil), whole("y", []Account{b}, nil)), DetailLogin, want)
+	}
+}
+
 func TestCompareNeverSaysNotFoundOfAListThatIsNotWhole(t *testing.T) {
 	x, y := whole("x", []Account{ann("Ann Example")}, nil), whole("y", []Account{ann("Ann Example")}, nil)
 	z := whole("z", []Account{other()}, nil)

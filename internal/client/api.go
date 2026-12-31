@@ -346,6 +346,7 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
 	})
 	s.indexRoutes(mux)
+	s.compareRoutes(mux)
 	mux.HandleFunc("GET /api/doing", func(w http.ResponseWriter, r *http.Request) {
 		// A page that waits for a change does not keep the Client from closing.
 		ctx, cancel := context.WithCancel(r.Context())

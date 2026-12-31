@@ -183,6 +183,9 @@ type Comparison struct {
 	Sides   []Side
 	Systems []SystemState
 	Lines   []Line
+	// Alone are the facts only one of the systems has, so they are on no line. A person may say that
+	// two of them are the same detail.
+	Alone []LineValue
 }
 
 // Several says that the thing is in more than one system.
@@ -261,9 +264,15 @@ func (c *Comparer) Person(p *Person) *Comparison {
 		}
 		out.Systems = append(out.Systems, SystemState{Snap: s, Found: state, Side: -1})
 	}
+	foundFirst(out)
 	c.lines(out)
 	c.groupLines(out)
 	return out
+}
+
+// foundFirst puts the systems that have the thing before the others.
+func foundFirst(out *Comparison) {
+	slices.SortStableFunc(out.Systems, func(a, b SystemState) int { return cmp.Compare(min(b.Side, 0), min(a.Side, 0)) })
 }
 
 func (c *Comparer) category(s *Snapshot) string {
@@ -319,7 +328,50 @@ func (c *Comparer) Thing(snap *Snapshot, g *Group, r *Record) *Comparison {
 		}
 		out.Systems = append(out.Systems, SystemState{Snap: s, Found: state, Side: -1})
 	}
+	foundFirst(out)
 	c.lines(out)
+	return out
+}
+
+// One is the comparison of the one person that matched or, when nobody did, of the one
+// thing, which may have matched in each of its systems. It is nil when more than one matched.
+func (c *Comparer) One(matched []Hit) *Comparison {
+	if len(matched) == 0 {
+		return nil
+	}
+	people := map[*Person]bool{}
+	for _, h := range matched {
+		if h.Person == nil {
+			continue
+		}
+		// The person as the systems compared here know them, who may have been found among fewer.
+		for _, p := range c.Searcher.People.List {
+			if slices.ContainsFunc(p.Accounts, func(a Ref) bool {
+				return slices.ContainsFunc(h.Person.Accounts, func(b Ref) bool {
+					return a.Snap.Conn == b.Snap.Conn && a.Account.ID == b.Account.ID
+				})
+			}) {
+				people[p] = true
+			}
+		}
+	}
+	if len(people) > 1 {
+		return nil
+	}
+	for p := range people {
+		return c.Person(p)
+	}
+	ref := func(h Hit) string { return Side{Snap: h.Snap, Group: h.Group, Record: h.Record}.Ref() }
+	snap, g, r := c.Searcher.Thing(ref(matched[0]))
+	if snap == nil {
+		return nil
+	}
+	out := c.Thing(snap, g, r)
+	for _, h := range matched {
+		if !slices.ContainsFunc(out.Sides, func(s Side) bool { return s.Ref() == ref(h) }) {
+			return nil
+		}
+	}
 	return out
 }
 
@@ -488,6 +540,10 @@ func (c *Comparer) lines(out *Comparison) {
 	c.factLines(out)
 }
 
+// loginMarks are left out when logins are compared: some systems allow only some of them, and make
+// ann.example into ann-example.
+var loginMarks = strings.NewReplacer(".", "", "-", "", "_", "")
+
 // loginLine compares the logins that are written alike: an address says nothing about a short
 // login, nor the other way round.
 func (c *Comparer) loginLine(out *Comparison) {
@@ -588,6 +644,11 @@ func (c *Comparer) factLines(out *Comparison) {
 	}
 	for _, facts := range all {
 		if len(facts) < 2 {
+			f := facts[0]
+			out.Alone = append(out.Alone, LineValue{Side: f.side, State: ValueNotKnown, Text: FactValue(out.Sides[f.side].facts(), f.Label), Label: f.Label})
+			if v := &out.Alone[len(out.Alone)-1]; v.Text != "" {
+				v.State = ValueKnown
+			}
 			continue
 		}
 		l := Line{Detail: FactPrefix + plainText(facts[0].Label), Label: facts[0].Label}
@@ -694,6 +755,8 @@ func (c *Comparer) sameValue(out *Comparison, detail string, a, b *LineValue) bo
 	switch detail {
 	case DetailName:
 		return out.Kind == KindPerson && sameName(a.Text, b.Text)
+	case DetailLogin:
+		return loginMarks.Replace(plainText(a.Text)) == loginMarks.Replace(plainText(b.Text))
 	case DetailEmail:
 		return slices.Contains(a.emails, strings.ToLower(b.Text)) && slices.Contains(b.emails, strings.ToLower(a.Text))
 	}
@@ -702,6 +765,81 @@ func (c *Comparer) sameValue(out *Comparison, detail string, a, b *LineValue) bo
 	}
 	same, ok := c.Pairs.say(PairValue, out.Kind, out.valueEnd(a), out.valueEnd(b))
 	return ok && same
+}
+
+// Said are the saved answers that count in the comparison.
+func (c *Comparer) Said(out *Comparison) Pairs {
+	things := map[string]bool{}
+	for _, s := range out.Sides {
+		if s.Account == nil {
+			things[s.Ref()] = true
+		}
+	}
+	for _, l := range out.Lines {
+		for _, v := range l.Values {
+			if v.Group != nil {
+				things[ThingRef(out.Sides[v.Side].Snap.Conn, KindGroup, v.Group.ID)] = true
+			}
+		}
+	}
+	has := func(e PairEnd, value bool) bool {
+		return slices.ContainsFunc(out.Sides, func(s Side) bool {
+			return s.Snap.Conn == e.Conn && slices.ContainsFunc(c.declared(s), func(f contract.IndexFact) bool { return f.Label == e.Label }) &&
+				(!value || plainText(FactValue(s.facts(), e.Label)) == plainText(e.Value))
+		})
+	}
+	var said Pairs
+	for _, p := range c.Pairs {
+		switch {
+		case p.What == PairThing && (things[p.A.Thing] || things[p.B.Thing]),
+			p.What == PairDetail && p.Kind == out.Kind && has(p.A, false) && has(p.B, false),
+			p.What == PairValue && p.Kind == out.Kind && has(p.A, true) && has(p.B, true):
+			said = append(said, p)
+		}
+	}
+	return said
+}
+
+// MeanTheSame are the answers that say the different values of the line mean the same.
+func (c *Comparison) MeanTheSame(l *Line) Pairs {
+	var out Pairs
+	for i := range l.Values {
+		for j := range l.Values[:i] {
+			a, b := &l.Values[j], &l.Values[i]
+			p := Pair{What: PairValue, Kind: c.Kind, A: c.valueEnd(a), B: c.valueEnd(b), Same: true}
+			if a.State == ValueKnown && b.State == ValueKnown && plainText(a.Text) != plainText(b.Text) && p.check() == nil {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+// Apart are the answers that say the fact the side has on the line is not the detail the other
+// systems' are, or, for a group, not the same group.
+func (c *Comparison) Apart(l *Line, side int) Pairs {
+	var out Pairs
+	odd := l.Of(side)
+	if odd == nil {
+		return nil
+	}
+	end := func(v *LineValue) PairEnd {
+		conn := c.Sides[v.Side].Snap.Conn
+		if v.Group != nil {
+			return PairEnd{Conn: conn, Thing: ThingRef(conn, KindGroup, v.Group.ID)}
+		}
+		return PairEnd{Conn: conn, Label: v.Label}
+	}
+	for i := range l.Values {
+		p := Pair{What: PairDetail, Kind: c.Kind, A: end(odd), B: end(&l.Values[i])}
+		if l.IsGroup() {
+			p.What, p.Kind = PairThing, ""
+		}
+		if i != slices.IndexFunc(l.Values, func(v LineValue) bool { return v.Side == side }) && p.check() == nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func (c *Comparison) valueEnd(v *LineValue) PairEnd {

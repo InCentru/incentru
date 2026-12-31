@@ -4,6 +4,8 @@
 package index
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
@@ -53,6 +55,17 @@ type PairEnd struct {
 	Label string `json:"label,omitempty"`
 	Value string `json:"value,omitempty"`
 	Thing string `json:"thing,omitempty"`
+}
+
+// ID names the answer by what it is about, whichever way round its ends are.
+func (p Pair) ID() string {
+	end := func(e PairEnd) string {
+		return strings.Join([]string{e.Conn, e.Label, plainText(e.Value), e.Thing}, "\x00")
+	}
+	ends := []string{end(p.A), end(p.B)}
+	slices.Sort(ends)
+	sum := sha256.Sum256([]byte(strings.Join([]string{p.What, p.Kind, ends[0], ends[1]}, "\x01")))
+	return hex.EncodeToString(sum[:])[:16]
 }
 
 func (e PairEnd) is(o PairEnd) bool {

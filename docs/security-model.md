@@ -737,6 +737,10 @@ A [step with `every`](tasks.md#every-system-that-can) finds its systems when it 
   change unasked: when the rule cannot be read, InCentru Cloud cannot be reached or answers with an error,
   or the values cannot be sealed, the change is refused. Afterwards the node reports only whether the
   change worked.
+- **Comparisons between systems.** `find` with `compare` tells the model whether two hidden values are
+  the same, which their placeholders already show. It does not tell it for a value that is hidden in one system
+  and readable in another, or never sent. When two different placeholders are said to be `not_told`, the model can
+  guess that they are the same words written differently.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
 - **Network errors and your own input.** A failure to connect is sent with the network's own text,

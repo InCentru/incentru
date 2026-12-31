@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { get } from "../lib/api";
+  import { need, pageOf } from "../lib/parts.svelte";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask } from "../lib/store.svelte";
@@ -29,6 +30,8 @@
 
   /** pane: it stands beside another page. */
   let { id, pane = false }: { id: string; pane?: boolean } = $props();
+  need("differences", () => app.route.name === "thing");
+  const Differences = $derived(pageOf("differences"));
 
   let thing = $state.raw<ThingView | null>(null);
   let error = $state("");
@@ -100,6 +103,7 @@
     <TaskButtons {fits} item={me} />
     <MoreActions actions={more} item={me} />
     {#if facts.length}<div class="facts"><Facts {facts} /></div>{/if}
+    {#if Differences}<Differences thing={it.ref} kind={it.kind} />{/if}
     {#each it.links as link, i (i)}
       <Section id={`link-${i}`} title={link.label}>
         {#if link.items.length}

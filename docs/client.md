@@ -540,6 +540,26 @@ A page that waits for more than a moment says the same: what for, in which syste
 Only work with a live writer appears. The descriptions use setup names and can include words typed in
 Find. They contain no rows, action arguments or system replies. This view is not available through MCP.
 
+## Comparing systems
+
+`GET /api/compare/person/{id}` and `GET /api/compare/thing/{ref}`, with the ids `GET /api/find` gives,
+[compare what each system says](find.md#compare-systems) of one person or thing:
+
+- `several` is false when only one system has it; there are no `lines` then.
+- `systems` say for each system whether it was `found`, `not_found` or is `not_known`, whether the account is
+  `on` (`null` when that is not known), when it was `updated`, when incentru read it (`read_at`) and which system
+  its details are `synced_from`.
+- `lines` have a `state`: `same`, `different`, `only_in` when some systems have the detail or the group and
+  others do not, or `not_known`. Each of the `values` is `known`, `empty` or `not_known`, or for a group `in`,
+  `out` or `no_group`.
+- `alone` are the details only one of the systems has, and `said` the answers a person gave.
+
+`POST /api/compare/pairs` saves what a person says is the same and answers with the new comparison. It takes
+`person` or `thing`, and `what`: `value` (the values of a `line` mean the same), `apart` (the detail of a `line`
+at a `side` is another one), `detail` (`a` and `b`, each a `side` and a `fact`, are the same detail), `thing`
+(`other` is the ref of the same thing in another system) or `forget`, with the `id` of an answer to take back.
+Under [rules](rules.md) only the owner of the computer may save an answer, or on a server who manages it.
+
 ## Asking the systems for a name
 
 The lists Find reads can be an hour old or more. For somebody who was added since, the Client API can ask

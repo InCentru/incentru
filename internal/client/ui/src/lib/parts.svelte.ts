@@ -28,6 +28,8 @@ const PARTS = {
   // What the list of tasks shows only once it is asked for.
   pane: (): Promise<Page> => import("../parts/TaskPane.svelte"),
   ready: (): Promise<Page> => import("../parts/ReadyRoutines.svelte"),
+  // What a person's or a thing's page shows once it is there.
+  differences: (): Promise<Page> => import("../parts/Differences.svelte"),
   // What stands beside any page.
   side: (): Promise<Page> => import("../parts/SideContent.svelte"),
 };

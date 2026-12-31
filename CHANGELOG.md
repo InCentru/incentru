@@ -108,6 +108,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
   is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
   (language 29), see [Index](docs/connector-language.md#index).
+- **See where one person or thing differs between systems.** The page of anyone who is in more than one system starts with
+  what is not the same there: "Department: Sales in staff-directory, Marketing in office-suite", or a group they are missing from.
+  A detail incentru could not read is "not known", never "missing". You can say that two details, values or things are the same.
+  `incentru index compare` shows it in a terminal, and an AI tool gets it from `find` with `compare`, with placeholders. After the
+  update, incentru reads the lists of every system in full once. See [Compare systems](docs/find.md#compare-systems).
+- **SCIM systems show people's job title and department**, and directories and SCIM systems say when somebody was last changed.
+- **Integrations can say which details are the same in other systems** (language 30), how each one is changed (`set`), what names a
+  thing everywhere (`key`) and when a system copies them from another (`synced_from`). See [Index](docs/connector-language.md#index).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See
