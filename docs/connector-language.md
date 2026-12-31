@@ -39,6 +39,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 26 | Language 25, plus `quiet` on [watches](connector-contract.md#watches): what a person reads when the watch finds nothing. |
 | 27 | Language 26, plus [`signs`](#signs-of-a-spam-sign-up) in a column of a task's table: possible signs of a spam sign-up. |
 | 28 | Language 27, plus [words](connector-contract.md#words): `for` on a task, `like` on a person input, and a `family` or a watch `topic` that incentru does not know. |
+| 29 | Language 28, plus `find` in an entry of the [index](#index): how the system is asked for a name. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -51,7 +52,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 29, and this incentru reads declarative languages 1 to 28: update incentru to run it (this is incentru 0.5.0)
+the module is written in declarative language 30, and this incentru reads declarative languages 1 to 29: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -153,6 +154,14 @@ things of other kinds.
   one of the last 30 days (`"true"`) or one where a part could not be read. Nothing that
   leaves such a list is seen as removed. One page that is partial is enough. A list that
   ends while the action's output has `more` set to true counts as partial by itself.
+- `find` (language 29) looks for things of the entry by name. When somebody looks for a name the lists do
+  not have, incentru asks each system that has it, for example
+  `"find": {"input": {"search": "q", "per_page": "100"}}`. `input` is the whole input of the call, each value a
+  CEL expression over `conn` and `q`, the text to look for; one of them has to read `q`. `action` is a
+  `read_only` action, the entry's own when left out. The entry's `fields`, `facts` and `links` read its
+  rows, so another action needs rows of the same shape, or a `rows` that gives them. The action is
+  asked once, without paging, and has a few seconds to answer. Escape `q` where the system's search
+  language needs it. A system without `find` is not asked.
 - `every` (language 17) is how often the list is worth reading, from `15m` to `168h`, such as
   `"24h"`. Use it for a system that allows few calls, say a thousand a month. The list is never
   read more often than the setting for all systems says, and until it is read again its things stay

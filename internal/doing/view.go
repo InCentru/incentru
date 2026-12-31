@@ -97,6 +97,8 @@ func (r record) entry(id, lang string) Entry {
 		default:
 			e.What = i18n.T(lang, "Searching %s", r.System)
 		}
+	case Ask:
+		e.What = i18n.T(lang, "Asking %s for “%s”", r.System, r.Query)
 	case File:
 		e.What = i18n.T(lang, "Reading a file")
 	case Sample:

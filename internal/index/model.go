@@ -167,6 +167,9 @@ type Snapshot struct {
 
 	// shows is set when only some of the kinds were kept, and tells which.
 	shows func(kind, entry string, members bool) bool
+	// found are the things laid over the list because the system named them when it was asked, by
+	// thingKey, with when each was made.
+	found map[string]time.Time
 }
 
 // SnapshotEntry is one entry of the module's index section.

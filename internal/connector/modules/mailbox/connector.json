@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 23,
+  "language": 29,
   "kind": "builtin",
   "key": "mailbox",
   "name": "Mailbox",
@@ -985,6 +985,7 @@
           "days": "30",
           "limit": "1000"
         },
+        "find": {"input": {"subject": "q", "days": "30", "limit": "100"}},
         "rows": "get(out, 'messages', [])",
         "partial": "true",
         "fields": {

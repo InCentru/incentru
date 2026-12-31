@@ -215,19 +215,23 @@ func TestIndexFixtures(t *testing.T) {
 		"tests/wrong.json": `{"index": "Tickets", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
 		  "responses": [{"path": "/api/tickets", "body": {"tickets": [{"id": 7, "subject": "Hello"}]}}],
 		  "expect": {"rows": [{"title": "Goodbye"}]}}`,
+		"tests/find.json": `{"index": "Tickets", "query": "hello", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
+		  "responses": [{"path": "/api/tickets", "query": {"status": "hello"}, "body": {"tickets": [{"id": 8, "subject": "Hello again"}]}}],
+		  "expect": {"rows": [{"id": "8", "title": "Hello again"}]}}`,
 		"tests/nothing.json": `{"index": "Orders", "connection": {"base_url": "{{target}}"}, "expect": {"rows": []}}`,
 	})
 	var m map[string]any
 	_ = json.Unmarshal(fsys["connector.json"].Data, &m)
-	m["language"] = 5
+	m["language"] = 29
 	m["index"] = map[string]any{"kinds": []any{map[string]any{"kind": "ticket", "label": "Tickets", "action": "list_tickets",
+		"find":  map[string]any{"input": map[string]any{"status": "q"}},
 		"input": map[string]any{"status": "'open'"}, "rows": "out.tickets",
 		"fields": map[string]any{"id": "row.id", "title": "row.subject"},
 		"facts":  []any{map[string]any{"label": "Requester", "value": "row.requester_email"}}}}}
 	fsys["connector.json"].Data, _ = json.Marshal(m)
 	_, ran := CheckModuleFixtures(fsys)
-	if len(ran) != 3 || !ran[0].OK || ran[1].Error != `the module lists no index entry labelled "Orders"` ||
-		ran[2].Error != `row 0 field title is "Hello", expected "Goodbye"` {
+	if len(ran) != 4 || !ran[0].OK || !ran[1].OK || ran[2].Error != `the module lists no index entry labelled "Orders"` ||
+		ran[3].Error != `row 0 field title is "Hello", expected "Goodbye"` {
 		t.Fatalf("%+v", ran)
 	}
 	loaded, err := contract.Load(fsys, ".")

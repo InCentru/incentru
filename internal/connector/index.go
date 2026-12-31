@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -26,6 +27,12 @@ func CheckIndex(x *contract.Index) error {
 		exprs := []string{k.Rows}
 		if k.Next != nil {
 			exprs = append(exprs, k.Next.Value)
+		}
+		if f := k.Find; f != nil {
+			exprs = append(exprs, f.Rows)
+			for _, key := range slices.Sorted(maps.Keys(f.Input)) {
+				exprs = append(exprs, f.Input[key])
+			}
 		}
 		if k.Partial != "" {
 			exprs = append(exprs, k.Partial)
@@ -108,17 +115,54 @@ func ListIndex(ctx context.Context, k *contract.IndexKind, conn map[string]any, 
 		s = k.Since
 	}
 	return list(ctx, k.Action, k.Input, k.Rows, k.Partial, k.Next, s, since, conn, nil, read, func(rows []any) (bool, error) {
-		out := make([]IndexRow, 0, len(rows))
-		for _, row := range rows {
-			r, err := MapIndexRow(k, conn, row)
-			if err != nil {
-				return false, err
-			}
-			r.Raw = row
-			out = append(out, r)
-		}
-		return page(out), nil
+		out, err := mapRows(k, conn, rows)
+		return err == nil && page(out), err
 	})
+}
+
+func mapRows(k *contract.IndexKind, conn map[string]any, rows []any) ([]IndexRow, error) {
+	out := make([]IndexRow, 0, len(rows))
+	for _, row := range rows {
+		r, err := MapIndexRow(k, conn, row)
+		if err != nil {
+			return nil, err
+		}
+		r.Raw = row
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// FindIndex asks the system once for the things of the kind that q names, as its find says, and
+// returns the rows of the answer. conn is the connection's settings, without secrets.
+func FindIndex(ctx context.Context, k *contract.IndexKind, conn map[string]any, q string, read IndexRead) ([]IndexRow, error) {
+	if k.Find == nil {
+		return nil, errors.New("index: the entry has no find")
+	}
+	if conn == nil {
+		conn = map[string]any{}
+	}
+	input := map[string]any{}
+	for key, e := range k.Find.Input {
+		v, err := evaluate(e, map[string]any{"conn": conn, "q": q})
+		if err != nil {
+			return nil, fmt.Errorf("index: find input %s: %w", key, err)
+		}
+		input[key] = v
+	}
+	out, err := read(ctx, k.FindAction(), input)
+	if err != nil {
+		return nil, err
+	}
+	v, err := evaluate(cmp.Or(k.Find.Rows, k.Rows), map[string]any{"conn": conn, "out": out})
+	if err != nil {
+		return nil, fmt.Errorf("index: find rows: %w", err)
+	}
+	rows, _ := v.([]any)
+	if v != nil && rows == nil {
+		return nil, errors.New("index: find rows is not a list")
+	}
+	return mapRows(k, conn, rows)
 }
 
 // ListMembers reads the members of one group, with group bound to the group's fields, and

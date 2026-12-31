@@ -32,7 +32,7 @@ func KnownPeople(st *index.Store) []Word {
 		return nil
 	}
 	conns := make([]string, 0)
-	for conn := range st.Stamps() {
+	for conn := range st.Known() {
 		conns = append(conns, conn)
 	}
 	sort.Strings(conns)
@@ -40,7 +40,7 @@ func KnownPeople(st *index.Store) []Word {
 	var words []Word
 	n := 0
 	for _, conn := range conns {
-		snap, err := st.Load(conn)
+		snap, err := st.Current(conn)
 		if err != nil || snap == nil {
 			continue
 		}
