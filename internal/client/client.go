@@ -72,9 +72,9 @@ type Ops interface {
 	// MaskingPreview masks the edit's record, or ExampleRecord when it gives none, with the
 	// edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
-	// Sample reads a few records from connection name with one of its read-only actions that need
-	// no input (the first when action is ""), for the privacy preview. Nothing is kept.
-	Sample(ctx context.Context, name, action string) (SampleView, error)
+	// Sample reads a few whole records from connection name for the privacy preview: people when
+	// the system lists them. Nothing is kept.
+	Sample(ctx context.Context, name string) (SampleView, error)
 	// Activity is what AI tools asked of this machine: today's counts, and each request of the
 	// last days (today only when days is 0 or 1), newest first.
 	Activity(ctx context.Context, days int) (ActivityView, error)
@@ -1617,6 +1617,8 @@ type PrivacyConnection struct {
 	Own     bool     `json:"own"`
 	// Recommended is what the connector recommends for this kind of system, or nil.
 	Recommended *Recommended `json:"recommended,omitempty"`
+	// People says that the system lists people, so its sample is one of them.
+	People bool `json:"people,omitempty"`
 }
 
 // Recommended is what a connector recommends for its connections: a preset, the class rules
@@ -1657,20 +1659,23 @@ type ClassInfo struct {
 	Rules []string `json:"rules"`
 }
 
-// SampleView is a few records read from a connection for the privacy preview. Sources are the
-// actions that can read them; Problem says, in plain words, why none could be read.
+// SampleView is a few whole records read from a connection for the privacy preview, the one that
+// shows the most first. When none could be read, Problem says why in plain words, Advice the one
+// thing to do about it and Details what the system or the reading of it said.
 type SampleView struct {
-	Sources []SampleSource   `json:"sources"`
-	Action  string           `json:"action,omitempty"`
 	Records []map[string]any `json:"records"`
-	Problem string           `json:"problem,omitempty"`
+	// People says that the records are people.
+	People bool `json:"people"`
+	// TookMS is how long the system took to give them.
+	TookMS  int64  `json:"took_ms"`
+	Problem string `json:"problem,omitempty"`
+	Advice  string `json:"advice,omitempty"`
+	Details string `json:"details,omitempty"`
 }
 
-// SampleSource is an action that reads records without input.
-type SampleSource struct {
-	Action string `json:"action"`
-	Title  string `json:"title"`
-}
+// NotTextKey is the only key of the object that stands in a sample's record for a value that is
+// not text. It says what the value is and its size, such as "a photo, 6 KB".
+const NotTextKey = "not_text"
 
 // PrivacyControl is a choice of rule for a group of a connection's fields at once, which sets
 // an exception for each of them on that connection.
