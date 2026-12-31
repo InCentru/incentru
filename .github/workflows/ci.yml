@@ -739,6 +739,6 @@ jobs:
           node-version-file: internal/client/ui/.node-version
       - run: npm ci --ignore-scripts
         working-directory: tools/mcp-clients
-      - run: go test ./cmd/incentru -run '^TestMCPClients$' -count=1
+      - run: go test ./cmd/incentru ./internal/aisignin -run '^TestMCPClients' -count=1
         env:
           INCENTRU_MCP_CLIENTS: "1"

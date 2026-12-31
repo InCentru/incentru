@@ -74,6 +74,19 @@ func (s *Server) client(ctx context.Context, id string) (c client, ok bool) {
 	if err != nil || u.User != nil || u.Hostname() == "" || u.Path == "" || u.Path == "/" || u.Fragment != "" {
 		return c, false
 	}
+	req, err := http.NewRequestWithContext(ctx, "GET", id, nil)
+	if err != nil {
+		return c, false
+	}
+	res, err := s.metadata.Do(req)
+	if err != nil {
+		return c, false
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, 65537))
+	return c, err == nil && res.StatusCode == 200 && len(b) <= 65536 && json.Unmarshal(b, &c) == nil && c.ID == id
+}
+func metadataClient() *http.Client {
 	// Control receives the resolved IP for this exact connection, including on retries.
 	d := net.Dialer{ControlContext: func(_ context.Context, _, addr string, _ syscall.RawConn) error {
 		a, e := netip.ParseAddrPort(addr)
@@ -82,19 +95,9 @@ func (s *Server) client(ctx context.Context, id string) (c client, ok bool) {
 		}
 		return nil
 	}}
-	hc := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DialContext: d.DialContext, DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequestWithContext(ctx, "GET", id, nil)
-	if err != nil {
-		return c, false
-	}
-	res, err := hc.Do(req)
-	if err != nil {
-		return c, false
-	}
-	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, 65537))
-	return c, err == nil && res.StatusCode == 200 && len(b) <= 65536 && json.Unmarshal(b, &c) == nil && c.ID == id
+	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DialContext: d.DialContext, DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
+
 func public(ip netip.Addr) bool {
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() {
 		return false

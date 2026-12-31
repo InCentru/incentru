@@ -52,7 +52,7 @@ func browser(ctx context.Context, args *auth.AuthorizationArgs) (*auth.Authoriza
 	defer confirm.Body.Close()
 	dest, err := confirm.Location()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("sign-in confirmation (%d): %w", confirm.StatusCode, err)
 	}
 	q := dest.Query()
 	return &auth.AuthorizationResult{Code: q.Get("code"), State: q.Get("state"), Iss: q.Get("iss")}, nil
@@ -61,12 +61,17 @@ func browser(ctx context.Context, args *auth.AuthorizationArgs) (*auth.Authoriza
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	h, err := auth.NewAuthorizationCodeHandler(&auth.AuthorizationCodeHandlerConfig{
+	config := &auth.AuthorizationCodeHandlerConfig{
 		RedirectURL: redirect, AuthorizationCodeFetcher: browser,
 		DynamicClientRegistrationConfig: &auth.DynamicClientRegistrationConfig{Metadata: &oauthex.ClientRegistrationMetadata{
 			ClientName: "Example Go", TokenEndpointAuthMethod: "none", RedirectURIs: []string{redirect}, GrantTypes: []string{"authorization_code", "refresh_token"}, ResponseTypes: []string{"code"},
 		}},
-	})
+	}
+	if doc := os.Getenv("MCP_CLIENT_DOCUMENT"); doc != "" {
+		config.DynamicClientRegistrationConfig = nil
+		config.ClientIDMetadataDocumentConfig = &auth.ClientIDMetadataDocumentConfig{URL: doc}
+	}
+	h, err := auth.NewAuthorizationCodeHandler(config)
 	if err != nil {
 		log.Fatal(err)
 	}

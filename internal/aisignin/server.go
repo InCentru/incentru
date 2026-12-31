@@ -56,6 +56,7 @@ type request struct {
 	until                           time.Time
 }
 type Server struct {
+	metadata              *http.Client
 	dir, resource, issuer string
 	full                  func(string) bool
 	mu                    sync.Mutex
@@ -76,7 +77,7 @@ func Open(dir, resource string, full func(string) bool) (*Server, error) {
 	if e = os.MkdirAll(dir, 0700); e != nil {
 		return nil, e
 	}
-	s := &Server{dir: dir, resource: resource, issuer: u.Scheme + "://" + u.Host, full: full, codes: map[string]code{}, requests: map[string]request{}, tickets: map[string]request{}, limit: make(chan struct{}, 16)}
+	s := &Server{metadata: metadataClient(), dir: dir, resource: resource, issuer: u.Scheme + "://" + u.Host, full: full, codes: map[string]code{}, requests: map[string]request{}, tickets: map[string]request{}, limit: make(chan struct{}, 16)}
 	data, e := os.ReadFile(filepath.Join(dir, file))
 	if errors.Is(e, os.ErrNotExist) {
 		s.state = saved{Key: make([]byte, 32), Grants: map[string]*grant{}}
@@ -378,6 +379,12 @@ func (s *Server) token(w http.ResponseWriter, q url.Values) {
 	invalid := func() { send(w, 400, object{"error": "invalid_grant"}) }
 	if !s.resourceOK(q) {
 		send(w, 400, object{"error": "invalid_target"})
+		return
+	}
+	// A public client must identify itself in the form. Some OAuth clients
+	// probe HTTP Basic first, then retry with the advertised method.
+	if q.Get("client_id") == "" {
+		send(w, 400, object{"error": "invalid_client"})
 		return
 	}
 	var g *grant
