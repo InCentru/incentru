@@ -43,9 +43,9 @@ func (e *NeedsOKError) Error() string { return "the task needs an OK first" }
 // off, wherever they are, with the conditions of a step taken as met.
 func usesOf(d Def, req Request) []Use {
 	out := []Use{}
-	add := func(d Def, stage string) {
+	add := func(d Def, stage string, watch bool) {
 		for _, p := range d.Parts {
-			if on, ok := req.Systems[p.Conn.Name]; ok && !on || req.Only != nil && !slices.Contains(req.Only, p.Conn.ID) {
+			if on, ok := req.Systems[p.Conn.Name]; !watch && ok && !on || req.Only != nil && !slices.Contains(req.Only, p.Conn.ID) {
 				continue
 			}
 			m := p.Conn.Module()
@@ -70,12 +70,12 @@ func usesOf(d Def, req Request) []Use {
 		}
 	}
 	if d.Own == nil {
-		add(d, "")
+		add(d, "", false)
 		return out
 	}
 	for _, t := range d.Tables {
 		if t.Source != nil {
-			add(t.Source.Def, t.Key)
+			add(t.Source.Def, t.Key, false)
 		}
 	}
 	var walk func(stages []Stage)
@@ -84,7 +84,7 @@ func usesOf(d Def, req Request) []Use {
 			if st.leftOut(req.Steps) {
 				continue
 			}
-			add(st.Def, st.Key)
+			add(st.Def, st.Key, st.watch != nil)
 			walk(st.Block)
 		}
 	}

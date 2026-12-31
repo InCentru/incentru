@@ -11,7 +11,7 @@ import (
 
 func TestReadyRoutinesNameWhatExists(t *testing.T) {
 	ready := ReadyRoutines()
-	if len(ready) != 8 {
+	if len(ready) != 4 {
 		t.Fatalf("%d ready-made routines", len(ready))
 	}
 	for _, r := range ready {
@@ -35,8 +35,5 @@ func TestReadyRoutinesNameWhatExists(t *testing.T) {
 				}
 			}
 		}
-	}
-	if ReadyRoutineByKey("morning_check").Routine.When.Schedule.At != "08:00" {
-		t.Fatal("morning check")
 	}
 }

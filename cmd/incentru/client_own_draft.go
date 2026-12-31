@@ -69,6 +69,7 @@ func (o *nodeOps) DraftOwnTask(ctx context.Context, t contract.OwnTask) (client.
 	}
 	for _, st := range draft.Def.AllStages() {
 		p := v.step(st)
+		p.Watch = o.watchWords(lang, st.Watch)
 		// A step that does one action for each thing is told as the two it is, with one key.
 		if of, ok := out.Steps[st.Key]; ok {
 			p.Item, p.Gives, p.Hidden = of.Item, of.Gives, append(of.Hidden, p.Hidden...)

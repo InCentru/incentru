@@ -81,6 +81,7 @@
       out.push({ part: "run", label: t("Does"), words: all.action.words });
       if (all.system) out.push({ part: "system", label: t("System"), words: all.system.words });
     }
+    if (s.watch) out.push({ part: "run", label: t("Does"), words: all.topics.words });
     if (s.each || (runs(s) && !inside)) out.push({ part: "each", label: t("For each of"), words: s.each ? Object.values(eachSentence(e, s).parts).map((w) => w.words).join(" · ") : t("Once") });
     out.push({ part: "if", label: t("Only if"), words: conditions(s) });
     return out;

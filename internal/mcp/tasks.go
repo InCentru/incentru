@@ -858,7 +858,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	for _, sys := range p.Systems {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		m := map[string]any{"connection": sys.Conn}
-		if sys.List != nil {
+		if sys.List != nil || sys.Watch {
 			delete(m, "connection")
 		}
 		if sys.Stage != "" {
@@ -929,7 +929,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					}
 					item["warnings"] = ws
 				}
-				if sys.List != nil && it.Out != nil {
+				if (sys.List != nil || sys.Watch) && it.Out != nil {
 					item["output"] = s.listShown(sys, p, conns, &taint)
 				} else if !st.Changes && it.Out != nil && carried[sys.Stage] {
 					item["output"] = notShown
@@ -1258,7 +1258,7 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID, "title": st.Title, "state": it.State}
-				if sys.List != nil && it.Out != nil {
+				if (sys.List != nil || sys.Watch) && it.Out != nil {
 					item["output"] = s.listShown(sys, r.Plan, conns, &taint)
 				} else if carried[sys.Stage] {
 					if it.Message != "" || it.Note != nil {
@@ -1328,7 +1328,7 @@ func (s *server) taintedBy(conn *local.Connection, rep masking.Report, taint **r
 	}
 }
 
-// listShown is what a list step gave, as the AI tool sees it, or why it does not.
+// listShown is what a list or watch step gave, as the AI tool sees it, or why it does not.
 func (s *server) listShown(sys *tasks.System, p *tasks.Plan, conns []local.Connection, taint **readInfo) any {
 	out := s.listResult(sys, p, nil)
 	if out == nil {

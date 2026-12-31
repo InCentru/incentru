@@ -142,7 +142,7 @@ func (p *Plan) seenOf(src *System, out any) (any, bool) {
 	if !p.BySeen || out == nil {
 		return out, true
 	}
-	if src.List != nil {
+	if src.List != nil || src.Watch {
 		return src.listSeen, src.listSeen != nil
 	}
 	src.copyLock.Lock()

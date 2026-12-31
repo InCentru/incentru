@@ -98,7 +98,7 @@ func showTables(w io.Writer, d tasks.Def) {
 
 // saveThings writes what happened to each thing the run went through to out.
 func saveThings(ctx context.Context, e *tasks.Engine, r *tasks.Run, out *os.File) error {
-	if len(r.Plan.Blocks()) == 0 {
+	if !r.Plan.HasResult() {
 		return errors.New("the run went through no list, so there is no result to save")
 	}
 	b, err := e.RunResult(ctx, r, strings.TrimPrefix(strings.ToLower(filepath.Ext(out.Name())), "."), i18n.Msg.English)

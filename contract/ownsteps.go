@@ -388,6 +388,8 @@ func (s OwnStep) newWord() string {
 		return "work"
 	case len(s.If) > 0:
 		return "if"
+	case s.Watch != nil:
+		return "watch"
 	case s.List != nil:
 		return "list"
 	case s.Message != nil:
@@ -501,7 +503,7 @@ func (o ownSight) step(s OwnStep) error {
 	o.all[s.Key] = true
 	block := s.Each != nil && len(s.Each.Steps) > 0
 	n := 0
-	for _, set := range []bool{s.Action != "", s.Task != "", s.Recipe != "", s.Every != "", s.List != nil, block} {
+	for _, set := range []bool{s.Action != "", s.Task != "", s.Recipe != "", s.Every != "", s.Watch != nil, s.List != nil, block} {
 		if set {
 			n++
 		}
@@ -514,10 +516,12 @@ func (o ownSight) step(s OwnStep) error {
 		return o.through(s)
 	}
 	if n != 1 {
-		return errors.New("give exactly one of action, task, recipe, every, list and each.steps")
+		return errors.New("give exactly one of action, task, recipe, every, watch, list and each.steps")
 	}
 	if o.depth > 0 {
 		switch {
+		case s.Watch != nil:
+			return errors.New("a watch step runs once, outside a block")
 		case s.Task != "" || s.Recipe != "" || s.Every != "":
 			return errors.New("a step of a block runs a single action")
 		case s.Optional || s.Off:
@@ -528,6 +532,19 @@ func (o ownSight) step(s OwnStep) error {
 		return err
 	}
 	switch {
+	case s.Watch != nil:
+		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 || s.Message != nil {
+			return errors.New("a watch step has only watch and if")
+		}
+		if len(s.Watch) == 0 {
+			return errors.New("watch: give at least one topic")
+		}
+		for i, topic := range s.Watch {
+			if !IsWord(topic) || slices.Contains(s.Watch[:i], topic) {
+				return fmt.Errorf("watch: %q is not a topic or is there twice", topic)
+			}
+		}
+		return checkOwnTarget(o.t, s)
 	case s.List != nil:
 		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 || s.Message != nil {
 			return errors.New("a list step has only list and if")
