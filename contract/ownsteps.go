@@ -533,7 +533,7 @@ func (o ownSight) step(s OwnStep) error {
 	}
 	switch {
 	case s.Watch != nil:
-		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 {
+		if s.System != "" || len(s.Systems) > 0 || len(s.Choices) > 0 || len(s.Input) > 0 || s.Each != nil || len(s.Work) > 0 || s.Message != nil {
 			return errors.New("a watch step has only watch and if")
 		}
 		if len(s.Watch) == 0 {

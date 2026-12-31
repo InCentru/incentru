@@ -72,6 +72,7 @@ func TestWatchSteps(t *testing.T) {
 		{`"watch":`, `"every":"announcement","watch":`},
 		{`"watch":`, `"input":{"x":{"always":"x"}},"watch":`},
 		{`"watch":`, `"each":{"step":"a"},"watch":`},
+		{`"steps":[{`, `"messages":{"m":{"name":"Hello","texts":{"en":{"text":"Hello"}}}},"steps":[{"message":{"use":"m","text":"id"},`},
 		{`"of":["check"]`, `"of":["sites"]`},
 	} {
 		if _, err := ParseOwnTask([]byte(strings.Replace(file, change[0], change[1], 1))); err == nil {

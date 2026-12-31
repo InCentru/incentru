@@ -38,20 +38,28 @@ func TaskWatches(cache *index.Cache) func(context.Context, *tasks.Engine, *rules
 			}
 			parts = append(parts, tasks.Part{Conn: w.conn, Task: t})
 		}
-		return parts, func(ctx context.Context, by tasks.By, now time.Time) ([]any, error) {
+		return parts, func(ctx context.Context, by tasks.By, now time.Time) ([]any, []i18n.Msg, error) {
 			at := cfg
 			at.Now = func() time.Time { return now }
 			e := New(at)
 			v := e.view(ctx, now.Add(-24*time.Hour))
+			each, looks, errs := e.runWatches(ctx, ws, v, by)
 			var findings []found
-			for _, w := range ws {
-				fs, _, err := e.runWatch(ctx, w, v, by)
-				if err != nil {
-					return nil, &tasks.ProblemError{Msg: i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name))}
+			var warnings []i18n.Msg
+			unread := map[string]bool{}
+			for i, w := range ws {
+				if errs[i] != nil {
+					return nil, nil, &tasks.ProblemError{Msg: i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name))}
 				}
-				findings = append(findings, fs...)
+				findings = append(findings, each[i]...)
+				for _, l := range looks[i] {
+					if l.unread && !unread[l.conn] {
+						unread[l.conn] = true
+						warnings = append(warnings, i18n.F("%s has not been read yet, so not everything could be checked there.", i18n.V(l.system)))
+					}
+				}
 			}
-			return foundList(findings), nil
+			return foundList(findings), warnings, nil
 		}
 	}
 }

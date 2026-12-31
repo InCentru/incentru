@@ -493,12 +493,13 @@ website answers, and gives a list of what they find:
 - It gives `items` and `count`, like a step with `list`. Each item has `system`, `topic`, `watch`, `says` (one sentence), `count` and
   `items` (the things found, with the fields that watch reads). A later step can go through them, or work on them with `list`.
 - Nothing found is an empty list. A watch that cannot be checked stops the task, so that a system that does not answer never
-  looks like one where all is well.
+  looks like one where all is well. A system whose people and records incentru has not read yet gives a warning.
 - `result` can have a row for each finding. In a task that also goes through things with an `each` step, name the watch step in `of`.
   Without `result`, the columns are the system, the topic and the finding.
 
 It looks at how things are now, and at the last 24 hours for what changed. Running such a task does not count as having told you:
-a routine about the same watch still tells you. AI tools get placeholders for the findings. An enrolled node does not run these steps.
+a routine about the same watch still tells you. AI tools get how many
+findings there are and the topic of each, not what they say. An enrolled node does not run these steps.
 
 ### Everyday facts of an account
 

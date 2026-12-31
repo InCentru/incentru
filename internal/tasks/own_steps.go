@@ -41,11 +41,11 @@ func (st Stage) Place(path []string) *Shape {
 // QueryOf is the grammar of the stage's detail with the key (contract.WordQuery), or "".
 func (st Stage) QueryOf(key string) string { return queryOf(st.Def, key) }
 
-// SeenList is what a list step gave as whoever asked for the plan may see it. ok is false when
+// SeenList is what a list or watch step gave as whoever asked for the plan may see it. ok is false when
 // that is no longer known.
 func (p *Plan) SeenList(s *System) (seen any, ok bool) {
 	out, state := s.output()
-	if s.List == nil || state != StateDone {
+	if s.List == nil && !s.Watch || state != StateDone {
 		return nil, false
 	}
 	if seen, ok = p.seenOf(s, out); !ok {
@@ -54,7 +54,7 @@ func (p *Plan) SeenList(s *System) (seen any, ok bool) {
 	return withoutHidden(seen), true
 }
 
-// KeepSeen takes over what the list steps of from gave as whoever asked for it may see it. from is
+// KeepSeen takes over what the list and watch steps of from gave as whoever asked for it may see it. from is
 // the plan a finished run was started from: a run's own copy does not hold that.
 func (p *Plan) KeepSeen(from *Plan) {
 	if len(p.Systems) != len(from.Systems) {

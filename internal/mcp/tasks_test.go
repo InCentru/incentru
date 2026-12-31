@@ -9,15 +9,18 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/doing"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -363,6 +366,36 @@ func TestAnOwnTaskKeepsOneSystemsValuesFromAnothersMasking(t *testing.T) {
 		if strings.Contains(text, "ann@") || strings.Contains(text, "bo@") {
 			t.Errorf("%s names a person: %s", name, text)
 		}
+	}
+}
+
+func TestAWatchStepTellsTheAIToolHowManyThereAre(t *testing.T) {
+	cfg, _, _, _ := ownConfig(t, false)
+	own := tasks.NewOwnStore(t.TempDir(), nil)
+	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Look","steps":[{"key":"check","watch":["site_down"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	task.ID = "look"
+	if _, err := own.Save(task); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Own: own, Conns: func() ([]tasks.Conn, error) { return nil, nil },
+		Watches: func(context.Context, *tasks.Engine, *rules.Source, []string) ([]tasks.Part, tasks.ReadWatches) {
+			return nil, func(context.Context, tasks.By, time.Time) ([]any, []i18n.Msg, error) {
+				return []any{map[string]any{"system": "crm", "topic": "site_down", "says": "ann@example.com is down", "count": 1,
+					"items": []any{map[string]any{"email": "ann@example.com"}}}}, []i18n.Msg{i18n.F("%s was not read.", i18n.V("desk"))}, nil
+			}
+		}})
+	got := stepSession(t, cfg, initialize, call(2, "run_task", `{"task":"own:look"}`))
+	run, isErr := resultText(t, got[2])
+	for _, want := range []string{`"count":1`, `"topic":"site_down"`, `"says":"[hidden]"`, "desk was not read."} {
+		if isErr || !strings.Contains(run, want) {
+			t.Errorf("no %s: %s", want, run)
+		}
+	}
+	if strings.Contains(run, "ann@") || strings.Contains(run, `"connection"`) {
+		t.Errorf("the finding is not hidden: %s", run)
 	}
 }
 
