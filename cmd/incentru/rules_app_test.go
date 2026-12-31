@@ -167,7 +167,7 @@ func TestTheAppGivesNobodyWhatIsSomebodyElses(t *testing.T) {
 		"/api/find?q=priya", "/api/find?systems=staff-directory", "/api/index", "/api/noticed", "/api/clients", "/api/tasks", "/api/actions",
 		"/api/tasks/" + url.PathEscape("task:staff-directory:unlock"), "/api/runs", "/api/runs/" + run.ID, "/api/approvals", "/api/approvals/" + change.ID,
 		"/api/routines", "/api/routines/" + routine.ID, "/api/routines/" + routine.ID + "/runs", "/api/routines/ready", "/api/routine-runs",
-		"/api/routine-findings", "/api/watches", "/api/activity?days=7"}
+		"/api/routine-findings", "/api/watches", "/api/activity?days=7", "/api/sessions"}
 	for _, g := range s.Search("priya", index.Options{}) {
 		for _, h := range g.Hits {
 			if it := findItem(ctx, nil, s, h); it.Kind == index.KindPerson {
@@ -216,7 +216,7 @@ func TestTheAppGivesNobodyWhatIsSomebodyElses(t *testing.T) {
 			t.Errorf("%s %s as Tomas: %d %s", r[0], r[1], code, got)
 		}
 	}
-	for _, r := range [][2]string{{"DELETE", "/api/connections/staff-directory"}, {"GET", "/api/masking"}, {"GET", "/api/locks"}, {"GET", "/api/sessions"},
+	for _, r := range [][2]string{{"DELETE", "/api/connections/staff-directory"}, {"GET", "/api/masking"}, {"GET", "/api/locks"}, {"GET", "/api/sessions/abcd2345/chat"},
 		{"GET", "/api/copies"}, {"GET", "/api/data"}, {"PUT", "/api/index/staff-directory"}} {
 		if code, got := priya(r[0], r[1], nil); code != 403 {
 			t.Errorf("%s %s as Priya: %d %s", r[0], r[1], code, got)
