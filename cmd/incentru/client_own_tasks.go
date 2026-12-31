@@ -33,6 +33,39 @@ func ownTaskProblem(ctx context.Context, err error) error {
 	return taskProblem(ctx, err)
 }
 
+func (o *nodeOps) ReadyTask(ctx context.Context, key string) (client.OwnTaskLook, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTaskLook{}, err
+	}
+	ready := e.Ready().Task(key)
+	if ready == nil {
+		return client.OwnTaskLook{}, taskProblem(ctx, tasks.ErrNotFound)
+	}
+	if o.rulesInForce() != nil {
+		if _, err := e.Def(ctx, tasks.PrefixRecipe+key); err != nil {
+			return client.OwnTaskLook{}, taskProblem(ctx, err)
+		}
+	}
+	// The editor keeps the words the person sees. Leave the shared file untouched.
+	t := ready.File
+	lang := i18n.From(ctx)
+	t.Name, t.Description = i18n.T(lang, t.Name), i18n.T(lang, t.Description)
+	t.Inputs = slices.Clone(t.Inputs)
+	for i, in := range t.Inputs {
+		t.Inputs[i].Label, t.Inputs[i].Help = i18n.T(lang, in.Label), i18n.T(lang, in.Help)
+	}
+	t.When = slices.Clone(t.When)
+	for i, w := range t.When {
+		t.When[i].Name, t.When[i].Description = i18n.T(lang, w.Name), i18n.T(lang, w.Description)
+		t.When[i].Asks = slices.Clone(w.Asks)
+		for j, a := range w.Asks {
+			t.When[i].Asks[j].Label, t.When[i].Asks[j].Help = i18n.T(lang, a.Label), i18n.T(lang, a.Help)
+		}
+	}
+	return o.lookAt(ctx, e, t, nil)
+}
+
 func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error) {
 	e, err := o.taskEngine()
 	if err != nil {

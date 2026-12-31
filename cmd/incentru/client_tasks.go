@@ -182,7 +182,7 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
 		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many(), ForList: d.ListOffered() && !d.Every, Several: d.Every}
 	s.Report, s.Alone, s.Written = !s.Changes, d.Alone(), d.Written != nil
-	if s.Own = d.Own != nil; s.Own {
+	if s.Own = d.Own != nil && !strings.HasPrefix(d.ID, tasks.PrefixRecipe); s.Own {
 		s.File = d.File != ""
 		if d.Problem != nil {
 			s.Problem = d.Problem.In(i18n.From(ctx), nil)
@@ -243,6 +243,22 @@ func about(p *tasks.Plan) []client.TaskAbout {
 	return out
 }
 
+func (o *nodeOps) StepWords(ctx context.Context) ([]client.TaskSummary, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	defs, err := e.WordSteps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]client.TaskSummary, len(defs))
+	for i, d := range defs {
+		out[i] = taskSummary(ctx, d)
+	}
+	return out, nil
+}
+
 func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummary, error) {
 	e, err := o.taskEngine()
 	if err != nil {
@@ -254,6 +270,9 @@ func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummar
 	}
 	out := []client.TaskSummary{}
 	covered := tasks.Covered(defs)
+	words := e.Ready().Words
+	used := map[string]bool{}
+	var ready []client.TaskSummary
 	for _, d := range defs {
 		// A system's own page has its own tasks, not those for several systems at once.
 		if system != "" && (d.Every || !slices.Contains(d.Systems(), system)) {
@@ -264,9 +283,26 @@ func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummar
 		if job := contract.JobByKey(s.Job); job != nil && !d.Every && s.Every == "" {
 			s.Same, s.SameTitle = tasks.PrefixJob+s.Job, i18n.Tc(ctx, job.Title)
 		}
-		out = append(out, s)
+		if title := words.WorkTitle(s.Family); title != "" {
+			s.FamilyTitle = i18n.Tc(ctx, title)
+		}
+		if strings.HasPrefix(d.ID, tasks.PrefixRecipe) {
+			used[d.ID] = len(e.History(d.ID)) > 0
+			ready = append(ready, s)
+		} else {
+			out = append(out, s)
+		}
 	}
-	return out, nil
+	slices.SortStableFunc(ready, func(a, b client.TaskSummary) int {
+		if used[a.ID] != used[b.ID] {
+			if used[a.ID] {
+				return -1
+			}
+			return 1
+		}
+		return len(b.Systems) - len(a.Systems)
+	})
+	return append(ready, out...), nil
 }
 
 func (o *nodeOps) Actions(ctx context.Context, system string) ([]client.ActionSummary, error) {
@@ -410,6 +446,12 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 	}
 	f.CanSchedule = !password && o.canKeepRuns()
 	f.Suggests, f.Starts = d.Suggests(), d.Starts()
+	if strings.HasPrefix(id, tasks.PrefixOwn) && d.Own != nil && len(d.Own.When) > 0 {
+		f.Routines, err = o.suggestedRoutines(ctx, id, *d.Own)
+		if err != nil {
+			return client.TaskForm{}, err
+		}
+	}
 	if d.Written != nil {
 		if look, err := o.lookAtWritten(ctx, e, d.Written.Task); err == nil {
 			f.Look = &look

@@ -10,7 +10,8 @@
   import Shown from "./Shown.svelte";
 
   /** All a task's file says: its steps by the titles their integrations give them, each value it holds, and what it asks for. */
-  let { look, sample }: {
+  let { look, sample, named = true }: {
+    named?: boolean;
     look: OwnTaskLook;
     /** What its texts, formulas and lists come to now, when that was tried. */
     sample?: OwnTaskSample;
@@ -20,8 +21,10 @@
 <div class="look">
   <dl class="top">
     {#if look.task.script}<div><dt>{t("Replaces")}</dt><dd>{look.task.script.name}</dd></div>{/if}
-    <div><dt>{t("Name")}</dt><dd>{look.task.name}</dd></div>
-    {#if look.task.description}<div><dt>{t("Description")}</dt><dd>{look.task.description}</dd></div>{/if}
+    {#if named}
+      <div><dt>{t("Name")}</dt><dd>{look.task.name}</dd></div>
+      {#if look.task.description}<div><dt>{t("Description")}</dt><dd>{look.task.description}</dd></div>{/if}
+    {/if}
     <div><dt>{t("Asks for")}</dt><dd>
       {#if look.questions.length}
         <ul>{#each look.questions as q, i (i)}<li>{q.label}{#if q.help}<span class="note">{" · "}{q.help}</span>{/if}<span class="note">{#if q.lines}{" · "}{at(q.lines)}{/if}</span>{#if !q.required}<span class="note">{" · "}{t("optional")}</span>{/if}{#if q.preset}<span class="note">{" · "}{t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
@@ -57,7 +60,7 @@
   {#if look.whens?.length}
     <section class="part">
       <h3>{t("Routines it suggests")}</h3>
-      <p class="note">{t("None of them is on.")}</p>
+      <p class="note">{t("Opening or saving this task doesn’t turn on any routines.")}</p>
       {#each look.whens as w, i (i)}
         <div class="table">
           <div class="head"><strong>{w.name}</strong><span class="note">{w.when}</span></div>
@@ -104,7 +107,7 @@
         {#if s.each?.length}<ul class="each">{#each s.each as e, i (i)}<li>{e}</li>{/each}</ul>{/if}
         {#if s.parts?.length}
           <ul class="parts">
-            {#each s.parts as p, i (i)}{#each p.steps as st (st.id)}<li>{#if s.parts.length > 1}{p.system}{" · "}{/if}{st.title}{#if !st.on}<span class="note">{" · "}{t("left out, unless you turn it on")}</span>{/if}</li>{/each}{/each}
+            {#each s.parts as p, i (i)}{#each p.steps as st (st.id)}<li>{#if s.every || s.parts.length > 1}{p.system}{" · "}{/if}{st.title}{#if !st.on}<span class="note">{" · "}{t("left out, unless you turn it on")}</span>{/if}</li>{/each}{/each}
           </ul>
         {/if}
         {#if s.details.length}{@render details(s.details)}{/if}

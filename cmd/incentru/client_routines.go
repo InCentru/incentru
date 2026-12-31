@@ -462,6 +462,33 @@ func (o *nodeOps) SeeRoutineRun(ctx context.Context, id string) error {
 	return routineProblem(e.Seen(id))
 }
 
+// suggestedRoutines links a saved task's suggestions to routines the person already set up.
+func (o *nodeOps) suggestedRoutines(ctx context.Context, id string, t contract.OwnTask) ([]client.ReadyRoutine, error) {
+	e, err := o.routineEngine()
+	if err != nil {
+		return nil, err
+	}
+	items, err := e.List()
+	if err != nil {
+		return nil, err
+	}
+	var out []client.ReadyRoutine
+	for _, w := range t.When {
+		r := w.Routine(id)
+		look := lookAtWhen(i18n.From(ctx), t, w)
+		s := client.ReadyRoutine{Key: w.Key, Name: w.Name, Description: w.Description, When: look.When, Details: look.Details,
+			Task: id, Inputs: w.Asks, Suggested: &r, Available: true}
+		for _, it := range items {
+			if it.Name == r.Name && len(it.Do) > 0 && it.Do[0].Task != nil && it.Do[0].Task.ID == id && o.mine(ctx, it.Owner) {
+				s.ID, s.On = it.ID, it.On
+				break
+			}
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
 func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, error) {
 	e, err := o.routineEngine()
 	if err != nil {
@@ -482,10 +509,7 @@ func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, err
 // what it needs, which of its checks work with them, leaving out the systems called invented,
 // and whether one that is theirs, by mine, is on.
 func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine, invented []string, mine func(routines.Item) bool) ([]client.ReadyRoutine, error) {
-	have := map[string]bool{"accounts": e.HasAccounts(ctx), "systems": e.HasSystems(ctx)}
-	for _, w := range e.Watches(ctx) {
-		have[w.Topic] = true
-	}
+	have := e.TopicSystems(ctx)
 	checks := e.EnabledChecks(ctx, lang, invented)
 	defs, err := te.List(ctx)
 	if err != nil {
@@ -493,7 +517,7 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 	}
 	for _, d := range defs {
 		if k, ok := strings.CutPrefix(d.ID, tasks.PrefixRecipe); ok {
-			have[k] = true
+			have[k] = d.Systems()
 		}
 	}
 	items, err := e.List()
@@ -512,15 +536,13 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 			in.Label, in.Help = i18n.T(lang, in.Label), i18n.T(lang, in.Help)
 			r.Inputs = append(r.Inputs, in)
 		}
+		covered := map[string]bool{}
 		for _, n := range rr.Needs {
-			r.Available = r.Available || have[n]
+			for _, s := range have[n] {
+				covered[s] = true
+			}
 		}
-		if rr.Clients && r.Available && !e.HasClients() {
-			r.Available = false
-			r.Needs = i18n.T(lang, "This needs a client: add one under Systems.")
-		} else if !r.Available {
-			r.Needs = i18n.T(lang, "None of your systems offers what this needs yet.")
-		}
+		r.Available = len(covered) > 0
 		for _, d := range rr.Routine.Do {
 			if d.Check != nil {
 				for _, topic := range d.Check.Watches {
@@ -529,7 +551,20 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 			}
 			if d.Task != nil && r.Task == "" {
 				r.Task = d.Task.ID
+				if k, ok := strings.CutPrefix(r.Task, tasks.PrefixRecipe); ok {
+					r.Available = r.Available && len(have[k]) > 0
+					for _, s := range have[k] {
+						covered[s] = true
+					}
+				}
 			}
+		}
+		r.Coverage = len(covered)
+		if rr.Clients && r.Available && !e.HasClients() {
+			r.Available = false
+			r.Needs = i18n.T(lang, "This needs a client: add one under Systems.")
+		} else if !r.Available {
+			r.Needs = i18n.T(lang, "None of your systems offers what this needs yet.")
 		}
 		for _, it := range items {
 			if it.Ready == rr.Key && mine(it) {

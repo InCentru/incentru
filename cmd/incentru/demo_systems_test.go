@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -312,6 +313,64 @@ func TestDemoChecksFindSomething(t *testing.T) {
 		b, _ := json.Marshal(page)
 		want(t, name, string(b), titles...)
 	}
+}
+
+func TestReadyTasksPutUsedTasksFirstThenWiderOnes(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := t.Context()
+	e, err := r.ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Settled(&tasks.Plan{Task: "recipe:announcement"}, tasks.By{}, "")
+	list, err := r.ops.Tasks(ctx, "")
+	if err != nil || len(list) == 0 || list[0].ID != "recipe:announcement" {
+		t.Fatalf("used task first: %v", err)
+	}
+	for i := 2; i < len(list) && strings.HasPrefix(list[i].ID, "recipe:"); i++ {
+		if len(list[i].Systems) > len(list[i-1].Systems) {
+			t.Fatalf("%s should come before %s", list[i].ID, list[i-1].ID)
+		}
+	}
+}
+
+func TestCopyAndRunSomeoneIsLeaving(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := t.Context()
+	for _, key := range []string{"unknown", contract.RecipeJoining, contract.RecipeAdmins} {
+		if _, err := r.ops.ReadyTask(ctx, key); err == nil {
+			t.Fatalf("opened %q without a file", key)
+		}
+	}
+	ro, err := r.ops.ReadyTask(i18n.WithLang(ctx, "ro"), "someone_leaving")
+	if err != nil || ro.Task.Name != "Cineva pleacă" || ro.Questions[0].Label != "Cine pleacă" {
+		t.Fatalf("Romanian task: %v %s", err, ro.Task.Name)
+	}
+	look, err := r.ops.ReadyTask(ctx, "someone_leaving")
+	if err != nil || look.Problem != "" || look.Task.Name != "Someone is leaving" || len(look.Steps) != 1 || len(look.Steps[0].Parts) < 2 {
+		t.Fatalf("open: %v %s %s", err, look.Problem, look.Task.Name)
+	}
+	saved, err := r.ops.SaveOwnTask(ctx, "", "", look.Task)
+	if err != nil || saved.Forms[0] != "word:someone_leaving" {
+		t.Fatalf("save: %v %v", err, saved.Forms)
+	}
+	id := "own:" + saved.ID
+	form, err := r.ops.TaskForm(ctx, id)
+	if err != nil || len(form.Routines) != 1 || form.Routines[0].Suggested == nil {
+		t.Fatalf("suggestions: %v %+v", err, form.Routines)
+	}
+	suggestion := form.Routines[0].Suggested
+	if suggestion.Do[0].Task.ID != id || suggestion.Do[0].Task.Input["person"] != "item" {
+		t.Fatalf("what the routine runs: %+v", suggestion.Do[0].Task)
+	}
+	on, err := r.ops.SaveRoutine(ctx, client.RoutineSave{Routine: suggestion})
+	if err != nil || !on.On || !on.Ask {
+		t.Fatalf("routine: %v %+v", err, on)
+	}
+	if f, err := r.ops.TaskForm(ctx, id); err != nil || len(f.Routines) != 1 || f.Routines[0].ID != on.ID || !f.Routines[0].On {
+		t.Fatalf("the routine on the task: %v %+v", err, f.Routines)
+	}
+	r.run(id, "person=mei.chen@example.org", "successor=hana.sato@example.org")
 }
 
 func TestDemoSomeoneIsLeavingEverywhere(t *testing.T) {

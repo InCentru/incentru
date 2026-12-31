@@ -94,12 +94,16 @@ export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[
   const here = system ? single(tasks).filter((k) => (k.systems || []).includes(system)) : once(tasks);
   const own = { key: "own", title: t("Your tasks"), tasks: here.filter((k) => k.own).map((k) => ({ id: k.id, title: k.title, line: line(k), problem: !!k.problem })) };
   const shown = nowFirst(here.filter((k) => !k.own));
-  const known = new Set(FAMILIES.map(([f]) => f));
-  const out: TaskGroup[] = [...FAMILIES, ["", N_("Other")] as [string, string]].map(([key, title]) => ({
+  const families = new Map(FAMILIES.map(([key, title]) => [key, t(title)]));
+  for (const k of shown) {
+    if (k.family && k.family_title && !families.has(k.family)) families.set(k.family, k.family_title);
+  }
+  families.set("", t("Other"));
+  const out: TaskGroup[] = [...families].map(([key, title]) => ({
     key: key || "other",
-    title: t(title),
+    title,
     tasks: shown
-      .filter((k) => (key ? k.family === key : !known.has(k.family || "")))
+      .filter((k) => (key ? k.family === key : !k.family || !families.has(k.family)))
       .reduce<TaskSummary[][]>((rows, k) => {
         const row = k.same ? rows.find((r) => r[0].same === k.same) : undefined;
         if (row) row.push(k);

@@ -46,6 +46,10 @@ When the list is longer, the check and the result say how many are included, suc
 A task is offered only for the systems you have added. Tasks are on the app's Tasks page, or
 from `incentru tasks list` on a server.
 
+Open a ready-made task and choose **How it works** to see what each step does on each system.
+**Make it mine** opens a copy in the editor. Choose **Save** to keep it. "Someone is joining"
+and "Who is an administrator?" show their steps but have no file to copy.
+
 ## Start from a script
 
 [Check a copy locally](guides/replace-a-script.md) and ask an AI tool to write a task. On the task
@@ -447,8 +451,9 @@ this word in each of your systems:
 - `help` of an input: a line under the question, at most 200 characters.
 - `when`: up to 4 routines the task suggests. Each has a `key`, a `name`, an optional `description`, what starts it (`on`, and `if`, as in
   [a routine's file](routines.md#routines-in-files)), what it asks when it is turned on (`asks`), what it gives the task (`input`, each an
-  expression), and what it does after it (`then`: `tell`, `list` or `result`). None of them runs by itself: those of the ready-made tasks
-  are the [ready-made routines](routines.md), which you turn on, and the app shows those of any other file when you open it.
+  expression), and what it does after it (`then`: `tell`, `list` or `result`). Opening or saving the file leaves the routines off.
+  Turn one on from your saved task's page, or find the [ready-made routines](routines.md) under **Routines**.
+  The routine asks before making changes unless you switch off **Ask me first**.
 
 "Someone is joining", "Who is an administrator?" and "A report for each client" do what a file cannot say, so they cannot be a step
 with `every`.

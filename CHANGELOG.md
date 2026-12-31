@@ -14,10 +14,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
+- **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**
+  to edit a copy. Nothing is saved until you choose **Save**. You can turn on a routine your task suggests from its page.
 - **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
   It prints the files of your own tasks too.
 - **Connectors can name what their tasks are for in words of their own** (language 28). Tasks of different systems with the same word
   are shown as one, and a watch can have a topic of its own. See [Words](docs/connector-contract.md#words).
+- **Ready-made routines that fit your systems come first.** The app shows those you can use, starting with those already on,
+  then those covering the most systems. In a routine's email field you see the addresses you gave it.
 - **"When someone leaves" prepares the task again.** The routine noticed the person but did not find their accounts, so nothing
   waited for your OK.
 - **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. The app

@@ -332,7 +332,11 @@ func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (St
 	case err != nil || len(d.Parts) == 0:
 		what := s.Action + s.Task + s.Recipe + s.Every
 		if s.Every != "" && len(slots) == 0 {
-			return st, note(i18n.F("No system here has a task for %s.", i18n.V(what)))
+			title := i18n.V(what)
+			if w := b.e.ready().Words.Task(s.Every); w != nil {
+				title = i18n.M(w.Title)
+			}
+			return st, note(i18n.F("No system here has a task for %s.", title))
 		}
 		if len(conns) == 1 {
 			return st, note(i18n.F("%s has no %s.", i18n.V(conns[0].Name), i18n.V(what)))
@@ -340,7 +344,7 @@ func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (St
 		return st, note(i18n.F("No system here has %s.", i18n.V(what)))
 	case d.Alone():
 		return st, note(i18n.F("%s cannot be a step: run it on its own.", i18n.M(d.Title)))
-	case s.Every != "" && len(slots) == 0 && slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == "password" }):
+	case s.Every != "" && len(slots) == 0 && d.takesPassword():
 		return st, note(i18n.F("%s takes a password: name the systems it runs on.", i18n.M(d.Title)))
 	}
 	for _, slot := range slots {
@@ -356,6 +360,10 @@ func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (St
 	}
 	st.Def = d
 	return st, nil
+}
+
+func (d Def) takesPassword() bool {
+	return slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == "password" })
 }
 
 // Alone says the task cannot be a step of an own task: it is one itself, it makes passwords, or
