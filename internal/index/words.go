@@ -84,7 +84,7 @@ func (w *Words) add(lang string) {
 	each(i18n.T(lang, "a, an, the, in, of, from, at, on, to, for, by, with, who, whom, whose, which, that, what, where, is, are, was, were, be, has, have, do, does, all, any, every, show, me, find, list, and, or, their, our, my, please"),
 		func(k string) { w.small[k] = true })
 
-	to(w.states, StateOffAccount, i18n.T(lang, "turned off, disabled, deactivated, switched off, off, suspended"))
+	to(w.states, StateOffAccount, i18n.T(lang, "turned off, disabled, deactivated, switched off, off, suspended, inactive"))
 	to(w.states, StateOnAccount, i18n.T(lang, "turned on, enabled, active, switched on"))
 	to(w.states, StateAdmin, i18n.T(lang, "administrators, administrator, admins, admin, with administrator rights"))
 	to(w.states, StateOneStep, i18n.T(lang, "no second step, without a second step, without second step, no two-step sign-in, without two-step sign-in, no 2-step sign-in, without 2-step sign-in, no 2fa, without 2fa, no mfa, without mfa"))

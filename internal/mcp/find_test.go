@@ -59,4 +59,11 @@ func TestFindUnderstandsPlainWordsAndShowsNoMore(t *testing.T) {
 			}
 		}
 	}
+	// The start of a value finds nobody, so no value can be spelled out.
+	got = session(t, cfg, initialize, call(2, "find", `{"query":"fina"}`), call(3, "find", `{"query":"department: leg"}`))
+	for _, id := range []float64{2, 3} {
+		if text, isErr := resultText(t, got[id]); isErr || strings.Contains(text, `"id"`) {
+			t.Errorf("call %v got %s", id, text)
+		}
+	}
 }

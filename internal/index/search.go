@@ -132,6 +132,10 @@ type Options struct {
 	Words *Words
 	// Exact leaves out the closest names when nothing fits.
 	Exact bool
+	// WholeWords understands what the systems say of somebody only by whole words without digits,
+	// or by the whole value, so that a value can't be spelled out letter by letter. Names and
+	// addresses are still found by the start of a word.
+	WholeWords bool
 	// Narrow asks for the values that would narrow the result.
 	Narrow bool
 	// SplitOther gives things of kind "other" a group for each label, such as coupons and
@@ -255,7 +259,8 @@ func (s *Searcher) hasPrefix(w string) bool {
 }
 
 // match calls f with the postings of the tokens w matches and how well: 3 for the whole token,
-// 2 for its start or another ending of it, and, when typos of up to k letters are allowed, 1 for a token so close.
+// 2 for its start or another ending of it, and, when typos of up to k letters are allowed, 1 for
+// a token so close.
 func (s *Searcher) match(w string, k int, f func([]int32, int32)) {
 	found := false
 	for j := sort.SearchStrings(s.tokens, w); j < len(s.tokens) && strings.HasPrefix(s.tokens[j], w); j++ {
@@ -267,7 +272,7 @@ func (s *Searcher) match(w string, k int, f func([]int32, int32)) {
 		f(s.posts[j], q)
 	}
 	// "laptops" are what is called a laptop. A person's name has no such endings.
-	for cut := 1; !found && cut <= 2 && len(w)-cut >= 4; cut++ {
+	for cut := 1; !found && !hasDigit(w) && cut <= 2 && len(w)-cut >= 4; cut++ {
 		if j, ok := slices.BinarySearch(s.tokens, w[:len(w)-cut]); ok && !s.names[j] {
 			f(s.posts[j], 2)
 			found = true
@@ -320,9 +325,14 @@ func within(a, b string, k int) bool {
 		prev[j] = j
 	}
 	for i := 1; i <= la; i++ {
-		cur[0] = i
-		best := cur[0]
-		for j := 1; j <= lb; j++ {
+		// Only what is at most k off the diagonal can be k edits or fewer.
+		lo, hi := max(1, i-k), min(lb, i+k)
+		cur[lo-1] = k + 1
+		if lo == 1 {
+			cur[0] = i
+		}
+		best := cur[lo-1]
+		for j := lo; j <= hi; j++ {
 			cost := 1
 			if a[i-1] == b[j-1] {
 				cost = 0
@@ -333,6 +343,9 @@ func within(a, b string, k int) bool {
 			}
 			cur[j] = v
 			best = min(best, v)
+		}
+		if hi < lb {
+			cur[hi+1] = k + 1
 		}
 		if best > k {
 			return false

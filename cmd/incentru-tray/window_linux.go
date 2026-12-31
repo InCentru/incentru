@@ -48,6 +48,19 @@ func (a *app) main(first request) {
 	C.incentru_gtk_main()
 }
 
+// runAlone runs show, which shows a window or ends the process, with no icon in the panel.
+func (a *app) runAlone(show func()) {
+	if C.incentru_gtk_init() != 1 {
+		a.win = noWindow{}
+		show()
+		return
+	}
+	the = a
+	a.win = gtkWindow{a: a}
+	go show()
+	C.incentru_gtk_main()
+}
+
 func (w gtkWindow) show(link, origin string) bool {
 	g := loadGeometry(w.a.stateDir)
 	dir := webviewDir(w.a.stateDir)

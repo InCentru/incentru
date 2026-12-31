@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -264,7 +265,7 @@ func (s *Searcher) meaning(key string, w *Words, kinds map[string][]kindSel) *cl
 		return c
 	}
 	last := key[strings.LastIndexByte(key, ' ')+1:]
-	if utf8.RuneCountInString(last) < 4 || (last == key && s.isName(key)) {
+	if utf8.RuneCountInString(last) < 4 || hasDigit(last) || (last == key && s.isName(key)) {
 		return nil
 	}
 	f := &s.facets
@@ -655,11 +656,32 @@ func (s *Searcher) titled(words []string) []bool {
 
 func hasWords(name string, words []string) bool {
 	for _, w := range words {
-		if !strings.HasPrefix(name, w) && !strings.Contains(name, " "+w) {
+		if !hasWord(name, w) {
 			return false
 		}
 	}
 	return true
+}
+
+// hasWord says that a word of name starts with w.
+func hasWord(name, w string) bool {
+	for at := 0; ; at++ {
+		i := strings.Index(name[at:], w)
+		if i < 0 {
+			return false
+		}
+		if at += i; at == 0 || name[at-1] == ' ' {
+			return true
+		}
+	}
+}
+
+// hasDigit says that a word is a number, a date or a code, which has no other endings.
+func hasDigit(word string) bool { return strings.ContainsFunc(word, unicode.IsDigit) }
+
+func hasWholeWords(text string, words []string) bool {
+	has := strings.Fields(text)
+	return !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(has, w) })
 }
 
 // split are the words of the fields at, each whole when something is called so, such as an
@@ -678,8 +700,9 @@ func (s *Searcher) split(r *reading, at []int) []string {
 
 // partial makes claims of the words left that are a part of a value, such as "finance" of
 // "Finance and legal", or the start of one that is still being typed. With typos, of those that
-// are a value but for a letter. all takes the words that are part of a name too.
-func (s *Searcher) partial(r *reading, all, typos bool) *reading {
+// are a value but for a letter. all takes the words that are part of a name too, and whole only
+// whole words, as Options.WholeWords says.
+func (s *Searcher) partial(r *reading, all, typos, whole bool) *reading {
 	out := *r
 	out.claims, out.rest = slices.Clone(r.claims), nil
 	f := &s.facets
@@ -687,8 +710,14 @@ func (s *Searcher) partial(r *reading, all, typos bool) *reading {
 		key := r.key(from, to)
 		words := strings.Fields(key)
 		c := &claim{from: from, to: to}
+		if whole && (typos || hasDigit(key)) {
+			return c
+		}
 		for id := range f.vals {
 			v := &f.vals[id]
+			if whole && !hasWholeWords(v.key, words) {
+				continue
+			}
 			if (typos && within(key, v.key, 1)) || (!typos && hasWords(v.key, words)) {
 				c.vals = append(c.vals, int32(id))
 			}
@@ -764,11 +793,11 @@ func (s *Searcher) Ask(q string, o Options) Answer {
 			r, found, best, p = next, f, b, np
 			return true
 		}
-		again(s.partial(r, false, false), false)
-		again(s.partial(r, true, false), false)
+		again(s.partial(r, false, false, o.WholeWords), false)
+		again(s.partial(r, true, false, o.WholeWords), false)
 		if !o.Exact {
 			closest = again(r, true)
-			again(s.partial(r, true, true), false)
+			again(s.partial(r, true, true, o.WholeWords), false)
 		}
 		if len(found) == 0 && len(r.claims) > 0 && !o.Exact {
 			// The words of the conditions may be a name too.
@@ -946,25 +975,45 @@ func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o
 		}
 		return pl
 	}
-	type list struct {
-		hits []Hit
-		at   []place
+	type ranked struct {
+		place
+		entry int32
 	}
-	// put keeps the best hits only, in order: most are passed over at the first comparison.
-	put := func(l *list, e int32, pl place) {
-		if len(l.hits) == limit {
-			if !pl.before(l.at[limit-1]) {
-				return
+	type list struct {
+		best []ranked
+		full bool // the first limit of best are in order, and what comes after the last of them is out
+	}
+	cut := func(l *list) {
+		slices.SortStableFunc(l.best, func(a, b ranked) int {
+			switch {
+			case a.before(b.place):
+				return -1
+			case b.before(a.place):
+				return 1
 			}
-			l.hits, l.at = l.hits[:limit-1], l.at[:limit-1]
+			return 0
+		})
+		if len(l.best) >= limit {
+			l.best, l.full = l.best[:limit], true
 		}
-		i := len(l.at)
-		for i > 0 && pl.before(l.at[i-1]) {
-			i--
+	}
+	// put keeps the best only: most are passed over at the first comparison.
+	put := func(l *list, e int32, pl place) {
+		if l.full && !pl.before(l.best[limit-1].place) {
+			return
 		}
-		en := &s.entries[e]
-		l.hits = slices.Insert(l.hits, i, Hit{Kind: en.kind, Person: en.person, Snap: en.snap, Group: en.group, Record: en.record, entry: e})
-		l.at = slices.Insert(l.at, i, pl)
+		if l.best = append(l.best, ranked{pl, e}); len(l.best) >= 2*limit+50 {
+			cut(l)
+		}
+	}
+	hits := func(l *list) []Hit {
+		cut(l)
+		out := make([]Hit, len(l.best))
+		for i, x := range l.best {
+			en := &s.entries[x.entry]
+			out[i] = Hit{Kind: en.kind, Person: en.person, Snap: en.snap, Group: en.group, Record: en.record, entry: x.entry}
+		}
+		return out
 	}
 	var rows list
 	var groups []ResultGroup
@@ -994,12 +1043,12 @@ func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o
 	order := make([]int, len(groups))
 	for i := range groups {
 		order[i] = i
-		groups[i].Hits = lists[i].hits
-		groups[i].More = groups[i].Total - len(lists[i].hits)
+		groups[i].Hits = hits(lists[i])
+		groups[i].More = groups[i].Total - len(groups[i].Hits)
 		s.tellApart(groups[i].Hits)
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
-		x, y := lists[a].at[0], lists[b].at[0]
+		x, y := lists[a].best[0].place, lists[b].best[0].place
 		switch {
 		case x.before(y):
 			return -1
@@ -1011,8 +1060,8 @@ func (s *Searcher) collect(a *Answer, r *reading, found []int32, best []int32, o
 	for _, i := range order {
 		a.Groups = append(a.Groups, groups[i])
 	}
-	s.tellApart(rows.hits)
-	a.Rows = rows.hits
+	a.Rows = hits(&rows)
+	s.tellApart(a.Rows)
 }
 
 // tellApart gives each of the hits with the same name the two facts in which they differ.

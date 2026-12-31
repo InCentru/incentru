@@ -18,8 +18,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/InCentru/incentru/internal/background"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/update"
 )
 
@@ -36,33 +38,63 @@ var (
 	// bundleAdHoc says a macOS app bundle carries an ad hoc signature, which can be made again
 	// here; a bundle signed by a developer is updated as a whole instead.
 	bundleAdHoc = codesignIsAdHoc
+	// trayVersion asks the app at tray for its version.
+	trayVersion = askTrayVersion
+	// renewTray asks the app that runs to make way for the build at tray.
+	renewTray = startRenew
+	// packageBin is the folder whose programs belong to the system's packages.
+	packageBin = "/usr/bin"
 )
 
-// updateTray puts the app's build of version v from rel in place of the app installed beside
-// incentru, when the app runs this Client and its folder can be changed. It reports whether it
-// did. A release without app builds, or for another version, leaves the app as it is.
-func updateTray(ctx context.Context, rel *latest, v, directory string, getenv func(string) string, log *slog.Logger) (bool, error) {
-	if getenv(trayEnv) != "1" {
-		return false, nil
-	}
+// trayKeeper is who updates the app installed beside incentru.
+type trayKeeper int
+
+const (
+	keeperNone    trayKeeper = iota // there is no app beside incentru
+	keeperSelf                      // incentru replaces it
+	keeperPackage                   // the package it came with
+	keeperWhole                     // it is a macOS app signed by its developer, replaced as a whole
+)
+
+// installedTray is the app installed beside incentru and who updates it.
+func installedTray(getenv func(string) string) (string, trayKeeper) {
 	base, err := update.Base(getenv)
 	if err != nil {
-		return false, err
+		return "", keeperNone
 	}
 	tray, ok := background.TrayBeside(base)
 	if !ok {
-		return false, nil
+		return "", keeperNone
 	}
 	if real, err := filepath.EvalSymlinks(tray); err == nil {
 		tray = real
 	}
-	if !writableDir(filepath.Dir(tray)) {
-		return false, nil // installed by a package, which updates it
+	if dir := filepath.Dir(tray); dir == packageBin || !writableDir(dir) {
+		return tray, keeperPackage
 	}
-	bundle := appBundle(tray)
-	if bundle != "" && !bundleAdHoc(bundle) {
+	if bundle := appBundle(tray); bundle != "" && !bundleAdHoc(bundle) {
+		return tray, keeperWhole
+	}
+	return tray, keeperSelf
+}
+
+// updateTray is replaceTray for a Client that the app runs. For any other Client it does nothing.
+func updateTray(ctx context.Context, rel *latest, v, directory string, getenv func(string) string, log *slog.Logger) (bool, error) {
+	if getenv(trayEnv) != "1" {
 		return false, nil
 	}
+	return replaceTray(ctx, rel, v, directory, getenv, log)
+}
+
+// replaceTray puts the app's build of version v from rel in place of the app installed beside
+// incentru, when that is incentru's to update. It reports whether it did. A release without app
+// builds, or for another version, leaves the app as it is.
+func replaceTray(ctx context.Context, rel *latest, v, directory string, getenv func(string) string, log *slog.Logger) (bool, error) {
+	tray, keeper := installedTray(getenv)
+	if keeper != keeperSelf {
+		return false, nil
+	}
+	bundle := appBundle(tray)
 	manifest, err := fetchSmall(ctx, rel.base+"/"+update.DesktopManifestFile)
 	if err != nil {
 		return false, nil // a release without app builds
@@ -99,6 +131,84 @@ func updateTray(ctx context.Context, rel *latest, v, directory string, getenv fu
 		return true, nil
 	}
 	return true, swapInBundle(store, bundle, tray, tmp, log)
+}
+
+// askTrayVersion asks the app at tray for its version. It is "" for an app that does not say it, as
+// those before the option '--version' do not.
+func askTrayVersion(ctx context.Context, tray string) string {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, tray, "--version")
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(string(out), "\n")
+	if words := strings.Fields(line); len(words) > 1 && words[0] == "incentru" && update.Valid(words[1]) {
+		return words[1]
+	}
+	return ""
+}
+
+// startRenew runs the build at tray to ask the app that runs, if one does, to make way for it.
+func startRenew(tray string) error {
+	cmd := exec.Command(tray, "--renew")
+	// The app starts from the installed programs, not from the staged release that may run here.
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, update.BaseEnv+"=") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+// bringTray brings the app installed beside incentru to version v, which incentru has, and says
+// what came of it. Root leaves the app alone: it is the person's own, or a package's.
+func bringTray(ctx context.Context, rel *latest, v, directory string, getenv func(string) string, stdout io.Writer) error {
+	tray, keeper := installedTray(getenv)
+	if keeper == keeperNone || forRoot() || rel.m == nil || rel.m.Version != v {
+		return nil
+	}
+	if have := trayVersion(ctx, tray); have != "" && !update.Newer(v, have) {
+		return nil
+	}
+	switch keeper {
+	case keeperPackage:
+		fmt.Fprintf(stdout, "The app in %s stays as it is: update the package it came with to bring it to %s too.\n", filepath.Dir(tray), v)
+		return nil
+	case keeperWhole:
+		fmt.Fprintf(stdout, "%s stays as it is: get version %s from %s.\n", appBundle(tray), v, downloadPage)
+		return nil
+	}
+	done, err := replaceTray(ctx, rel, v, directory, getenv, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil || !done {
+		return err
+	}
+	if err := renewTray(tray); err != nil {
+		fmt.Fprintf(stdout, "The app is now version %s too. If it is open, quit it and open it again (%v).\n", v, err)
+		return nil
+	}
+	fmt.Fprintf(stdout, "The app is now version %s too. If it is open, it starts again.\n", v)
+	return nil
+}
+
+// trayBehind says that the app that runs this Client is older than current, the version the Client
+// runs. It returns the app's version and who updates it.
+func (o *nodeOps) trayBehind(current string) (string, trayKeeper, bool) {
+	if o.getenv(trayEnv) != "1" || enrolled(o.directory) {
+		return "", keeperNone, false
+	}
+	d, ok := client.ReadDesktop(o.directory)
+	if !ok || !update.Newer(current, d.Version) {
+		return "", keeperNone, false
+	}
+	_, keeper := installedTray(o.getenv)
+	return d.Version, keeper, keeper != keeperNone
 }
 
 // downloadTray downloads entry from base into the releases folder and checks it against the

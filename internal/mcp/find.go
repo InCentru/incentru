@@ -96,7 +96,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, g := range searcher.Search(words, index.Options{Kinds: kinds, Limit: limit, Words: index.WordsIn(i18n.Supported()...)}) {
+		for _, g := range searcher.Search(words, index.Options{Kinds: kinds, Limit: limit, WholeWords: true, Words: index.WordsIn(i18n.Supported()...)}) {
 			for _, h := range g.Hits {
 				switch {
 				case h.Person != nil:

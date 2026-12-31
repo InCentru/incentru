@@ -150,23 +150,17 @@ func swapInstalled(directory, v string, getenv func(string) string) error {
 	return nil
 }
 
-// stageLatest downloads the latest release, checks it against its signed manifest and stages it
+// stageRelease downloads the latest release, checks it against its signed manifest and stages it
 // in the state directory, where the installed build runs it from its next start. It returns the
 // version staged, or "" when this build, or the staged release that runs in its place, is the
-// latest.
-func stageLatest(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, error) {
-	v, _, err := stageRelease(ctx, directory, locksFile, getenv, log)
-	return v, err
-}
-
-// stageRelease is stageLatest that also returns the release it staged, or nil.
+// latest. It also returns the latest release.
 func stageRelease(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, *latest, error) {
 	rel, err := latestRelease(ctx, getenv)
 	if err != nil {
 		return "", nil, err
 	}
 	v, err := stageVersion(ctx, rel, directory, locksFile, getenv, log)
-	if err != nil || v == "" {
+	if err != nil {
 		return "", nil, err
 	}
 	return v, rel, nil
@@ -334,8 +328,9 @@ const updateUsage = `Usage: incentru update [--check] [--state-dir DIR] [--locks
 
 Installs the latest signed release for your user, in the state directory: the Client, AI tools
 and these commands run it from their next start. The installed program stays as it is; the
-install script, brew upgrade or a new package still replace it. With --check, it only says
-whether a newer release is out.
+install script, brew upgrade or a new package still replace it. The app beside it is updated too,
+and starts again when it is open, unless a package installed it. With --check, it only says whether
+a newer release is out.
 
 On a Linux or macOS server, 'sudo incentru update' updates the service and starts it again.
 `
@@ -378,7 +373,7 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	if inContainer(getenv) {
 		return complain(stderr, 2, "incentru runs in a container: get the newest image and start the container again. Your systems and settings stay as they are")
 	}
-	v, err := stageLatest(ctx, directory, *locksFile, getenv, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	v, rel, err := stageRelease(ctx, directory, *locksFile, getenv, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	handOver(directory)
 	if err != nil {
 		fmt.Fprintln(stderr, "incentru update:", problemMessage(err))
@@ -388,9 +383,19 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		}
 		return 1
 	}
-	if v == "" {
-		fmt.Fprintf(stdout, "incentru %s is the latest release.\n", cmp.Or(stagedVersion(*locksFile, directory, getenv), version.Version))
+	app := func(v string) int {
+		if err := bringTray(ctx, rel, v, directory, getenv, stdout); err != nil {
+			return complain(stderr, 1, "the app keeps its version: %v", err)
+		}
 		return 0
+	}
+	if v == "" {
+		v = cmp.Or(stagedVersion(*locksFile, directory, getenv), version.Version)
+		fmt.Fprintf(stdout, "incentru %s is the latest release.\n", v)
+		if applyRefusal(directory, *locksFile, getenv, v) != "" {
+			return 0
+		}
+		return app(v)
 	}
 	if restarted, err := restartService(directory, stderr); err != nil {
 		return complain(stderr, 1, "incentru %s is in place, but the service did not start again: %v", v, err)
@@ -401,7 +406,7 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	fmt.Fprintf(stdout, "incentru %s is staged in %s. The Client and AI tools use it from their next start;\n"+
 		"a Client that runs now, in the background too, keeps the version it started with until it restarts.\n",
 		v, update.Open(directory).Dir)
-	return 0
+	return app(v)
 }
 
 // hasState reports whether incentru keeps systems or an identity in directory.

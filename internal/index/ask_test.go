@@ -340,3 +340,17 @@ func TestOpened(t *testing.T) {
 		t.Fatalf("somebody else opened %+v", other)
 	}
 }
+
+func TestAskByWholeWordsOnly(t *testing.T) {
+	s := company()
+	o := Options{Words: WordsIn("en"), WholeWords: true}
+	for q, found := range map[string]bool{"finance": true, "contractors in finance": true, "people in legal": true, "people in lega": false,
+		"n-100007": true, "n-10000": false, "people in fin": false, "ingr": true} {
+		if a := s.Ask(q, o); a.Total > 0 != found {
+			t.Errorf("%q finds %d: %s", q, a.Total, said(a))
+		}
+	}
+	if a := s.Ask("inactive accounts", o); len(a.Conditions) != 2 || a.Conditions[0].Value != StateOffAccount || len(a.Conditions[0].Others) != 1 {
+		t.Errorf("inactive is either turned off or not signed in for a year: %s", said(a))
+	}
+}
