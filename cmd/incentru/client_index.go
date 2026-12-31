@@ -55,6 +55,24 @@ func (o *nodeOps) searcher(ctx context.Context) (*index.Searcher, *connector.Reg
 	return s, registry, err
 }
 
+// recent is searcher for somebody who is typing: while the change of a list is taken in, it is the
+// searcher from before, and behind is true.
+func (o *nodeOps) recent(ctx context.Context) (s *index.Searcher, registry *connector.Registry, behind bool, err error) {
+	c, err := o.index()
+	if err != nil || c == nil {
+		return nil, nil, false, err
+	}
+	sees, err := seenKinds(ctx, o.ruleSource(), o.allConns)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if s, behind, err = c.Recent(sees); err != nil {
+		return nil, nil, false, err
+	}
+	_, registry, err = nodeLocks(o.directory, o.locksFile, o.getenv)
+	return s, registry, behind, err
+}
+
 // kindLabel is what people call the things of kind in snap's system, in the Client's language.
 func kindLabel(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, kind string) string {
 	switch kind {

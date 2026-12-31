@@ -45,9 +45,10 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	defs := make(chan []tasks.Def, 1)
 	whole := in.Task == "" && len(kinds) == 0 && len(systems) == 0
 	if whole {
-		go func() { defs <- o.taskDefs(ctx) }()
+		go func() { defs <- o.taskDefs(whileTyping(ctx)) }()
 	}
-	s, registry, err := o.searcher(ctx)
+	s, registry, behind, err := o.recent(ctx)
+	res.Behind = behind
 	if err != nil || s == nil {
 		return res, err
 	}
@@ -227,7 +228,8 @@ func findStateWords(ctx context.Context, state string) string {
 
 func (o *nodeOps) FindStart(ctx context.Context) (client.FindStart, error) {
 	v := client.FindStart{Systems: []client.FindSystem{}, Looks: []client.FindLook{}, Opened: []client.FindItem{}, Requests: []string{}, Filling: o.filling()}
-	s, registry, err := o.searcher(ctx)
+	s, registry, behind, err := o.recent(ctx)
+	v.Behind = behind
 	if err != nil || s == nil {
 		return v, err
 	}
@@ -280,7 +282,7 @@ func (o *nodeOps) requests(ctx context.Context, registry *connector.Registry, s 
 	words := findWords(ctx, registry)
 	var do string
 	name := s.FirstName()
-	defs := o.taskDefs(ctx)
+	defs := o.taskDefs(whileTyping(ctx))
 	covered := tasks.Covered(defs)
 	for _, d := range defs {
 		v := taskSummary(ctx, d)

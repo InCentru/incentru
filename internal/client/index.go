@@ -53,6 +53,8 @@ type IndexOps interface {
 type FindResult struct {
 	Groups  []FindGroup `json:"groups"`
 	Filling bool        `json:"filling"`
+	// Behind is set while a change of a list is still being taken in: ask again soon.
+	Behind bool `json:"behind,omitempty"`
 	// Conditions are what was understood, in the order it was typed.
 	Conditions []FindCondition `json:"conditions,omitempty"`
 	// Total counts everything that fits, and Rows are the best of it, of every kind, in order.
@@ -175,6 +177,8 @@ type FindStart struct {
 	// Opened are the people and things the person opened lately, the last one first.
 	Opened  []FindItem `json:"opened"`
 	Filling bool       `json:"filling"`
+	// Behind is as in FindResult.
+	Behind bool `json:"behind,omitempty"`
 	// Requests are searches as somebody would say them, made of what the systems hold. Each finds
 	// something.
 	Requests []string `json:"requests"`
