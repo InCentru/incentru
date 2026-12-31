@@ -172,6 +172,29 @@ test("Find lies over the page, and Escape goes back to it as it was", async () =
   expect(heading()).toEqual(["Activity"]);
 });
 
+test("the window's title is Find's while it is open, whatever the page under it says", async () => {
+  await open();
+  expect(document.title).toContain("Find · incentru");
+  app.title = "A page that came late";
+  flushSync();
+  expect(document.title).toContain("Find · incentru");
+  await esc();
+  expect(document.title).toContain("A page that came late · incentru");
+});
+
+test("people are said to share a name only when all of them are in the list", async () => {
+  await open();
+  finding.all = { ...finding.all, filling: false, total: 3, conditions: [{ what: "name", label: "", value: "mei", from: "mei", without: "" }],
+    groups: [{ key: "person", kind: "person", label: "People", items: [person("m1", "Mei Chen"), person("m2", "Mei Chen")], more: 1 }] };
+  finding.rows = finding.all.groups[0].items;
+  finding.text = finding.asked = "mei";
+  flushSync();
+  expect(document.body.textContent).not.toContain("have this name");
+  finding.rows = [...finding.rows, person("m3", "Mei Chen")];
+  flushSync();
+  expect(document.body.textContent).toContain("3 people have this name");
+});
+
 test("the chosen person stands beside the list, and Enter opens their page", async () => {
   await open();
   type("priya");
