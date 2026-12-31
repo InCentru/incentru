@@ -50,7 +50,7 @@ func Catalogue(lang, dir string, reg *connector.Registry, id, key string, declar
 	c := f.conns[id]
 	module := f.moduleFields(key)
 	evidence := f.Evidence(id)
-	s.Schemas = f
+	s.Schemas = settled{id, f.Classes(id), evidence}
 
 	fields := map[string]bool{}
 	for _, m := range []map[string]connector.FieldClass{c.Schema, declared, module} {

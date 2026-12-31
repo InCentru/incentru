@@ -38,10 +38,9 @@ Click one and click **Save**. Your AI gets the new choice from its next call.
 
 ## 2. Check before it reaches your AI
 
-Below the choices, **What your AI gets** shows one record side by side: what stays on this
-computer, and what your AI gets. It starts with an invented example. Click **See it on a real
-record** to check it with one of your own records; it is read on this computer and not sent to
-any AI.
+Beside the choices, **What your AI gets** shows one record: **On this computer** as it is, **Your
+AI** as your AI gets it. It starts with an invented person. Click **See it on one of your records**
+to check it with one of your own people or records; it is read on this computer and not sent to any AI.
 
 ![A record on this computer and what the AI gets](../images/privacy-preview.png)
 

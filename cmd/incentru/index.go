@@ -61,15 +61,8 @@ func indexConns(directory, locksFile string, getenv func(string) string) func() 
 		}
 		var out []index.Conn
 		for _, c := range data.Connections {
-			ic := index.Conn{ID: c.ID, Name: c.Name, Connector: c.Connector, Config: plainConfig(c.Config)}
+			ic := index.Conn{ID: c.ID, Name: c.Name, Connector: c.Connector, Config: indexConfig(c, registry.Module(c.Connector))}
 			if m := registry.Module(c.Connector); m != nil {
-				// A setting that is not set reads as its default, or null, so an expression can
-				// ask whether it is present.
-				for _, f := range m.Connection.Fields {
-					if _, set := ic.Config[f.Key]; !set && !f.Secret {
-						ic.Config[f.Key] = f.Default
-					}
-				}
 				if m.Index != nil {
 					ic.Spec = m.Index
 				}
@@ -93,6 +86,21 @@ func unreadText(u index.UnreadKind) string {
 		return "the system has no " + u.Label
 	}
 	return "incentru may not read " + u.Label + " in this system"
+}
+
+// indexConfig is what an index's expressions read as conn: the settings of c without its secrets.
+// A setting that is not set reads as its default, or null, so an expression can ask whether it is
+// present. m is the connection's module, or nil.
+func indexConfig(c local.Connection, m *connector.Module) map[string]any {
+	conf := plainConfig(c.Config)
+	if m != nil {
+		for _, f := range m.Connection.Fields {
+			if _, set := conf[f.Key]; !set && !f.Secret {
+				conf[f.Key] = f.Default
+			}
+		}
+	}
+	return conf
 }
 
 // plainConfig is a connection's settings without its secrets.
