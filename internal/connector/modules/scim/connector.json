@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 29,
+  "language": 30,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -128,7 +128,10 @@
           "family_name": {"type": "string"},
           "email": {"type": "string"},
           "active": {"type": "boolean"},
-          "external_id": {"type": "string"}
+          "external_id": {"type": "string"},
+          "title": {"type": "string"},
+          "department": {"type": "string"},
+          "updated_at": {"type": "string"}
         }
       },
       "classes": {
@@ -139,6 +142,9 @@
         "family_name": "personal",
         "email": "personal",
         "external_id": "identifier",
+        "title": "personal",
+        "department": "organisational",
+        "updated_at": "organisational",
         "found": "organisational"
       },
       "defaults": {"user_name": null, "email": null},
@@ -194,7 +200,10 @@
           "family_name": {"type": "string"},
           "email": {"type": "string"},
           "active": {"type": "boolean"},
-          "external_id": {"type": "string"}
+          "external_id": {"type": "string"},
+          "title": {"type": "string"},
+          "department": {"type": "string"},
+          "updated_at": {"type": "string"}
         }
       },
       "classes": {
@@ -205,11 +214,14 @@
         "family_name": "personal",
         "email": "personal",
         "external_id": "identifier",
+        "title": "personal",
+        "department": "organisational",
+        "updated_at": "organisational",
         "found": "organisational"
       },
       "require": ["user_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
-      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId')})"
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId'), 'title': text(get(u, 'title')), 'department': text(get(u[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')), 'updated_at': get(u, 'meta.lastModified')})"
     },
     "create_user": {
       "title": "Create a user",
@@ -429,7 +441,10 @@
                   "items": {
                     "type": "string"
                   }
-                }
+                },
+                "title": {"type": "string"},
+                "department": {"type": "string"},
+                "updated_at": {"type": "string"}
               }
             }
           },
@@ -449,6 +464,9 @@
         "emails": "personal",
         "groups": "organisational",
         "roles": "organisational",
+        "title": "personal",
+        "department": "organisational",
+        "updated_at": "organisational",
         "total": "organisational",
         "next_start_index": "organisational"
       },
@@ -468,7 +486,7 @@
           }
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'Resources', [])), {'users': xs.map(u, {'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': first([get(u, 'displayName'), (text(get(u, 'name.givenName')) + ' ' + text(get(u, 'name.familyName'))).trim()]), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'emails': objects(get(u, 'emails', [])).map(e, text(get(e, 'value'))), 'active': get(u, 'active', true), 'groups': objects(get(u, 'groups', [])).map(g, text(first([get(g, 'display'), get(g, 'value')]))), 'roles': objects(get(u, 'roles', [])).map(x, text(first([get(x, 'display'), get(x, 'value')])))}), 'total': get(r.list.body, 'totalResults'), 'next_start_index': (size(xs) > 0 && int(input.start_index) - 1 + size(xs) < int(get(r.list.body, 'totalResults', 0))) ? dyn(int(input.start_index) + size(xs)) : dyn(null)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'Resources', [])), {'users': xs.map(u, {'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': first([get(u, 'displayName'), (text(get(u, 'name.givenName')) + ' ' + text(get(u, 'name.familyName'))).trim()]), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'emails': objects(get(u, 'emails', [])).map(e, text(get(e, 'value'))), 'active': get(u, 'active', true), 'groups': objects(get(u, 'groups', [])).map(g, text(first([get(g, 'display'), get(g, 'value')]))), 'roles': objects(get(u, 'roles', [])).map(x, text(first([get(x, 'display'), get(x, 'value')]))), 'title': text(get(u, 'title')), 'department': text(get(u[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')), 'updated_at': get(u, 'meta.lastModified')}), 'total': get(r.list.body, 'totalResults'), 'next_start_index': (size(xs) > 0 && int(input.start_index) - 1 + size(xs) < int(get(r.list.body, 'totalResults', 0))) ? dyn(int(input.start_index) + size(xs)) : dyn(null)})"
     },
     "list_groups": {
       "title": "List groups",
@@ -626,6 +644,36 @@
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/Groups/' + seg(input.group_id)", "ok_status": [404]}],
       "output": "cel.bind(g, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(g) > 0, 'group_id': get(g, 'id'), 'name': get(g, 'displayName'), 'members': objects(get(g, 'members', [])).map(x, text(get(x, 'value')))})"
+    },
+    "update_details": {
+      "title": "Change office details",
+      "says": "Change the office details of {user_id}",
+      "description": "Changes the job title or department of a person. Only what is given is changed; empty lists the details to clear.",
+      "input_schema": {"type": "object", "properties": {"user_id": {"title": "Person", "x-help": "Search by name or email address.", "x-kind": "person", "x-field": "id", "type": "string", "description": "the SCIM user id, as find_user gives it"}, "job_title": {"type": "string", "title": "Job title", "description": "job title; left as it is when empty", "x-help": "Such as Accountant."}, "department": {"type": "string", "title": "Department", "description": "department; left as it is when empty", "x-help": "Such as Finance."}, "empty": {"type": "array", "title": "Details to empty", "description": "the details to make empty, by their names here, such as department", "x-help": "What to leave empty.", "items": {"type": "string", "enum": ["job_title", "department"], "x-options": {"job_title": "Job title", "department": "Department"}}, "x-more": true}}, "required": ["user_id"]},
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "changed": {"type": "boolean"}, "fields": {"type": "array", "items": {"type": "string"}, "description": "which details were changed"}}},
+      "classes": {"user_id": "identifier", "changed": "organisational", "fields": "organisational"},
+      "require": ["user_id"],
+      "defaults": {"job_title": null, "department": null, "empty": []},
+      "checks": [{"if": "!(present(input.job_title) || present(input.department) || size(asList(input.empty)) > 0)", "error": "'Give at least one detail to change.'"}, {"if": "asList(input.empty).exists(x, !(x in ['job_title', 'department']))", "error": "'empty takes only these names: job_title, department.'"}],
+      "requests": [{"name": "who", "method": "GET", "path": "'/Users/' + seg(input.user_id)"}, {"name": "set", "method": "PATCH", "path": "'/Users/' + seg(input.user_id)", "when": "size([('job_title' in asList(input.empty) ? text(get(r.who.body, 'title')) != '' : present(input.job_title) && text(input.job_title) != text(get(r.who.body, 'title'))) ? dyn('job_title' in asList(input.empty) ? {'op': 'remove', 'path': 'title'} : {'op': 'replace', 'path': 'title', 'value': text(input.job_title)}) : null, ('department' in asList(input.empty) ? text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')) != '' : present(input.department) && text(input.department) != text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department'))) ? dyn('department' in asList(input.empty) ? {'op': 'remove', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department'} : {'op': 'replace', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department', 'value': text(input.department)}) : null].filter(x, x != null)) > 0", "headers": {"Content-Type": "'application/scim+json'"}, "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [('job_title' in asList(input.empty) ? text(get(r.who.body, 'title')) != '' : present(input.job_title) && text(input.job_title) != text(get(r.who.body, 'title'))) ? dyn('job_title' in asList(input.empty) ? {'op': 'remove', 'path': 'title'} : {'op': 'replace', 'path': 'title', 'value': text(input.job_title)}) : null, ('department' in asList(input.empty) ? text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')) != '' : present(input.department) && text(input.department) != text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department'))) ? dyn('department' in asList(input.empty) ? {'op': 'remove', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department'} : {'op': 'replace', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department', 'value': text(input.department)}) : null].filter(x, x != null)}"}],
+      "output": "{'user_id': input.user_id, 'changed': 'set' in r, 'fields': [('job_title' in asList(input.empty) ? text(get(r.who.body, 'title')) != '' : present(input.job_title) && text(input.job_title) != text(get(r.who.body, 'title'))) ? 'job_title' : '', ('department' in asList(input.empty) ? text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')) != '' : present(input.department) && text(input.department) != text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department'))) ? 'department' : ''].filter(x, x != '')}",
+      "preview": {"read": "get_user", "input": "{'user_id': input.user_id}", "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.display_name), cel.bind(e, text(first([before.user_name, input.user_id])), n == '' ? e : n + ' (' + e + ')'))", "rows": "[('job_title' in asList(input.empty) || present(input.job_title)) ? dyn({'field': 'Job title', 'before': before == null ? null : dyn(before.title), 'after': 'job_title' in asList(input.empty) ? '' : text(input.job_title)}) : null, ('department' in asList(input.empty) || present(input.department)) ? dyn({'field': 'Department', 'before': before == null ? null : dyn(before.department), 'after': 'department' in asList(input.empty) ? '' : text(input.department)}) : null].filter(x, x != null && (x.before == null || text(x.before) != text(x.after)))"},
+      "undo": {"action": "put_back_details", "input": {"user_id": "input.user_id", "job_title": "present(get(input, 'job_title')) || 'job_title' in asList(get(input, 'empty', [])) ? dyn(text(before.title)) : null", "department": "present(get(input, 'department')) || 'department' in asList(get(input, 'empty', [])) ? dyn(text(before.department)) : null"}}
+    },
+    "put_back_details": {
+      "title": "Put back office details",
+      "says": "Put back the office details of {user_id}",
+      "description": "Sets office details to exactly the values given, where an empty text clears the detail. Undo uses it.",
+      "input_schema": {"type": "object", "properties": {"user_id": {"title": "Person", "x-help": "Search by name or email address.", "x-kind": "person", "x-field": "id", "type": "string", "description": "the SCIM user id, as find_user gives it"}, "job_title": {"type": "string", "title": "Job title", "description": "job title; an empty text clears it, null leaves it as it is", "x-help": "Such as Accountant."}, "department": {"type": "string", "title": "Department", "description": "department; an empty text clears it, null leaves it as it is", "x-help": "Such as Finance."}}, "required": ["user_id"]},
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "changed": {"type": "boolean"}, "fields": {"type": "array", "items": {"type": "string"}, "description": "which details were changed"}}},
+      "classes": {"user_id": "identifier", "changed": "organisational", "fields": "organisational"},
+      "require": ["user_id"],
+      "defaults": {"job_title": null, "department": null},
+      "requests": [{"name": "who", "method": "GET", "path": "'/Users/' + seg(input.user_id)"}, {"name": "set", "method": "PATCH", "path": "'/Users/' + seg(input.user_id)", "when": "size([((input.job_title != null && !present(input.job_title)) ? text(get(r.who.body, 'title')) != '' : present(input.job_title) && text(input.job_title) != text(get(r.who.body, 'title'))) ? dyn((input.job_title != null && !present(input.job_title)) ? {'op': 'remove', 'path': 'title'} : {'op': 'replace', 'path': 'title', 'value': text(input.job_title)}) : null, ((input.department != null && !present(input.department)) ? text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')) != '' : present(input.department) && text(input.department) != text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department'))) ? dyn((input.department != null && !present(input.department)) ? {'op': 'remove', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department'} : {'op': 'replace', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department', 'value': text(input.department)}) : null].filter(x, x != null)) > 0", "headers": {"Content-Type": "'application/scim+json'"}, "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [((input.job_title != null && !present(input.job_title)) ? text(get(r.who.body, 'title')) != '' : present(input.job_title) && text(input.job_title) != text(get(r.who.body, 'title'))) ? dyn((input.job_title != null && !present(input.job_title)) ? {'op': 'remove', 'path': 'title'} : {'op': 'replace', 'path': 'title', 'value': text(input.job_title)}) : null, ((input.department != null && !present(input.department)) ? text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')) != '' : present(input.department) && text(input.department) != text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department'))) ? dyn((input.department != null && !present(input.department)) ? {'op': 'remove', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department'} : {'op': 'replace', 'path': 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department', 'value': text(input.department)}) : null].filter(x, x != null)}"}],
+      "output": "{'user_id': input.user_id, 'changed': 'set' in r, 'fields': [((input.job_title != null && !present(input.job_title)) ? text(get(r.who.body, 'title')) != '' : present(input.job_title) && text(input.job_title) != text(get(r.who.body, 'title'))) ? 'job_title' : '', ((input.department != null && !present(input.department)) ? text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')) != '' : present(input.department) && text(input.department) != text(get(obj(r.who.body)[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department'))) ? 'department' : ''].filter(x, x != '')}",
+      "preview": {"read": "get_user", "input": "{'user_id': input.user_id}", "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.display_name), cel.bind(e, text(first([before.user_name, input.user_id])), n == '' ? e : n + ' (' + e + ')'))", "rows": "[((input.job_title != null && !present(input.job_title)) || present(input.job_title)) ? dyn({'field': 'Job title', 'before': before == null ? null : dyn(before.title), 'after': (input.job_title != null && !present(input.job_title)) ? '' : text(input.job_title)}) : null, ((input.department != null && !present(input.department)) || present(input.department)) ? dyn({'field': 'Department', 'before': before == null ? null : dyn(before.department), 'after': (input.department != null && !present(input.department)) ? '' : text(input.department)}) : null].filter(x, x != null && (x.before == null || text(x.before) != text(x.after)))"},
+      "undo": false,
+      "undo_note": "Change the details again to undo it."
     },
     "add_to_group": {
       "title": "Add to a group",
@@ -792,8 +840,15 @@
           "login": "row.user_name",
           "off": "row.active == false",
           "groups": "row.groups",
-          "roles": "row.roles"
-        }
+          "roles": "row.roles",
+          "updated": "row.updated_at"
+        },
+        "facts": [
+          {"label": "Job title", "detail": "job_title", "value": "row.title",
+           "set": {"action": "update_details", "input": {"user_id": "id", "job_title": "value == '' ? dyn(null) : dyn(value)", "empty": "value == '' ? ['job_title'] : []"}}},
+          {"label": "Department", "detail": "department", "value": "row.department",
+           "set": {"action": "update_details", "input": {"user_id": "id", "department": "value == '' ? dyn(null) : dyn(value)", "empty": "value == '' ? ['department'] : []"}}}
+        ]
       },
       {
         "kind": "group",
@@ -818,6 +873,8 @@
   },
   "translations": {
     "ro": {
+      "Job title": "Funcție",
+      "Department": "Departament",
       "Name": "Nume",
       "Shows only users whose name, user name or email address has this text.": "Arată doar utilizatorii al căror nume, nume de utilizator sau adresă de email conține acest text.",
       "Shows only groups whose name has this text.": "Arată doar grupurile al căror nume conține acest text.",
@@ -914,7 +971,18 @@
       "Group": "Grup",
       "Search by the group's name.": "Caută după numele grupului.",
       "Adds a user to a group. Nothing changes when they are already a member.": "Adaugă un utilizator într-un grup. Nu se schimbă nimic dacă este deja membru.",
-      "Removes a user from a group. Nothing changes when they are not a member.": "Scoate un utilizator dintr-un grup. Nu se schimbă nimic dacă nu este membru."
+      "Removes a user from a group. Nothing changes when they are not a member.": "Scoate un utilizator dintr-un grup. Nu se schimbă nimic dacă nu este membru.",
+      "Change office details": "Schimbă datele de la birou",
+      "Change the office details of {user_id}": "Schimbă datele de la birou ale lui {user_id}",
+      "Changes the job title or department of a person. Only what is given is changed; empty lists the details to clear.": "Schimbă funcția sau departamentul unei persoane. Se schimbă doar ce este completat; „empty” conține datele de golit.",
+      "Such as Accountant.": "De exemplu Contabil.",
+      "Such as Finance.": "De exemplu Financiar.",
+      "Details to empty": "Date de golit",
+      "What to leave empty.": "Ce să rămână gol.",
+      "Put back office details": "Pune la loc datele de la birou",
+      "Put back the office details of {user_id}": "Pune la loc datele de la birou ale lui {user_id}",
+      "Sets office details to exactly the values given, where an empty text clears the detail. Undo uses it.": "Setează datele de la birou exact la valorile date; un text gol șterge data. Folosit la anulare.",
+      "Change the details again to undo it.": "Schimbă din nou datele ca să anulezi."
     }
   }
 }

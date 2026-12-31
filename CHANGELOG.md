@@ -15,6 +15,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.
+- **Commands with `sudo` work wherever incentru is installed.** When incentru is in your own folder, it shows how to install
+  it for the whole machine first, and `incentru server install` no longer starts a service from a program in a person's folder.
+  See [Servers](docs/servers.md).
 - **The app says what incentru is doing, on every page.** A line at the foot of the menu names what runs and how far it
   is, such as “Reading Staff directory, 11,366 people so far”. It opens a pane with what runs now, what just ended and
   what comes next, and a button to stop what can be stopped without harm.
@@ -24,6 +27,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
+- **See where a task gets each detail.** When you open a task file in the app, a step that uses a field from
+  each row names the field. For a row from a comparison, it also says which list the field comes from.
 - **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**
   to edit a copy. Nothing is saved until you choose **Save**. You can turn on a routine your task suggests from its page.
 - **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
@@ -46,8 +51,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   yourself, **or use the sign-in button** brings the button back.
 - **A search that finds nothing says when the marketplace couldn't be read**, at first start and in **Add a system**, with **Try
   again**. **Add a system** shows what comes with incentru at once, without waiting for the marketplace.
-- **An integration can hold up to 1,000 files**, including test fixtures, whether installed from the marketplace or a folder.
-  The size limit stays at 40 MiB.
 - **Let your AI tool work with a list without reading all of it.** Drop a spreadsheet or another list on the app, or use
   `incentru files add`. Your AI tool can then look rows up in it, count them, compare a column with one of your systems and save the
   rows it picked as a new file. It gets short answers with placeholders for people's details, and incentru removes the copy after
@@ -83,6 +86,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   shows a change of level at once, where it took seconds.
 - **Photos, certificates and other files in a record are never sent to an AI**, not even with "Show everything". The AI gets a
   placeholder, with which it can still copy the photo to another account.
+- **The task check catches a mix-up between the two lists of a comparison.** For rows only one list has, it points to
+  `item.dn` instead of `item.second.dn`. For rows that differ, it warns when a step gives a system the value it already has,
+  and names the field on the other side.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares
@@ -103,10 +109,37 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   your own systems, and no AI is involved. The best match comes first: an exact name, then a group that starts so, then the people
   who signed in last. When nothing fits, you get the closest names. An AI tool's `find` understands the same and still
   gets placeholders. See [Find in the app](docs/find.md#find-in-the-app).
-- **Ask the systems themselves for somebody their lists don't have yet.** Through the [Client API](docs/client.md#asking-the-systems-for-a-name),
+- **Find is one page that shows what it understood.** The box in the menu and Ctrl K open the same page, and Escape goes back to where
+  you were. Before you type, it shows what is in each system and what is worth a look. While you type, it shows how it read your
+  words, what would narrow the list, and the chosen person beside it with what can be done for them. Tick several people to do
+  something for all of them, or to copy them without names. When nobody is found, it says how old the lists are and asks the
+  systems. See [Find in the app](docs/find.md#find-in-the-app).
+- **Find answers at once while the lists are read again**, also with tens of thousands of people. After each list was read, the next
+  search could take seconds.
+- **A person's page has a main button only when a task fits how their accounts are now.** "Unlock an account" stood first for
+  everybody. People who only share a name, each with an account in the same system, are no longer offered as "Maybe the same person".
+- **Ask the systems themselves for somebody their lists don't have yet.** In Find, and through the [Client API](docs/client.md#asking-the-systems-for-a-name),
   every system that can look for a name is asked at once, with 8 seconds each, and says what it found and how long that took. Whoever is found
   is in Find from then on, marked as new. Directories, SCIM systems and mailboxes can be asked. An integration says how in `find`
   (language 29), see [Index](docs/connector-language.md#index).
+- **See where one person or thing differs between systems.** The page of anyone who is in more than one system starts with
+  what is not the same there: "Department: Sales in staff-directory, Marketing in office-suite", or a group they are missing from.
+  A detail incentru could not read is "not known", never "missing". You can say that two details, values or things are the same.
+  `incentru index compare` shows it in a terminal, and an AI tool gets it from `find` with `compare`, with placeholders. After the
+  update, incentru reads the lists of every system in full once. See [Compare systems](docs/find.md#compare-systems).
+- **Bring one person or thing up to date with one yes.** Under what differs, choose **Bring it up to date**, say which system is
+  right and tick what to change: incentru corrects the details and adds the groups they are missing from in the other systems, and can
+  undo it. Leaving a group, emptying a detail and administrator rights wait for your tick. It works in a terminal and for AI tools too,
+  as the task `recipe:up_to_date`. See [Bring someone up to date](docs/tasks.md#bring-someone-up-to-date).
+- **A warning when a scheduled task would undo your change.** The page and the approval name the task that sets the same detail and
+  when it runs next, whoever asks for the change. They also say when a system gets the detail from another by its own sync.
+- **Example Org has an office suite**, reached over SCIM, where one person's department and groups are out of date.
+- **SCIM systems can change someone's job title and department** (`update_details`), with undo.
+- **SCIM systems show people's job title and department**, and directories and SCIM systems say when somebody was last changed.
+- **Integrations can say which details are the same in other systems** (language 30), how each one is changed (`set`), what names a
+  thing everywhere (`key`) and when a system copies them from another (`synced_from`). See [Index](docs/connector-language.md#index).
+- **An integration can have as many test fixtures as it needs.** They no longer count towards its 200 files: they still run before it is
+  released or installed from a folder, but are neither in the download nor installed. Every incentru can install these releases.
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

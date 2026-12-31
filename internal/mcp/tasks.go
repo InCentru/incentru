@@ -402,7 +402,7 @@ func optionValues(in contract.TaskInput) []string {
 	return out
 }
 
-func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
+func (s *server) runTask(ctx context.Context, args map[string]any) (result any, err error) {
 	writing := args["job"] != nil
 	if writing {
 		run, answer, err := s.writeJob(ctx, args)
@@ -431,6 +431,13 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	if d.Written != nil && d.Written.For != "" {
 		return refuse(sessions.WhyInput, handedBack), nil
+	}
+	if writing {
+		defer func() {
+			if answer, ok := result.(map[string]any); ok {
+				s.comparisonNotes(answer, d)
+			}
+		}()
 	}
 	var rowsFor map[string]tasks.TableGiven
 	// running says the run may ask from outside a call what the AI tool may see.
@@ -550,7 +557,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 	}
-	req := tasks.Request{Only: only, Tables: rowsFor}
+	req := tasks.Request{Only: only, Tables: rowsFor, May: s.mayMatch}
 	if d.Own != nil || ofFile {
 		req.Seen = func(conn string, out any) any {
 			if running.Load() {
@@ -863,6 +870,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 			if p.Version2 {
 				m["left_out"] = "not run here: a condition of the step does not hold, or nothing came from an earlier step"
 			}
+			if p.Task == tasks.UpToDate {
+				m["left_out"] = "not run here: nothing differs that the system called right is sure of and that you can see, or incentru cannot change it here. The user can look at the page of this person or thing in incentru"
+			}
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}
@@ -915,7 +925,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 				if len(it.Warnings) > 0 {
 					var ws []string
 					for _, w := range it.Warnings {
-						ws = append(ws, w.English())
+						ws = append(ws, preview.MapValues(w, s.table.HideKnown).English())
 					}
 					item["warnings"] = ws
 				}

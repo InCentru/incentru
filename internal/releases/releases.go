@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package releases says what each release of incentru can run: the versions of the connector
-// contract, the declarative language and the WebAssembly host API it reads, the file limit and
-// the bundled connectors. releases.json holds one row for each release, newest first. What is
-// built from this source and not released yet has the version Next.
+// contract, the declarative language and the WebAssembly host API it reads, and the connectors
+// it ships with. releases.json holds one row for each release, newest first. What is built from
+// this source and not released yet has the version Next.
 package releases
 
 import (
-	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -34,8 +33,6 @@ type Release struct {
 	Contract int `json:"contract"`
 	Language int `json:"language"`
 	Host     int `json:"host"`
-	// MaxFiles is the bundle file limit. Releases without this field accept up to 200 files.
-	MaxFiles int `json:"max_files,omitempty"`
 	// Connectors are the keys of the bundled connectors that came with this release.
 	Connectors []string `json:"connectors"`
 }
@@ -100,8 +97,7 @@ func (t Table) Since(r *marketplace.Release) (string, bool) {
 }
 
 func (have Release) runs(r *marketplace.Release) bool {
-	return len(r.Files) <= cmp.Or(have.MaxFiles, 200) &&
-		r.Contract <= have.Contract &&
+	return r.Contract <= have.Contract &&
 		(r.Kind != contract.KindDeclarative || r.Language <= have.Language) &&
 		(r.Kind != contract.KindWasm || r.Host <= have.Host)
 }

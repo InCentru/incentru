@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 29,
+  "language": 30,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -836,7 +836,7 @@
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(&(objectCategory=person)(objectClass=user))(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
           "facts": "['last_sign_in', 'turned_off']",
-          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'adminCount', 'title', 'department', 'departmentNumber']",
+          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'adminCount', 'title', 'department', 'departmentNumber', 'whenChanged', 'modifyTimestamp']",
           "size_limit": "5000",
           "page_size": "1000",
           "page": "''"
@@ -845,7 +845,7 @@
           "input": {
             "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user)(anr=' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29') + '))' : '(&' + '(|(&(objectCategory=person)(objectClass=user))(objectClass=inetOrgPerson)(objectClass=posixAccount))' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29').split(' ').map(w, '(|(cn=*' + w + '*)(displayName=*' + w + '*)(uid=*' + w + '*)(mail=*' + w + '*))').join('') + ')'",
             "facts": "['last_sign_in', 'turned_off', 'created_at']",
-            "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'adminCount', 'title', 'department', 'departmentNumber']",
+            "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'adminCount', 'title', 'department', 'departmentNumber', 'whenChanged', 'modifyTimestamp']",
             "size_limit": "100"
           }
         },
@@ -857,18 +857,26 @@
           "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
           "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
           "created": "dyn(get(row, 'facts.created_at'))",
+          "updated": "first(asList(get(row, 'attributes.whenChanged')) + asList(get(row, 'attributes.modifyTimestamp')))",
           "off": "dyn(get(row, 'facts.turned_off'))",
           "admin": "get(conn, 'directory_type') == 'active_directory' ? dyn(first(asList(get(row, 'attributes.adminCount'))) == '1') : dyn(null)",
           "last_sign_in": "dyn(get(row, 'facts.last_sign_in'))"
         },
+        "set": {
+          "title": {"action": "modify", "input": {"dn": "id", "changes": "{'displayName': {'op': 'replace', 'values': value == '' ? [] : [value]}}"}}
+        },
         "facts": [
           {
             "label": "Job title",
-            "value": "first(asList(get(row, 'attributes.title')))"
+            "detail": "job_title",
+            "value": "asList(get(row, 'attributes.title')).map(v, text(v)).join(', ')",
+            "set": {"action": "modify", "input": {"dn": "id", "changes": "{'title': {'op': 'replace', 'values': value == '' ? [] : [value]}}"}}
           },
           {
             "label": "Department",
-            "value": "first(asList(get(row, 'attributes.department')) + asList(get(row, 'attributes.departmentNumber')))"
+            "detail": "department",
+            "value": "cel.bind(ad, asList(get(row, 'attributes.department')).map(v, text(v)).join(', '), cel.bind(other, asList(get(row, 'attributes.departmentNumber')).map(v, text(v)).join(', '), get(conn, 'directory_type') == 'active_directory' ? (ad != '' ? ad : other) : (other != '' ? other : ad)))",
+            "set": {"action": "modify", "input": {"dn": "id", "changes": "{get(conn, 'directory_type') == 'active_directory' ? 'department' : 'departmentNumber': {'op': 'replace', 'values': value == '' ? [] : [value]}}"}}
           }
         ]
       },
@@ -878,7 +886,7 @@
         "action": "search",
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
-          "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount']",
+          "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount', 'whenChanged', 'modifyTimestamp']",
           "size_limit": "5000",
           "page_size": "100",
           "page": "''"
@@ -886,7 +894,7 @@
         "find": {
           "input": {
             "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectClass=group)(anr=' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29') + '))' : '(&' + '(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))' + q.replace('\\\\', '\\\\5c').replace('*', '\\\\2a').replace('(', '\\\\28').replace(')', '\\\\29').split(' ').map(w, '(|(cn=*' + w + '*))').join('') + ')'",
-            "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount']",
+            "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount', 'whenChanged', 'modifyTimestamp']",
             "size_limit": "100"
           }
         },
@@ -896,6 +904,7 @@
           "id": "row.dn",
           "title": "first(asList(get(row, 'attributes.cn')))",
           "email": "first(asList(get(row, 'attributes.mail')))",
+          "updated": "first(asList(get(row, 'attributes.whenChanged')) + asList(get(row, 'attributes.modifyTimestamp')))",
           "admin": "get(conn, 'directory_type') == 'active_directory' && first(asList(get(row, 'attributes.adminCount'))) == '1'",
           "members": "asList(get(row, 'attributes.member')) + asList(get(row, 'attributes.uniqueMember')) + asList(get(row, 'attributes.memberUid'))"
         }

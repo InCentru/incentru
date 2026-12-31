@@ -77,6 +77,8 @@ type Request struct {
 	beside *besideAsk
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
+	// May, when set, decides which values UpToDate may use for whoever asks.
+	May May `json:"-"`
 }
 
 // Prepare fills in, for connection conn, what the inputs hold that only that connection may
@@ -185,8 +187,10 @@ type System struct {
 	// Next is the index of the next step a run considers here.
 	Next int `json:"next,omitempty"`
 	// Spec is the task as it was planned, and Action says it is one action's form.
-	Spec   contract.Task `json:"spec"`
-	Action bool          `json:"action,omitempty"`
+	Spec contract.Task `json:"spec"`
+	// Match is what the system changes to agree with another one, in UpToDate.
+	Match  *Match `json:"match,omitempty"`
+	Action bool   `json:"action,omitempty"`
 
 	// The rest is set only in an own task: Stage is the key of its step, StageOf the id of the
 	// task or action that step runs and StageTitle its title, and StageOptional says the person
@@ -270,14 +274,16 @@ type System struct {
 type Step struct {
 	// ID is "<connection>/<step key>", or "<connection>@<n>/<step key>" for the n-th person of a
 	// plan for several.
-	ID       string `json:"id"`
-	Key      string `json:"key"`
-	Title    string `json:"title"`
-	Action   string `json:"action"`
-	Changes  bool   `json:"changes,omitempty"`
-	Optional bool   `json:"optional,omitempty"`
-	On       bool   `json:"on"`
-	WaitDays int    `json:"wait_days,omitempty"`
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	// Says is the title with the values it is about, for a person.
+	Says     *i18n.Msg `json:"says,omitempty"`
+	Action   string    `json:"action"`
+	Changes  bool      `json:"changes,omitempty"`
+	Optional bool      `json:"optional,omitempty"`
+	On       bool      `json:"on"`
+	WaitDays int       `json:"wait_days,omitempty"`
 	// Later says the step's input is worked out when it runs, from a step before it.
 	Later bool `json:"later,omitempty"`
 	Begun bool `json:"begun,omitempty"`
@@ -609,6 +615,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	}
 	now := e.cfg.Now()
 	p.Expires = now.Add(PlanTTL) // the check itself can take long
+	e.warnWritten(ctx, p)
 	e.mu.Lock()
 	for k, old := range e.plans {
 		if now.After(old.Expires) {
@@ -648,6 +655,13 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	}
 	if err := d.chosen(req.Only); err != nil {
 		return nil, err
+	}
+	if isUpToDate(d) {
+		// What the task changes is known first, so that the rules are asked about just that.
+		var err error
+		if d, err = e.matched(ctx, d, req, prepare, from); err != nil {
+			return nil, err
+		}
 	}
 	uses, needs, err := e.mayPlan(ctx, d, req)
 	if err != nil {
@@ -835,6 +849,9 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
 	s.teamSteps(d, snapOf(from.searcher, part.Conn))
+	if part.match != nil {
+		s.sayMatch(part.match)
+	}
 	return s, nil
 }
 
@@ -853,13 +870,16 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 			if d.changing() {
 				s.LeftOut = compareTeams(d.Inputs, s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
 			}
+			if part.match != nil && s.LeftOut == nil {
+				s.bindMatch(part.match)
+			}
 		}
 	}
 	if d.Action {
 		s.Spec = actionTask(part.Task, d.Inputs, in)
 	} else {
 		s.Spec = leaveOut(part.Task, left)
-		if !d.changing() {
+		if !d.changing() && part.match == nil {
 			s.unread(d.Inputs, in, searcher)
 		}
 	}
@@ -1574,6 +1594,10 @@ func (s *System) waiting() bool {
 func (p *Plan) Binding() []any {
 	var out []any
 	for _, sys := range p.Systems {
+		if sys.Match != nil && !sys.Off && sys.LeftOut == nil {
+			// What the systems said counts too, so that an OK is only for what the person saw.
+			out = append(out, map[string]any{"match": sys.Conn, "right": sys.Match.Right, "lines": sys.Match.Lines})
+		}
 		waits := sys.waiting()
 		if waits {
 			from, answers := map[string]any{}, map[string]any{}

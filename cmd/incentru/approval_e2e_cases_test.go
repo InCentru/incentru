@@ -452,6 +452,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 	person := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
 	engineering := "cn=engineering,ou=groups," + demo.BaseDN
 	dir := func(action string) string { return demoDirectoryName + "__" + action }
+	suite := func(action string) string { return demoSuiteName + "__" + action }
 	in := func(input map[string]any) map[string]any { return map[string]any{"input": input} }
 	// changes are the tools that change a system, in the order they run, each with an input that
 	// works. A tool that changes something and is missing here fails the test.
@@ -477,6 +478,14 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		{dir("unlock"), in(map[string]any{"dn": person("mei.chen")}), 1},
 		{dir("move"), in(map[string]any{"dn": person("hana.sato"), "new_parent_dn": "ou=groups," + demo.BaseDN}), 1},
 		{dir("delete"), in(map[string]any{"dn": person("jonas.berg")}), 1},
+		{suite("create_user"), in(map[string]any{"user_name": "new.starter"}), 1},
+		{suite("update_details"), in(map[string]any{"user_id": "u-2", "department": "Reviewed"}), 1},
+		{suite("put_back_details"), in(map[string]any{"user_id": "u-2", "department": "Reviewed again"}), 1},
+		{suite("remove_from_group"), in(map[string]any{"user_id": "u-2", "group_id": "g-2"}), 1},
+		{suite("add_to_group"), in(map[string]any{"user_id": "u-2", "group_id": "g-2"}), 1},
+		{suite("deactivate_user"), in(map[string]any{"user_id": "u-2"}), 1},
+		{suite("activate_user"), in(map[string]any{"user_id": "u-2"}), 1},
+		{suite("delete_user"), in(map[string]any{"user_id": "u-3"}), 1},
 		{requestTool, ticketInput("Checked"), 1},
 		{"run_workflow", workflowInput(), 0},
 		{"run_task", map[string]any{"task": "task:" + demoDirectoryName + ":unlock", "inputs": map[string]any{"person": person("priya.nair")}}, 1},
@@ -496,6 +505,12 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		"ask_to_see":                    {"connection": demoAPIName, "field": "status", "why": "count the tickets"},
 		"read_" + dir("search"):         in(map[string]any{"filter": "(uid=mei.chen)"}),
 		"read_" + dir("find_available"): in(map[string]any{"attribute": "uid", "candidate": "mei.chen"}),
+		"read_" + suite("find_user"):    in(map[string]any{"user_name": "mei.chen"}),
+		"read_" + suite("get_user"):     in(map[string]any{"user_id": "u-1"}),
+		"read_" + suite("list_users"):   in(map[string]any{}),
+		"read_" + suite("list_groups"):  in(map[string]any{}),
+		"read_" + suite("find_group"):   in(map[string]any{"name": "sales"}),
+		"read_" + suite("get_group"):    in(map[string]any{"group_id": "g-1"}),
 		"read_" + requestTool:           in(map[string]any{"path": "/"}),
 		"workflows":                     nil,
 		"run_result":                    {"run_id": "r1"},

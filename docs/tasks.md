@@ -38,6 +38,8 @@ When the list is longer, the check and the result say how many are included, suc
     same groups as someone who does the same work. See [Someone is joining](#someone-is-joining).
   - Someone changes team: take them out of their old team's groups and add them to the new team's. See
     [Someone changes team](#someone-changes-team).
+  - Bring someone up to date: where your systems say something different about one person or thing, make the others say
+    what the right one says. See [Bring someone up to date](#bring-someone-up-to-date).
   - Send an announcement: post the same message on several channels at once.
   - Who is an administrator?: everyone with administrator rights in each system. See
     [Who is an administrator](#who-is-an-administrator).
@@ -630,6 +632,10 @@ It gives:
 | `different` | `first` and `second`, the two rows, and `fields`: each `field` that differs, with what is in `first` and in `second` |
 | `same` | `first` and `second` |
 
+A step over `only_first` or `only_second` uses the row's own fields, such as `item.uid`. Over `different` and `same` it names the
+side: `item.first.title` or `item.second.title`. The check refuses a side where there is none, and warns when a step gives a
+system the value it already has.
+
 `counts` has the number of rows in each, and of `first`, `second` and `apart`.
 
 **What is not certain is set apart**, and no step can use it: a row with nothing to compare by, one whose value is in its
@@ -784,6 +790,30 @@ checked.
 
 Only systems whose connector can change groups for this task take part, such as your directory (LDAP, Active
 Directory or SCIM).
+
+## Bring someone up to date
+
+Choose who it is about and **Which system is right**. In every other system that has them, incentru changes the
+details that differ and adds the person to the groups they are missing from. You see each change first and say OK
+once. Undoing the task puts everything back. Usually you start it from the page of the person or thing, which
+[shows what differs](find.md#compare-systems).
+
+- **Some changes wait for your tick:** taking the person out of a group, emptying a detail, and groups with
+  administrator rights, which stay off even when you name them. **Only these details** limits the task to the ones you name, and then
+  leaving a group and emptying a detail are on too.
+- **Only what is known is written.** A detail the right system did not tell is never changed in the others. What you said is
+  the same in two systems counts: a department goes in under the name the other system has for it.
+- **incentru asks the systems again first,** the right one and the ones it changes. A system that can't be asked about one
+  person is compared by its list, and the change says so when the list is more than an hour old. When a value has changed
+  since you said OK, the OK no longer counts.
+- **A system is left out, with the reason,** when nothing differs there, when incentru cannot change it there, or when the
+  person has two accounts in it.
+- **Something else may write it too.** The check warns when the system gets its details from another by its own sync, and
+  when one of your scheduled tasks sets the same detail.
+
+```sh
+incentru tasks run recipe:up_to_date --input person=felix.novak@example.org --input right=staff-directory
+```
 
 ## When a step fails
 

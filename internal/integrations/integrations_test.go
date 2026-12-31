@@ -56,28 +56,24 @@ func TestInstallVerifiesAndLoads(t *testing.T) {
 	}
 }
 
-func withFixtures(t *testing.T, files int) fstest.MapFS {
-	t.Helper()
-	mod := testmarket.Module(t, helpdesk, "1.0.0")
-	fixture := &fstest.MapFile{Data: []byte(`{"action":"list_tickets","connection":{"base_url":"{{target}}"},
-		"secrets":{"api_token":"t"},"responses":[{"path":"/api/tickets","body":{"tickets":[]}}],
-		"expect":{"output":{"count":0}}}`)}
-	for i := 0; len(mod) < files; i++ {
-		mod[fmt.Sprintf("tests/list-%d.json", i)] = fixture
-	}
-	return mod
-}
-
+// An integration can have more fixtures than an installed integration may hold files: they are run
+// where the module is written, and are neither in its release nor installed.
 func TestInstallWithManyFixtures(t *testing.T) {
-	mod := withFixtures(t, 400)
+	mod := testmarket.Module(t, helpdesk, "1.0.0")
+	fixture := func(count int) *fstest.MapFile {
+		return &fstest.MapFile{Data: fmt.Appendf(nil, `{"action": "list_tickets", "connection": {"base_url": "{{target}}"},
+			"secrets": {"api_token": "t"}, "responses": [{"path": "/api/tickets", "body": {"tickets": []}}],
+			"expect": {"output": {"count": %d}}}`, count)}
+	}
+	for i := range 2 * marketplace.MaxFiles {
+		mod[fmt.Sprintf("tests/list-%d.json", i)] = fixture(0)
+	}
 	m := testmarket.New(t)
-	pub := m.Publish(t, mod)
-	m.PublishIndex(1, nil, pub)
-	signed, dev := t.TempDir(), t.TempDir()
+	m.PublishIndex(1, nil, m.Publish(t, mod))
+	signed, dev, from := t.TempDir(), t.TempDir(), t.TempDir()
 	if _, err := Install(t.Context(), source(t, m), signed, "example_helpdesk", ""); err != nil {
 		t.Fatal(err)
 	}
-	from := t.TempDir()
 	if err := os.CopyFS(from, mod); err != nil {
 		t.Fatal(err)
 	}
@@ -88,45 +84,16 @@ func TestInstallWithManyFixtures(t *testing.T) {
 		if got, errs := Load(dir, m.Keys); len(got) != 1 || len(errs) != 0 {
 			t.Fatalf("load %s: %v", dir, errs)
 		}
-		files, err := readTree(filepath.Join(dir, "example_helpdesk"))
-		if err != nil || len(files) != len(mod) {
-			t.Fatalf("installed %d of %d files: %v", len(files), len(mod), err)
+		if _, err := os.Stat(filepath.Join(dir, "example_helpdesk", "tests")); !os.IsNotExist(err) {
+			t.Fatalf("the fixtures were installed: %v", err)
 		}
 	}
-}
-
-func TestIntegrationFileLimit(t *testing.T) {
-	m := testmarket.New(t)
-	mod := withFixtures(t, marketplace.MaxFiles)
-	pub := m.Publish(t, mod)
-	m.PublishIndex(1, nil, pub)
-	dir := t.TempDir()
-	if _, err := Install(t.Context(), source(t, m), dir, "example_helpdesk", ""); err != nil {
+	// Every fixture still counts: one that fails stops the installation from the folder.
+	if err := os.WriteFile(filepath.Join(from, "tests", "wrong.json"), fixture(1).Data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got, errs := Load(dir, m.Keys); len(got) != 1 || len(errs) != 0 {
-		t.Fatalf("load at the file limit: %v", errs)
-	}
-	want := fmt.Sprintf("at most %d files", marketplace.MaxFiles)
-	over := m.PublishWith(t, mod, func(r *marketplace.Release) {
-		extra := r.Files[len(r.Files)-1]
-		extra.Path = "tests/extra.json"
-		r.Files = append(r.Files, extra)
-	})
-	m.PublishIndex(2, nil, over)
-	if _, err := Install(t.Context(), source(t, m), t.TempDir(), "example_helpdesk", ""); err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("marketplace install: %v", err)
-	}
-	mod["tests/extra.json"] = mod["tests/list-0.json"]
-	if _, _, err := marketplace.Pack(mod, nil); err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("pack: %v", err)
-	}
-	from := t.TempDir()
-	if err := os.CopyFS(from, mod); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := InstallDev(t.TempDir(), from); err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("folder install: %v", err)
+	if _, _, err := InstallDev(dev, from); err == nil {
+		t.Fatal("installed with a fixture that fails")
 	}
 }
 

@@ -77,6 +77,12 @@ type Config struct {
 	// Rules, when set, says who may do what: the engine shows and runs only what the rules in force
 	// allow to the caller in a context (package rules).
 	Rules *rules.Source
+	// Scheduled, when set, gives the tasks that run at set times and are on.
+	Scheduled func() ([]Scheduled, error)
+	// Pairs, when set, gives what people said is the same in two systems.
+	Pairs func() (index.Pairs, error)
+	// Again, when set, asks the connection with the id conn for a thing of its list as it is now.
+	Again func(ctx context.Context, conn string, thing index.Side) (index.Side, error)
 	// Events, when set, returns the changes the index noticed from from on and before to,
 	// incentru's own included: a report's People section counts them.
 	Events func(from, to time.Time) []index.Event
@@ -117,6 +123,9 @@ type Engine struct {
 
 	// ended, when set, is told whenever a run is over or paused.
 	ended atomic.Pointer[func()]
+
+	// pasts are what the last runs of scheduled tasks wrote.
+	pasts pasts
 
 	mu    sync.Mutex
 	plans map[string]*Plan
@@ -212,6 +221,9 @@ type Part struct {
 	// their keys those of the word that fill them in.
 	Inputs []contract.TaskInput
 	From   map[string]string
+
+	// match is set on a part of UpToDate, once it is worked out for one person or thing.
+	match *matching
 }
 
 // Changes says the task has a step that changes something.
@@ -445,8 +457,12 @@ func (e *Engine) recipe(ctx context.Context, r contract.Task, cs []Conn) (Def, b
 		}
 	}
 	d.Inputs = withActionDefaults(usedInputs(r.Inputs, d.Parts), d.Parts)
-	if isAdmins(d) {
+	switch {
+	case isAdmins(d):
 		d.Parts = e.adminParts(ctx, cs)
+	case isUpToDate(d):
+		d.Inputs = slices.Clone(r.Inputs)
+		d = matchParts(d, cs, e.searcher(ctx))
 	}
 	return d, len(d.Parts) > 0
 }

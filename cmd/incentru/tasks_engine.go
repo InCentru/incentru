@@ -168,6 +168,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return seenIndex(ctx, cache, inRules, cfg.Conns)
 		}
 		cfg.Events = cache.Store.AllEvents
+		comparing(&cfg, cache.Store, directory, locksFile, getenv, log)
 		cfg.Store = tasks.NewStore(directory, env)
 		cfg.Written = tasks.NewWrittenStore(directory, env)
 		cfg.Written.NoValues = func() bool {
@@ -207,7 +208,19 @@ func seenIndex(ctx context.Context, cache *index.Cache, in *rules.Source, conns 
 	if err != nil {
 		return nil, err
 	}
+	if ctx.Value(typingKey{}) != nil {
+		s, _, err := cache.Recent(sees)
+		return s, err
+	}
 	return cache.SearcherOf(sees)
+}
+
+type typingKey struct{}
+
+// whileTyping marks what is done for somebody who is typing: a list from a moment ago does for it,
+// and nothing waits for the change of one to be taken in.
+func whileTyping(ctx context.Context) context.Context {
+	return context.WithValue(ctx, typingKey{}, true)
 }
 
 // seenKinds tells which lists of a connection the person in ctx may see, and false when they may

@@ -4,7 +4,7 @@
 // The tasks that fit a person or a thing, and what was done to them, for their pages.
 
 import { inList } from "../lib/picked";
-import type { Account, ActionSummary, TaskAbout, TaskRun, TaskSummary } from "../lib/types";
+import type { Account, ActionSummary, PersonView, TaskAbout, TaskRun, TaskSummary } from "../lib/types";
 import { withoutTasks } from "./actions";
 import { single } from "./tasks";
 
@@ -73,6 +73,19 @@ export function forAccount(tasks: TaskSummary[], a: Account): TaskSummary | unde
   return tasks.find(
     (k) => (k.picks || []).includes("person") && (k.systems || []).includes(a.system) && (k.fits || []).some((f) => now.includes(f)),
   );
+}
+
+/**
+ * forPerson are the tasks for a person. main is the one that fits how their accounts are now, such
+ * as turned off; it comes first. For most people there is none.
+ */
+export function forPerson(tasks: TaskSummary[], person: PersonView): { fits: Fit[]; main?: string } {
+  const found = fitting(tasks, "person", person.accounts.map((a) => a.system), person.accounts.flatMap(states));
+  const one = single(tasks);
+  const main = person.accounts
+    .flatMap((a) => { const k = forAccount(one, a); return k ? [k.id, k.every] : []; })
+    .find((id) => id && found.some((f) => f.id === id));
+  return { fits: main ? [...found.filter((f) => f.id === main), ...found.filter((f) => f.id !== main)] : found, main };
 }
 
 /** runsAbout are the runs given the person or thing, newest first as they come. */

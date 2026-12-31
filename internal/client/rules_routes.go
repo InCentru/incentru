@@ -83,6 +83,7 @@ var routeNeeds = map[string]string{
 	"GET /api/integrations/updates/run": forManager, "DELETE /api/integrations/updates/run": forManager,
 	"GET /api/find": forPerson, "GET /api/find/start": forPerson,
 	"POST /api/find/ask": forPerson, "GET /api/find/ask/{id}": forPerson, "POST /api/find/ask/{id}/stop": forPerson,
+	"GET /api/compare/person/{id}": forPerson, "GET /api/compare/thing/{ref}": forPerson, "POST /api/compare/pairs": forOwner,
 	"GET /api/people/{id}": forPerson, "GET /api/things/{ref}": forPerson,
 	"POST /api/people/{id}/split": forOwner, "POST /api/people/{id}/same": forOwner,
 	"GET /api/index": forPerson, "GET /api/noticed": forPerson,

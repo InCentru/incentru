@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 const button = (page, name) => page.locator("main").getByRole("button", { name }).first();
 const person = (uid) => `uid=${uid},ou=people,dc=example,dc=org`;
 
-/** box opens "Find or do", which every page has. */
+/** box opens Find over any page. */
 const box = (page) => page.keyboard.press("Control+k");
 
 /** dropScript drops an invented script on the window. */
@@ -317,6 +317,15 @@ Invoke-RestMethod 'https://chat.example.org/api/messages' -Method Post -Headers 
 
 const task = (id) => "task/" + encodeURIComponent(id);
 
+/** differs opens a person whose systems disagree, with the form that brings them up to date. */
+async function differs(p) {
+  await p.locator("#find").fill("Felix Novak");
+  await p.waitForTimeout(900);
+  await p.keyboard.press("Enter");
+  await p.getByRole("button", { name: /^(Bring it up to date|Adu la zi)$/ }).click();
+  await p.waitForTimeout(900);
+}
+
 /** pages lists every page: [name, address, what to do there]. */
 export function pages(at) {
   const unlock = async (p) => {
@@ -375,26 +384,31 @@ export function pages(at) {
         names.setData("text/plain", "Priya Nair\nMei Chen\nNobody Atall");
         document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: names, bubbles: true, cancelable: true }));
       });
-      await p.waitForTimeout(900);
+      // "Let go" can be pressed from the start, the main button only once every name was looked for.
+      await p.locator("section[aria-labelledby=find-names] .primary:enabled").waitFor();
+      await p.waitForTimeout(300);
     }],
-    ["pane-person", "tasks", async (p) => {
-      await box(p);
-      await p.keyboard.type("Priya Nair");
+    ["find", "find"],
+    ["find-chosen", "find", async (p) => {
+      await p.locator("#find").fill("people in chat");
+      await p.waitForTimeout(700);
+      for (const key of ["Control+Enter", "ArrowDown", "Control+Enter"]) await p.keyboard.press(key);
+      await p.waitForTimeout(500);
+    }],
+    ["find-do", "find", async (p) => { await p.locator("#find").fill("new password for mei"); await p.waitForTimeout(900); }],
+    ["find-results", "find", async (p) => { await p.locator("#find").fill("Priya Nair"); await p.waitForTimeout(900); }],
+    ["find-nothing", "find", async (p) => { await p.locator("#find").fill("Zzyzx"); await p.waitForTimeout(6000); }],
+    ["person", "find", async (p) => {
+      await p.locator("#find").fill("Priya Nair");
       await p.waitForTimeout(900);
       await p.keyboard.press("Enter");
       await p.waitForTimeout(900);
     }],
-    ["find", "find"],
-    ["find-results", "find", async (p) => { await p.locator("main input").first().fill("Priya Nair"); await p.waitForTimeout(900); }],
-    ["find-nothing", "find", async (p) => { await p.locator("main input").first().fill("Zzyzx"); await p.waitForTimeout(900); }],
-    ["person", "find", async (p) => {
-      await p.locator("main input").first().fill("Priya Nair");
-      await p.locator("main a", { hasText: "Priya Nair" }).first().click();
-      await p.waitForTimeout(900);
-    }],
+    ["person-differs", "find", (p) => differs(p)],
     ["thing", "find", async (p) => {
-      await p.locator("main input").first().fill("laptop");
-      await p.locator("main a[href^='#thing']").first().click();
+      await p.locator("#find").fill("laptop");
+      await p.waitForTimeout(900);
+      await p.keyboard.press("Enter");
       await p.waitForTimeout(900);
     }],
     ["people", "people"],

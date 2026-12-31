@@ -5,6 +5,7 @@ package connector
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,33 @@ func TestADirectoryIsAskedForANameWithItEscaped(t *testing.T) {
 			if _, err := ldap.CompileFilter(filter); err != nil {
 				t.Errorf("%s, %s: %v", k.Label, kind, err)
 			}
+		}
+	}
+}
+
+func TestLDAPReadsTheDepartmentItsKindOfDirectoryUses(t *testing.T) {
+	k := &Builtin().Module("ldap").Index.Kinds[0]
+	for _, c := range []struct {
+		kind       string
+		attributes map[string]any
+		want       string
+	}{
+		{"active_directory", map[string]any{"department": "Sales", "departmentNumber": "7"}, "Sales"},
+		{"active_directory", map[string]any{"departmentNumber": "7"}, "7"},
+		{"other", map[string]any{"department": "Sales", "departmentNumber": []any{"7", "8"}}, "7, 8"},
+		{"other", map[string]any{}, ""},
+	} {
+		c.attributes["whenChanged"] = "20261201080000.0Z"
+		r, err := MapIndexRow(k, map[string]any{"directory_type": c.kind}, foundEntry("uid=ada", c.attributes))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, f := range r.Facts {
+			got = f.Text
+		}
+		if got != c.want || (c.want == "") != slices.Contains(r.Empty, "Department") || r.Fields["updated"] != "20261201080000.0Z" {
+			t.Errorf("%s %v: %+v", c.kind, c.attributes, r)
 		}
 	}
 }

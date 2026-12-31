@@ -868,13 +868,33 @@ func compareShape(l contract.OwnList, first, second *Shape) *Shape {
 		}
 		field[sideWords[i]] = value
 	}
+	single := func(row *Shape) *Shape {
+		x := *row
+		x.singleRow = true
+		return &x
+	}
+	other := make(map[string]string, 2*len(l.Fields))
+	var by [2]string
+	for i, x := range l.Lists() {
+		by[i], _ = l.MatchOf(x)
+	}
+	for _, f := range l.Fields {
+		a, b := contract.SideFirst+"."+f.First, contract.SideSecond+"."+f.Second
+		// The field the rows are matched by says which row is meant, so its own side is right.
+		if f.First != by[0] {
+			other[a] = b
+		}
+		if f.Second != by[1] {
+			other[b] = a
+		}
+	}
 	different := pair()
-	different[contract.DiffFields] = list(i18n.F("What is different"), &Shape{Fields: field})
+	different[contract.DiffFields] = list(i18n.F("What is different"), &Shape{Fields: field, Pair: true})
 	return &Shape{Fields: map[string]*Shape{
-		contract.ListOnlyFirst:  list(i18n.F("Only in the first"), first),
-		contract.ListOnlySecond: list(i18n.F("Only in the second"), second),
-		contract.ListDifferent:  list(i18n.F("Different"), &Shape{Fields: different}),
-		contract.ListSame:       list(i18n.F("The same"), &Shape{Fields: pair()}),
+		contract.ListOnlyFirst:  list(i18n.F("Only in the first"), single(first)),
+		contract.ListOnlySecond: list(i18n.F("Only in the second"), single(second)),
+		contract.ListDifferent:  list(i18n.F("Different"), &Shape{Fields: different, otherField: other, Pair: true}),
+		contract.ListSame:       list(i18n.F("The same"), &Shape{Fields: pair(), Pair: true}),
 		contract.ListCounts: {Label: i18n.F("How many"), Fields: map[string]*Shape{
 			contract.SideFirst: number(i18n.F("In the first")), contract.SideSecond: number(i18n.F("In the second")),
 			contract.ListOnlyFirst: number(i18n.F("Only in the first")), contract.ListOnlySecond: number(i18n.F("Only in the second")),

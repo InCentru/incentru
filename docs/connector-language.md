@@ -40,6 +40,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 27 | Language 26, plus [`signs`](#signs-of-a-spam-sign-up) in a column of a task's table: possible signs of a spam sign-up. |
 | 28 | Language 27, plus [words](connector-contract.md#words): `for` on a task, `like` on a person input, and a `family` or a watch `topic` that incentru does not know. |
 | 29 | Language 28, plus `find` in an entry of the [index](#index): how the system is asked for a name. |
+| 30 | Language 29, plus `detail` and `set` on the facts and `set`, `synced_from` and `key` in an entry of the [index](#index): what is the same detail in another system, and how it is changed. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -52,7 +53,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 30, and this incentru reads declarative languages 1 to 29: update incentru to run it (this is incentru 0.5.0)
+the module is written in declarative language 31, and this incentru reads declarative languages 1 to 30: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -196,9 +197,31 @@ things of other kinds.
   A `group` may map `email`, `admin` (a bool: it gives administrator rights; language 11) and
   `members` (a list of the members' emails, logins or ids),
   or list its members with a `members` action whose input has `group` bound.
+- Every kind may also map `synced_from` (language 30): the name of the system this one copies the
+  thing's details from by itself, such as the directory a user is synced from, or `null`. The
+  [comparison between systems](find.md#compare-systems) then says so, because a change made here
+  would be undone by the next sync.
+- Every kind but `person` and `group` may map `key` (language 30): a value that names the thing in
+  other systems too, such as a serial number or an SKU. Two things of one kind with the same key in
+  two systems are compared as one.
 - `facts` are a few key facts worth showing and comparing, each a label and a CEL value shown as
   text: a price, who can open a file, a plugin's version. When one changes between two refreshes,
-  the change is noticed.
+  the change is noticed. Give `null` when the system does not say, and `''` when it says that there
+  is none: only the second one can be compared as empty.
+- A fact's `detail` (language 30) is a word for what it says, such as `job_title` or `department`.
+  Facts with the same word are the same detail in every system, whatever their labels are; without
+  the word, facts with the same label are. `"detail": "none"` keeps a fact out of the comparison:
+  use it for one that is only about this system, such as a role in it.
+- `set` (language 30) says how a detail is changed: the `action` that does it and its whole `input`,
+  each value a CEL expression over `id`, `value` (the text to set, `''` to leave the detail empty)
+  and `conn`. A fact has its own `set`; the entry's `set` holds those of `title`, `email` and `login`.
+  The input has to read both `id` and `value`. The action must change that detail alone, must say
+  how it is undone (`undo`) and can't be one that only reads:
+
+  ```json
+  {"label": "Department", "detail": "department", "value": "row.department",
+   "set": {"action": "update_person", "input": {"user_id": "id", "department": "value"}}}
+  ```
 - `links` point at things of other kinds: a label, the `kind` linked to, and a CEL string or list
   of the linked things' ids in the same system, or, for people, their email addresses or logins.
   An order's customer, a file's owner and a ticket's requester are links, and they put the order,

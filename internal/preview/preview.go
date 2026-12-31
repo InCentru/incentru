@@ -231,6 +231,10 @@ func Hidden(p approval.Preview, hide func(string) string) approval.Preview {
 		r.After, r.AfterMsg = cell(r.After, r.AfterMsg)
 		out.Rows = append(out.Rows, r)
 	}
+	out.Warnings = nil
+	for _, w := range p.Warnings {
+		out.Warnings = append(out.Warnings, MapValues(w, hide))
+	}
 	return out
 }
 

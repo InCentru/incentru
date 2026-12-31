@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
@@ -67,7 +68,7 @@ func TestPackIsDeterministic(t *testing.T) {
 	for _, f := range files {
 		paths = append(paths, f.Path)
 	}
-	if got := strings.Join(paths, " "); got != "CHANGELOG.md connector.json logo.svg tests/list.json" {
+	if got := strings.Join(paths, " "); got != "CHANGELOG.md connector.json logo.svg" {
 		t.Fatalf("files %s", got)
 	}
 	if _, _, err := Pack(module(t), []byte("\x00asm")); err == nil {
@@ -126,6 +127,43 @@ func TestReleaseRoundTrip(t *testing.T) {
 			t.Errorf("a file hash mismatch: %v", err)
 		}
 	})
+}
+
+// A release may list its fixtures, and lists at most MaxFiles files.
+func TestReleaseWithFixtures(t *testing.T) {
+	priv, keys := keyPair(t)
+	verified := func(fixtures int) (fs.FS, error) {
+		files := map[string][]byte{"connector.json": []byte("{}")}
+		for i := range fixtures {
+			files[fmt.Sprintf("tests/%d.json", i)] = []byte("{}")
+		}
+		bundle, list, err := pack(files)
+		if err != nil {
+			return nil, err
+		}
+		doc, _ := json.Marshal(release(t, bundle, list))
+		sig, _ := Sign(priv, ReleaseSchema, doc)
+		r, err := VerifyRelease(doc, sig, keys)
+		if err != nil {
+			return nil, err
+		}
+		return OpenBundle(bundle, r)
+	}
+	dir, err := verified(MaxFiles - 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := fs.Glob(dir, "tests/*.json"); len(got) != MaxFiles-1 {
+		t.Fatalf("%d fixtures", len(got))
+	}
+	want := "at most 200 files"
+	if _, err := verified(MaxFiles); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("pack over the limit: %v", err)
+	}
+	r := release(t, []byte("x"), make([]File, MaxFiles+1))
+	if err := r.Check(); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("a document over the limit: %v", err)
+	}
 }
 
 func TestIndexRoundTrip(t *testing.T) {

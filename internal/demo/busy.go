@@ -52,8 +52,9 @@ func personUID(i int) string {
 	return busyUID(i - len(people))
 }
 
-// AddBusy adds the busy size's people to the directory and to their departments' groups.
-func (d *Directory) AddBusy() {
+// busyPerson is the i-th person the busy size adds. It gives no telephone number or note, and
+// only a few have no manager.
+func busyPerson(i int) person {
 	departments := []struct {
 		name, manager string
 		titles        []string
@@ -62,29 +63,39 @@ func (d *Directory) AddBusy() {
 		{"Sales", "priya.nair", []string{"Account Executive", "Support Specialist", "Sales Assistant"}},
 		{"People", "sofia.lindqvist", []string{"Recruiter", "Trainer", "Payroll Specialist"}},
 	}
+	given, family := busyName(i)
+	dep := departments[i%len(departments)]
+	p := person{uid: busyUID(i), given: given, family: family, title: dep.titles[i/3%len(dep.titles)], department: dep.name}
+	if i%36 != 0 {
+		p.manager = dep.manager
+	}
+	return p
+}
+
+// AddBusy adds the busy size's people to the directory and to their departments' groups.
+func (d *Directory) AddBusy() {
 	for i := range busyPeople - len(people) {
-		given, family := busyName(i)
-		uid, dep := busyUID(i), departments[i%len(departments)]
-		name := given + " " + family
+		p := busyPerson(i)
+		name := p.given + " " + p.family
 		attrs := []string{"objectClass", "top", "objectClass", "person", "objectClass", "organizationalPerson",
-			"objectClass", "inetOrgPerson", "uid", uid, "cn", name, "givenName", given, "sn", family,
-			"displayName", name, "mail", Email(uid), "title", dep.titles[i/3%len(dep.titles)],
-			"departmentNumber", dep.name, "telephoneNumber", fmt.Sprintf("+1 %d 555 01%02d", 201+i/100, i%100)}
-		if i%36 != 0 { // a few have no manager
-			attrs = append(attrs, "manager", personDN(dep.manager))
+			"objectClass", "inetOrgPerson", "uid", p.uid, "cn", name, "givenName", p.given, "sn", p.family,
+			"displayName", name, "mail", Email(p.uid), "title", p.title,
+			"departmentNumber", p.department, "telephoneNumber", fmt.Sprintf("+1 %d 555 01%02d", 201+i/100, i%100)}
+		if p.manager != "" {
+			attrs = append(attrs, "manager", personDN(p.manager))
 		}
-		d.Add(personDN(uid), append(attrs, kept(time.Now(), i)...)...)
+		d.Add(personDN(p.uid), append(attrs, kept(time.Now(), i)...)...)
 		d.mu.Lock()
-		if g := d.find("cn=" + strings.ToLower(dep.name) + ",ou=groups," + BaseDN); g >= 0 {
+		if g := d.find("cn=" + strings.ToLower(p.department) + ",ou=groups," + BaseDN); g >= 0 {
 			m := d.entries[g].get("member")
-			m.values = append(m.values, personDN(uid))
+			m.values = append(m.values, personDN(p.uid))
 		}
 		d.mu.Unlock()
 	}
 }
 
 // AddBusy adds the busy size's tickets, most of them closed, and gives the helpdesk, the equipment
-// list and the chat the busy directory's people.
+// list, the chat and the office suite the busy directory's people.
 func (a *API) AddBusy() {
 	subjects := []string{"Laptop runs slowly", "Cannot print on the second floor", "Access to the shared calendar",
 		"Password does not work after the holiday", "Headset has no sound", "New screen for the desk",
@@ -130,6 +141,7 @@ func (a *API) AddBusy() {
 	}
 	a.Devices.addBusy()
 	a.Chat.addBusy()
+	a.Suite.addBusy(a.now)
 }
 
 // AddBusy adds the busy size's sign-ups, customers, orders and products to the website and its shop.

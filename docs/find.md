@@ -11,9 +11,19 @@ telling you.
 ![Find: a search for Priya Nair in the demo](images/app-find.png)
 
 Press **Find or do** at the top of the menu, or Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
-address or a few words from a title. What you choose opens beside the page you are on. The last row
-opens the page **Find** with everything found. The buttons
-under the search field show one kind only, such as tickets or orders.
+address, a few words from a title or what you want to do. Escape goes back to the page you were on, as you left it.
+
+**Before you type**, Find shows what is in each system, with counts that lead to it, what is worth a look, such as accounts without a
+second step, and what you opened lately. **Write it as you would say it** has a few searches made from the values of your own systems.
+
+**While you type**:
+
+- **incentru understood** shows how your words were read: a name, a department, a system, a task. Press a piece to take it out.
+- **Narrow to** has what would make the list shorter, with how many are left.
+- Below stand groups and things, what you can do, and people, the best first. Each person has what tells them from others of the same name.
+- The chosen row stands beside the list with its accounts, its facts and what can be done. The arrows choose and Enter opens its page.
+- Tick several people, with the mouse or with Ctrl Enter, to do something for all of them or to save a copy of them without names.
+- Paste several names at once, one on each line or parted by semicolons or commas, and each is looked for.
 
 **Ask in plain words.** Find knows the words your systems use: departments, titles, offices, groups, roles, states
 and the names of the systems themselves. No AI is involved, and nothing leaves this computer.
@@ -35,10 +45,14 @@ A value can be a name too. `Berlin` finds the people called Berlin first, then t
 exactly what you typed comes first, then groups and things whose name starts so, then people, the one who signed in last
 first. When nothing fits, Find gives the closest names, one or two letters off.
 
-Type what you want to do, such as "refund" or "broken links", and Find lists it under **Things you
-can do**: the tasks and every single action of your systems, with the system's name and whether it
-only looks or changes something. Capitals, accents and small words make no difference. This works
-before any system has been looked through.
+**When nobody is found**, Find says how many names it looked through and how old they are, and then asks the systems themselves, for
+somebody who was added since. Each system shows what it answered and how long that took. Whoever is found is in the list from then on.
+Some systems can't be asked for a name; Find says which.
+
+Type what you want to do, such as "refund" or "broken links", and Find lists it under **Do**: the tasks and every single action of
+your systems, with the system's name. Capitals, accents and small words make no difference. This works
+before any system has been looked through. With a name too, as in "new password for mei", choose the person and Enter opens the task
+with them filled in. Nothing runs until you have seen what it would do.
 
 - **A person's page** shows their account in each system: whether it is active, 2-step sign-in, the
   last sign-in, groups, roles and other facts the system gives. Below are the things that point at
@@ -48,9 +62,9 @@ before any system has been looked through.
   at it, and what happened lately.
 
 Above the facts are the tasks that fit: the tasks that ask for a person, or for this kind of thing,
-on a system they are in. Each opens with the person or thing already filled in. An account that is
-turned off, or signs in without a second step, also gets the task meant for that, when its system
-offers one. A system that offers no task for them shows no button. **More you can do** lists the
+on a system they are in. Each opens with the person or thing already filled in. The one that fits
+how an account is now, such as turned off or without a second step, stands first as the main button.
+For most people there is none. A system that offers no task for them shows no button. **More you can do** lists the
 other actions of those systems that take this person or thing. **What happened lately** lists
 the changes noticed in the systems and the tasks run from the app for this person or thing.
 
@@ -60,12 +74,61 @@ put back (see [Share without names](share-without-names.md)).
 
 **Open in** takes you to the account or thing in its own system, when the system says where it is.
 
-While a system is being looked through for the first time, Find says so and shows more by itself when
-it is done. **Look through them now** starts it at once.
+While a system is being looked through for the first time, Find says so, with how far it is, and shows more by
+itself when it is done. **Look through them now** starts it at once.
 
 What you search for stays in the app's memory: it is not in the page's address. The pages of
 people and things have addresses and window titles without names, so your browser's history holds
 none.
+
+## Compare systems
+
+The page of a person or a thing that more than one system has starts with what differs between them,
+one line for each detail: "Department: Sales in staff-directory, Marketing in office-suite". Below it
+are how many details are the same, which open on a click, and how each system stands: whether it has
+the person, whether the account is on, when it was last changed and when incentru read it.
+
+- **Compared are** the name, the email address, the login, the facts that mean the same in both
+  systems, such as job title and department, and the groups that have the same name in both.
+  Capital letters and spaces make no difference, nor does the order of first and last name, nor
+  dots and dashes in a login.
+- **Not known is not the same as missing.** When incentru could not read a detail, or the list of a
+  system only in part, the page says that it is not known.
+- **You can correct what counts as the same.** On a line that differs, **Not right?** offers
+  **These mean the same**, for a department that has another name in one system, and **Not the same
+  detail**. Under **What counts as the same** you choose two details that have different names, such
+  as Department and Team, and take back an earlier answer. An answer counts for everybody in the two
+  systems, and is kept on this computer only.
+- **A thing** in two systems, such as a laptop or a product, is put together by a serial number or
+  another code when both integrations give one. Otherwise, choose the same one under **Is it in
+  another system too?** on its page.
+- When a system copies its details from another by its own sync, and its integration says so, the page
+  names that other system. Change the detail there.
+
+In a terminal, name one person or thing; the email address is the surest:
+
+```sh
+incentru index compare felix.novak@example.org
+```
+
+`--json` prints it for a script. When the output goes to a file or another program, names and values
+are replaced with placeholders. An AI tool gets the comparison from [`find`](ai-tools.md#tools-and-masking)
+with `compare`.
+
+The comparison uses the lists incentru keeps, so it is as recent as the time it shows for each system.
+
+### Bring it up to date
+
+Choose **Bring it up to date**, say which system is right, and tick what to change in the others. The next page
+shows every change, and nothing changes until you say yes. You can undo it for 30 days, like any
+[task](tasks.md#bring-someone-up-to-date).
+
+- A detail incentru cannot change in a system says so, with a link to the system where there is one.
+- When a [scheduled task](routines.md) of yours sets the same detail for this person, the line names it and says when it
+  runs next: change it there, or it comes back. When the task has not run yet, or incentru cannot tell whether the
+  person is in its list, it says that the task may set it. The same words are on the approval of such a change,
+  whoever asks for it.
+- After the change, incentru reads the changed systems again. Until then the page says so.
 
 ## Who has access
 

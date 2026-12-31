@@ -11,10 +11,10 @@
   import Button from "./Button.svelte";
 
   /**
-   * The tasks that fit a person or a thing. Each opens the task with item filled in. The first
-   * is the primary one; past FEW, the rest wait behind "More tasks".
+   * The tasks that fit a person or a thing. Each opens the task with item filled in. main is the one
+   * that fits how they are now, if one does; past FEW, the rest wait behind "More tasks".
    */
-  let { fits, item }: { fits: Fit[]; item: FindItem } = $props();
+  let { fits, main, item }: { fits: Fit[]; main?: string; item: FindItem } = $props();
   const FEW = 6;
   let all = $state(false);
   const shown = $derived(all ? fits : fits.slice(0, FEW));
@@ -22,8 +22,8 @@
 
 {#if fits.length}
   <nav class="tasks" aria-label={t("Tasks")}>
-    {#each shown as task, i (task.id)}
-      <Button kind={i === 0 ? "primary" : "secondary"} href={to("task", task.id)} onclick={() => setPicked(task.id, item)}>{task.label}</Button>
+    {#each shown as task (task.id)}
+      <Button kind={task.id === main ? "primary" : "secondary"} href={to("task", task.id)} onclick={() => setPicked(task.id, item)}>{task.label}</Button>
     {/each}
     {#if fits.length > FEW && !all}
       <Button kind="quiet" onclick={() => (all = true)}>{t("More tasks")}</Button>

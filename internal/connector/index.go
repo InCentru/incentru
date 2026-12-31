@@ -43,8 +43,15 @@ func CheckIndex(x *contract.Index) error {
 		for _, key := range slices.Sorted(maps.Keys(k.Fields)) {
 			exprs = append(exprs, k.Fields[key])
 		}
+		sets := slices.Collect(maps.Values(k.Set))
 		for _, f := range k.Facts {
 			exprs = append(exprs, f.Value)
+			if f.Set != nil {
+				sets = append(sets, *f.Set)
+			}
+		}
+		for _, s := range sets {
+			exprs = slices.AppendSeq(exprs, maps.Values(s.Input))
 		}
 		for _, l := range k.Links {
 			exprs = append(exprs, l.Value)
@@ -79,6 +86,9 @@ type IndexRow struct {
 	Fields map[string]any
 	Facts  []IndexValue
 	Links  []IndexValue
+	// Empty are the labels of the facts the row says are empty; one that is in neither Facts nor
+	// Empty is not known.
+	Empty []string
 	// Raw is the row as the action gave it. ListIndex sets it.
 	Raw any
 }
@@ -281,8 +291,11 @@ func MapIndexRow(k *contract.IndexKind, conn map[string]any, row any) (IndexRow,
 		if err != nil {
 			return r, fmt.Errorf("index: %s fact %s: %w", k.Kind, f.Label, err)
 		}
-		if t := indexText(v); ok && t != "" {
+		switch t := indexText(v); {
+		case ok && t != "":
 			r.Facts = append(r.Facts, IndexValue{Label: f.Label, Text: t})
+		case ok:
+			r.Empty = append(r.Empty, f.Label)
 		}
 	}
 	for _, l := range k.Links {
@@ -308,6 +321,25 @@ func MapIndexRow(k *contract.IndexKind, conn map[string]any, row any) (IndexRow,
 		}
 	}
 	return r, nil
+}
+
+// SetInput is the input of the action that changes a detail of the thing id to value, as s says;
+// value is "" to leave the detail empty. conn is the connection's settings, without secrets.
+func SetInput(s *contract.IndexSet, conn map[string]any, id, value string) (map[string]any, error) {
+	if conn == nil {
+		conn = map[string]any{}
+	}
+	out := make(map[string]any, len(s.Input))
+	for key, e := range s.Input {
+		v, err := evaluate(e, map[string]any{"conn": conn, "id": id, "value": value})
+		if err != nil {
+			return nil, fmt.Errorf("index: set input %s: %w", key, err)
+		}
+		if v != nil {
+			out[key] = v
+		}
+	}
+	return out, nil
 }
 
 func sinceValue(t time.Time, format string) any {

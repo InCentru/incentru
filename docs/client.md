@@ -14,22 +14,18 @@ button between dark and light, and **Settings**. The app looks like your compute
 button, and then keeps your choice on this computer. **Settings**, **This app**, **Colours** has the way
 back to **Like this computer**.
 
-- **Find or do** opens over any page with its button at the top of the menu or with **Ctrl K** (⌘K on a
-  Mac). It lists the people and things of all your systems, your tasks, what your systems can do, and
-  every page and setting.
-  - The arrows choose, Enter opens a person, a thing, a system or a task beside the page you are on, and
-    Ctrl+Enter opens its own page. Escape closes.
+- **Find or do** opens the page **Find** with its button at the top of the menu or with **Ctrl K** (⌘K on a Mac). It
+  finds the people and things of all your systems, your tasks, what your systems can do, and every page and setting.
+  - Write a name, or what you mean: "contractors in finance", "new password for mei". Find says what it understood and
+    what would narrow it (see [Find people and things](find.md)).
+  - The arrows choose, and the chosen row stands beside the list with what can be done. Enter opens its page,
+    Ctrl+Enter ticks a person, and Escape goes back to where you were.
   - Paste several names at once, one on each line or parted by semicolons or commas. incentru looks for each one,
     asks you who is meant when several fit, and leads on to what can be done for all of them.
   - The names you look for and find stay in memory. They are never written to the disk or the address.
-
-  ![Find or do, open over Tasks](images/app-find-or-do.png)
-- **Find**, the page behind the box, shows everything found by kind. It also
-  finds what you can do, such as "refund". Each
-  person, group and thing has a page of its own (see [Find people and things](find.md)). A page or
-  a list of results can be saved without names, to send to someone (see
-  [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
-  any text you paste, for any chat, email or forum, and puts the names back in the answer.
+  - Each person, group and thing has a page of its own. A page or a list of results can be saved without names, to
+    send to someone (see [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
+    any text you paste, for any chat, email or forum, and puts the names back in the answer.
 - **Waiting for you** holds all that needs you, and the menu says how many things that is, as the tray does:
   - the changes that wait for your OK, the newest first, with the real names. Showing the names is
     recorded as a reveal, and under `no_reveal` no names are shown;
@@ -214,7 +210,7 @@ The other pages:
   in through its own page, **Sign in to …** signs in again at once, and everything that waited
   carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory, a
   helpdesk that answers like Zendesk, laptops and licences like Snipe-IT, a chat like Mattermost,
-  shared files, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
+  shared files, an office suite, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
   things on. With more than 12 systems, or once you have a [client](clients.md), the page has
   those that need you first and the others in folded groups, with a search past 12. **Clients**
   opens your clients. With more than 40 systems, each round of checks tests the 40 tested longest
@@ -540,10 +536,34 @@ A page that waits for more than a moment says the same: what for, in which syste
 Only work with a live writer appears. The descriptions use setup names and can include words typed in
 Find. They contain no rows, action arguments or system replies. This view is not available through MCP.
 
+## Comparing systems
+
+`GET /api/compare/person/{id}` and `GET /api/compare/thing/{ref}`, with the ids `GET /api/find` gives,
+[compare what each system says](find.md#compare-systems) of one person or thing:
+
+- `several` is false when only one system has it; there are no `lines` then.
+- `systems` say for each system whether it was `found`, `not_found` or is `not_known`, whether the account is
+  `on` (`null` when that is not known), when it was `updated`, when incentru read it (`read_at`) and which system
+  its details are `synced_from`.
+- `lines` have a `state`: `same`, `different`, `only_in` when some systems have the detail or the group and
+  others do not, or `not_known`. Each of the `values` is `known`, `empty` or `not_known`, or for a group `in`,
+  `out` or `no_group`.
+- A value has `can` when incentru can change it there, and `writers`, a sentence for each scheduled task that sets it
+  too. A system that was just changed is `reading` until its list was read again.
+- `task` is the [task](tasks.md#bring-someone-up-to-date) that makes the systems agree, when something can be changed. Its inputs
+  are `person` or `ref`, `right` (the name of a system) and `details` (each the `detail` of a line).
+- `alone` are the details only one of the systems has, and `said` the answers a person gave.
+
+`POST /api/compare/pairs` saves what a person says is the same and answers with the new comparison. It takes
+`person` or `thing`, and `what`: `value` (the values of a `line` mean the same), `apart` (the detail of a `line`
+at a `side` is another one), `detail` (`a` and `b`, each a `side` and a `fact`, are the same detail), `thing`
+(`other` is the ref of the same thing in another system) or `forget`, with the `id` of an answer to take back.
+Under [rules](rules.md) only the owner of the computer may save an answer, or on a server who manages it.
+
 ## Asking the systems for a name
 
-The lists Find reads can be an hour old or more. For somebody who was added since, the Client API can ask
-the systems themselves, all at the same time:
+The lists Find reads can be an hour old or more. When nothing in them fits a name, Find asks
+the systems themselves, all at the same time. The Client API does it with:
 
 - `POST /api/find/ask` with `{"q":"ana popescu"}` starts it and answers at once. `systems` can name the
   ones to ask; without it, every system the person may see is asked. Of a longer search, only the name is

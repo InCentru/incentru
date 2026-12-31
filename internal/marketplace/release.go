@@ -168,7 +168,8 @@ func (r *Release) Check() error {
 	return nil
 }
 
-// allowedPath reports whether a bundle may hold a file at p: the module's files only.
+// allowedPath reports whether a bundle may hold a file at p: the module's files only. Pack leaves
+// fixtures out, but a release may list them.
 func allowedPath(p string) bool {
 	if !fs.ValidPath(p) || p == "." {
 		return false

@@ -71,7 +71,7 @@ func TestIndexListsTheDemoSystems(t *testing.T) {
 		t.Fatalf("mei chen: %+v", g)
 	}
 	mei := g[0].Hits[0].Person
-	if len(mei.Accounts) != 4 || mei.Email != "mei.chen@example.org" {
+	if len(mei.Accounts) != 5 || mei.Email != "mei.chen@example.org" {
 		t.Fatalf("mei: %+v", mei)
 	}
 	if g := s.Search("laptop", index.Options{Kinds: []string{"ticket"}}); len(g) != 1 || g[0].Label != "Tickets" {
@@ -92,7 +92,7 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 	if mei.Title != "Mei Chen" || mei.Detail != "mei.chen@example.org" {
 		t.Fatalf("mei: %+v", mei)
 	}
-	p, err := ops.Person(ctx, mei.ID, 0)
+	p, err := ops.Person(ctx, mei.ID, 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 		systems = append(systems, a.System)
 	}
 	slices.Sort(systems)
-	if !slices.Equal(systems, []string{"chat", "devices", "helpdesk", "staff-directory"}) {
+	if !slices.Equal(systems, []string{"chat", "devices", "helpdesk", "office-suite", "staff-directory"}) {
 		t.Fatalf("person: %+v", p)
 	}
 	n := slices.IndexFunc(p.Things, func(th client.PersonThings) bool { return th.System == "helpdesk" && th.Link == "Requester" })
@@ -113,7 +113,7 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 		th.Items[0].Title == "" {
 		t.Fatalf("tickets: %+v", th)
 	}
-	ticket, err := ops.Thing(ctx, p.Things[0].Items[0].Ref, 0)
+	ticket, err := ops.Thing(ctx, p.Things[0].Items[0].Ref, 0, false)
 	if err != nil || ticket.Label != "Tickets" || ticket.System != "helpdesk" || ticket.Title != p.Things[0].Items[0].Title {
 		t.Fatalf("ticket: %v %+v", err, ticket)
 	}
@@ -153,7 +153,7 @@ func TestClientOpensAGroupWithItsMembers(t *testing.T) {
 			if len(g.Members) == 0 {
 				continue
 			}
-			v, err := ops.Thing(ctx, index.ThingRef(snap.Conn, index.KindGroup, g.ID), 0)
+			v, err := ops.Thing(ctx, index.ThingRef(snap.Conn, index.KindGroup, g.ID), 0, false)
 			if err != nil || v.Title != g.Name || len(v.Links) != 1 || v.Links[0].Label != "Members" ||
 				len(v.Links[0].Items) == 0 || v.Links[0].Items[0].Kind != index.KindPerson {
 				t.Fatalf("group: %v %+v", err, v)
@@ -182,7 +182,7 @@ func TestClientSplitsPeopleJoinedByMistake(t *testing.T) {
 		t.Fatalf("split: %v %+v", err, split)
 	}
 	for _, id := range []string{a.ID, b.ID} {
-		if _, err := ops.Person(ctx, id, 0); err != nil {
+		if _, err := ops.Person(ctx, id, 0, false); err != nil {
 			t.Fatalf("after the split: %v", err)
 		}
 	}
