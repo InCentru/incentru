@@ -61,10 +61,9 @@ func (o *nodeOps) ReadTable(ctx context.Context, file client.TableFile) (client.
 		}
 	}
 	d, err := e.ReadTable(ctx, file.Task, file.Table, name, b, file.Sheet)
-	if ctx.Err() == context.Canceled {
+	if doing.Stopped(ctx) {
 		return client.TableDraft{}, stoppedProblem(ctx)
 	}
-
 	if err != nil {
 		return client.TableDraft{}, tableProblem(ctx, err)
 	}

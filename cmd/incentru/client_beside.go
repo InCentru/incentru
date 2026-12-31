@@ -235,7 +235,7 @@ func (o *nodeOps) ReadBesideFile(ctx context.Context, task string, file client.B
 		}
 		return x.ID, nil
 	})
-	if ctx.Err() == context.Canceled {
+	if doing.Stopped(ctx) {
 		return client.BesideView{}, stoppedProblem(ctx)
 	}
 	if err == nil && name != "" && !strings.HasSuffix(strings.ToLower(name), ".txt") {

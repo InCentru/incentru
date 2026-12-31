@@ -19,6 +19,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -215,6 +216,38 @@ func TestAListRunsItsRowsAndIsUndone(t *testing.T) {
 	}
 	if sent := room.changes(); sent[48] != "48" || sent[95] != "1" {
 		t.Errorf("undone in the order %v", sent[48:])
+	}
+}
+
+func TestAListIsOnePieceOfWorkThatCountsItsRows(t *testing.T) {
+	store, _, _ := joiningStore(t)
+	e, room := stockEngine(t, 10, store)
+	var mu sync.Mutex
+	seen := map[string][]string{}
+	e.cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		now, _ := doing.Snapshot(ctx, store.State, "")
+		mu.Lock()
+		defer mu.Unlock()
+		if len(now) != 1 {
+			t.Errorf("under way: %+v", now)
+		} else if e := now[0]; !task.GetDryRun() && e.Kind != doing.Plan {
+			if c := fmt.Sprintf("%d of %d", e.Count, e.Total); !slices.Contains(seen[e.Kind], c) {
+				seen[e.Kind] = append(seen[e.Kind], c)
+			}
+		}
+		return room.run(ctx, task)
+	}
+	l := started(t, e, checked(t, e, stockTask, stockRows(3), nil).ID)
+	if _, err := e.UndoList(t.Context(), l.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	waitList(t, e, l.ID)
+	mu.Lock()
+	defer mu.Unlock()
+	for _, kind := range []string{doing.Task, doing.Undo} {
+		if got := strings.Join(seen[kind], ", "); got != "1 of 3, 2 of 3, 3 of 3" {
+			t.Errorf("%s: %s", kind, got)
+		}
 	}
 }
 

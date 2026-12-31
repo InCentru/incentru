@@ -689,7 +689,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	if d.Written != nil {
 		d.Title = WrittenTitle
 	}
-	ctx, job := e.showTask(ctx, d.Title, req.By, false)
+	ctx, job := e.showTask(ctx, doing.Plan, d.Title, req.By, false)
 	defer job.End()
 	searcher := from.searcher
 	file := ""
@@ -903,7 +903,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 	changed := s.after
 	for i, cs := range task.Steps {
 		st := e.addStep(s, cs, req)
-		doing.Current(ctx).TaskStep(s.Conn, st.Title, i+1, len(task.Steps), s.conn.Module())
+		doing.Current(ctx).TaskStep(s.Conn, shownTitle(p.Task, st.Title), i+1, len(task.Steps), s.conn.Module())
 		if !st.On || s.LeftOut != nil || s.Off {
 			if cs.Admin && s.LeftOut == nil && !s.Off {
 				if _, names, ok := e.each(ctx, s, cs, unknown, results); ok {
@@ -1329,7 +1329,7 @@ func (p *previews) run(ctx context.Context, limit time.Duration) {
 }
 
 type callInfo struct {
-	started         time.Time
+	started         time.Time // when the call was made
 	task, run, step string
 	by              By
 	undo            bool

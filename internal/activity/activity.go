@@ -37,10 +37,9 @@ const RevealOrganisation = "organisation"
 // Entry is one call an AI tool made. Its link ties it to the entry before, so a changed entry
 // shows (see package chain).
 type Entry struct {
-	// TookMS is absent when the duration was not measured.
-	TookMS *int64 `json:"took_ms,omitempty"`
-
 	chain.Link
+	// TookMS is absent when the duration was not measured.
+	TookMS     *int64         `json:"took_ms,omitempty"`
 	Restart    *chain.Restart `json:"restart,omitempty"`
 	Time       time.Time      `json:"time"`
 	Tool       string         `json:"tool"`

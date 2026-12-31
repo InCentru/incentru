@@ -11,6 +11,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/doing"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -46,6 +47,10 @@ func TestFailedTestsReadInPlainWords(t *testing.T) {
 		{agentv2.ErrorCode_ERROR_CODE_TIMEOUT, "context deadline exceeded", "timeout", "did not answer in time"},
 		{agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, "network is unreachable", "unreachable", "does not answer"},
 		{agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "HTTP 401", "denied", "Example Helpdesk refused the token."},
+		{agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "HTTP 403", "not_allowed", "Example Helpdesk refused the token."},
+		{agentv2.ErrorCode_ERROR_CODE_PERMANENT, "HTTP 405 Method Not Allowed", "failed", "The test did not work."},
+		{agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, "context canceled", "unreachable", "does not answer"},
+		{agentv2.ErrorCode_ERROR_CODE_UNSPECIFIED, doing.ErrStopped.Error(), "stopped", "Stopped by you."},
 		{agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "HTTP 404", "not_found", "but Example Helpdesk was not found"},
 		{agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "base_url: required", "invalid", "missing or not in the right form"},
 		{agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED, "HTTP 429", "rate_limited", "Example Helpdesk asked to slow down."},

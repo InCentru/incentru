@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/doing"
 	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -126,7 +127,7 @@ func (o *nodeOps) AddFile(ctx context.Context, add client.FileAdd) (client.Given
 	}
 	f, err := store.Add(ctx, filepath.Base(add.Name), bytes.NewReader(b), files.Options{Replace: add.Again, NoHeader: add.NoHeader, By: who.Person})
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
+		if errors.Is(err, doing.ErrStopped) {
 			return client.GivenFile{}, stoppedProblem(ctx)
 		}
 		return client.GivenFile{}, fileProblem(err)

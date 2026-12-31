@@ -381,9 +381,11 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 				}
 			}
 		}
-		if ctx.Err() != nil {
-			r.setStatus(c, st, StateFailed, ctx.Err().Error())
-			return ctx.Err()
+		if err != nil && doing.Stopped(ctx) {
+			err = doing.ErrStopped // the lists read before it are kept
+		} else if err != nil && ctx.Err() != nil {
+			r.setStatus(c, st, StateFailed, err.Error())
+			return err
 		}
 		l.Tried, l.Error = start, ""
 		if of = listOf(c, k); l.Of != of {

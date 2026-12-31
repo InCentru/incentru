@@ -275,7 +275,7 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 			return &agentv2.Task{TimeoutMs: uint64(sampleTime.Milliseconds()), Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 				Connector: c.Connector, Action: action, InputJson: input, Connection: conn}}}
 		})
-	if ctx.Err() == context.Canceled {
+	if doing.Stopped(ctx) {
 		return v, stoppedProblem(ctx)
 	}
 	switch {

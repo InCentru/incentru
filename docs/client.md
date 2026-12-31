@@ -515,12 +515,14 @@ The Client API requires a full session and, where rules are in force, permission
   `GET /api/doing?after=…` to wait for a change for up to 20 seconds. The answer is a fresh view.
 - Each entry in `now` has an `id`, a description (`what`), who asked (`who` and `asked_by`), when it
   began (`since`), a `count` and whether it is `stoppable`. A task shows its current `step` and
-  `system`. A list counts rows read so far. A task or integration update counts the current step
-  or integration. A `total` appears only when known.
+  `system`. A list counts rows read so far. A task counts the current step, a task
+  for a list its rows, and an update of integrations the current one. A `total` appears only when known.
 - Send `{"id":"…"}` to `POST /api/doing/stop` to request cancellation of a stoppable entry.
   To read a stopped list again, use the usual `POST /api/index/refresh` with `{"system":"…"}`.
-  It starts again from the last saved list. A first read starts over. Manage changes through the task.
-- `just` describes recent activity, with `when`, `outcome` and the duration in `took_ms` if measured.
+  Lists that were read whole before the stop are kept, and the one it was at is read from its start.
+  Manage changes through the task.
+- `just` describes recent activity, with `when`, a `state` (`finished`, `refused`,
+  `waiting` or `failed`), the same in words (`outcome`) and the duration in `took_ms` if measured.
   In `next`, a time is when work becomes due. Checks that depend on opening the app may have no time.
   The `problems` table gives each problem a title and a suggested fix in the requested language.
 

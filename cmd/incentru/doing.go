@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
-
 	"slices"
 	"strings"
 	"time"
@@ -24,7 +23,6 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/routines"
-
 	"github.com/InCentru/incentru/internal/rules"
 )
 
@@ -61,16 +59,16 @@ func (o *nodeOps) Doing(ctx context.Context, after string) (doing.View, error) {
 		case e.Routine != "":
 			what = i18n.Tc(ctx, "Ran a routine")
 		}
-		outcome := i18n.Tc(ctx, "Finished")
+		state, outcome := doing.Finished, i18n.Tc(ctx, "Finished")
 		switch {
 		case e.Refused || e.RefusedBy != "" || e.Approval == activity.ApprovalRejected:
-			outcome = i18n.Tc(ctx, "Refused")
+			state, outcome = doing.Refused, i18n.Tc(ctx, "Refused")
 		case e.Approval == activity.ApprovalRequested:
-			outcome = i18n.Tc(ctx, "Waiting for approval")
+			state, outcome = doing.Waiting, i18n.Tc(ctx, "Waiting for approval")
 		case !e.OK:
-			outcome = i18n.Tc(ctx, "Failed")
+			state, outcome = doing.Failed, i18n.Tc(ctx, "Failed")
 		}
-		v.Just = append(v.Just, doing.Ended{What: what, When: e.Time, Outcome: outcome, TookMS: e.TookMS})
+		v.Just = append(v.Just, doing.Ended{What: what, When: e.Time, State: state, Outcome: outcome, TookMS: e.TookMS})
 		if len(v.Just) == 10 {
 			break
 		}
@@ -179,7 +177,6 @@ func problemSentence(ctx context.Context, kind string) string {
 	if kind == "failed" {
 		return i18n.Tc(ctx, "The system did not give any records.")
 	}
-
 	title, fix := problemText(i18n.From(ctx), kind, nil)
 	return strings.TrimSpace(title + " " + fix)
 }

@@ -550,7 +550,11 @@ func integrationsUpdate(ctx context.Context, l localFlags, getenv func(string) s
 		if in, ok := installed[keys[0]]; ok && in.Source != connector.SourceMarketplace {
 			return complain(stderr, 1, "%s is installed from a folder, not the marketplace", keys[0])
 		}
-		job.Step(keys[0], "", 1, 1)
+		name := keys[0]
+		if e, ok := integrations.Entry(ix, name); ok {
+			name = firstNonEmpty(e.Name, name)
+		}
+		job.Step(name, "", 1, 1)
 		res, err := integrations.InstallNewest(ctx, src, ix, integrations.Dir(directory), keys[0])
 		if err != nil {
 			return complain(stderr, 1, "%s: %v", keys[0], err)

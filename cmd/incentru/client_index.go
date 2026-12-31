@@ -148,10 +148,9 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	if strings.TrimSpace(q) == "" && len(systems) == 0 {
 		return res, nil
 	}
-	work := doing.Work{Kind: doing.Search}
+	work := doing.Work{Kind: doing.Search, Query: strings.TrimSpace(q)}
 	if len(systems) == 1 {
 		work.System = systems[0]
-		work.Query = q
 	}
 	ctx, job := doing.Start(ctx, o.directory, work)
 	defer job.End()
@@ -170,8 +169,11 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 		}
 	}
 	groups := s.SearchContext(ctx, q, opts)
-	if ctx.Err() != nil {
+	if doing.Stopped(ctx) {
 		return res, stoppedProblem(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return res, err
 	}
 	for _, g := range groups {
 		label := kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind)

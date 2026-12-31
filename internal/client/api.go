@@ -347,7 +347,11 @@ func (s *Server) routes() http.Handler {
 	})
 	s.indexRoutes(mux)
 	mux.HandleFunc("GET /api/doing", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (doing.View, error) { return s.ops.Doing(r.Context(), r.URL.Query().Get("after")) }))
+		// A page that waits for a change does not keep the Client from closing.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		defer context.AfterFunc(s.closing, cancel)()
+		answer(w, s, call(func() (doing.View, error) { return s.ops.Doing(ctx, r.URL.Query().Get("after")) }))
 	})
 	mux.HandleFunc("POST /api/doing/stop", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -361,7 +365,6 @@ func (s *Server) routes() http.Handler {
 			return map[string]bool{"stopped": err == nil}, err
 		}))
 	})
-
 	s.peopleAccessRoutes(mux)
 	s.reviewRoutes(mux)
 	s.checkUpRoutes(mux)

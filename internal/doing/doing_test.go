@@ -52,6 +52,27 @@ func TestNestedWorkAndWait(t *testing.T) {
 	}
 }
 
+func TestWorkThatGoesOnAfterItsCallIsShown(t *testing.T) {
+	state := t.TempDir()
+	ctx, call := Start(t.Context(), state, Work{Kind: Call, Tool: "Example"})
+	call.End()
+	call.Progress(1, 2)
+	ctx, job := Start(ctx, state, Work{Kind: List, System: "Directory"})
+	defer job.End()
+	now, _ := Snapshot(t.Context(), state, "")
+	if len(now) != 1 || now[0].Kind != List || !Stop(state, now[0].ID) {
+		t.Fatal(now)
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("not stopped")
+	}
+	if !Stopped(ctx) {
+		t.Fatal(context.Cause(ctx))
+	}
+}
+
 func TestDoingInRomanian(t *testing.T) {
 	state := t.TempDir()
 	ctx, job := Start(t.Context(), state, Work{Kind: Search, System: "Desk", Query: "ana"})

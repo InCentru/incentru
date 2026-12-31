@@ -36,7 +36,6 @@ const (
 type Options struct {
 	// Replace names a file to remove only once the new one has been read.
 	Replace string
-
 	// NoHeader says the first row holds data. Without it, a first row with an email address, a phone
 	// number or the like in it counts as data too.
 	NoHeader bool
@@ -51,9 +50,7 @@ func (s *Store) Add(ctx context.Context, name string, r io.Reader, o Options) (F
 	defer job.End()
 
 	w := s.newWriter(File{By: o.By, Origin: o.Origin})
-	w.job = job
-	w.ctx = ctx
-
+	w.job, w.ctx = job, ctx
 	limited := &limitReader{r: r, left: MaxBytes}
 	err := w.read(ctx, fileName(name), limited, o.NoHeader)
 	if limited.left < 0 {
@@ -135,9 +132,8 @@ func (l *limitReader) Read(b []byte) (int, error) {
 
 // writer puts the rows of a file into parts as they are read.
 type writer struct {
-	job *doing.Job
-	ctx context.Context
-
+	job   *doing.Job
+	ctx   context.Context // nil when the rows come from this program
 	s     *Store
 	f     File
 	rows  []Row
@@ -183,9 +179,8 @@ func (w *writer) column(name string) (int, error) {
 
 func (w *writer) row(r Row) error {
 	if w.ctx != nil && w.ctx.Err() != nil {
-		return w.ctx.Err()
+		return context.Cause(w.ctx)
 	}
-
 	if w.total++; w.total > MaxRows {
 		return refuse("The file has more than %d rows, which is the most a file may have.", MaxRows)
 	}
@@ -198,7 +193,6 @@ func (w *writer) row(r Row) error {
 
 func (w *writer) flush() error {
 	w.job.Progress(w.total, 0)
-
 	if len(w.rows) == 0 {
 		return nil
 	}
@@ -307,7 +301,7 @@ func (w *writer) done(name, replace string) (File, error) {
 	}
 	if w.ctx != nil && w.ctx.Err() != nil {
 		_ = w.s.drop(w.f.ID)
-		return File{}, w.ctx.Err()
+		return File{}, context.Cause(w.ctx)
 	}
 	var old string
 	if replace != "" {

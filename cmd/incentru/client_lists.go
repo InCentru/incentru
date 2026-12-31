@@ -55,10 +55,9 @@ func (o *nodeOps) ReadList(ctx context.Context, file client.ListFile) (client.Li
 		name = i18n.Tc(ctx, "Pasted rows")
 	}
 	d, err := e.ReadList(ctx, file.Task, name, b, file.Sheet)
-	if ctx.Err() == context.Canceled {
+	if doing.Stopped(ctx) {
 		return client.ListDraft{}, stoppedProblem(ctx)
 	}
-
 	if err != nil {
 		return client.ListDraft{}, listProblem(ctx, err)
 	}

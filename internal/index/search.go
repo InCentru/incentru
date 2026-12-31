@@ -151,7 +151,6 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 
 // SearchContext lets a person stop a search while it goes through a large list.
 func (s *Searcher) SearchContext(ctx context.Context, q string, o Options) []ResultGroup {
-
 	words := strings.Fields(Fold(q))
 	if (len(words) == 0 && !o.List) || len(s.entries) == 0 {
 		return nil

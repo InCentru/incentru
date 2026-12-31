@@ -1292,6 +1292,9 @@ func testConnection(ctx context.Context, directory, locksFile string, getenv fun
 			return &agentv2.Task{Kind: &agentv2.Task_TestConnection{
 				TestConnection: &agentv2.TestConnection{Connector: c.Connector, Connection: conn}}}
 		})
+	if doing.Stopped(ctx) {
+		return nil, testConnectionFailed{message: doing.ErrStopped.Error()}
+	}
 	if err != nil {
 		return nil, err
 	}

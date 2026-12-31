@@ -930,7 +930,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 
 	now := time.Now().UTC()
 	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
-	if ctx.Err() == context.Canceled {
+	if doing.Stopped(ctx) {
 		return client.TestResult{}, stoppedProblem(ctx)
 	}
 	var failed testConnectionFailed
@@ -954,7 +954,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 			found = discoverEntities(described)
 		}
 	}
-	if ctx.Err() == context.Canceled {
+	if doing.Stopped(ctx) {
 		return client.TestResult{}, stoppedProblem(ctx)
 	}
 	lang := i18n.From(ctx)

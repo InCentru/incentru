@@ -26,14 +26,20 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 )
 
+// settle is the shortest wait between two answers to the same page.
+const settle = time.Second
+
 const (
 	List         = "list"
 	Search       = "search"
 	Test         = "test"
 	Sample       = "sample"
 	File         = "file"
+	Plan         = "plan"
 	Task         = "task"
+	Undo         = "undo"
 	Call         = "call"
+	Install      = "install"
 	Integrations = "integrations"
 	Update       = "update"
 	Check        = "check"
@@ -45,15 +51,17 @@ type Work struct {
 	Kind, System, Name, Query string
 	Tool, Task                string
 	Automatic                 bool
+	// Rows says the count is of rows, each of which has steps of its own.
+	Rows bool
 }
 
 type record struct {
-	Titles map[string]string `json:",omitempty"`
-
 	Work
 	Since        time.Time
 	Step         string
 	Count, Total int
+	// Titles are the translations of Name and Step an integration brings, by language and text.
+	Titles map[string]string `json:",omitempty"`
 }
 
 func (r record) stoppable() bool {
@@ -63,6 +71,13 @@ func (r record) stoppable() bool {
 	}
 	return false
 }
+
+// ErrStopped is why the context of work ended that a person stopped, as opposed to a program that
+// closed or a time that ran out.
+var ErrStopped = errors.New("stopped by the person")
+
+// Stopped reports whether a person stopped the work ctx belongs to.
+func Stopped(ctx context.Context) bool { return errors.Is(context.Cause(ctx), ErrStopped) }
 
 type key struct{}
 type automaticKey struct{}
@@ -78,12 +93,22 @@ type Job struct {
 	dir    string
 	r      record
 	cancel context.CancelFunc
-	once   sync.Once
 	mu     sync.Mutex
+	ended  bool
 }
 
+// Current is the job ctx belongs to, or nil. Work that goes on after the job it came from ended is
+// work of its own.
 func Current(ctx context.Context) *Job {
 	j, _ := ctx.Value(key{}).(*Job)
+	if j == nil {
+		return nil
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.ended {
+		return nil
+	}
 	return j
 }
 
@@ -105,14 +130,14 @@ func Start(ctx context.Context, state string, w Work) (context.Context, *Job) {
 	}
 	j := &Job{dir: dir, r: record{Work: w, Since: time.Now().UTC()}}
 	j.publish()
-	var cancel context.CancelFunc
+	var cancel context.CancelCauseFunc
 	if j.r.stoppable() {
-		ctx, cancel = context.WithCancel(ctx)
+		ctx, cancel = context.WithCancelCause(ctx)
 		go watch(ctx, dir, cancel)
 	}
 	j.cancel = func() {
 		if cancel != nil {
-			cancel()
+			cancel(nil)
 		}
 		unlock()
 		clean(dir)
@@ -120,7 +145,7 @@ func Start(ctx context.Context, state string, w Work) (context.Context, *Job) {
 	return context.WithValue(ctx, key{}, j), j
 }
 
-func watch(ctx context.Context, dir string, cancel context.CancelFunc) {
+func watch(ctx context.Context, dir string, cancel context.CancelCauseFunc) {
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -129,7 +154,7 @@ func watch(ctx context.Context, dir string, cancel context.CancelFunc) {
 			return
 		case <-tick.C:
 			if _, err := os.Stat(filepath.Join(dir, "stop")); err == nil {
-				cancel()
+				cancel(ErrStopped)
 				return
 			}
 		}
@@ -137,8 +162,14 @@ func watch(ctx context.Context, dir string, cancel context.CancelFunc) {
 }
 
 func (j *Job) End() {
-	if j != nil {
-		j.once.Do(j.cancel)
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if !j.ended {
+		j.ended = true
+		j.cancel()
 	}
 }
 
@@ -164,7 +195,10 @@ func (j *Job) TaskStep(system, step string, count, total int, mod *contract.Modu
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.r.System, j.r.Step, j.r.Count, j.r.Total = system, step, count, total
+	j.r.System, j.r.Step = system, step
+	if !j.r.Rows {
+		j.r.Count, j.r.Total = count, total
+	}
 	j.r.Titles = nil
 	if mod != nil {
 		for _, lang := range i18n.Supported() {
@@ -184,6 +218,9 @@ func (j *Job) TaskStep(system, step string, count, total int, mod *contract.Modu
 // The record only matters while the writer lives. Publish atomically without
 // waiting for a disk sync on every page of a list.
 func (j *Job) publish() {
+	if j.ended {
+		return
+	}
 	b, _ := json.Marshal(j.r)
 	tmp := filepath.Join(j.dir, "new")
 	if os.WriteFile(tmp, b, 0600) == nil {
@@ -224,13 +261,21 @@ func Stop(state, id string) bool {
 	return ok && r.stoppable() && os.WriteFile(filepath.Join(dir, "stop"), nil, 0600) == nil
 }
 
-// Snapshot waits up to 20 seconds for live work or the activity log to change.
+// Snapshot returns the live work and a revision of it. Given the revision of the answer before, it
+// waits up to 20 seconds for live work, the activity log or one of the files in changes to change,
+// and at least settle, so that a page following fast progress asks once a second.
 // The revision also covers the directory, so a short job between reads wakes a waiter.
 func Snapshot(ctx context.Context, state, after string, changes ...string) ([]Entry, string) {
 	tick := time.NewTicker(350 * time.Millisecond)
 	defer tick.Stop()
 	limit := time.NewTimer(20 * time.Second)
 	defer limit.Stop()
+	if after != "" {
+		select {
+		case <-ctx.Done():
+		case <-time.After(settle):
+		}
+	}
 	for {
 		now := []Entry{}
 		root := filepath.Join(state, "doing")

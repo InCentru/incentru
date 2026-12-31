@@ -33,11 +33,21 @@ type Entry struct {
 	Stoppable bool      `json:"stoppable"`
 }
 
+// The states of work that ended.
+const (
+	Finished = "finished"
+	Refused  = "refused"
+	Waiting  = "waiting"
+	Failed   = "failed"
+)
+
 type Ended struct {
-	What    string    `json:"what"`
-	When    time.Time `json:"when"`
-	Outcome string    `json:"outcome"`
-	TookMS  *int64    `json:"took_ms,omitempty"`
+	What string    `json:"what"`
+	When time.Time `json:"when"`
+	// State is one of the states above, and Outcome says it in words.
+	State   string `json:"state"`
+	Outcome string `json:"outcome"`
+	TookMS  *int64 `json:"took_ms,omitempty"`
 }
 
 type Due struct {
@@ -78,10 +88,12 @@ func (r record) entry(id, lang string) Entry {
 		e.What = i18n.T(lang, "Testing %s", r.System)
 	case Search:
 		switch {
+		case r.System == "" && r.Query != "":
+			e.What = i18n.T(lang, "Looking for “%s”", r.Query)
 		case r.System == "":
 			e.What = i18n.T(lang, "Searching the lists")
 		case r.Query != "":
-			e.What = i18n.T(lang, "Asking %s for “%s”", r.System, r.Query)
+			e.What = i18n.T(lang, "Looking for “%s” in %s", r.Query, r.System)
 		default:
 			e.What = i18n.T(lang, "Searching %s", r.System)
 		}
@@ -89,8 +101,12 @@ func (r record) entry(id, lang string) Entry {
 		e.What = i18n.T(lang, "Reading a file")
 	case Sample:
 		e.What = i18n.T(lang, "Reading an example from %s", r.System)
+	case Plan:
+		e.What = i18n.T(lang, "Preparing “%s”", title(r.Name))
 	case Task:
 		e.What = i18n.T(lang, "Running “%s”", title(r.Name))
+	case Undo:
+		e.What = i18n.T(lang, "Undoing “%s”", title(r.Name))
 	case Call:
 		if r.System != "" {
 			e.What = i18n.T(lang, "Asking %s", r.System)
@@ -99,6 +115,8 @@ func (r record) entry(id, lang string) Entry {
 		}
 	case Check:
 		e.What = i18n.T(lang, "Checking for updates")
+	case Install:
+		e.What = i18n.T(lang, "Installing %s", r.System)
 	case Integrations:
 		e.What = i18n.T(lang, "Updating integrations")
 		if r.Total > 0 {
