@@ -12,7 +12,7 @@
   import { at, type System } from "../../lib/script";
   import { canSignIn } from "../../lib/signin";
   import { app, tryCompany } from "../../lib/store.svelte";
-  import type { ConnectorInfo, Integrations, TestResult } from "../../lib/systemtypes";
+  import type { ConnectorInfo, TestResult } from "../../lib/systemtypes";
   import type { Connection } from "../../lib/types";
   import Button from "../../parts/Button.svelte";
   import ConnectOne from "../../parts/ConnectOne.svelte";
@@ -23,7 +23,9 @@
   import Slab from "../../parts/Slab.svelte";
   import { fitting, guideFor, holds, names, WORDS, type Guide } from "../firstrun";
   import { looksLikeAddress } from "../recognise";
-  import { pickable, picks, type Offer } from "../picker";
+  import MarketplaceProblem from "../MarketplaceProblem.svelte";
+  import { Marketplace } from "../marketplace.svelte";
+  import { pickable, picks } from "../picker";
   import Row from "./Row.svelte";
   import { first, read, removeScript, take } from "./state.svelte";
 
@@ -31,7 +33,7 @@
 
   const MANY = 8;
   let connectors = $state.raw<ConnectorInfo[]>([]);
-  let offers = $state.raw<Offer[]>([]);
+  const market = new Marketplace();
   let have = $state.raw<Connection[]>([]);
   let guides = $state.raw<Guide[]>([]);
   let problem = $state("");
@@ -47,7 +49,7 @@
   onMount(async () => {
     // Everything works without the guides and the marketplace.
     get<Guide[] | null>("/api/guides").then((l) => (guides = l || []), () => {});
-    get<Integrations>("/api/integrations").then((m) => (offers = m.entries || []), () => {});
+    void market.load();
     const saved = first.saved;
     get<Connection[] | null>("/api/connections").then((l) => {
       have = l || [];
@@ -61,16 +63,17 @@
 
   const added = $derived(first.saved.added);
   const taken = $derived([...new Set([...have.map((c) => c.name), ...added.map((a) => a.name)])]);
-  const systems = $derived(picks(connectors, offers, have, (c: ConnectorInfo) => !!c.sign_in && canSignIn(c)));
+  const systems = $derived(picks(connectors, market.entries, have, (c: ConnectorInfo) => !!c.sign_in && canSignIn(c)));
   const isAddress = $derived(looksLikeAddress(typed));
   const listed = $derived(word ? fitting(systems, word) : typed.trim() && !isAddress ? pickable(systems, typed, "") : []);
   const shown = $derived(all ? listed : listed.slice(0, MANY));
   const script = $derived(first.script);
+  const nothing = $derived(!listed.length);
   // Somebody still typing is not told that nothing was found.
   let paused = $state(false);
   $effect(() => {
     paused = false;
-    if ((!typed.trim() && !word) || isAddress || listed.length) return;
+    if ((!typed.trim() && !word) || isAddress || !nothing) return;
     const timer = setTimeout(() => (paused = true), 1000);
     return () => clearTimeout(timer);
   });
@@ -219,7 +222,13 @@
   </section>
   {#if listed.length > shown.length}<div><Button onclick={() => (all = true)}>{t("Show all {n}", { n: listed.length })}</Button></div>{/if}
 {:else if paused && !isAddress}
-  <p class="quiet" role="status">{addressStart ? t("Type the whole address, such as example.org") : t("Nothing goes by that name. Type its address, or pick one of these.")}</p>
+  {#if market.problem}
+    <MarketplaceProblem {market} />
+  {:else if market.loading}
+    <p class="quiet" role="status">{t("Looking…")}</p>
+  {:else}
+    <p class="quiet" role="status">{addressStart ? t("Type the whole address, such as example.org") : t("Nothing goes by that name. Type its address, or pick one of these.")}</p>
+  {/if}
 {/if}
 
 {#if !script && !first.reading && !looked && !listed.length}

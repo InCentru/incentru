@@ -32,7 +32,7 @@ leave it as it is.
 2. Under the field, click **a shop**, then **WooCommerce**.
 3. Type your **Shop address** and click **Sign in with WooCommerce**. Your shop opens in the browser.
 4. Sign in there as an administrator or a shop manager and approve incentru. There is nothing to copy.
-5. Close that page and come back to incentru. If the form is still open, click **Add WooCommerce**.
+5. Close that page and return to the app. incentru checks the sign-in and adds your shop.
    Then click **Go on**.
 6. Choose **Morning check** and click **Start with this**. At **Do you use an AI tool?** choose **Not now** and click
    **Open incentru**.

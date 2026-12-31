@@ -27,6 +27,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
   filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
   invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **Adding a system takes one sign-in button.** The form for WordPress, WooCommerce and others that sign in through their own page
+  had two with the same words. The one that is left signs in, checks the system and adds it. If you chose to make the password
+  yourself, **or use the sign-in button** brings the button back.
+- **A search that finds nothing says when the marketplace couldn't be read**, at first start and in **Add a system**, with **Try
+  again**. **Add a system** shows what comes with incentru at once, without waiting for the marketplace.
 - **Let your AI tool work with a list without reading all of it.** Drop a spreadsheet or another list on the app, or use
   `incentru files add`. Your AI tool can then look rows up in it, count them, compare a column with one of your systems and save the
   rows it picked as a new file. It gets short answers with placeholders for people's details, and incentru removes the copy after
