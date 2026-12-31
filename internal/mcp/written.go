@@ -385,7 +385,7 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
 		return nil, refusal, nil
 	}
-	if t.Script != nil && t.Script.ID != "" {
+	if s.cfg.Caller == nil && t.Script != nil && t.Script.ID != "" {
 		if of := s.scriptStore().Find(t.Script.ID); len(of) == 1 && of[0].Words != "" {
 			w.For = t.Script.ID
 		}

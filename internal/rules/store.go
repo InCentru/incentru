@@ -89,10 +89,19 @@ func Take(stateDir string, doc *contract.RulesDocument, s Signed) (changed bool,
 	return true, fileutil.WriteAtomic(stateDir, FileName, append(data, '\n'), 0o600)
 }
 
+// Required returns a source that refuses every action when no rules apply.
+func Required(dir string) *Source { return &Source{dir: dir, required: true} }
+
+// HasPerson reports whether the rules identify this person.
+func (s *Set) HasPerson(id string) bool {
+	return s != nil && s.broken == nil && id != "" && s.people[id] != nil && !s.doc.Open
+}
+
 // Source gives the rules in force in a state directory, also when another process of incentru
 // changes them.
 type Source struct {
-	dir string
+	required bool
+	dir      string
 
 	mu   sync.Mutex
 	read bool
@@ -125,6 +134,13 @@ func NewSource(stateDir string) *Source { return &Source{dir: stateDir} }
 // Current returns the rules in force, or nil when there are none. When they can't be read, the
 // Set refuses everything. Ask it for every decision instead of keeping the Set.
 func (s *Source) Current() *Set {
+	set := s.current()
+	if s != nil && s.required && set == nil {
+		return &Set{broken: errors.New("rules are required")}
+	}
+	return set
+}
+func (s *Source) current() *Set {
 	if s == nil {
 		return nil
 	}

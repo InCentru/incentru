@@ -51,6 +51,12 @@ import (
 
 // Config is what Serve runs with.
 type Config struct {
+	// Caller is the authenticated person. Only a local process may leave it nil.
+	Caller  *rules.Caller
+	Number  func(string, int) int
+	Machine func(*Config) error
+
+	ListChanged bool
 	// StateDir shares live calls with the local Client.
 	StateDir string
 
@@ -115,7 +121,7 @@ type Config struct {
 	// owner's approve_changes lock is on, or once the session read text from a connection holding
 	// outside content. With either and Approvals nil, every change is refused.
 	Approvals *approval.Store
-	// Rules are the rules about who may do what. The session belongs to the person of this computer.
+	// Rules determine which systems, actions and fields the caller may use.
 	Rules *rules.Source
 	// ApprovalLink returns the Client's address for the held change id.
 	ApprovalLink func(id string) string
@@ -164,7 +170,7 @@ const PausedMessage = "InCentru is paused on this computer, so your AI tool can'
 const DefaultRows = 20
 
 // The protocol versions this server speaks, newest first.
-var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+var protocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 // askFirst is what a tool that changes a target says about asking the user: localHold when the
 // user approves each change in the app, orgHold when an approver of the organisation
@@ -216,6 +222,13 @@ const (
 
 // Serve answers MCP requests from r on w until r ends or ctx is done.
 func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
+	session := New(cfg)
+	defer session.End()
+	return newConn(r, w).serve(ctx, session.s.handle)
+}
+
+// New starts a private MCP session.
+func New(cfg Config) *Session {
 	if cfg.Rows < 1 {
 		cfg.Rows = DefaultRows
 	}
@@ -224,6 +237,7 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 	}
 	s := &server{cfg: cfg, table: masking.NewTable(), heldCalls: map[string]string{},
 		orgCalls: map[string]orgCall{}}
+	s.table.Number = cfg.Number
 	if cfg.Reveal != nil {
 		s.session = cfg.Reveal.ID()
 	} else if cfg.Record != nil {
@@ -235,13 +249,23 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 		s.cfg.Load = s.withFiles(cfg.Load)
 		s.lendFiles()
 	}
-	err := newConn(r, w).serve(ctx, s.handle)
+	return &Session{s: s}
+}
+
+func (session *Session) End() {
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	if session.closed {
+		return
+	}
+	session.closed = true
+	cfg := session.s.cfg
+
 	if cfg.Record != nil {
 		if err := cfg.Record.End(); err != nil {
 			cfg.Log.Warn("the record of this session could not be closed", "err", err)
 		}
 	}
-	return err
 }
 
 type server struct {
@@ -332,7 +356,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		s.sizes.addStart(instructions)
 		return map[string]any{
 			"protocolVersion": v,
-			"capabilities":    map[string]any{"prompts": map[string]any{}, "tools": map[string]any{"listChanged": false}},
+			"capabilities":    map[string]any{"prompts": map[string]any{}, "tools": map[string]any{"listChanged": s.cfg.ListChanged}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
 			"instructions":    instructions,
 		}, nil
@@ -765,6 +789,11 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		}
 		if t, args, err = resolve(tools, t, args); err != nil {
 			return nil, err
+		}
+	}
+	if s.cfg.Caller != nil {
+		if refusal := s.checkPlaceholders(args); refusal != nil {
+			return refusal, nil
 		}
 	}
 	var out any

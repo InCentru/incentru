@@ -10,23 +10,29 @@ import (
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/pairing"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // appLinks makes the links an AI session gives the user. On a person's own computer they open the
 // Client there. On the directory of a server they open the app paired with it, on the person's
 // computer, where an address of the server's own would lead nowhere.
 type appLinks struct {
-	dir string
+	dir    string
+	person string
+	remote bool
 	// startClient starts this computer's Client if it is not running.
 	startClient func()
 }
 
-// server is the server that runs on the directory. A node enrolled in an organisation counts as
-// none, since no app can pair with it.
+// server is the server that runs on the directory.
 func (l appLinks) server() (pairing.ServerInfo, bool) {
 	info, ok := pairing.ReadServer(l.dir)
-	if !ok || enrolled(l.dir) {
+	if !ok {
 		return pairing.ServerInfo{}, false
+	}
+	if l.person != "" {
+		set := rules.NewSource(l.dir).Current()
+		info.Apps = slices.DeleteFunc(info.Apps, func(a pairing.App) bool { return set.App(a.Fingerprint) != l.person })
 	}
 	return info, true
 }
@@ -34,7 +40,13 @@ func (l appLinks) server() (pairing.ServerInfo, bool) {
 // to is the link to the page route, such as approvals/abcd2345.
 func (l appLinks) to(route string) string {
 	if info, ok := l.server(); ok {
+		if l.person != "" && len(info.Apps) == 0 {
+			return "Connect your InCentru app to this server"
+		}
 		return applink.ForServer(info.ID, route)
+	}
+	if l.remote {
+		return "Connect your InCentru app to this server"
 	}
 	l.startClient()
 	return client.AppLink(l.dir, client.ReadPort(l.dir), route)
@@ -48,6 +60,9 @@ func (l appLinks) place(page string) string {
 		return ""
 	}
 	if len(info.Apps) == 0 {
+		if l.person != "" {
+			return " (ask the administrator to pair your app and name you in the rules)"
+		}
 		return fmt.Sprintf(" (no app is paired with this server yet: \"%s\" on it shows how to connect the InCentru app)",
 			serverCommand("incentru server pair"))
 	}

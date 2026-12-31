@@ -34,6 +34,9 @@ var errRuled = errors.New(rules.Refusal)
 // and nil allows everything.
 func (s *server) rulesNow() (set *rules.Set, who rules.Caller) {
 	set = s.cfg.Rules.Current()
+	if s.cfg.Caller != nil {
+		return set, *s.cfg.Caller
+	}
 	return set, set.Asker(rules.Caller{})
 }
 

@@ -111,6 +111,9 @@ func (s *server) orgGate() func(conn *local.Connection) (held bool, blocked stri
 	blocked := ""
 	if c, err := s.org(); err != nil || c == nil {
 		blocked = orgNoAsk
+		if s.cfg.Caller != nil {
+			blocked = "This change requires approval in InCentru Cloud. A remote AI tool cannot request it."
+		}
 	}
 	exempt := rule.GetExemptConnections()
 	return func(conn *local.Connection) (bool, string) {

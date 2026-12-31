@@ -66,7 +66,9 @@ func (s *server) taskTools() []tool {
 		tools[0].description = strings.TrimSuffix(tools[0].description, aboutWriting)
 	}
 	if !s.cfg.Locks.ReadOnly {
-		tools[0].schema["properties"].(map[string]any)["script"] = map[string]any{"type": "string", "description": "Replace a script. Give its id, name or an empty string."}
+		if s.cfg.Caller == nil {
+			tools[0].schema["properties"].(map[string]any)["script"] = map[string]any{"type": "string", "description": "Replace a script. Give its id, name or an empty string."}
+		}
 		tools = append(tools, tool{name: toolRunTask, title: "Run a task",
 			description: "Runs a task: search for it in `tasks` first, for its inputs. A task that changes " +
 				"something: " + askFirst(s.holds(), false, "") + " A person or a record is given as a placeholder, an " +
@@ -93,7 +95,7 @@ func (s *server) taskTools() []tool {
 func (s *server) callTask(ctx context.Context, name string, args map[string]any) (any, error) {
 	switch name {
 	case toolTasks:
-		if id, ok := args["script"].(string); ok && !s.cfg.Locks.ReadOnly {
+		if id, ok := args["script"].(string); ok && !s.cfg.Locks.ReadOnly && s.cfg.Caller == nil {
 			return textResult(compactJSON(s.readScript(ctx, id)), false), nil
 		}
 		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
