@@ -299,7 +299,7 @@ export function reached(run: Pick<TaskRun, "state" | "systems">): { done: number
 export function thingDot(state: string): "ok" | "warn" | "bad" | "none" {
   if (["made", "changed", "already", "read"].includes(state)) return "ok";
   if (["failed", "wrong", "check"].includes(state)) return "bad";
-  return ["will_make", "will_change", "running", "undoing"].includes(state) ? "warn" : "none";
+  return ["will_make", "will_change", "running", "undoing", "not_sure"].includes(state) ? "warn" : "none";
 }
 
 const STATES: Record<string, string> = {

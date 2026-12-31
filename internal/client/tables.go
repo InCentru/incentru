@@ -96,6 +96,8 @@ type TaskBrake struct {
 	Rules     []BrakeRule        `json:"rules"`
 	Suggested []contract.OwnStop `json:"suggested"`
 	Runs      []BrakeRun         `json:"runs"`
+	// AsksModel says what the task changes depends on what a model answers.
+	AsksModel bool `json:"asks_model,omitempty"`
 }
 
 // BrakeRule is a rule with its words.

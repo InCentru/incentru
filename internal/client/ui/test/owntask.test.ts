@@ -301,6 +301,30 @@ test("a word found on one system creates a step for every system that can", asyn
   expect(asked.find((x) => x.path === "POST /api/own-tasks")?.body).toMatchObject({ task: { steps: [{ every: "disable" }] } });
 });
 
+test("a step asks a model, which answers only when the person presses the button", async () => {
+  const chat = { id: "action:Local model:chat", key: "chat", system: "Local model", connector: "llm", changes: false, title: "Ask", about: { key: "", kind: "", label: "" } };
+  const looks: OwnTaskDraft = { ...NOTHING, steps: { s1: { system: "Local model", model: "It runs on this computer or its network, and sees the values." } } };
+  client({ "/api/own-tasks/draft": looks, "/api/tasks": [], "/api/actions": [chat], "/api/own-tasks/examples": { reads: [], rows: [], of: 0 },
+    "/api/own-tasks/answers": { rows: [{ name: "Laptop", shown: { label: "Answer", value: "device" } }, { name: "Hello", not_sure: "The model said it was not sure." }], of: 9, questions: "2 questions to Local model, of at most 100." } });
+  await edits("new");
+  [...pane()!.querySelectorAll<HTMLButtonElement>("button.whole")].find((b) => b.textContent!.startsWith("Ask a model"))!.click();
+  await checked();
+  expect(pane()!.textContent).toContain("sees the values");
+  type(pane()!.querySelector<HTMLTextAreaElement>('[data-focus="ask_model"]')!, "What is it?");
+  type(pane()!.querySelector<HTMLInputElement>('[aria-label="Answer 1"]')!, "device");
+  await checked();
+  expect(document.querySelector(".edit .main")!.textContent).toContain("Ask Local model: What is it?");
+  expect(asked.some((x) => x.path.endsWith("/answers"))).toBe(false);
+
+  button("See its answer")!.click();
+  await settle();
+  expect(asked.find((x) => x.path === "POST /api/own-tasks/answers")?.body).toMatchObject({ step: "s1", task: { steps: [{ system: "s1", ask_model: { question: "What is it?", choose: [{ value: "device" }, { value: "" }] } }] } });
+  expect(pane()!.querySelector(".answers")!.textContent).toMatch(/Laptop.*device.*Hello.*Not sure: The model said.*From 9.*2 questions/s);
+  type(pane()!.querySelector<HTMLTextAreaElement>('[data-focus="ask_model"]')!, "Which is it?");
+  await settle();
+  expect(pane()!.querySelector(".answers")).toBeNull(); // the answers were to another question
+});
+
 test("a new task takes the name of its first step until it has one of its own", async () => {
   const off = { ...shop, id: "action:Shop:off", key: "off", title: "Turn off" };
   client({ "/api/own-tasks/draft": NOTHING, "/api/tasks": [], "/api/actions": [off, { ...shop, title: "Add a note" }],

@@ -666,11 +666,19 @@ func (o *nodeOps) planView(ctx context.Context, e *tasks.Engine, p *tasks.Plan) 
 		v.Over = &client.BrakeOver{OwnStop: p.Brake.Rule, N: p.Brake.N}
 	}
 	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
-	v.Results = o.shownViews(ctx, p)
+	v.Questions, v.Results = questionsView(lang, p), o.shownViews(ctx, p)
 	if p.Report {
 		v.Page = reportView(lang, e.Report(ctx, p), o.moduleOf)
 	}
 	return v
+}
+
+// questionsView says what the plan asked a model, or "".
+func questionsView(lang string, p *tasks.Plan) string {
+	if p.Questions == nil || p.Questions.Asked == 0 {
+		return ""
+	}
+	return p.Questions.Msg().In(lang, nil)
 }
 
 // noteViews are notes on the plan in the person's language.
@@ -840,7 +848,7 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	}
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
 		Summary: summary, At: r.At, Started: r.Started, Finished: r.Finished,
-		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.noteViews(ctx, r.Plan, r.Plan.Cuts()), NotKnown: o.noteViews(ctx, r.Plan, r.Plan.NotKnown()), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.noteViews(ctx, r.Plan, r.Plan.Cuts()), NotKnown: o.noteViews(ctx, r.Plan, r.Plan.NotKnown()), Questions: questionsView(i18n.From(ctx), r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if r.Why != nil {
 		v.Why = r.Why.In(i18n.From(ctx), nil)
 	}

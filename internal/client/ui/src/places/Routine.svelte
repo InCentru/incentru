@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, get, post, put } from "../lib/api";
-  import { brakeProblem } from "../lib/brake";
+  import { bounded, brakeProblem } from "../lib/brake";
   import { takeDraft } from "../lib/draft";
   import { N_, t } from "../lib/i18n";
   import { blank, foundIn, recipients, setRecipients, resultProblem, taskBefore, toModel, toRoutine, type Model } from "../lib/routine";
@@ -157,6 +157,7 @@
       if (table) return t("Say in the task where “{table}” is read: a routine can't ask for its rows.", { table: table.label });
       const wrong = brakeProblem(f.brake, task.stop_if, !!f.form.through, model.when === "schedule");
       if (wrong) return wrong;
+      if (task.trust_answers && !bounded(task.stop_if, f.brake.rules)) return t("Say how many changes of any kind are too many when nobody looks at the model’s answers.");
     }
     return resultProblem(model.do);
   });
@@ -413,7 +414,7 @@
             {:else if d.task}
               <DoTask bind:task={d.task} {tasks} {hasItem} n={i} />
               {@const f = facts[d.task.id]}
-              {#if f}<Brake bind:task={d.task} brake={f.brake} through={!!f.form.through} scheduled={model.when === "schedule"} fresh={!kept.has(d.task.id)} n={i} />{/if}
+              {#if f}<Brake bind:task={d.task} brake={f.brake} through={!!f.form.through} scheduled={model.when === "schedule"} fresh={!kept.has(d.task.id)} asks={model.ask} n={i} />{/if}
             {:else if d.result}
               {@const of = taskBefore(model.do, i)}
               <ResultStep bind:result={d.result} inputs={model.base.inputs} n={i} none={!!of && !!facts[of.id] && !facts[of.id].form.through} />

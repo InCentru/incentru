@@ -42,7 +42,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   computer or elsewhere: which of these is it, what are these details, or write a draft. The check shows each answer before anything
   changes, and what the model isn't sure about is left alone. A model elsewhere gets stand-ins for the values you haven't let it see.
   A task has a limit on its questions, and a routine goes by the answers alone only when you say so, with a limit on
-  what it changes. `incentru tasks answers` shows the answers for a few real things. See [Ask a model](docs/tasks.md#ask-a-model).
+  what it changes. `incentru tasks answers`, or **See its answer** in the app, shows the
+  answers for a few real things. See [Ask a model](docs/tasks.md#ask-a-model).
 - **A task can look at your watches.** In a task's file, a step with `watch`, such as `["site_down"]`, gives the list of what is wrong
   now, for later steps and the result. "Morning check" and the other ready-made routines that only check are now such files, which you
   can read and copy. Those you turned on go on as before. See

@@ -3,7 +3,7 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { amount, brakeProblem, isShare, isWrong, rule, uncovered } from "../src/lib/brake";
+import { amount, bounded, brakeProblem, isShare, isWrong, rule, uncovered } from "../src/lib/brake";
 import { resultProblem, toModel, toRoutine } from "../src/lib/routine";
 import type { Do, Routine, TaskBrake } from "../src/lib/types";
 import Brake from "../src/parts/Brake.svelte";
@@ -94,4 +94,23 @@ test("a result is saved by a name, and says when the task gives none", () => {
   shown = mount(ResultStep, { target: document.body, props: { get result() { return box.result; }, set result(v) { box.result = v; }, n: 1, none: false } });
   flushSync();
   expect([...document.querySelectorAll("input")].some((i) => i.value === "teams")).toBe(true);
+});
+
+test("a routine goes by a model's answers only when the person says so, with a number it stops at", () => {
+  const brake = { takes_away: [], rules: [], suggested: [], runs: [], asks_model: true } as TaskBrake;
+  const box = $state({ task: { id: "own:x" } as Task, asks: true });
+  shown = mount(Brake, { target: document.body, props: { get task() { return box.task; }, set task(v) { box.task = v; }, brake, through: true, scheduled: true, fresh: false, get asks() { return box.asks; }, n: 0 } });
+  flushSync();
+  const tick = () => document.querySelector<HTMLInputElement>(".trust input");
+  expect(tick()).toBeNull(); // it asks first anyway
+  box.asks = false;
+  flushSync();
+  expect(tick()!.checked).toBe(false);
+  tick()!.click();
+  flushSync();
+  expect(box.task).toMatchObject({ trust_answers: true, stop_if: [{ more_than: 20 }] });
+  tick()!.click();
+  flushSync();
+  expect(box.task.trust_answers).toBeUndefined();
+  expect([bounded([{ more_than: 5, of: "made" }], []), bounded([{ more_than_percent: 5 }], []), bounded(undefined, [{ more_than: 5 }])]).toEqual([false, false, true]);
 });

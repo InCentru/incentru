@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -91,6 +92,26 @@ func (q Questions) Msg() i18n.Msg {
 
 // ModelTitle is what a step that asks a model is called.
 func ModelTitle() i18n.Msg { return i18n.F("Ask a model") }
+
+// ModelWords say what a step asks a model, and how it answers.
+func ModelWords(m contract.OwnModelAsk) []i18n.Msg {
+	out := []i18n.Msg{i18n.V("“" + m.Question + "”")}
+	switch {
+	case m.Write != nil:
+		return append(out, i18n.F("It writes a text of at most %s characters.", i18n.V(strconv.Itoa(m.Write.Longest()))))
+	case len(m.Choose) > 0:
+		var values []string
+		for _, c := range m.Choose {
+			values = append(values, c.Value)
+		}
+		return append(out, i18n.F("It answers with one of: %s", i18n.V(strings.Join(values, ", "))))
+	}
+	var labels []string
+	for _, f := range m.Fields {
+		labels = append(labels, f.Label)
+	}
+	return append(out, i18n.F("It finds: %s", i18n.V(strings.Join(labels, ", "))))
+}
 
 // ModelWhere says where the model runs and what it gets to see.
 func ModelWhere(here bool) i18n.Msg {

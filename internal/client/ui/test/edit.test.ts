@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { addRun, askFacts, atKey, blank, canMove, History, lists, move, newList, open, outcomes, put, question, remove, run as runForm, sources, spot, tidy, walk, type Forms } from "../src/lib/edit";
+import { addAsk, addField, addRun, answerKind, answerWith, askFacts, atKey, blank, canMove, History, lists, move, newList, open, outcomes, put, question, remove, run as runForm, sources, spot, tidy, walk, type Forms } from "../src/lib/edit";
 import { changes, told, type Seen } from "../src/lib/editwords";
 import { parse, parseText, write, writeText } from "../src/lib/formula";
 import type { OwnTaskDraft, OwnTaskFile, OwnTaskShape, TaskForm, TaskInput } from "../src/lib/types";
@@ -192,4 +192,44 @@ test("a step that checks watches says what it looks for, and can be made another
   runForm(task, task.steps[0], run("action:Staff:close"));
   expect(task.steps[0].watch).toBeUndefined();
   expect(task.steps[0].action).toBe("close");
+});
+
+test("a step can ask a model, answer in another way, and be made another", () => {
+  const task = blank();
+  const find = addRun(task, run("action:Staff:search"), FORMS);
+  const key = addAsk(task, "Local model", "llm", { after: find });
+  const ask = () => spot(task, key)!.step.ask_model!;
+  ask().question = "Is this account still used?";
+  ask().look_at = [{ name: "Off", value: { from: { step: find, value: "rows.off", take: "first" } } }, { name: "Note", value: { text: "{ask.q1}" } }];
+  question(task, "Note");
+  task.most_questions = 20;
+  expect(told({ task, forms: FORMS, draft: undefined }, spot(task, key)!.step)).toBe("Ask Local model: Is this account still used?");
+
+  // What it looks at counts as used: the fact is asked for, and the question and the system stay.
+  askFacts(task, FORMS);
+  expect(spot(task, find)!.step.input?.facts).toEqual({ always: ["off"] });
+  const kept = tidy(task);
+  expect([kept.inputs?.length, Object.values(kept.systems!).map((s) => s.name), kept.most_questions]).toEqual([1, ["Staff", "Local model"], 20]);
+
+  expect(answerKind(ask())).toBe("choose");
+  answerWith(ask(), "fields");
+  addField(ask());
+  expect(ask()).toMatchObject({ fields: [{ key: "f1", kind: "text" }, { key: "f2", kind: "text" }] });
+  expect(ask().choose).toBeUndefined();
+  answerWith(ask(), "write");
+  expect([ask().write, ask().fields]).toEqual([{}, undefined]);
+
+  runForm(task, spot(task, key)!.step, run("action:Staff:close"));
+  expect(ask()).toBeUndefined();
+  expect(tidy(task).most_questions).toBeUndefined();
+});
+
+test("what an AI tool changed in a question to a model is told", () => {
+  const seen = (question: string, value: string): Seen => ({ draft: undefined, forms: {}, task: { version: 2, name: "Sort", systems: { m: { integration: "llm", name: "Local model" } },
+    steps: [{ key: "a", system: "m", ask_model: { question, look_at: [{ name: "Subject", value: { ask: "q1" } }], choose: [{ value }, { value: "other" }] } }] } });
+  expect(changes(seen("What is it?", "access"), seen("What is it?", "access"))).toEqual([]);
+  expect(changes(seen("What is it?", "access"), seen("What is it?", "device")).map((c) => c.now).join()).toContain("device");
+  const both = changes(seen("What is it?", "access"), seen("Which is it?", "device")).map((c) => c.now).join();
+  expect(both).toContain("Which is it?");
+  expect(both).toContain("device");
 });

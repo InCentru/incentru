@@ -8,7 +8,7 @@
 import { paths } from "./formula";
 import { filled } from "./picked";
 import type {
-  OwnTaskDraft, OwnTaskField, OwnTaskFile, OwnTaskFileStep, OwnTaskIf, OwnTaskListAt, OwnTaskListStep, OwnTaskShape, OwnTaskValue, OwnTaskWhere, TaskForm, TaskInput,
+  OwnTaskAsk, OwnTaskDraft, OwnTaskField, OwnTaskFile, OwnTaskFileStep, OwnTaskIf, OwnTaskListAt, OwnTaskListStep, OwnTaskShape, OwnTaskValue, OwnTaskWhere, TaskForm, TaskInput,
 } from "./types";
 
 export const MOST_STEPS = 40;
@@ -122,6 +122,7 @@ export function run(task: OwnTaskFile, s: OwnTaskFileStep, form: TaskForm): void
   delete s.recipe;
   delete s.every;
   delete s.watch;
+  delete s.ask_model;
   delete s.work;
   delete s.choices;
   if (kind === "recipe") s.recipe = rest.join(":");
@@ -240,6 +241,37 @@ export function addRun(task: OwnTaskFile, form: TaskForm, forms: Forms, where: W
   }
   return key;
 }
+
+/** What a question to a model can have. */
+export const ASK = { values: 10, choices: 30, fields: 10, words: 1500, longest: 5000, questions: 100, most: 1000 };
+
+export type AnswerKind = "choose" | "fields" | "write";
+export const answerKind = (m: OwnTaskAsk): AnswerKind => (m.write ? "write" : m.fields ? "fields" : "choose");
+
+/** answerWith has the model answer in another way. The choices or fields it had are gone, and undo brings them back. */
+export function answerWith(m: OwnTaskAsk, kind: AnswerKind): void {
+  if (kind === answerKind(m)) return;
+  delete m.choose;
+  delete m.fields;
+  delete m.write;
+  if (kind === "write") m.write = {};
+  else if (kind === "fields") addField(m);
+  else m.choose = [{ value: "" }, { value: "" }];
+}
+
+/** addField adds a field with a key of its own, which stays when the person gives it another name. */
+export function addField(m: OwnTaskAsk): void {
+  const fields = (m.fields ??= []);
+  fields.push({ key: free("f", fields.map((f) => f.key)), label: "", kind: "text" });
+}
+
+/** addAsk adds a step that asks the model on the connection with the name. */
+export function addAsk(task: OwnTaskFile, name: string, integration: string, where: Where = {}): string {
+  return put(task, { system: slotFor(task, name, integration), ask_model: { question: "", look_at: [], choose: [{ value: "" }, { value: "" }] } }, where);
+}
+
+/** given are all the values a step is given: its details, and what a model looks at. */
+export const given = (s: OwnTaskFileStep): OwnTaskValue[] => [...Object.values(s.input || {}), ...(s.ask_model?.look_at || []).map((l) => l.value)];
 
 /** outcomes are the blocks right after a comparison that go through what it found. */
 export function outcomes(task: OwnTaskFile, key: string): OwnTaskFileStep[] {
@@ -425,7 +457,7 @@ export function askFacts(task: OwnTaskFile, forms: Forms, draft?: OwnTaskDraft):
       if (kind === "item") at(item, rest.join("."));
       else if (kind === "steps") use(rest[0], rest.slice(1).join("."));
     };
-    for (const v of Object.values(s.input || {})) for (const p of reads(v)) read(p, block?.each);
+    for (const v of given(s)) for (const p of reads(v)) read(p, block?.each);
     for (const c of s.if || []) read(pathOf(c), over.at(-1)?.each);
     for (const w of s.each?.where || []) at(s.each, w.field);
     const l = s.list;
@@ -450,10 +482,12 @@ export function tidy(from: OwnTaskFile): OwnTaskFile {
   const task = structuredClone(from);
   const asked = new Set<string>();
   const systems = new Set<string>();
+  let asks = false;
   const ask = (v: OwnTaskValue) => reads(v).forEach((p) => p.startsWith("ask.") && asked.add(p.split(".")[1]));
   walk(task, (s) => {
     for (const k of [s.system, ...(s.systems || []), ...Object.keys(s.choices || {}).map((c) => c.slice(0, c.indexOf("/")))]) if (k) systems.add(k);
-    Object.values(s.input || {}).forEach(ask);
+    given(s).forEach(ask);
+    asks ||= !!s.ask_model;
     s.if?.forEach(ask);
     for (const side of [s.list?.first, s.list?.second]) if (side?.formula) ask({ formula: side.formula });
     if (s.if && !s.if.length) delete s.if;
@@ -474,6 +508,7 @@ export function tidy(from: OwnTaskFile): OwnTaskFile {
   if (!task.inputs?.length) delete task.inputs;
   if (!task.tables?.length) delete task.tables;
   if (!task.stop_if?.length) delete task.stop_if;
+  if (!asks) delete task.most_questions;
   if (!task.result?.columns.length) delete task.result;
   return task;
 }

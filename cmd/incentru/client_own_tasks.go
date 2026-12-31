@@ -594,6 +594,16 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 		v.Watch = o.watchWords(lang, st.Watch)
 	case st.AskModel != nil:
 		v.Title, v.Known, v.Changes = tasks.ModelTitle().In(lang, nil), true, false
+		for _, m := range tasks.ModelWords(*st.AskModel) {
+			v.Asks = append(v.Asks, m.In(lang, nil))
+		}
+		if len(d.Parts) > 0 {
+			v.Asks = append(v.Asks, tasks.ModelWhere(modelRunsHere(d.Parts[0].Conn)).In(lang, nil))
+		}
+		st.Input = st.Details()
+		for i, l := range st.AskModel.LookAt {
+			form[contract.LookKey(i)] = contract.TaskInput{Key: contract.LookKey(i), Label: l.Name}
+		}
 	case len(d.Parts) > 0:
 		v.Title, v.Known, v.Changes = tx.of(d.Title), true, d.Changes()
 		if !d.Action {

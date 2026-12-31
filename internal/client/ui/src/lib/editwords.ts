@@ -63,6 +63,12 @@ export function fieldName(shape: OwnTaskShape | undefined, path: string): string
   return inside?.in || plainName(path);
 }
 
+/** short is the start of a long text. */
+const short = (text: string): string => {
+  const line = text.trim().replace(/\s+/g, " ");
+  return line.length > 80 ? line.slice(0, 79).trimEnd() + "…" : line;
+};
+
 /** stepName is a step in a few words. */
 export function stepName(e: Seen, key: string): string {
   const table = e.task.tables?.find((x) => x.key === key);
@@ -71,6 +77,7 @@ export function stepName(e: Seen, key: string): string {
   if (!s) return t("a step that is gone");
   if (s.list) return s.list.do === "compare" ? t("the comparison") : listName(e, { step: key, list: "items" });
   if (s.watch) return t("Check your systems");
+  if (s.ask_model) return short(s.ask_model.question) || t("Ask a model");
   if (s.each && !runs(s)) return t("each of {list}", { list: listName(e, s.each) });
   return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || s.every || key;
 }
@@ -221,6 +228,10 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
     const topics = e.draft?.steps[s.key]?.watch || s.watch.map(plainName);
     return { text: N_("Check your systems: {topics}"), parts: { topics: hole("run", topics.join(", ")) } };
   }
+  if (s.ask_model) {
+    const name = e.task.systems?.[s.system || ""]?.name || e.draft?.steps[s.key]?.system || "";
+    return { text: N_("Ask {model}: {question}"), parts: { model: hole("ask_model", name), question: hole("ask_model", short(s.ask_model.question)) } };
+  }
   if (s.each && !runs(s)) return eachSentence(e, s);
   const place = e.draft?.steps[s.key];
   const title = place?.title || (s.recipe || s.every ? e.forms[formOf(e.task, s)]?.title : undefined) || stepName(e, s.key);
@@ -331,6 +342,7 @@ export function changes(was: Seen, now: Seen): Change[] {
     };
     if (!old) {
       add(k, t("New step"), undefined, told(now, s));
+      if (s.ask_model) add(k, t("Step"), ...differs(undefined, s.ask_model));
       add(k, t("Goes through"), undefined, each(now, s));
       inputs();
       continue;
@@ -340,10 +352,11 @@ export function changes(was: Seen, now: Seen): Change[] {
     inputs();
     const through = (x: OwnTaskFileStep) => ({ ...x.each, steps: undefined });
     if (!seen) {
-      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "every", "work", "watch", "if", "list"]));
+      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "every", "work", "watch", "if", "list", "ask_model"]));
       add(k, t("Goes through"), ...differs(through(old), through(s)));
     } else {
       if (s.list?.do === "compare") add(k, t("Step"), ...differs(old.list, s.list));
+      if (s.ask_model || old.ask_model) add(k, t("Step"), ...differs(old.ask_model, s.ask_model));
       add(k, t("Goes through"), ...differs(old.each, s.each, ["only"]));
     }
     add(k, t("Step"), ...differs(old, s, ["optional", "off", "choices"]));
@@ -355,6 +368,7 @@ export function changes(was: Seen, now: Seen): Change[] {
 
   const stops = (e: Seen) => (e.task.stop_if || []).map(ruleWords).join(", ") || undefined;
   add("", t("When it is too much"), stops(was), stops(now));
+  add("", t("Most questions to a model"), was.task.most_questions?.toString(), now.task.most_questions?.toString());
   const [a, b] = [was.task.result, now.task.result];
   add("", t("Result"), a?.columns.map((c) => c.name).join(", "), b?.columns.map((c) => c.name).join(", "));
   if (a && b) {

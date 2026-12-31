@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -205,4 +206,52 @@ func TestAModelElsewhereGetsStandIns(t *testing.T) {
 		t.Fatalf("run: %d %s%s", code, out, errOut)
 	}
 	want(t, "the helpdesk", strings.Join(r.changesOf("helpdesk"), "\n"), `internal note "Hello felix.novak@example.org, we are looking at it."`)
+}
+
+func TestTheAppShowsWhatAModelAnswers(t *testing.T) {
+	r, m := withModel(t, nil)
+	ctx := context.Background()
+	task, err := contract.ParseOwnTask([]byte(sortTickets))
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := r.ops.DraftOwnTask(ctx, task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := draft.Steps["sort"]
+	if len(draft.Problems) > 0 || place.System != "helper" || place.Changes || !strings.Contains(place.Model, "sees the values") || place.Gives == nil || len(place.Gives.Fields) != 1 {
+		t.Fatalf("the draft: %+v, problems %+v", place, draft.Problems)
+	}
+	if _, err := r.ops.OwnTaskExamples(ctx, task, client.OwnTaskExampleOf{Step: "note", Value: contract.OwnValue{Text: "{steps.draft.answer}"}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(m.asked()); n != 0 {
+		t.Fatalf("the model was asked %d times while the task was written", n)
+	}
+	got, err := r.ops.OwnTaskAnswers(ctx, task, client.OwnTaskAnswersOf{Step: "sort"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unsure := 0
+	for _, row := range got.Rows {
+		if row.NotSure != "" {
+			unsure++
+		} else if row.Shown == nil {
+			t.Errorf("no answer: %+v", row)
+		}
+	}
+	if len(got.Rows) != 3 || unsure != 1 || !strings.Contains(got.Questions, "4 questions to invented") || len(r.changesOf("helpdesk")) > 0 {
+		t.Errorf("the answers: %+v", got)
+	}
+	look, err := r.ops.OpenOwnTask(ctx, sortTickets, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(look.Steps)
+	for _, w := range []string{"Ask a model", "What is this ticket about?", "It answers with one of: access, device", `"label":"Subject"`} {
+		if !strings.Contains(string(raw), w) {
+			t.Errorf("the open task does not say %q: %s", w, raw)
+		}
+	}
 }

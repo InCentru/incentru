@@ -3,10 +3,13 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { addRun, itemOf, keyOf, lists, MOST_DEEP, MOST_STEPS, MOST_TABLES, count, newList, put, spot, type Where } from "../lib/edit";
+  import { onMount } from "svelte";
+  import { addAsk, addRun, itemOf, keyOf, lists, MOST_DEEP, MOST_STEPS, MOST_TABLES, count, newList, put, spot, type Where } from "../lib/edit";
   import type { Editing } from "../lib/editing.svelte";
   import { itemOfList, LIST_WORK } from "../lib/editwords";
   import { t } from "../lib/i18n";
+  import { modelsOf } from "../lib/models";
+  import { answers, ask } from "../lib/store.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PickStep from "../parts/PickStep.svelte";
   import { announce } from "./say.svelte";
@@ -52,6 +55,14 @@
     });
     show(key, part);
   }
+  // Read again each time: a model may have been connected since.
+  onMount(() => void ask("actions", "/api/actions").catch(() => {}));
+  const model = $derived(modelsOf(answers().actions)[0]);
+  function question() {
+    let key = "";
+    e.change((task) => (key = addAsk(task, model.system, model.connector, where)));
+    show(key, "ask_model");
+  }
   const each = () => add((all) => ({ each: { ...all.at(-1)?.at, steps: [] } }), "each");
   const work = (what: string) => add((all) => ({ list: newList(what, what === "compare" || what === "lookup" ? all : [...all].reverse()) }), what === "compare" ? "list.first" : "list.of");
   function table() {
@@ -74,6 +85,7 @@
   <ul class="lines one">
     {#if !inBlock && (e.task.tables?.length || 0) < MOST_TABLES}<li><button type="button" class="whole" onclick={table}><span>{t("Read a list first")}</span><span class="line">{t("From a system, or you give its rows")}</span></button></li>{/if}
     {#if deep < MOST_DEEP}<li><button type="button" class="whole" onclick={each}><span>{t("Do something for each of a list")}</span><span class="line">{t("With steps of its own")}</span></button></li>{/if}
+    {#if model}<li><button type="button" class="whole" onclick={question}><span>{t("Ask a model")}</span><span class="line">{t("To choose, to find details in a text, or to write a draft")}</span></button></li>{/if}
   </ul>
   <details class="fold">
     <summary>{t("Work on a list")}</summary>

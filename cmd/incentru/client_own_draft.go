@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -14,9 +15,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/scripts"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/values"
@@ -106,6 +109,9 @@ func (v draftView) step(st tasks.Stage) client.OwnTaskPlace {
 	}
 	if len(st.Def.Parts) == 1 {
 		p.System = st.Def.Parts[0].Conn.Name
+		if st.Model != nil {
+			p.Model = tasks.ModelWhere(modelRunsHere(st.Def.Parts[0].Conn)).In(v.lang, nil)
+		}
 	}
 	if st.Each != nil {
 		p.Item = v.shape(st.ListThing(st.Each.Step, st.Each.Table, st.Each.List), 0)
@@ -115,7 +121,11 @@ func (v draftView) step(st tasks.Stage) client.OwnTaskPlace {
 	}
 	for _, k := range slices.Sorted(maps.Keys(st.Input)) {
 		if v.hides(st.Input[k], st.Place) {
-			p.Hidden = append(p.Hidden, "input."+k)
+			in := "input."
+			if st.Model != nil {
+				in = "ask_model."
+			}
+			p.Hidden = append(p.Hidden, in+k)
 		}
 	}
 	if st.List != nil {
@@ -273,6 +283,46 @@ func (o *nodeOps) OwnTaskExamples(ctx context.Context, t contract.OwnTask, of cl
 	out.Of = x.Of
 	if x.Note != nil {
 		out.Note = x.Note.In(lang, nil)
+	}
+	return out, nil
+}
+
+func (o *nodeOps) OwnTaskAnswers(ctx context.Context, t contract.OwnTask, of client.OwnTaskAnswersOf) (client.OwnTaskAnswers, error) {
+	out := client.OwnTaskAnswers{Rows: []client.OwnTaskAnswer{}}
+	e, err := o.taskEngine()
+	if err != nil {
+		return out, err
+	}
+	conns, err := e.Conns(ctx)
+	if err != nil {
+		return out, err
+	}
+	systemsByName(t, conns)
+	x, err := e.LookAnswers(o.runCtx(ctx), t, tasks.AnswersAsk{Step: of.Step, Inputs: of.Inputs, Tables: of.Tables, By: tasks.By{Tool: activity.ClientTool, Who: rules.From(ctx)}})
+	if err != nil {
+		return out, taskProblem(ctx, err)
+	}
+	lang := i18n.From(ctx)
+	for _, r := range x.Rows {
+		row := client.OwnTaskAnswer{Name: r.Name}
+		if r.Shown != nil {
+			shown := shownView(texts{lang: lang}, r.Shown)
+			row.Shown = &shown
+		}
+		if r.NotSure != nil {
+			row.NotSure = r.NotSure.In(lang, nil)
+		}
+		if why := cmp.Or(r.LeftOut, r.Note); why != nil {
+			row.Why = why.In(lang, nil)
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	out.Of = x.Of
+	if x.Note != nil {
+		out.Note = x.Note.In(lang, nil)
+	}
+	if x.Questions != nil {
+		out.Questions = x.Questions.Msg().In(lang, nil)
 	}
 	return out, nil
 }

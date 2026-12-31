@@ -124,7 +124,7 @@
 <div class="task">
   <div class="field">
     <label for={"task-" + n}>{t("Task")}</label>
-    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; task.systems = undefined; task.stop_if = undefined; }}>
+    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; task.systems = undefined; task.stop_if = undefined; task.trust_answers = undefined; }}>
       {#if !task.id}<option value="">{t("Choose a task…")}</option>{/if}
       {#if task.id && !tasks.some((k) => k.id === task.id)}<option value={task.id}>{task.id}</option>{/if}
       {#each listed as k (k.id)}<option value={k.id}>{k.same && !k.several ? `${k.title} · ${where(k.systems)}` : k.title}</option>{/each}

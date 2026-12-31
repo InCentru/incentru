@@ -8,14 +8,14 @@
 </script>
 
 <script lang="ts">
-  import { amount, isShare, MOST, OF, rule, uncovered, type Kind } from "../lib/brake";
+  import { amount, bounded, isShare, MOST, OF, rule, uncovered, type Kind } from "../lib/brake";
   import { t } from "../lib/i18n";
   import type { Do, StopRule, TaskBrake } from "../lib/types";
   import Button from "./Button.svelte";
   import LastRuns from "./LastRuns.svelte";
 
   /** When a routine's task stops because it would change too much, next to what its last runs did. */
-  let { task = $bindable(), brake, through, scheduled, fresh, n }: {
+  let { task = $bindable(), brake, through, scheduled, fresh, asks, n }: {
     task: NonNullable<Do["task"]>;
     brake: TaskBrake;
     /** The task goes through a list, so a rule can be about a part of it. */
@@ -24,13 +24,15 @@
     scheduled: boolean;
     /** The task was not in the routine before, so the suggested rules can be filled in. */
     fresh: boolean;
+    /** The routine asks before any change. Without it, going by a model's answers is not offered here. */
+    asks?: boolean;
     n: number;
   } = $props();
 
   const rules = $derived(task.stop_if || []);
   const open = $derived(scheduled ? uncovered(brake.takes_away, task.stop_if, brake.rules, through) : []);
   const isSuggested = $derived(rules.length > 0 && JSON.stringify(rules) === JSON.stringify(brake.suggested));
-  const shown = $derived(rules.length > 0 || brake.rules.length > 0 || (scheduled && brake.takes_away.length > 0));
+  const shown = $derived(rules.length > 0 || brake.rules.length > 0 || (scheduled && brake.takes_away.length > 0) || !!task.trust_answers);
 
   const copy = (list: StopRule[]): StopRule[] => list.map((r) => rule(amount(r), isShare(r), r.of));
   $effect(() => {
@@ -45,9 +47,23 @@
     task.stop_if = left.length ? left : undefined;
   }
   const add = () => (task.stop_if = [...rules, rule(undefined, false, open[0])]);
+  /** trust lets the task go by what a model answers, with a number of changes it stops at. */
+  function trust(yes: boolean) {
+    if (!yes) task.trust_answers = undefined;
+    else {
+      task.trust_answers = true;
+      if (!bounded(task.stop_if, brake.rules)) task.stop_if = [...(rules.length ? rules : copy(brake.rules)), rule(20, false)].slice(-MOST);
+    }
+  }
   const number = (v: string) => (v.trim() === "" ? undefined : Number(v));
 </script>
 
+{#if brake.asks_model && asks !== undefined && (!asks || task.trust_answers)}
+  <div class="brake">
+    <label class="trust"><input type="checkbox" checked={!!task.trust_answers} onchange={(e) => trust(e.currentTarget.checked)} />{t("Go by the model’s answers without asking me")}</label>
+    <p class="quiet">{asks ? t("The routine asks you first, so it still waits for your OK.") : task.trust_answers ? t("Nobody looks at the answers first. Over the number below it changes nothing and asks you.") : t("What a model answers decides what this task changes, so it waits for your OK.")}</p>
+  </div>
+{/if}
 {#if shown}
   <div class="brake" role="group" aria-labelledby={"brake-" + n}>
     <strong id={"brake-" + n}>{t("When it is too much")}</strong>
@@ -102,6 +118,7 @@
   strong{font-weight:500}
   ul{display:flex;flex-direction:column;gap:6px}
   li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .trust{display:flex;align-items:center;gap:8px;cursor:pointer}
   .in{width:auto;min-width:0}
   .number{max-width:90px}
 </style>
