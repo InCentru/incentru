@@ -480,9 +480,8 @@ func wipeSetup(p *setupPayload) {
 	p.LocalModelKey = ""
 }
 
-// keptFiles are what deleting everything leaves in the state directory: the Client that is open
-// and the devices signed in to it, which it needs to go on showing the page.
-var keptFiles = []string{"client.json", "client-sessions.json"}
+// Keep the open Client's listeners and signed-in devices so it can go on serving.
+var keptFiles = []string{"client.json", "client-sessions.json", "find.json", "find.json.lock"}
 
 // openLogs are the logs a running Client or tray icon holds open; they are emptied, not removed.
 var openLogs = []string{"client.log", "tray.log"}

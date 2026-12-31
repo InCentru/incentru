@@ -5,6 +5,8 @@ package index
 
 import (
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -50,4 +52,34 @@ func TestASearcherHoldsOnlyWhatSomebodyMaySee(t *testing.T) {
 			t.Errorf("%s: %d people, %d groups, %d records", name, p, g, r)
 		}
 	}
+}
+
+func TestIdleCacheKeepsSearchersUntilTheLastLookupExpires(t *testing.T) {
+	st := NewStore(t.TempDir(), nil)
+	synctest.Test(t, func(t *testing.T) {
+		cache := &Cache{Store: st, Idle: time.Minute}
+		kept := func() int {
+			cache.mu.Lock()
+			defer cache.mu.Unlock()
+			return len(cache.kept)
+		}
+		first, err := cache.Searcher(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(45 * time.Second)
+		if next, err := cache.Searcher(nil); err != nil || next != first {
+			t.Fatalf("searcher not reused: %v", err)
+		}
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		if kept() != 1 {
+			t.Fatal("expired before a minute of inactivity")
+		}
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if kept() != 0 {
+			t.Fatal("idle cache still holds the searcher")
+		}
+	})
 }
