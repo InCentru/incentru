@@ -482,6 +482,8 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 	}()
 
 	a.sendStatus() // the first message after Welcome lists every task held
+	address := "-"
+	a.sendAIAddress(&address)
 	a.resendResults(true)
 	a.cfg.Recorder.Flush() // refusals recorded while there was no stream
 	a.sendUpdateReport()
@@ -535,6 +537,7 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 			a.resendResults(false)
 			a.maybeRenew(false)
 			a.maybeSendImports(now, false)
+			a.sendAIAddress(&address)
 			a.maybeSendRecordHeads(now, false)
 			a.maybeSendSessionRecords(now, false)
 			if reportSystems {
@@ -563,7 +566,7 @@ func (a *Agent) hello() *agentv2.Hello {
 	// rule that changes AI tools make wait for an approver.
 	// field-classes: the node applies Masking.classes, so the control plane may send them.
 	// rules: the node takes Rules, the organisation's signed rules about who may do what, and keeps to them.
-	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes", "rules"}
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes", "rules", "ai-address"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node
@@ -813,6 +816,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		a.onAdminKeys(k.AdminKeys)
 	case *agentv2.ControlMessage_Rules:
 		a.onRules(k.Rules)
+	case *agentv2.ControlMessage_SignIn:
+		a.onSignIn(k.SignIn)
 	case *agentv2.ControlMessage_Oversight:
 		a.onOversight(k.Oversight)
 	case *agentv2.ControlMessage_SessionRecordAck:

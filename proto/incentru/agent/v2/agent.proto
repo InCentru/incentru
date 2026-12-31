@@ -145,6 +145,7 @@ message AgentMessage {
     NodeSystems node_systems = 15;
     OversightStatus oversight_status = 16;
     SessionRecord session_record = 17;
+    AiAddress ai_address = 19;
   }
 }
 
@@ -610,6 +611,7 @@ message ControlMessage {
     Rules rules = 21;
     Oversight oversight = 22;
     SessionRecordAck session_record_ack = 23;
+    SignIn sign_in = 25;
   }
 }
 
@@ -2191,4 +2193,21 @@ enum CloseReason {
   // An agent that did not send Unregister treats this as CLOSE_REASON_IDENTITY_REJECTED and
   // deletes nothing.
   CLOSE_REASON_UNREGISTERED = 5;
+}
+
+// A node with ai-address reports its public MCP resource after Welcome and on change.
+// An empty URL means the address is off.
+message AiAddress {
+  string url = 1;
+}
+
+// Replace the issuer and all token verification keys, including while offline.
+message SignIn {
+  string issuer = 1;
+  repeated SignInKey keys = 2;
+}
+
+message SignInKey {
+  string id = 1;
+  bytes public_key = 2; // P-256, DER SubjectPublicKeyInfo
 }

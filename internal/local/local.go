@@ -257,6 +257,7 @@ type TellSystems struct {
 // Settings are the node's own settings. The control plane's, once enrolled, take their place in
 // memory; the stored ones stay as they are.
 type Settings struct {
+	AIAddress   AIAddress    `json:"ai_address,omitzero"`
 	TellSystems *TellSystems `json:"tell_systems,omitempty"`
 	Masking     *Masking     `json:"masking,omitempty"`
 	History     *History     `json:"history,omitempty"`
@@ -765,4 +766,10 @@ type Summary struct {
 	At         string   `json:"at,omitempty"`
 	Connection string   `json:"connection,omitempty"`
 	To         []string `json:"to,omitempty"`
+}
+
+// AIAddress is the public MCP resource and the private listener behind its proxy.
+type AIAddress struct {
+	URL    string `json:"url"`
+	Listen string `json:"listen,omitempty"`
 }
