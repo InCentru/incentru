@@ -22,9 +22,10 @@ var errRunning = errors.New("incentru runs already")
 
 // request is what a second start of the app asks the running one, as one JSON line over
 // tray.sock: open the window at a page, open a link, only make sure the Client runs, make
-// what the person copied safe or put the names back in it, or quit.
+// what the person copied safe or put the names back in it, make way for the new build of the app
+// in its place, or quit.
 type request struct {
-	Cmd   string `json:"cmd"` // open, link, start, copy or quit
+	Cmd   string `json:"cmd"` // open, link, start, copy, renew or quit
 	Route string `json:"route,omitempty"`
 	URL   string `json:"url,omitempty"`
 	What  string `json:"what,omitempty"` // copySafe or copyBack
@@ -43,7 +44,7 @@ func (r request) valid() bool {
 		return false
 	}
 	switch r.Cmd {
-	case "start", "quit":
+	case "start", "renew", "quit":
 		return r.Route == "" && r.URL == ""
 	case "open":
 		_, err := applink.ParseRoute(r.Route)

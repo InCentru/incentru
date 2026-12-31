@@ -10,9 +10,9 @@ set -eu
 here=${APPDIR:-$(dirname "$(readlink -f "$0")")}
 bin=${HOME:?}/.local/bin
 
-# version_of prints the version of the incentru program at $1, or nothing.
+# version_of prints the version of the program at $1, asked with the argument $2, or nothing.
 version_of() {
-	"$1" version 2>/dev/null | awk 'NR == 1 { print $2 }'
+	"$1" "$2" 2>/dev/null | awk 'NR == 1 { print $2 }'
 }
 
 # newer succeeds when version $1 is later than version $2 (a leading "v" and any
@@ -32,19 +32,11 @@ newer() {
 	[ "$first" = "${a%%-*}" ]
 }
 
-# install_one copies the bundled program $1 into the bin directory unless the installed one
-# is the same or later.
+# install_one copies the bundled program $1 into the bin directory.
 install_one() {
 	src=$here/usr/bin/$1
 	dst=$bin/$1
 	[ -x "$src" ] || return 0
-	if [ -x "$dst" ]; then
-		have=$(version_of "$dst")
-		want=$(version_of "$src")
-		if [ -n "$have" ] && ! newer "$want" "$have"; then
-			return 0
-		fi
-	fi
 	tmp=$bin/.$1.$$
 	cp "$src" "$tmp"
 	chmod 0755 "$tmp"
@@ -52,10 +44,32 @@ install_one() {
 }
 
 mkdir -p "$bin"
-install_one incentru
-install_one incentru-tray
+
+# Both bundled programs have the same version. What is installed is asked before any of it changes.
+want=$(version_of "$here/usr/bin/incentru" version)
+have=
+tray=
+notice=
+if [ -x "$bin/incentru" ]; then
+	have=$(version_of "$bin/incentru" version)
+fi
+if [ -x "$bin/incentru-tray" ]; then
+	tray=$(version_of "$bin/incentru-tray" --version)
+	# An app that does not say its version is replaced only when incentru is not older here.
+	if [ -z "$tray" ] && [ -n "$have" ] && newer "$have" "$want"; then
+		tray=$have
+	fi
+else
+	notice=--installed
+fi
+if [ -z "$have" ] || newer "$want" "$have"; then
+	install_one incentru
+fi
+if [ -z "$tray" ] || newer "$want" "$tray"; then
+	install_one incentru-tray
+fi
 
 if "$bin/incentru-tray" --check >/dev/null 2>&1; then
-	exec "$bin/incentru-tray" "$@"
+	exec "$bin/incentru-tray" $notice "$@"
 fi
 exec "$bin/incentru" app

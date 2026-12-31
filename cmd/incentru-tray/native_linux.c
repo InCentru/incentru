@@ -18,9 +18,13 @@ static WebKitWebView *view;
 static char *origin;
 
 int incentru_gtk_init(void) {
-  g_set_prgname("incentru");
-  g_set_application_name("incentru");
-  return gtk_init_check(NULL, NULL) ? 1 : 0;
+  static int ready = -1;  // GLib takes the application's name only once
+  if (ready < 0) {
+    g_set_prgname("incentru");
+    g_set_application_name("incentru");
+    ready = gtk_init_check(NULL, NULL) ? 1 : 0;
+  }
+  return ready;
 }
 
 void incentru_gtk_main(void) { gtk_main(); }

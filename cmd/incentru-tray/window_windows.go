@@ -67,6 +67,13 @@ func (a *app) main(first request) {
 	systray.Run(func() { a.ready(first) }, nil)
 }
 
+// runAlone runs show, which shows a window or ends the process, with no icon in the taskbar.
+func (a *app) runAlone(show func()) {
+	a.win = &edgeWindow{a: a, told: true} // what is missing is said another way
+	show()
+	select {}
+}
+
 type edgeWindow struct {
 	a *app
 
@@ -240,6 +247,7 @@ func wndProc(hwnd, msg, wp, lp uintptr) uintptr {
 			go saveGeometry(edge.a.stateDir, geometry{Width: int(r.right - r.left), Height: int(r.bottom - r.top), X: int(r.left), Y: int(r.top)})
 		}
 		procShowWindow.Call(hwnd, swHide)
+		go edge.a.windowClosed()
 		return 0
 	case wmDestroy:
 		procPostQuit.Call(0)

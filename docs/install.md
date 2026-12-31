@@ -20,14 +20,17 @@ opens, and asks three questions to set itself up.
   Security**, and choose **Open Anyway** next to InCentru.
 - **Linux:** download [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage)
   (or [`incentru_linux_arm64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_arm64.AppImage)
-  on an Arm computer). In the file's properties, allow it to run as a program, then open it. It works on
-  any distribution, needs no administrator and keeps itself up to date. **InCentru** then shows among
-  your apps. If you prefer a package, see [Linux packages](#the-app).
+  on an Arm computer). In the file's properties, allow it to run as a program, then open it. That installs
+  InCentru: you find it among your apps, and you can delete the file you downloaded. It works on
+  any distribution, needs no administrator and keeps itself up to date. If you prefer a package, see [Linux packages](#the-app).
 
 ### The app
 
 The app is the program `incentru-tray`. It has its own window, a menu bar or tray icon, notifications
 with an **Approve** button, and it opens `incentru://` links. Each system installs it in its own way.
+The files named `incentru-tray_…` on the releases page are this program alone, for updates and the
+install script. Opened without `incentru` beside it, it opens the installed InCentru, or says that
+the rest is missing and where to get it.
 
 - **Windows:** the setup installs it. While the setup is unsigned, SmartScreen may stop it: choose
   **More info**, then **Run anyway**. Uninstalling removes the app, its `incentru://` link, its
@@ -45,8 +48,8 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
   shows the tray icon only with the AppIndicator extension; the window and notifications work
   without it.
 - **Linux AppImage:** when you open it, it copies `incentru` and
-  `incentru-tray` to `~/.local/bin` when they are missing or older, and opens the app. Those
-  copies update themselves.
+  `incentru-tray` to `~/.local/bin` when they are missing or older, and opens the app. A newer
+  installed copy stays. Those copies update themselves.
 - **Install script:** on a Linux desktop session (not as root, without a setup key) `install.sh`
   also installs the app beside `incentru`, after checking it against the release's signed
   `desktop-manifest.json`, and starts it. On a Mac (not over SSH, not as root, without a setup
@@ -55,8 +58,9 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
   script can check the release's signature (OpenSSL 3), or `INCENTRU_REQUIRE_SIGNATURE` is set, it
   installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`; to run it there as a service, see [Servers and Cloud](servers.md).
 
-When you choose **Update** in Settings, it updates itself to the same
-version, checked against the release's signed desktop manifest, and restarts. An app installed by
+When you choose **Update** in Settings or type `incentru update`, it updates itself to the same
+version, checked against the release's signed desktop manifest, and restarts. When it is older than
+the `incentru` it runs, **Updates** in Settings offers to bring it along. An app installed by
 a deb or rpm package, or a developer-signed macOS app, is updated by the package or as a whole
 instead.
 

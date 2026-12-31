@@ -40,6 +40,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   old names of such columns needs the new ones. incentru can't recognise a list of names only: name it in the new setting
   **Spreadsheets without column headings**. See [Column names](docs/spreadsheets.md#column-names).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
+- **The app no longer opens to nothing.** The file `incentru-tray` from the releases page is only InCentru's window. Opened alone,
+  it now opens the InCentru you have installed, or says that the rest is missing and where to get it. It no longer takes the installed
+  app's place in the applications menu. When incentru does not start or answer, the window says why, with **Try again** and
+  **Show the log**.
+- **`incentru update` in a terminal updates the app too**, and an open app starts again with the new version. An app from a package
+  stays with its package, and the command says so. When the app is older than the incentru it runs, **Updates** in Settings offers
+  the update.
+- **An older AppImage no longer puts an older app in place of a newer one.** After it installed InCentru, a notification says so, and
+  that you can delete the file you downloaded.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others
   counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.

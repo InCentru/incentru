@@ -11,6 +11,11 @@ import "fyne.io/systray"
 
 func canShowWindow() bool { return false }
 
+func (a *app) runAlone(show func()) {
+	a.win = noWindow{}
+	show()
+}
+
 func (a *app) main(first request) {
 	a.win = noWindow{}
 	systray.Run(func() { a.ready(first) }, nil)
