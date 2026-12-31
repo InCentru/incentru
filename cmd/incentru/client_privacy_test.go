@@ -178,9 +178,9 @@ func TestClientPresets(t *testing.T) {
 	}
 
 	// A sample of the demo directory's records, read as they are.
-	sample, err := ops.Sample(ctx, demoDirectoryName, "")
-	if err != nil || sample.Problem != "" || len(sample.Records) == 0 || sample.Action != "search" {
-		t.Fatalf("sample: %q %q %d records %v", sample.Action, sample.Problem, len(sample.Records), err)
+	sample, err := ops.Sample(ctx, demoDirectoryName)
+	if err != nil || sample.Problem != "" || len(sample.Records) == 0 || !sample.People {
+		t.Fatalf("sample: %v %q %d records %v", sample.People, sample.Problem, len(sample.Records), err)
 	}
 	var record map[string]any
 	for _, r := range sample.Records {
