@@ -958,6 +958,59 @@ message TaskUndo {
   repeated uint32 numbers = 3;
 }
 
+// The tasks of the integrations marketplace, which the agent reads and verifies itself. Sent only to
+// agents that declare "market-tasks". The control plane names no address: the agent reads the
+// marketplace it is set up with. Never sent with seal_run_data or a Scope: what the marketplace
+// holds is public.
+//
+// LIST says which tasks there are. Its output:
+//   {"serial","generated","cached",
+//    "tasks":[{"key","version","title","description","family","offered_by",
+//              "needs":[{"integration","name","version"}],"fits":"yes|newer|every",
+//              "releases":[{"version","sha256","size","withdrawn"}]}]}
+// It has at most 300 tasks, sorted by key, and is at most 1 MiB. The texts are in English.
+// "serial" and "generated" are the marketplace index's own. "cached" is true when the agent
+// could not read or verify the marketplace just now and this is the list it kept.
+// "version" is the newest release that is not withdrawn and that this agent can read. When there
+// is none, it is the newest that is not withdrawn, with "fits" set to "newer". The texts, "needs"
+// and "fits" are of that version. When every release is withdrawn, "version" is "" and they are
+// of the newest release.
+// "needs" has the integrations the file names, each with its name and the lowest version that
+// works.
+// "fits" is "newer" when the task needs a newer incentru, "every" when one of its steps uses
+// `every` or `recipe`, which run on whichever systems have such a task and which an enrolled
+// agent refuses, and "yes" otherwise.
+// "releases" has the newest first, at most 20. Their order is the only sign of which is newer.
+// "size" is the file's, in bytes. "withdrawn" is the reason, and absent for a release that is not
+// withdrawn.
+//
+// FETCH hands over the file of one version. Its output:
+//   {"key","version","sha256","offered_by","file"}
+// "file" is the task file in base64, byte for byte what was signed, at most 64 KiB before the
+// encoding.
+//
+// Both fail only with no_side_effects, and with a message that may be shown to a person:
+//   - ERROR_CODE_NOT_FOUND: there is no such task or version, or it is withdrawn.
+//   - ERROR_CODE_CONFLICT: the version's digest is not the one asked for.
+//   - ERROR_CODE_PERMANENT: a signature or a digest is wrong, or the marketplace's index is older
+//     than one the agent has seen. LIST gives the list it kept instead, when it has one.
+//   - ERROR_CODE_UNREACHABLE: the marketplace did not answer, and the agent kept nothing to
+//     answer with.
+//   - ERROR_CODE_LOCAL_POLICY: the owner's locks do not let the agent reach the marketplace.
+message MarketTasks {
+  enum Op {
+    OP_UNSPECIFIED = 0;
+    OP_LIST = 1;
+    OP_FETCH = 2;
+  }
+  Op op = 1;
+  // FETCH only: the task, its version, and the digest of its file that LIST gave, as 64 lowercase
+  // hex digits.
+  string key = 2;
+  string version = 3;
+  string sha256 = 4;
+}
+
 // The run data a task's values resolve against. Each entry is its own JSON value.
 //
 // Any entry may hold sealed run data as a marker: a JSON object with exactly one member,
@@ -2126,49 +2179,4 @@ enum CloseReason {
   // An agent that did not send Unregister treats this as CLOSE_REASON_IDENTITY_REJECTED and
   // deletes nothing.
   CLOSE_REASON_UNREGISTERED = 5;
-}
-
-// The tasks of the integrations marketplace, which the agent reads and verifies itself. Sent only to
-// agents that declare "market-tasks". The control plane names no address. The agent reads the
-// marketplace it is set up with. Never sealed because what the marketplace holds is public.
-//
-// LIST returns
-//   {"serial","generated","cached","tasks":[{"key","version","title","description","family",
-//    "offered_by","needs":[{"integration","name","version"}],"fits":"yes|newer|every",
-//    "releases":[{"version","sha256","size","withdrawn"}]}]}
-// At most 300 tasks, sorted by key, and 1 MiB in all. Texts are in English. "cached" is true
-// when the agent could not read or verify the marketplace and returns the list it kept.
-//
-// "version" is the newest release the agent can read that has not been withdrawn. If the agent
-// can read none of the remaining releases, it gives the newest of them with "fits" set to "newer".
-// If all releases are withdrawn, "version" is "". The texts, "needs" and "fits" describe the
-// selected version. "needs" lists the integrations the file names, each with its name and the
-// lowest version that works. "fits" is "yes" if the task fits, "newer" if it needs a newer
-// incentru, or "every" if a step runs on every system that has a word (every or recipe).
-// An enrolled node refuses such a step.
-//
-// "releases" lists at most 20 releases, newest first. The order tells the control plane which
-// releases are newer. "withdrawn" gives the reason for withdrawal and is absent otherwise.
-//
-// FETCH returns {"key","version","sha256","offered_by","file"}. "file" is the base64 encoding
-// of the task file, byte for byte as signed, at most 64 KiB before encoding.
-//
-// Every error sets no_side_effects and carries a message safe to show to a person.
-// ERROR_CODE_NOT_FOUND means the task or version is missing or withdrawn.
-// ERROR_CODE_CONFLICT means the digest differs from the one requested.
-// ERROR_CODE_PERMANENT means a signature or digest is wrong or the index is older than one
-// the agent has seen before.
-// ERROR_CODE_UNREACHABLE means the marketplace did not answer and the agent has no copy.
-// ERROR_CODE_LOCAL_POLICY means the owner's locks prevent access to the marketplace.
-message MarketTasks {
-  enum Op {
-    OP_UNSPECIFIED = 0;
-    OP_LIST = 1;
-    OP_FETCH = 2;
-  }
-  Op op = 1;
-  // FETCH only. The task, its version, and the digest of its file that LIST gave, as 64 hex digits.
-  string key = 2;
-  string version = 3;
-  string sha256 = 4;
 }
