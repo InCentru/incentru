@@ -77,6 +77,7 @@ type Config struct {
 	// SchemaEvery is how often a connection's schema is read at most, counting the reads of every
 	// process that shares FieldClassesDir; 0 means once an hour for each Agent, whatever the others
 	// read. A run that hands data to an AI tool leaves it 0, so a new field's class is known at once.
+	// Below 0 no schema is read, for a run whose answer somebody waits for.
 	SchemaEvery time.Duration
 	// Secrets resolves a secret the agent holds under a name; nil holds none.
 	Secrets func(name string) (string, bool)

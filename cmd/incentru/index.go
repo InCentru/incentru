@@ -116,8 +116,9 @@ func plainConfig(config map[string]any) map[string]any {
 }
 
 // indexRead runs one read of a refresh on a connection, as the Client runs any local read: with
-// the owner's locks, the connection's secrets and its allowed hosts.
-func indexRead(directory, locksFile string, getenv func(string) string) func(context.Context, index.Conn, string, map[string]any) (map[string]any, error) {
+// the owner's locks, the connection's secrets and its allowed hosts. schema is how often the system
+// is asked for its schema besides, as agent.Config.SchemaEvery.
+func indexRead(directory, locksFile string, getenv func(string) string, schema func(*contract.Index) time.Duration) func(context.Context, index.Conn, string, map[string]any) (map[string]any, error) {
 	return func(ctx context.Context, ic index.Conn, action string, input map[string]any) (map[string]any, error) {
 		store, err := local.Open(directory)
 		if err != nil {
@@ -148,7 +149,7 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 			func(conn *agentv2.Connection) *agentv2.Task {
 				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), MaxOutputBytes: agent.MaxLocalOutputBytes, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 					Connector: c.Connector, Action: action, InputJson: raw, Connection: conn}}}
-			}, func(cfg *agent.Config) { cfg.SchemaEvery = schemaEvery(ic.Spec) })
+			}, func(cfg *agent.Config) { cfg.SchemaEvery = schema(ic.Spec) })
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +202,7 @@ func newRefresher(directory, locksFile string, getenv func(string) string, log *
 		return nil, err
 	}
 	return &index.Refresher{Store: st, Activity: directory, Log: log, Changed: dataChanged(directory),
-		Conns: indexConns(directory, locksFile, getenv), Read: indexRead(directory, locksFile, getenv),
+		Conns: indexConns(directory, locksFile, getenv), Read: indexRead(directory, locksFile, getenv, schemaEvery),
 		KeepValues: func() bool {
 			locks, _, err := nodeLocks(directory, locksFile, getenv)
 			return err == nil && !locks.NoReveal

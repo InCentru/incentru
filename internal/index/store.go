@@ -122,8 +122,7 @@ func (s *Store) Load(conn string) (*Snapshot, error) {
 }
 
 // Remove deletes the connection's snapshot with the counts of its field values, what was found by
-// asking its system, and what the main
-// list of people kept of it.
+// asking its system, and what the main list of people kept of it.
 func (s *Store) Remove(conn string) error {
 	var errs []error
 	for _, ext := range []string{snapExt, valuesExt, foundExt} {

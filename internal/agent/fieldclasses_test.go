@@ -369,6 +369,7 @@ func TestSchemaEveryCountsTheReadsOfOtherAgents(t *testing.T) {
 		"shared":                 {time.Hour, nil, 1},
 		"shared, and it failed":  {time.Hour, errors.New("no more calls"), 1},
 		"shared, and it is time": {time.Nanosecond, nil, 2},
+		"never":                  {-1, nil, 0},
 	} {
 		n, dir := 0, t.TempDir()
 		for range 2 {
