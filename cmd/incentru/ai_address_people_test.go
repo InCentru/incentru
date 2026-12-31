@@ -189,7 +189,8 @@ func TestTwoPeopleOnOneAIAddress(t *testing.T) {
 	s.post(t, tomas, ofPriya, aiList, 404)
 
 	list, _ := s.post(t, priya, ofPriya, aiList, 200)
-	if !strings.Contains(list, `"read_people__search"`) || !strings.Contains(list, `"people__modify"`) || strings.Contains(list, "office__") {
+	// The directory has more actions than are listed one by one, so she reads through read_action.
+	if !strings.Contains(list, `"read_action"`) || !strings.Contains(list, `"people__modify"`) || strings.Contains(list, "office__") {
 		t.Fatalf("Priya's tools: %s", list)
 	}
 	list, _ = s.post(t, tomas, ofTomas, aiList, 200)
