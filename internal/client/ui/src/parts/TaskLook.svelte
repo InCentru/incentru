@@ -38,6 +38,7 @@
       </ul></dd></div>
     {/if}
   </dl>
+  {#each look.warnings || [] as warning, i (i)}<p role="status">{warning}</p>{/each}
   {#if look.tables?.length}
     <section class="part">
       <h3>{t("Reads")}</h3>

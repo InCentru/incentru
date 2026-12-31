@@ -1034,6 +1034,7 @@ export interface OwnTask {
 
 /** OwnTaskDraft is what is wrong with a task on its way, and what each of its steps and tables gives. */
 export interface OwnTaskDraft {
+  warnings?: string[];
   problems: OwnTaskProblem[] | null;
   steps: Record<string, OwnTaskPlace>;
   tables: Record<string, OwnTaskPlace>;
@@ -1154,6 +1155,7 @@ export interface OfferText {
 
 /** OwnTaskLook is all a task's file says, in words. */
 export interface OwnTaskLook {
+  warnings?: string[];
   reads?: string;
   task: OwnTaskFile;
   systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];

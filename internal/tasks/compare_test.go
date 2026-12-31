@@ -650,3 +650,54 @@ func TestWhichReasonsQuoteAValue(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyOneListGivesTheRowItself(t *testing.T) {
+	row := &Shape{Open: true}
+	gives := compareShape(contract.OwnList{}, row, row)
+	b := &ownBuild{}
+	for _, list := range []string{"only_first", "only_second"} {
+		st := Stage{sees: sees{item: gives.thing([]string{list})}}
+		for _, v := range []contract.OwnValue{{Item: "first.dn"}, {Text: "{item.second.dn}"}, {Formula: "lower(item.second.dn)"}} {
+			if m := b.names(st, v); m == nil || !strings.Contains(m.English(), "Use item.dn") {
+				t.Errorf("%s: %v gives %v", list, v, m)
+			}
+		}
+		if m := b.names(st, contract.OwnValue{Item: "dn"}); m != nil {
+			t.Error(m)
+		}
+	}
+	for _, list := range []string{"different", "same"} {
+		st := Stage{sees: sees{item: gives.thing([]string{list})}}
+		if m := b.names(st, contract.OwnValue{Item: "second.dn"}); m != nil {
+			t.Error(m)
+		}
+	}
+}
+
+func TestWritingAComparedValueBackToItsSystem(t *testing.T) {
+	const steps = `{"key":"groups","system":"dir","action":"rows"},
+	{"key":"diff","list":{"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"groups","list":"rows","by":"name"},"fields":[{"first":"name","second":"about"}]}},
+	{"key":"fix","each":{"step":"diff","list":"different","steps":[{"key":"update","system":"dir","action":"change","input":{"id":{"item":"second.name"},"about":{"item":"FIELD"}}}]}}`
+	for _, field := range []string{"second.about", "first.name", "second.name"} {
+		doc := withStop(strings.TrimSuffix(tableTask(staffTable, strings.Replace(steps, "FIELD", field, 1)), "}")+"STOP}", `{"more_than":3}`)
+		e, _ := newTeams().tables(t, doc)
+		d, err := e.def(context.Background(), PrefixOwn+"x")
+		if err != nil || d.Problem != nil {
+			t.Fatalf("%v %v", err, d.Problem)
+		}
+		draft, err := e.Draft(context.Background(), *d.Own)
+		if err != nil || len(draft.Problems) != 0 {
+			t.Fatalf("%v %v", err, draft.Problems)
+		}
+		for _, def := range []Def{d, draft.Def} {
+			ws := def.ComparisonWarnings()
+			if field == "second.about" {
+				if len(ws) != 1 || !strings.Contains(ws[0].English(), "item.first.name") || !strings.Contains(ws[0].English(), "item.second.about") {
+					t.Errorf("warnings for %s: %v", field, ws)
+				}
+			} else if len(ws) != 0 {
+				t.Errorf("warnings for %s: %v", field, ws)
+			}
+		}
+	}
+}

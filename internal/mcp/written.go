@@ -434,7 +434,9 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 		return nil, nil, err
 	}
 	if w.For != "" {
-		return nil, textResult(handedBack, false), nil
+		answer := textResult(handedBack, false)
+		s.comparisonNotes(answer, d)
+		return nil, answer, nil
 	}
 	run = map[string]any{"task": tasks.PrefixWritten + w.ID}
 	for _, k := range []string{"inputs", "steps", "dry_run", "at", "rows"} {
@@ -443,6 +445,12 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 		}
 	}
 	return run, nil, nil
+}
+
+func (s *server) comparisonNotes(answer map[string]any, d tasks.Def) {
+	for _, warning := range d.ComparisonWarnings() {
+		addNote(answer, warning.Map(s.table.HideKnown).English())
+	}
 }
 
 // wordsOf says why d cannot run.

@@ -27,6 +27,7 @@ type OwnDraftOps interface {
 
 // OwnTaskDraft is a task somebody is still writing.
 type OwnTaskDraft struct {
+	Warnings []string         `json:"warnings,omitempty"`
 	Problems []OwnTaskProblem `json:"problems"`
 	// Steps and Tables say what is known of each, by its key. One that is not finished can be missing.
 	Steps  map[string]OwnTaskPlace `json:"steps"`

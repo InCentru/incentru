@@ -90,7 +90,8 @@ type OwnTaskFile struct {
 
 // OwnTaskLook is all a task's file says, in words.
 type OwnTaskLook struct {
-	Reads string `json:"reads,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
+	Reads    string   `json:"reads,omitempty"`
 	// Task is the file's task with the chosen systems filled in, as it would be kept.
 	Task      contract.OwnTask  `json:"task"`
 	Systems   []OwnTaskSystem   `json:"systems"`

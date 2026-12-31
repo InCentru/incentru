@@ -44,6 +44,10 @@ type Shape struct {
 	Column string
 	// OneOf are the shapes the value can have, when it is not known which.
 	OneOf []*Shape
+	// A comparison gives single rows in only_first and only_second, and pairs
+	// in different. otherField maps each compared path to its counterpart.
+	singleRow  bool
+	otherField map[string]string
 }
 
 func mine(label i18n.Msg) *Shape { return &Shape{Mine: true, Label: label} }
@@ -130,7 +134,7 @@ func (s *Shape) thing(path []string) *Shape {
 	}
 	if s.Fields == nil {
 		// Nothing says whether these are objects.
-		return &Shape{Conn: s.Conn, Path: s.Path, Label: s.Label, Open: true, Fields: map[string]*Shape{contract.PlainThing: s}}
+		return &Shape{Conn: s.Conn, Path: s.Path, Label: s.Label, Open: true, singleRow: s.singleRow, Fields: map[string]*Shape{contract.PlainThing: s}}
 	}
 	return s
 }

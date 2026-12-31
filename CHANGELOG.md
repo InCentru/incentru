@@ -79,6 +79,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   shows a change of level at once, where it took seconds.
 - **Photos, certificates and other files in a record are never sent to an AI**, not even with "Show everything". The AI gets a
   placeholder, with which it can still copy the photo to another account.
+- **The task check catches a mix-up between the two lists of a comparison.** For rows only one list has, it points to
+  `item.dn` instead of `item.second.dn`. For rows that differ, it warns when a step sends a compared value back to the
+  system it came from and names the field on the other side.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares

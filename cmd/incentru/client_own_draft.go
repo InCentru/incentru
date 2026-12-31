@@ -61,6 +61,9 @@ func (o *nodeOps) DraftOwnTask(ctx context.Context, t contract.OwnTask) (client.
 	}
 	lang, words := i18n.From(ctx), o.anyModule(draft.Def)
 	v := draftView{lang: lang, words: func(s string) string { return words(lang, s) }, visible: func(conn, path string, number bool) bool { return settings.PathVisible(path, conn, number) }}
+	for _, warning := range draft.Def.ComparisonWarnings() {
+		out.Warnings = append(out.Warnings, v.label(warning))
+	}
 	for _, p := range draft.Problems {
 		out.Problems = append(out.Problems, client.OwnTaskProblem{Step: p.Step, Part: p.Part, Says: v.label(p.Msg), Missing: p.Missing, Stops: p.Stops})
 	}
