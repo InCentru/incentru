@@ -106,6 +106,8 @@ type OwnStep struct {
 	Choices map[string]bool `json:"choices,omitempty"`
 	// If are the conditions that have to hold for the step to run. Version 2.
 	If []OwnCondition `json:"if,omitempty"`
+	// Watch gives the findings of enabled watches about these topics. Version 2.
+	Watch []string `json:"watch,omitempty"`
 	// List makes the step work on a list, without a system. Version 2.
 	List *OwnList `json:"list,omitempty"`
 	// Each makes the step run once for each thing in a list an earlier step found.
@@ -458,7 +460,7 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 		}
 	}
 	if n == 0 && t.Version == OwnTaskVersion {
-		return nil // a list step, or a block
+		return nil // a watch, a list step or a block
 	}
 	if n != 1 {
 		return errors.New("give exactly one of action, task and recipe")

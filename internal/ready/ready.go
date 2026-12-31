@@ -27,7 +27,8 @@ var bundled embed.FS
 // order is the order the ready-made tasks incentru ships are listed in. Any other comes after
 // them, by its key. The two that are no files are contract recipes.
 var order = []string{"update_website", "refund_order", "someone_leaving", contract.RecipeJoining, contract.RecipeChanging,
-	contract.RecipeUpToDate, contract.RecipeAdmins, "announcement", contract.RecipeReport, "helpdesk_report", "website_report"}
+	contract.RecipeUpToDate, contract.RecipeAdmins, "announcement", contract.RecipeReport, "helpdesk_report", "website_report",
+	"morning_check", "weekly_tidy_up", "site_down", "new_admin"}
 
 // folder is what the folder of a task can be called, which is the task's key.
 var folder = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,59}$`)
@@ -148,12 +149,24 @@ func (s *Set) gather() error {
 			if s.Routine(w.Key) != nil {
 				return fmt.Errorf("the task %q: there is another routine with the key %q", k, w.Key)
 			}
+			r := w.Routine("recipe:" + k)
 			needs := w.Topics()
+			// A single check belongs to the routine itself. A found start already
+			// checked its watches and kept only the new findings.
+			if topics := t.Watches(); len(topics) > 0 && len(w.Systems) == 0 && len(w.Then) > 0 &&
+				!slices.ContainsFunc(w.Then, func(d contract.Do) bool { return d.Result != nil }) {
+				if w.On.Found != nil && slices.Equal(topics, needs) {
+					r.Do = r.Do[1:]
+				} else if w.On.Schedule != nil {
+					needs = slices.Clone(topics)
+					r.Do[0] = contract.Do{Check: &contract.DoCheck{Watches: slices.Clone(topics)}}
+				}
+			}
 			if len(needs) == 0 {
 				needs = []string{k}
 			}
 			s.routines = append(s.routines, contract.ReadyRoutine{Key: w.Key, Name: w.Name, Description: w.Description, Needs: needs,
-				Inputs: slices.Clone(w.Asks), Routine: w.Routine("recipe:" + k)})
+				Inputs: slices.Clone(w.Asks), Routine: r})
 		}
 	}
 	slices.SortStableFunc(s.routines, func(a, b contract.ReadyRoutine) int {
@@ -214,6 +227,18 @@ func (s *Set) Covers(word string, kinds []string) bool {
 		}
 	}
 	return false
+}
+
+// Watches are the topics the task checks when that is all it does.
+func (t *Task) Watches() []string {
+	if t == nil || len(t.File.Steps) != 1 || len(t.File.Tables) > 0 || len(t.File.Inputs) > 0 || t.File.Result != nil {
+		return nil
+	}
+	s := t.File.Steps[0]
+	if s.Optional || s.Off || len(s.If) != 0 {
+		return nil
+	}
+	return s.Watch
 }
 
 // Word is the word the task runs on every system, and the kinds of work it is limited to, when

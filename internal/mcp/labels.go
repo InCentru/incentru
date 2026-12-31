@@ -292,14 +292,14 @@ func fillText(text, query string, fill func(token string) (any, map[string]any, 
 // maxListRows is the most things of a list a job worked out that one answer gives.
 const maxListRows = 200
 
-// listResult is what a list step gave as the AI tool sees it, with only the fields it asked for.
+// listResult is what a list or watch step gave as the AI tool sees it, with only the fields it asked for.
 func (s *server) listResult(sys *tasks.System, p *tasks.Plan, fields []string) any {
 	seen, ok := p.SeenList(sys)
 	if !ok {
 		return nil
 	}
 	out, isMap := seen.(map[string]any)
-	if isMap && sys.List.Do == contract.ListCompare {
+	if isMap && sys.List != nil && sys.List.Do == contract.ListCompare {
 		return s.compareResult(out, fields)
 	}
 	list, _ := out["items"].([]any)

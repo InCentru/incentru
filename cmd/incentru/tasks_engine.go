@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -181,6 +182,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return err != nil || inForce.NoReveal
 		}
 	}
+	cfg.Watches = routines.TaskWatches(cache)
 	return tasks.New(cfg), nil
 }
 

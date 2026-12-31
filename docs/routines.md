@@ -69,7 +69,9 @@ What a check looks for comes from your systems' integrations: each can offer
 its own on every system it keeps a list of: people who became admins.
 
 A ready-made routine that runs a ready-made task comes from that task's file, which can suggest routines. See
-[Every system that can](tasks.md#every-system-that-can).
+[Every system that can](tasks.md#every-system-that-can). "Morning check", "Weekly tidy-up", "Tell me about a new administrator" and
+"Tell me when the website is down" come from files too, with a step that
+[looks at your watches](tasks.md#look-at-what-your-watches-find). `incentru tasks file recipe:morning_check` prints one.
 
 ## With many systems
 

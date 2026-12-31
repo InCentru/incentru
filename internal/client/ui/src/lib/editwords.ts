@@ -70,6 +70,7 @@ export function stepName(e: Seen, key: string): string {
   const s = stepOf(e.task, key);
   if (!s) return t("a step that is gone");
   if (s.list) return s.list.do === "compare" ? t("the comparison") : listName(e, { step: key, list: "items" });
+  if (s.watch) return t("Check your systems");
   if (s.each && !runs(s)) return t("each of {list}", { list: listName(e, s.each) });
   return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || s.every || key;
 }
@@ -216,6 +217,10 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
     }
     return { text: N_("Keep only {fields} of {list}"), parts: { list, fields: names((l.fields || []).map((f) => (typeof f === "string" ? f : f.first))) } };
   }
+  if (s.watch) {
+    const topics = e.draft?.steps[s.key]?.watch || s.watch.map(plainName);
+    return { text: N_("Check your systems: {topics}"), parts: { topics: hole("run", topics.join(", ")) } };
+  }
   if (s.each && !runs(s)) return eachSentence(e, s);
   const place = e.draft?.steps[s.key];
   const title = place?.title || (s.recipe || s.every ? e.forms[formOf(e.task, s)]?.title : undefined) || stepName(e, s.key);
@@ -335,7 +340,7 @@ export function changes(was: Seen, now: Seen): Change[] {
     inputs();
     const through = (x: OwnTaskFileStep) => ({ ...x.each, steps: undefined });
     if (!seen) {
-      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "every", "work", "if", "list"]));
+      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "every", "work", "watch", "if", "list"]));
       add(k, t("Goes through"), ...differs(through(old), through(s)));
     } else {
       if (s.list?.do === "compare") add(k, t("Step"), ...differs(old.list, s.list));

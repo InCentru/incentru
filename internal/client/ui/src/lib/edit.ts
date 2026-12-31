@@ -121,6 +121,7 @@ export function run(task: OwnTaskFile, s: OwnTaskFileStep, form: TaskForm): void
   delete s.task;
   delete s.recipe;
   delete s.every;
+  delete s.watch;
   delete s.work;
   delete s.choices;
   if (kind === "recipe") s.recipe = rest.join(":");

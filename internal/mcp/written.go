@@ -862,8 +862,8 @@ func (s *server) carry(to string, real, seen any) bool {
 // field that is sent as it is comes back as its placeholder.
 func (s *server) learn(p *tasks.Plan) {
 	for _, sys := range p.Systems {
-		if sys.List != nil {
-			continue // it gives what earlier steps gave
+		if sys.List != nil || sys.Watch {
+			continue // it gives what earlier steps gave, or findings that are hidden whole
 		}
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
@@ -964,8 +964,8 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 			if problem != "" {
 				m["message"] = problem
 			}
-			if sys.List != nil {
-				// Without them, what a list step is not sure of would look like a plain answer.
+			if sys.List != nil || sys.Watch {
+				// Without them, what the step is not sure of would look like a plain answer.
 				var warnings []string
 				for _, it := range st.Items {
 					for _, w := range it.Warnings {
@@ -992,7 +992,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 				s.taintedBy(&conns[i], rep, &taint)
 				m["output"] = asJSON(text)
 			}
-			if wanted && sys.List != nil && len(outs) > 0 {
+			if wanted && (sys.List != nil || sys.Watch) && len(outs) > 0 {
 				if out := s.listResult(sys, p, fields); out != nil {
 					m["output"] = out
 				} else {

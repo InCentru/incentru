@@ -395,6 +395,8 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 		if s.Key == "" {
 			name := s.Action + s.Task + s.Recipe + s.Every
 			switch {
+			case s.Watch != nil:
+				name = "check"
 			case s.List != nil:
 				name = s.List.Do
 			case s.Each != nil && len(s.Each.Steps) > 0:

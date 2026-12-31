@@ -741,6 +741,9 @@ func showStage(w io.Writer, d tasks.Def, st tasks.Stage, titles map[string]strin
 	} else {
 		fmt.Fprintf(w, indent+"@%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
 	}
+	for _, m := range tasks.WatchWords(contract.BundledWords(), st.Watch) {
+		fmt.Fprintf(w, indent+"    %s\n", m.English())
+	}
 	for _, c := range st.If {
 		fmt.Fprintf(w, indent+"    %s\n", tasks.ConditionWords(c, tasks.ConditionLabel(c, func(key string) string { return key })).English())
 	}
@@ -842,7 +845,7 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 	}
 	if p.Report || changes == 0 {
 		e.Settled(p, tasks.By{Tool: activity.ClientTool}, "")
-		if out != nil && len(p.Blocks()) > 0 {
+		if out != nil && p.HasResult() {
 			// What the task went through is its result, also when it changes nothing.
 			if err := saveThings(ctx, e, &tasks.Run{Plan: p}, out); err != nil {
 				return complain(stderr, 1, "the result could not be saved: %v", err)

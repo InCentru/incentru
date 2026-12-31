@@ -5,6 +5,7 @@ package tasks
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -97,13 +98,17 @@ func ListWords(l contract.OwnList, label func(field string) i18n.Msg, from func(
 	return out
 }
 
-// planList works out a list step. It reads no system, so it is done as soon as its list is there.
-func (e *Engine) planList(p *Plan, st Stage, off bool, sc scope) *System {
-	title := ListTitle(st.List.Do).English()
-	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, List: st.List, If: st.If, Facts: st.facts, now: p.Created,
+// planList works out a list or watch step, which gives one list across systems.
+func (e *Engine) planList(ctx context.Context, p *Plan, st Stage, off bool, sc scope) *System {
+	title := st.Def.Title
+	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, Watch: st.watch != nil, List: st.List, If: st.If, Facts: st.facts, now: p.Created,
 		Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title, Action: listAction}}}}
 	s.Steps = []*Step{{ID: s.name() + "/run", Key: "run", Title: title, Action: listAction, On: true}}
 	if off {
+		return s
+	}
+	if s.Watch {
+		s.checkWatches(ctx, e, sc, st.watch)
 		return s
 	}
 	s.Later = s.runList(e, sc, p.Created)
@@ -131,12 +136,17 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 	if later {
 		return true
 	}
+	s.listResult(st, out, sc, now)
+	return false
+}
+
+func (s *System) listResult(st *Step, out both, sc scope, now time.Time) {
 	it := &Item{ID: st.ID, State: StateRead, Started: now, Ended: now}
 	if s.Blocked != nil {
 		it.State, it.Note = StateFailed, s.Blocked
 	} else {
 		it.Out, s.listSeen = out.real, out.seen
-		if it.Shown, it.Warnings = autoShow(s.Spec.Title, out.real, nil), s.warn; s.List.Do == contract.ListCompare {
+		if it.Shown, it.Warnings = autoShow(s.Spec.Title, out.real, nil), s.warn; s.List != nil && s.List.Do == contract.ListCompare {
 			it.Shown = s.shownCompared(out.real, sc)
 		}
 		if m, _ := out.real.(map[string]any); s.Table != "" {
@@ -149,7 +159,6 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 		}
 	}
 	st.State, st.Items, st.Later = it.State, []*Item{it}, false
-	return false
 }
 
 // runListStep does a list step that waited for a step before it, and reports whether it failed.

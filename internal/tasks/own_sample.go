@@ -58,7 +58,7 @@ func sampleOf(systems []*System) []SampleStep {
 			x.Note = note(i18n.F("It uses what a change before it gives, so it is worked out when the task runs."))
 		case failed:
 			x.Note = note(i18n.F("%s could not be read in %s.", i18n.M(s.StageTitle), i18n.V(s.Conn)))
-		case s.List != nil:
+		case s.List != nil || s.Watch:
 			x.Shown = s.Steps[0].Items[0].Shown
 		}
 		for _, g := range s.Given {

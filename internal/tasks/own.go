@@ -35,8 +35,10 @@ type Stage struct {
 
 	// The rest is set only in a task of version 2: If and List are the step's, Gives is what it
 	// gives to later steps, and sees what it can use of earlier ones.
-	If   []contract.OwnCondition
-	List *contract.OwnList
+	If    []contract.OwnCondition
+	List  *contract.OwnList
+	Watch []string // the topics it checks
+	watch ReadWatches
 	// Block are the steps that run for each thing in the list of Each.
 	Block []Stage
 	// Whole is the list of the output that has to be read to its end: see System.Whole.
@@ -715,8 +717,8 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 				continue
 			}
 		}
-		if st.List != nil {
-			s := e.planList(p, st, off, p.scopeOf(done))
+		if st.watch != nil || st.List != nil {
+			s := e.planList(ctx, p, st, off, p.scopeOf(done))
 			p.Systems, done[st.Key] = append(p.Systems, s), s
 			if look != nil {
 				look.saw(s)
