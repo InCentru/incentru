@@ -38,7 +38,11 @@ func program(t *testing.T, dir, name, text string) string {
 }
 
 func TestInstalledApps(t *testing.T) {
-	root, state := t.TempDir(), t.TempDir()
+	state := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir()) // the apps found are named by their real paths
+	if err != nil {
+		t.Fatal(err)
+	}
 	both := func(name string) string {
 		dir := filepath.Join(root, name)
 		program(t, dir, "incentru", "x")
@@ -263,6 +267,10 @@ func TestOpenSaysWhyTheClientDoesNotStart(t *testing.T) {
 	a.log = log
 	program(t, filepath.Dir(a.incentru), "incentru", "#!/bin/sh\necho 'the folder is read-only' >&2\nexit 1\n")
 	a.waitTrouble(t)
+	// Failures from before the owner asked again do not cut the new try short.
+	a.mu.Lock()
+	a.sup.failures = []time.Time{time.Now(), time.Now(), time.Now()}
+	a.mu.Unlock()
 	a.fromPage(`{"again":true}`)
 	if page := w.shown(t); !strings.Contains(page, "starts and stops again") || !strings.Contains(page, "the folder is read-only") {
 		t.Fatalf("the page is %s", page)

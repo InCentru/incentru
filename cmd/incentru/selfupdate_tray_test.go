@@ -349,6 +349,9 @@ func TestAnOlderAppIsOfferedTheUpdate(t *testing.T) {
 		if err != nil || !c.Newer || !c.CanApply || c.Current != "1.0.0" || !strings.Contains(c.How, "still version 1.0.0") {
 			t.Fatalf("check: %+v %v", c, err)
 		}
+		if v := ops.knownUpdate(); v != "999.0.0" {
+			t.Fatalf("the owner is told of %q", v)
+		}
 		var updated atomic.Bool
 		restarted := make(chan struct{})
 		ops.trayUpdated, ops.restart = &updated, func() { close(restarted) }
@@ -380,6 +383,9 @@ func TestAnOlderAppIsOfferedTheUpdate(t *testing.T) {
 		packageBin = filepath.Dir(tray)
 		if c, err := ops.CheckUpdate(ctx); err != nil || !c.Newer || c.CanApply || !strings.Contains(c.How, "package") {
 			t.Fatalf("check: %+v %v", c, err)
+		}
+		if v := ops.knownUpdate(); v != "" {
+			t.Fatalf("the owner is told of %q unasked", v)
 		}
 	})
 }

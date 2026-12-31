@@ -85,7 +85,8 @@ installed program stays as it is, so no root is needed, and the install script, 
 package still replace it; a newer installed program runs in place of an older staged release. A staged
 release that does not start properly in 3 starts is marked bad, and the machine goes back to the
 build before it. `incentru update` also brings the app beside `incentru` to the same version, checked
-against the release's signed desktop manifest, unless a package installed the app. `incentru update --check` only says whether a newer release is out. The
+against the release's signed desktop manifest, unless a package installed the app.
+`incentru update --check` only says whether a newer release is out. The
 `approve_updates` lock does not stop an update you ask for; `pinned_version` does.
 
 `incentru status` shows an `update:` line. `INCENTRU_SELF_UPDATE=false` turns self-update off (the

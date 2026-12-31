@@ -517,6 +517,10 @@ func (a *app) tryAgain() {
 	if a.refresh() != nil {
 		a.stopChild()
 	}
+	// What failed before says nothing about this try.
+	a.mu.Lock()
+	a.sup.failures, a.fault = nil, nil
+	a.mu.Unlock()
 	a.start()
 	a.open(t.route)
 }

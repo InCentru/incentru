@@ -172,7 +172,7 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 	switch {
 	case !c.Newer && behind && m.Version == current && applyRefusal(o.directory, o.locksFile, o.getenv, current) == "":
 		// The Client is the latest and the app that shows it is not.
-		c.Current, c.Newer, c.CanApply = window, true, keeper == keeperSelf
+		c.Current, c.Newer, c.WindowOnly, c.CanApply = window, true, true, keeper == keeperSelf
 		switch keeper {
 		case keeperSelf:
 			c.How = i18n.Tc(ctx, "InCentru's window is still version %s. Update brings it to the version of the rest and restarts InCentru.", window)
