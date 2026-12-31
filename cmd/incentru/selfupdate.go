@@ -329,7 +329,8 @@ func confirmStandalone(directory string, log *slog.Logger) {
 	}
 }
 
-var updateUsage = `Usage: incentru update [--check] [--state-dir DIR] [--locks-file FILE]
+func updateUsage() string {
+	return `Usage: incentru update [--check] [--state-dir DIR] [--locks-file FILE]
 
 Installs the latest signed release for your user, in the state directory: the Client, AI tools
 and these commands run it from their next start. The installed program stays as it is; the
@@ -337,12 +338,13 @@ install script, brew upgrade or a new package still replace it. The app beside i
 and starts again when it is open, unless a package installed it. With --check, it only says whether
 a newer release is out.
 
-On a server, '` + asAdmin("incentru update") + `' updates the service and starts it again.
+On a Linux or macOS server, '` + asAdmin("incentru update") + `' updates the service and starts it again.
 `
+}
 
 func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	l := newLocalFlags("update", stderr)
-	l.flags.Usage = func() { fmt.Fprint(stderr, updateUsage); l.flags.PrintDefaults() }
+	l.flags.Usage = func() { fmt.Fprint(stderr, updateUsage()); l.flags.PrintDefaults() }
 	check := l.flags.Bool("check", false, "only say whether a newer release is out")
 	positional, code, ok := l.parse(args)
 	if !ok {

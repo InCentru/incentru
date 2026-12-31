@@ -17,6 +17,9 @@ import (
 )
 
 func TestAdminCommandUsesInstalledPath(t *testing.T) {
+	programs := machinePrograms
+	t.Cleanup(func() { machinePrograms = programs })
+	machinePrograms = nil
 	if got := adminCommand("/usr/bin/incentru", "incentru server install"); got != "sudo incentru server install" {
 		t.Fatal(got)
 	}
@@ -29,6 +32,15 @@ func TestAdminCommandUsesInstalledPath(t *testing.T) {
 		if got := adminCommand(tc.path, "incentru update"); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.path, got, tc.want)
 		}
+	}
+	// The machine's own program comes before one in a personal folder.
+	machine := filepath.Join(t.TempDir(), "incentru")
+	if err := os.WriteFile(machine, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	machinePrograms = []string{machine}
+	if got := adminCommand("/home/alex/.local/bin/incentru", "incentru update"); got != "sudo "+machine+" update" {
+		t.Errorf("beside the machine's own program: got %q", got)
 	}
 }
 

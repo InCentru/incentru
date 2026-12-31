@@ -15,6 +15,9 @@ sudo incentru server install
 
 The first line installs incentru for the whole machine. Leave it out when a package installed it. The second one installs incentru as a service, starts it and starts it again after a restart. On Windows, install InCentru with its setup, then run the second one from a terminal opened as administrator, without `sudo`.
 
+If `sudo` answers `incentru: command not found`, as on Red Hat Enterprise Linux, type `sudo /usr/local/bin/incentru` instead of `sudo incentru`.
+The service only starts from a program that root installed for the whole machine. From a copy in your own folder, `server install` stops and shows the two lines above.
+
 | | Linux | macOS | Windows |
 |---|---|---|---|
 | Service | systemd | LaunchDaemon | Windows service |
