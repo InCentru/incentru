@@ -196,7 +196,7 @@ func (o *nodeOps) startAI(parent context.Context, a local.AIAddress, org string,
 		return nil, e
 	}
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 32768}
-	l.close = func() { cancel(); _ = srv.Close(); host.close() }
+	l.close = func() { cancel(); _ = srv.Close(); h.Wait(); host.close() }
 	ready = true
 	go func() {
 		if e := srv.Serve(ln); e != nil && e != http.ErrServerClosed {

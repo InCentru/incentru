@@ -73,6 +73,7 @@ type handler struct {
 	calls    chan struct{}
 	streams  chan struct{}
 	ctx      context.Context
+	ending   sync.WaitGroup // the watch over the sessions and the records being closed
 }
 type session struct {
 	*mcp.Session
@@ -88,14 +89,26 @@ type session struct {
 	listeners     map[chan [32]byte]bool
 }
 
-func New(ctx context.Context, c Config) (http.Handler, error) {
+// New answers AI tools until ctx ends.
+func New(ctx context.Context, c Config) (*handler, error) {
 	u, err := Parse(c.URL)
 	if err != nil {
 		return nil, err
 	}
 	h := &handler{Config: c, u: u, origin: u.Scheme + "://" + u.Host, sessions: map[string]*session{}, calls: make(chan struct{}, 64), streams: make(chan struct{}, 128), ctx: ctx}
-	go h.sweep()
+	h.ending.Go(h.sweep)
 	return h, nil
+}
+
+// Wait returns once every session has ended and its record is closed, after the handler's context
+// ended. A call that does not stop holds it up for a few seconds at most.
+func (h *handler) Wait() {
+	done := make(chan struct{})
+	go func() { h.ending.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
 }
 
 func (h *handler) sweep() {
@@ -151,7 +164,7 @@ func (h *handler) remove(id string) {
 	if s := h.sessions[id]; s != nil {
 		delete(h.sessions, id)
 		s.stop()
-		go s.End()
+		h.ending.Go(s.End)
 	}
 }
 func (h *handler) get(who Principal, id string, init, current bool) (string, *session, int) {

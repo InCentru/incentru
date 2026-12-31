@@ -93,6 +93,8 @@ func newOrgServer(t *testing.T) *orgServer {
 
 func (s *orgServer) start(t *testing.T) {
 	t.Helper()
+	// A connection kept from before a restart is closed at the other end, and a POST on it would fail.
+	http.DefaultClient.CloseIdleConnections()
 	var err error
 	if s.running, err = s.ops.startAI(t.Context(), s.address, "org_1", nil); err != nil {
 		t.Fatal(err)
