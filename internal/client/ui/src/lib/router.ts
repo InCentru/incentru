@@ -42,7 +42,7 @@ export const SCREENS: Record<string, Screen> = {
   routine: { place: "tasks", title: N_("Routine") },
   activity: { place: "activity", title: N_("Activity") },
   approvals: { place: "waiting", title: N_("Waiting for you") },
-  sessions: { place: "activity", title: N_("Activity"), needs: "theirs" },
+  sessions: { place: "activity", title: N_("Activity") },
   systems: { place: "systems", title: N_("Systems") },
   connections: { place: "systems", title: N_("Systems") },
   connect: { place: "systems", title: N_("Add a system"), needs: "manages" },

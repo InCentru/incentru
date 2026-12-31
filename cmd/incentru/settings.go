@@ -21,11 +21,15 @@ import (
 // maxTokenLine bounds the API token read from standard input.
 const maxTokenLine = 4096
 
-const settingsUsage = `Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model|organisation-systems [options]]
+const settingsUsage = `
+Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model|organisation-systems|ai-address [options]]
 
 With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are. Whether to tell the organisation
 about local systems is always decided here.
+
+  settings ai-address [--url URL] [--listen ADDRESS] [--off]
+      Serve MCP behind a reverse proxy on a server. With no option, print the address.
 
   settings organisation-systems [on|off]
       Tell this organisation the names of local systems and what their integrations can do.
@@ -98,6 +102,8 @@ about local systems is always decided here.
 func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "ai-address":
+			return settingsAIAddress(args[1:], stdout, stderr, getenv)
 		case "suggestions":
 			return settingsSuggestions(args[1:], stdout, stderr, getenv)
 		case "masking":

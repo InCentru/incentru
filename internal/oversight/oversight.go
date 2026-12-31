@@ -279,23 +279,45 @@ func Take(stateDir string, doc *contract.OversightDocument, s Signed, now time.T
 	return true, fileutil.WriteAtomic(stateDir, FileName, append(data, '\n'), 0o600)
 }
 
-// MarkShown keeps that the app showed t to the person it covers, the first time.
+var shownMu sync.Mutex
+
+func shown(stateDir string) map[string]arrival {
+	data, _ := os.ReadFile(filepath.Join(stateDir, ShownFile))
+	all := map[string]arrival{}
+	if json.Unmarshal(data, &all) == nil && all != nil {
+		return all
+	}
+	// Read a single arrival kept by an older installation.
+	var a arrival
+	all = map[string]arrival{}
+	if json.Unmarshal(data, &a) == nil {
+		person, _, _ := strings.Cut(a.Terms, ":")
+		all[person] = a
+	}
+	return all
+}
+
+// MarkShown keeps the first time each person saw their current terms.
 func MarkShown(stateDir string, t Terms, now time.Time) error {
-	if !Shown(stateDir, t).IsZero() {
+	shownMu.Lock()
+	defer shownMu.Unlock()
+	all := shown(stateDir)
+	key := t.Person + ":" + t.Digest
+	if all[t.Person].Terms == key {
 		return nil
 	}
-	data, err := json.Marshal(arrival{Terms: t.Person + ":" + t.Digest, At: now.UTC()})
+	all[t.Person] = arrival{Terms: key, At: now.UTC()}
+	data, err := json.Marshal(all)
 	if err != nil {
 		return err
 	}
-	return fileutil.WriteAtomic(stateDir, ShownFile, append(data, '\n'), 0o600)
+	return fileutil.WriteAtomic(stateDir, ShownFile, data, 0600)
 }
 
 // Shown is when the app first showed t, or the zero time.
 func Shown(stateDir string, t Terms) time.Time {
-	data, err := os.ReadFile(filepath.Join(stateDir, ShownFile))
-	var a arrival
-	if err != nil || json.Unmarshal(data, &a) != nil || a.Terms != t.Person+":"+t.Digest {
+	a := shown(stateDir)[t.Person]
+	if a.Terms != t.Person+":"+t.Digest {
 		return time.Time{}
 	}
 	return a.At

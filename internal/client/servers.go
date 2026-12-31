@@ -80,6 +80,7 @@ func innerPath(p string) string {
 }
 
 func (s *Server) serverRoutes(mux *http.ServeMux) {
+	s.aiRoutes(mux)
 	s.relayRoutes(mux)
 	// On a server: `incentru server pair`, `server apps`, `server rights`, `server unpair` and
 	// `server status` ask with the launch key.

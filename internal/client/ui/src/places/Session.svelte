@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { isTheirs } from "../lib/target.svelte";
   import { sure } from "../lib/sure.svelte";
   import { onMount, tick } from "svelte";
   import { api, get, post } from "../lib/api";
@@ -88,7 +89,7 @@
     if (!d.recorded) view = "detail";
     else if (!d.values) view = "steps";
     chat = undefined;
-    if (d.values) {
+    if (d.values && isTheirs()) {
       try {
         chat = await get<SessionChat>(path + "/chat");
       } catch {

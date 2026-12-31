@@ -50,7 +50,7 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 	if err != nil {
 		return client.SessionChat{}, err
 	}
-	s, err := o.openSession(id)
+	s, err := o.openSession(ctx, id)
 	if err != nil {
 		return client.SessionChat{}, err
 	}

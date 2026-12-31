@@ -127,7 +127,8 @@ type clientRun struct {
 	background bool
 	noBrowser  bool
 	// headless runs on a machine with nobody at its screen: no desktop notifications.
-	headless bool
+	headless   bool
+	besideNode bool
 }
 
 // serveClient runs the Client on r.dir until ctx is done: its API and pages, the index, due
@@ -212,10 +213,15 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 			defer func() { _ = client.RemoveClient(dir, s.Key()) }()
 		}
 		if r.headless {
-			go agent.KeepStandaloneBeat(ctx, dir)
+			if !r.besideNode {
+				go agent.KeepStandaloneBeat(ctx, dir)
+			}
+			go ops.serveAI(ctx, cfg.Pair, r.besideNode)
 			go logPairCodes(ctx, cfg.Pair, cfg.ServerName, stdout, stderr, getenv)
 		}
-		go ops.resumeDemo(ctx)
+		if !r.besideNode {
+			go ops.resumeDemo(ctx)
+		}
 		// Run by the incentru app, the Client leaves notifications to it: they can carry buttons.
 		notify := desktopNotify(dir, s.Port)
 		if r.headless {
@@ -234,10 +240,12 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 		}
 		go ops.watchApprovals(ctx, notify)
 		go s.WatchServers(ctx, time.Minute, notify)
-		go ops.shareIndex(ctx, log)
-		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
-		go ops.runDue(ctx)
-		go ops.runRoutines(ctx, notify)
+		if !r.besideNode {
+			go ops.shareIndex(ctx, log)
+			go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
+			go ops.runDue(ctx)
+			go ops.runRoutines(ctx, notify)
+		}
 		defer ops.demo.stop()
 		if !r.background {
 			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
@@ -253,7 +261,7 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 		}
 		return 0
 	}()
-	if restart.Load() {
+	if restart.Load() && !r.besideNode {
 		if trayUpdated.Load() {
 			// The app that runs this Client starts its new build, which starts the Client again.
 			return trayUpdatedCode
@@ -366,6 +374,7 @@ func uninstallBackground(ctx context.Context, dir string, stdout, stderr io.Writ
 
 // nodeOps are the Client's operations on this node, through the same code as the CLI commands.
 type nodeOps struct {
+	ai aiService
 	// sampleTime is how long a system has to give the privacy preview a record; 0 is sampleTime.
 	sampleTime time.Duration
 
@@ -1316,13 +1325,19 @@ func sessionSummary(s reveal.Session) client.SessionSummary {
 }
 
 // openSession opens a kept session, or answers 404.
-func (o *nodeOps) openSession(id string) (reveal.Session, error) {
+func (o *nodeOps) openSession(ctx context.Context, id string) (reveal.Session, error) {
 	keep, _, env, err := o.revealState()
 	if err != nil {
 		return reveal.Session{}, err
 	}
 	if env == nil || keep <= 0 {
 		return reveal.Session{}, client.Problemf(http.StatusNotFound, "There is no such AI session.")
+	}
+	if o.personalSessions(ctx) {
+		rec, e := sessions.Open(o.directory, id, env)
+		if e != nil || !o.ownsSession(ctx, rec.Person) {
+			return reveal.Session{}, client.Problemf(http.StatusNotFound, "There is no such AI session.")
+		}
 	}
 	s, err := reveal.Open(o.directory, id, env, keep, o.now)
 	if errors.Is(err, reveal.ErrNoSession) {
@@ -1401,7 +1416,7 @@ func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.Revea
 	if strings.TrimSpace(text) == "" {
 		return client.RevealedText{}, client.Problemf(http.StatusBadRequest, "Paste a text from the AI tool.")
 	}
-	s, err := o.openSession(id)
+	s, err := o.openSession(ctx, id)
 	if err != nil {
 		return client.RevealedText{}, err
 	}

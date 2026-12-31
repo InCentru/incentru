@@ -82,7 +82,7 @@ func relayFailed(stderr io.Writer, err error) int {
 	var cerr *clientError
 	if errors.As(err, &cerr) {
 		if strings.HasPrefix(cerr.Status, "401") {
-			return complain(stderr, 1, "this service runs as a node of InCentru Cloud: apps reach it through InCentru Cloud")
+			return complain(stderr, 1, "the service refused the request. Check that you are using the service’s state directory")
 		}
 		if cerr.Message != "" {
 			return complain(stderr, 1, "%s", cerr.Message)

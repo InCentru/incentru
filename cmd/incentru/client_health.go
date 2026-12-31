@@ -197,6 +197,10 @@ func (o *nodeOps) healthState(ctx context.Context, here client.HealthLocal) (hea
 		s.Systems = append(s.Systems, sys)
 	}
 	o.mu.Unlock()
+	if raw := data.Settings.AIAddress.URL; raw != "" {
+		it := o.checkAddress(ctx, raw)
+		s.Address = &it
+	}
 	s.Withdrawn = withdrawnInUse(o.directory, data)
 	return s, nil
 }

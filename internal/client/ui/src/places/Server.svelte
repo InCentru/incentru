@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { copyText } from "../lib/copies";
   import { sure } from "../lib/sure.svelte";
   import { onMount } from "svelte";
   import { api, get, post } from "../lib/api";
@@ -23,6 +24,39 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import ServerSetup from "./ServerSetup.svelte";
   import Wait from "../parts/Wait.svelte";
+
+  type AIAddress = { url: string; owner: boolean; tools?: { id: string; name: string; last: string }[] };
+  let ai = $state<Record<string, AIAddress>>({});
+  let codes = $state<Record<string, string>>({});
+  const aiPath = (s: PairedServer) => `/api/servers/${encodeURIComponent(s.id)}/api/ai-address`;
+  async function loadAddress(s: PairedServer) {
+    try {
+      ai[s.id] = await get<AIAddress>(aiPath(s));
+    } catch {
+      delete ai[s.id];
+    }
+  }
+  async function showCode(s: PairedServer) {
+    try {
+      const { code } = await post<{ code: string }>(aiPath(s) + "/code", {});
+      codes[s.id] = code;
+      setTimeout(() => { if (codes[s.id] === code) delete codes[s.id]; }, 600000);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  }
+  async function copyAddress(url: string) {
+    const copied = await copyText(url);
+    toast(copied ? t("Copied") : t("Select the text and copy it yourself."), !copied);
+  }
+  async function disconnectTool(s: PairedServer, id: string) {
+    try {
+      await api("DELETE", aiPath(s) + "/tools/" + encodeURIComponent(id));
+      await loadAddress(s);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  }
 
   const CODE_SHAPE = "XXXX-XXXX-XXXX-XXXX";
 
@@ -47,6 +81,7 @@
   async function load() {
     try {
       await loadServers();
+      for (const s of viewing.servers) if (s.reachable && !s.rights) void loadAddress(s);
       error = "";
     } catch (e) {
       error = (e as Error).message;
@@ -258,6 +293,29 @@
             {/if}
             <Button kind="quiet" disabled={busy === s.id} onclick={() => disconnect(s)}>{t("Disconnect")}</Button>
           </div>
+          {#if s.reachable && !s.rights && ai[s.id]?.url}
+            <div class="ai">
+              <strong>{t("Address for AI tools")}</strong>
+              <div class="buttons">
+                <code>{ai[s.id].url}</code>
+                <Button onclick={() => copyAddress(ai[s.id].url)}>{t("Copy")}</Button>
+              </div>
+              {#if ai[s.id].owner}
+                <p>{t("Use a code only on this server’s sign-in page. It works once for ten minutes.")}</p>
+                <div class="buttons">
+                  <Button onclick={() => showCode(s)}>{t("Show a code")}</Button>
+                  {#if codes[s.id]}<code aria-live="polite">{codes[s.id]}</code>{/if}
+                  <Button kind="quiet" onclick={() => loadAddress(s)}>{t("Refresh")}</Button>
+                </div>
+                {#each ai[s.id].tools || [] as tool (tool.id)}
+                  <div class="buttons">
+                    <span>{tool.name} · {when(tool.last)}</span>
+                    <Button kind="quiet" onclick={() => disconnectTool(s, tool.id)}>{t("Disconnect")}</Button>
+                  </div>
+                {/each}
+              {/if}
+            </div>
+          {/if}
           {#if mine && canCopy(s) && copying === s.id}
             <CopySetup server={s} {mine} onclose={() => (copying = "")} oncopied={loadMine} />
           {/if}
@@ -310,6 +368,7 @@
 {/if}
 
 <style>
+  .ai { width: 100%; overflow-wrap: anywhere; display: grid; gap: .5rem; }
   .panel{align-items:flex-start;max-width:760px}
   .panel p{max-width:75ch}
   h2{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}

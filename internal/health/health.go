@@ -38,6 +38,7 @@ const (
 
 // State is what Evaluate reads.
 type State struct {
+	Address *Item
 	Version string
 	// NodeRunning says incentru's service answers AI tools.
 	NodeRunning bool
@@ -211,6 +212,9 @@ func client(s State) Area {
 }
 
 func ai(s State) Area {
+	if s.Address != nil {
+		return area("ai", i18n.T(s.Lang, "AI tools"), s.Address.Subject, []Item{*s.Address})
+	}
 	l := s.Lang
 	var items []Item
 	var connected, used []string

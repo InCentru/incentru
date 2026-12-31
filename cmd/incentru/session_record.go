@@ -211,11 +211,20 @@ func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
 	if err != nil {
 		return client.SessionsView{}, err
 	}
+	if o.personalSessions(ctx) {
+		v.Chats = nil
+	}
 	for i := range records {
+		if !o.ownsSession(ctx, records[i].Person) {
+			continue
+		}
 		s := recordSummary(&records[i], keep > 0, o.clock())
 		_, s.Values = kept[s.ID]
 		delete(kept, s.ID)
 		v.Sessions = append(v.Sessions, s)
+	}
+	if o.personalSessions(ctx) {
+		kept = nil
 	}
 	for _, s := range kept {
 		v.Sessions = append(v.Sessions, sessionSummary(s))
@@ -236,6 +245,9 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 		return client.SessionDetail{}, gone
 	}
 	rec, recErr := sessions.Open(o.directory, id, env)
+	if !o.ownsSession(ctx, rec.Person) {
+		return client.SessionDetail{}, gone
+	}
 	if recErr != nil && !errors.Is(recErr, sessions.ErrNoSession) {
 		return client.SessionDetail{}, recErr
 	}
