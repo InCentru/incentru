@@ -13,6 +13,8 @@ import (
 
 // OwnTaskOps are what the Client asks of the tasks people make themselves.
 type OwnTaskOps interface {
+	// ReadyTask opens a ready-made file on the person's systems without saving it.
+	ReadyTask(ctx context.Context, key string) (OwnTaskLook, error)
 	OwnTask(ctx context.Context, id string) (OwnTask, error)
 	// SaveOwnTask keeps a task, new when id is "". A system of the task may be given by its name
 	// alone. written is the id of the task an AI tool wrote that it was made of, or "".
@@ -205,6 +207,9 @@ type OwnTaskSampleValue struct {
 
 func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
 	s.ownDraftRoutes(mux)
+	mux.HandleFunc("GET /api/ready-tasks/{key}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (OwnTaskLook, error) { return s.ops.ReadyTask(r.Context(), r.PathValue("key")) }))
+	})
 	mux.HandleFunc("GET /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (OwnTask, error) { return s.ops.OwnTask(r.Context(), r.PathValue("id")) }))
 	})

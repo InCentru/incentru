@@ -124,7 +124,11 @@ export function run(task: OwnTaskFile, s: OwnTaskFileStep, form: TaskForm): void
   delete s.work;
   delete s.choices;
   if (kind === "recipe") s.recipe = rest.join(":");
-  else {
+  else if (kind === "word") {
+    const [word, ...work] = rest[0].split("+");
+    s.every = word;
+    if (work.length) s.work = work;
+  } else {
     s.system = slotFor(task, form.steps_by_system[0]?.system || rest[0]);
     s[kind === "task" ? "task" : "action"] = rest.slice(1).join(":");
   }

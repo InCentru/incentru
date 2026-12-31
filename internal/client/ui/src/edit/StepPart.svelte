@@ -54,7 +54,7 @@
   }
 
   // A task that runs on several systems can leave some of them, and some of what it does, out.
-  const names = $derived(step.recipe && form ? [...new Set(form.steps_by_system.map((s) => s.system))] : []);
+  const names = $derived((step.recipe || step.every) && form ? [...new Set(form.steps_by_system.map((s) => s.system))] : []);
   const nameOf = (key: string) => e.task.systems?.[key]?.name || "";
   const on = (name: string) => !step.systems?.length || step.systems.some((k) => nameOf(k) === name);
   function where(name: string, want: boolean) {
@@ -78,7 +78,7 @@
       else choices[key] = want;
       if (Object.keys(choices).length) {
         s.choices = choices;
-        if (s.recipe && !s.systems) s.systems = names.filter(on).map((n) => slotFor(task, n));
+        if ((s.recipe || s.every) && !s.systems) s.systems = names.filter(on).map((n) => slotFor(task, n));
       } else delete s.choices;
     });
   }

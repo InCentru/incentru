@@ -4,10 +4,12 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import type { Do } from "../lib/types";
+  import { recipients, setRecipients } from "../lib/routine";
+  import type { Do, Routine } from "../lib/types";
 
   /** A routine's "Save or email the result": the table of what the task before it did, as a file or by email. */
-  let { result = $bindable(), n, none = false }: {
+  let { result = $bindable(), n, inputs, none = false }: {
+    inputs?: Routine["inputs"];
     result: NonNullable<Do["result"]>;
     n: number;
     /** The task before it goes through no list, so it has no table. */
@@ -25,7 +27,7 @@
   <label class="choice"><input type="checkbox" checked={!!result.email} onchange={(e) => { result.email = e.currentTarget.checked || undefined; if (!result.email) result.to = undefined; }} />{t("By email")}</label>
   {#if result.email}
     <input class="in" aria-label={t("Email addresses")} placeholder={t("Addresses, separated by commas. Empty: the addresses in Settings.")}
-      value={(result.to || []).join(", ")} onchange={(e) => { const to = e.currentTarget.value.split(/[,;\s]+/).filter(Boolean); result.to = to.length ? to : undefined; }} />
+      value={recipients(result.to, inputs)} onchange={(e) => setRecipients(result, e.currentTarget.value, inputs)} />
   {/if}
   <div class="field">
     <label for={"format-" + n}>{t("Format")}</label>

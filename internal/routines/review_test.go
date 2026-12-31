@@ -16,7 +16,7 @@ import (
 
 func TestTheQuarterlyRoutineMakesAnAccessReview(t *testing.T) {
 	w, list := leaversWorld(t)
-	if w.e.HasAccounts(t.Context()) {
+	if len(w.e.TopicSystems(t.Context())["accounts"]) > 0 {
 		t.Fatal("there are accounts before any list")
 	}
 	list("dir", true, index.Account{ID: "1", Name: "Ada Example", Email: "ada@example.org"}, index.Account{ID: "2", Name: "Mei Chen", Email: "mei@example.org", Off: true})

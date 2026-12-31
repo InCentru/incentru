@@ -7,6 +7,7 @@
   import { api, get, post } from "../lib/api";
   import { ruleWords } from "../lib/brake";
   import { locale, t, tn } from "../lib/i18n";
+  import { recipients } from "../lib/routine";
   import { to } from "../lib/router";
   import { keeps } from "../lib/target.svelte";
   import type { ListedTask, OwnTaskLookStep, RoutineDetail, TaskBrake, TaskForm, TaskPlan, TaskRun, TaskSystemView, UndoThings } from "../lib/types";
@@ -155,7 +156,7 @@
     for (const d of routine?.routine.do || []) {
       const r = d.result;
       if (r?.save) said.push(t("Saved in {folder}", { folder: r.save }));
-      if (r?.email || d.tell?.email) said.push(t("By email to {people}", { people: (r?.to || d.tell?.to || []).join(", ") || t("you") }));
+      if (r?.email || d.tell?.email) said.push(t("By email to {people}", { people: recipients(r?.to || d.tell?.to, routine?.routine.inputs) || t("you") }));
       if (d.tell?.here) said.push(t("A notice in the app"));
     }
     return [...new Set(said)].join(" · ") || t("On its page, for 30 days");
@@ -177,6 +178,9 @@
       {:else if row.task || row.routine}
         <Button kind={plan ? "secondary" : "primary"} disabled={busy || !loaded} onclick={check}>{busy ? t("Checking…") : plan ? t("Check again") : t("Check now")}</Button>
       {/if}
+    {/if}
+    {#if !asks && !row.routine && row.task && (row.task.startsWith("recipe:") || form?.routines?.length)}
+      <Button href={to("task", row.task)}>{t("Open the task")}</Button>
     {/if}
     {#if change && keeps()}<Button href={change}>{t("Change")}</Button>{/if}
     {#if row.script && row.own && row.task && keeps()}<Button href={to("beside", ownId(row.task))}>{t("Beside the old script")}</Button>{/if}

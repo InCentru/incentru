@@ -38,11 +38,6 @@ func (e *Engine) review(ctx context.Context, run *Run, d contract.DoReview) (out
 		Says: fmt.Sprintf("Access review: %d accounts to go through", r.Accounts)}}}, true
 }
 
-// HasAccounts says a system's people are listed on this machine, so there is something to review.
-func (e *Engine) HasAccounts(ctx context.Context) bool {
-	return e.cfg.Index != nil && e.cfg.Index() != nil && len(e.peopleSystems(ctx, e.cfg.Index())) > 0
-}
-
 func (e *Engine) makeReview(ctx context.Context, d contract.DoReview) (*access.Review, error) {
 	if e.cfg.Index == nil || e.cfg.Index() == nil || e.cfg.Env == nil {
 		return nil, access.ErrNobody

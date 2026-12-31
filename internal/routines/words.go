@@ -40,7 +40,7 @@ func Cadence(r contract.Routine) i18n.Msg {
 // topicWords says when a watch about the topic finds something, if incentru knows the topic.
 func topicWords(topic string) (i18n.Msg, bool) {
 	title := contract.BundledWords().WatchTitle(topic)
-	return i18n.M(title), title != ""
+	return i18n.F(title), title != ""
 }
 
 // WhenWords says when a routine runs, such as "Every day at 08:00".

@@ -3,13 +3,15 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { setSteps } from "../src/lib/draft";
+import { setSteps, takeMade } from "../src/lib/draft";
 import { PANE } from "../src/lib/editing.svelte";
 import type { OwnTask, OwnTaskDraft, OwnTaskFile, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
 import { app } from "../src/lib/store.svelte";
 import OpenTask from "../src/places/OpenTask.svelte";
 import OwnTaskPage from "../src/places/OwnTask.svelte";
 import Ask from "../src/parts/Ask.svelte";
+import TaskFlow from "../src/places/TaskFlow.svelte";
+import ReadyRoutines from "../src/parts/ReadyRoutines.svelte";
 import TasksPage from "../src/places/Tasks.svelte";
 import { choosing, chosen, groups, needed, stages } from "../src/places/tasks";
 
@@ -83,6 +85,56 @@ const look: OwnTaskLook = {
     { label: "Order", kind: "ask", says: "Which order?" }, { label: "Text", kind: "always", says: "Closed" }] }],
   problem: "Choose which Example Shop to use.",
 };
+
+test("a ready-made task opens in words and starts a copy without saving", async () => {
+  const id = "recipe:orders";
+  app.route = { name: "task", arg: id, hash: "#task/" + id };
+  client({ "/api/tasks/recipe:orders": form(id, "North", [who]), "/api/ready-tasks/orders": look, "/api/routines/ready": [] });
+  page = mount(TaskFlow, { target: document.body });
+  await settle();
+  button("How it works")!.click();
+  await settle();
+  expect(document.body.textContent).toContain("Add a note");
+  button("Make it mine")!.click();
+  expect(takeMade()?.task).toEqual(look.task);
+  expect(asked.some((x) => x.path === "POST /api/own-tasks")).toBe(false);
+});
+
+test("ready-made routines that fit come in order of use and coverage", async () => {
+  const one = (name: string, coverage: number, on = false, available = true) => ({ name, key: name, coverage, on, available });
+  client({ "/api/routines/ready": [one("Small", 1), one("Missing", 3, false, false), one("Wide", 4), one("On", 2, true)], "/api/connections": [] });
+  page = mount(ReadyRoutines, { target: document.body });
+  await settle();
+  expect([...document.querySelectorAll("li strong")].map((e) => e.textContent)).toEqual(["On", "Wide", "Small"]);
+});
+
+test.each([true, false])("a task's suggested routine keeps its answers and the choice to ask first (%s)", async (ask) => {
+  const suggested = { name: "Send orders", when: { schedule: { every: "week" } }, do: [{ task: { id: "own:orders" } }, { tell: { email: true, to: ["input.to"] } }] };
+  const offer = { key: "orders", name: suggested.name, when: "Weekly", description: "", on: false, available: true, suggested,
+    inputs: [{ key: "to", label: "Send to", type: "emails", required: true }] };
+  client({ "/api/routines": { id: "weekly" }, "/api/connections": [] });
+  page = mount(ReadyRoutines, { target: document.body, props: { suggestions: [offer] } });
+  button("Turn on")!.click();
+  await settle();
+  expect(button("Turn it on")!.disabled).toBe(true);
+  type(document.querySelector<HTMLInputElement>("#ready-to")!, "one@example.org, two@example.org");
+  if (!ask) document.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+  await settle();
+  button("Turn it on")!.click();
+  await settle();
+  expect(asked.find((x) => x.path === "POST /api/routines")?.body).toEqual({ routine: {
+    ...suggested, ask_first: ask, inputs: { to: ["one@example.org", "two@example.org"] },
+  } });
+});
+
+test("a suggested routine that nothing here can start says so and has no switch", async () => {
+  const suggested = { name: "Leavers", when: { change: { watch: "person_leaving" } }, do: [{ task: { id: "own:leave" } }] };
+  client({ "/api/connections": [] });
+  page = mount(ReadyRoutines, { target: document.body, props: { suggestions: [{ key: "leave", name: "Leavers", when: "", description: "", on: false, available: false, needs: "Nothing here can start it.", suggested }] } });
+  await settle();
+  expect(document.body.textContent).toContain("Nothing here can start it.");
+  expect(button("Turn on")).toBeFalsy();
+});
 
 test("opening a file shows all it holds, and adds it only when asked", async () => {
   client({ "/api/own-tasks/open": look, "/api/own-tasks": { id: "t1", task: look.task, forms: [] } });
@@ -218,6 +270,24 @@ test("saving a task with something missing says what", async () => {
   await settle();
   expect(document.querySelector(".standing")!.textContent).toBe("1 thing to put right");
   expect(asked.some((x) => x.path === "POST /api/own-tasks")).toBe(false);
+});
+
+test("a word found on one system creates a step for every system that can", async () => {
+  const title = "On every system that can: Turn off an account";
+  const word = form("word:disable", "Shop", [], { title: "Turn off an account" });
+  client({ "/api/own-tasks/draft": NOTHING, "/api/tasks": [word, { ...word, id: "recipe:disable" }], "/api/actions": [], "/api/tasks/word:disable": word });
+  await edits("new");
+  type(pane()!.querySelector<HTMLInputElement>("#pick-step")!, "Turn off");
+  await settle();
+  const choice = pane()!.querySelector<HTMLButtonElement>(".picker li button")!;
+  expect(choice.textContent).toContain(title);
+  expect(pane()!.querySelectorAll(".picker li button")).toHaveLength(1);
+  choice.click();
+  await checked();
+  expect(document.querySelector(".edit .main")!.textContent).toContain(title);
+  button("Save")!.click();
+  await settle();
+  expect(asked.find((x) => x.path === "POST /api/own-tasks")?.body).toMatchObject({ task: { steps: [{ every: "disable" }] } });
 });
 
 test("a new task takes the name of its first step until it has one of its own", async () => {

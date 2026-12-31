@@ -16,6 +16,8 @@ import (
 type TaskOps interface {
 	// Tasks lists the tasks, of one system when system is not "".
 	Tasks(ctx context.Context, system string) ([]TaskSummary, error)
+	// StepWords lists the words a step can run on every system that can.
+	StepWords(ctx context.Context) ([]TaskSummary, error)
 	// Actions lists every action a person can run by itself, of one system when system is not "".
 	Actions(ctx context.Context, system string) ([]ActionSummary, error)
 	// TaskForm is what the person fills in and chooses before task id runs.
@@ -51,6 +53,7 @@ type TaskSummary struct {
 	Title       string   `json:"title"`
 	Description string   `json:"description,omitempty"`
 	Family      string   `json:"family,omitempty"`
+	FamilyTitle string   `json:"family_title,omitempty"`
 	Systems     []string `json:"systems"`
 	// Joins is the ready-made task a system's task is part of.
 	Joins string `json:"joins,omitempty"`
@@ -137,6 +140,8 @@ type TaskForm struct {
 	Inputs []TaskInput `json:"inputs"`
 	// StepsBySystem are the steps on each system.
 	StepsBySystem []TaskFormSystem `json:"steps_by_system"`
+	// Routines are the starts this saved task suggests.
+	Routines []ReadyRoutine `json:"routines,omitempty"`
 	// CanSchedule says the task can run at a later time.
 	CanSchedule bool `json:"can_schedule"`
 	// Suggests says SuggestTask answers for this task: a login and an address.
@@ -515,7 +520,15 @@ type TaskUndoStep struct {
 func (s *Server) taskRoutes(mux *http.ServeMux) {
 	s.tableRoutes(mux)
 	mux.HandleFunc("GET /api/tasks", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() ([]TaskSummary, error) { return s.ops.Tasks(r.Context(), r.URL.Query().Get("system")) }))
+		answer(w, s, call(func() ([]TaskSummary, error) {
+			q := r.URL.Query()
+			list, err := s.ops.Tasks(r.Context(), q.Get("system"))
+			if err == nil && q.Get("system") == "" && q.Get("steps") == "1" {
+				words, err := s.ops.StepWords(r.Context())
+				return append(words, list...), err
+			}
+			return list, err
+		}))
 	})
 	mux.HandleFunc("GET /api/actions", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ActionSummary, error) { return s.ops.Actions(r.Context(), r.URL.Query().Get("system")) }))

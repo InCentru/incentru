@@ -29,7 +29,7 @@ func TestClientTurnsOnAReadyRoutine(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(ready, func(r client.ReadyRoutine) bool {
-		return r.Key == "someone_leaving" && !r.On && r.Task == "recipe:someone_leaving"
+		return r.Key == "someone_leaving" && r.Coverage > 0 && !r.On && r.Task == "recipe:someone_leaving"
 	}) {
 		t.Fatalf("ready: %+v", ready)
 	}
