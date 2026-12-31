@@ -370,7 +370,7 @@ func matches(e *entry, f *ber.Packet) bool {
 		return true
 	}
 	values := func(name string) []string {
-		if strings.EqualFold(name, "dn") || strings.EqualFold(name, "distinguishedName") {
+		if strings.EqualFold(name, "dn") || strings.EqualFold(name, "distinguishedName") || strings.EqualFold(name, "entryDN") {
 			return []string{e.dn}
 		}
 		if a := e.get(name); a != nil {
@@ -461,6 +461,14 @@ func (d *Directory) add(op *ber.Packet) (uint16, string) {
 		e.set(name, vals)
 		if !strings.EqualFold(name, "userPassword") && !strings.EqualFold(name, "objectClass") {
 			shown = append(shown, name+"="+strings.Join(vals, "|"))
+		}
+	}
+	// The entry's own name is one of its values, given or not.
+	if parsed, err := ldap.ParseDN(dn); err == nil && len(parsed.RDNs) > 0 {
+		for _, a := range parsed.RDNs[0].Attributes {
+			if e.get(a.Type) == nil {
+				e.set(a.Type, []string{a.Value})
+			}
 		}
 	}
 	if e.get("userPassword") != nil {

@@ -153,6 +153,16 @@ func (l LDAP) run(ctx context.Context, call Call) (map[string]any, error) {
 		return l.setEnabled(ctx, conn, in, call.Action == "enable")
 	case "group_add_member", "group_remove_member":
 		return l.groupChange(ctx, conn, in, call.Action == "group_add_member")
+	case "list_group_members":
+		return l.listMembers(ctx, conn, in)
+	case "list_user_groups":
+		return l.listGroupsOf(ctx, conn, in)
+	case "compare_group_members":
+		return l.compareMembers(ctx, conn, in)
+	case "set_group_members", "change_group_members":
+		return l.changeMembers(ctx, conn, in, call.Action == "set_group_members")
+	case "restore_group_members":
+		return l.restoreMembers(ctx, conn, in)
 	case "find_available":
 		return l.findAvailable(ctx, conn, in)
 	case "clone":

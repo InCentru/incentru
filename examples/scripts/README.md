@@ -19,15 +19,14 @@ use. Example Org's directory is an LDAP directory, and the tasks do the same wor
 | [3-group-to-channel](3-group-to-channel/) | Add the directory's Engineering group to the Sales channel in chat. | Python | Password in the text, fixed channel, commented-out alternative and a counter nobody reads. | Works. Pass the channel ID on the command line. The Engineering members start outside Sales. |
 | [4-build-a-value](4-build-a-value/) | Join department, site and number, then add the code to `businessCategory` alongside any existing values. | PowerShell | Password in the text, no check that the person was found and a counter nobody reads. | Works with `--rows`. The changes cannot be undone. |
 | [5-make-or-change-groups](5-make-or-change-groups/) | Create groups or replace their description and exact membership from a CSV. | PowerShell | Fixed path, no preview, and the group is empty until its members are added again. | Works with `--rows`. The changes cannot be undone. |
-| [6-export-members](6-export-members/) | Export the members of Engineering and Sales, including members reached through nested groups. | PowerShell | Fixed paths, and each run adds to the file of the one before. | The task needs to follow nested groups. |
+| [6-export-members](6-export-members/) | Export the members of Engineering and Sales, including members reached through nested groups. | PowerShell | Fixed paths, and each run adds to the file of the one before. | Works with `--rows` and `--save`. The file has a row for each group, with the addresses of its members in one cell. It changes nothing. |
 | [7-delete-empty-groups](7-delete-empty-groups/) | Delete empty directory groups named `tmp-*`. | Bash | Password in the text, commented-out filter and immediate deletes. | Works. Review the list closely because deleting directory groups cannot be undone. |
 | [8-look-up-addresses](8-look-up-addresses/) | Report which of the pasted addresses exist in the directory, chat and website. | Python | Password in the text, no error handling and a result that is only printed. | Paste the addresses in the app, or use `--rows` and `--save`. It changes nothing. |
 | [9-nightly-sync](9-nightly-sync/) | Read Sales staff from a database each night, add or update directory accounts, and turn off accounts missing from the table. | Python | Password in the text, no error handling and no limit on how many accounts can be turned off. | Works, and stops when it would turn off more than two accounts or 30% of them. `routine.json` runs it every night and emails what it did. |
 | [10-group-from-a-file](10-group-from-a-file/) | Keep Engineering membership in line with a spreadsheet of logins. | PowerShell | Fixed path and no limit on removals. | Adds and removes members. Stops before removing more than one. Can be undone. |
 | [11-compare-people](11-compare-people/) | Compare the people in the directory and on the website by email. | Python | Password in the text and only the first page of users. | Shows both lists of unmatched addresses and those in both. Changes nothing. |
 
-Where the last column says "The task needs", incentru can't do that yet, and the folder has no
-`task.json`. The nightly sync needs a database of yours besides Example Org: make the table in `staff.sql`
+The nightly sync needs a database of yours besides Example Org: make the table in `staff.sql`
 there and add the database as a system.
 
 Each `expected.json` says what the task must do to Example Org: what to change first (`start`), what

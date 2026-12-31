@@ -91,7 +91,8 @@ func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[str
 			probeMsg("allow.create", nil, none, none, i18n.F("Couldn't tell whether it can create accounts"), none, "add", "clone"),
 			probeMsg("allow.accounts", nil, none, none, i18n.F("Couldn't tell whether it can enable and disable accounts"), none, "enable", "disable"),
 			probeMsg("allow.password", nil, none, none, i18n.F("Couldn't tell whether it can reset passwords"), none, "set_password"),
-			probeMsg("allow.groups", nil, none, none, i18n.F("Couldn't tell whether it can change group members"), none, "group_add_member", "group_remove_member"),
+			probeMsg("allow.groups", nil, none, none, i18n.F("Couldn't tell whether it can change group members"), none, "group_add_member", "group_remove_member",
+				"set_group_members", "change_group_members"),
 		} {
 			checks = append(checks, withDetail(p, why))
 		}
@@ -289,7 +290,8 @@ func adProbes(c ldapReader, conn map[string]any, base, account string) []any {
 	}
 	out = append(out, probeMsg("allow.groups", canGroups, i18n.F("Can change group members"), i18n.F("Can't change group members"),
 		i18n.F("Couldn't tell whether it can change group members"),
-		i18n.V(ask("Modify the membership of a group", groupPlace)), "group_add_member", "group_remove_member"))
+		i18n.V(ask("Modify the membership of a group", groupPlace)), "group_add_member", "group_remove_member",
+		"set_group_members", "change_group_members"))
 	return out
 }
 

@@ -696,6 +696,299 @@
       },
       "classes": {"group_dn": "identifier", "member_dn": "identifier", "changed": "organisational"}
     },
+    "list_group_members": {
+      "title": "List who is in a group",
+      "description": "Lists who is in a group, with the people in the groups inside it, each once and with the shortest way they got there.",
+      "read_only": true,
+      "parts": {"ask": "page", "first": "", "next": "next"},
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group: its DN, name or email address",
+            "type": "string"
+          },
+          "nested": {"title": "Groups inside it too", "x-help": "Everybody in the groups that are in this group, however deep.", "description": "follow the groups inside the group (default true)", "default": true, "type": "boolean"},
+          "only_people": {"title": "Only people", "x-help": "Leaves out groups, computers and other entries.", "description": "only people, without groups, computers and other entries (default false)", "default": false, "type": "boolean"},
+          "page": {
+            "title": "Page",
+            "x-more": true,
+            "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes",
+            "type": "string"
+          }
+        },
+        "required": ["group_dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "description": "everybody in the group",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "name": {"title": "Name", "type": "string"},
+                "login": {"title": "Login", "type": "string"},
+                "email": {"title": "Email address", "type": "string"},
+                "kind": {"title": "Kind", "description": "person, group or other", "type": "string"},
+                "direct": {"title": "Directly in it", "description": "whether the group itself lists it", "type": "boolean"},
+                "way": {"title": "Through", "description": "the groups in between, from the group asked about down; empty for a direct member", "type": "array", "items": {"type": "string"}},
+                "turned_off": {"title": "Turned off", "description": "whether the account is turned off; null when not known", "type": ["boolean", "null"]}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next; missing on the last one"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "login": "identifier", "email": "personal", "kind": "organisational", "direct": "organisational", "way": "identifier", "turned_off": "organisational", "count": "organisational", "more": "organisational", "next": "organisational"}
+    },
+    "list_user_groups": {
+      "title": "List somebody's groups",
+      "description": "Lists the groups a person or a group is in, directly and through other groups, each once and with the shortest way to it.",
+      "read_only": true,
+      "parts": {"ask": "page", "first": "", "next": "next"},
+      "input_schema": {
+        "properties": {
+          "dn": {
+            "x-query": "dn",
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the person or group: a DN, login, email address or name",
+            "type": "string"
+          },
+          "nested": {"title": "Also through other groups", "x-help": "The groups their groups are in, however far up.", "description": "also the groups their groups are in (default true)", "default": true, "type": "boolean"},
+          "page": {
+            "title": "Page",
+            "x-more": true,
+            "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes",
+            "type": "string"
+          }
+        },
+        "required": ["dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "description": "every group they are in",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "name": {"title": "Name", "type": "string"},
+                "description": {"title": "Description", "type": "string"},
+                "direct": {"title": "Directly in it", "description": "whether the group itself lists them", "type": "boolean"},
+                "way": {"title": "Through", "description": "the groups in between, from their own group up; empty for a group they are directly in", "type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next; missing on the last one"}
+        }
+      },
+      "classes": {"dn": "identifier", "name": "personal", "description": "text", "direct": "organisational", "way": "identifier", "count": "organisational", "more": "organisational", "next": "organisational"}
+    },
+    "compare_group_members": {
+      "title": "Compare a group with a list",
+      "description": "Says who would join and who would leave a group, without changing anything: for a list of everybody who should be in it (members), or for people to add and to remove.",
+      "expert": true,
+      "read_only": true,
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group: its DN, name or email address",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "x-help": "Everybody who should be in the group.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "everybody who should be in the group, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "add": {
+            "title": "People to add",
+            "x-help": "Who to add.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "who to add, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "remove": {
+            "title": "People to remove",
+            "x-help": "Who to remove.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "who to remove, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          }
+        },
+        "required": ["group_dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_dn": {"type": "string"},
+          "name": {"title": "Name", "type": "string"},
+          "joins": {"type": "array", "description": "who would join", "items": {"type": "object", "properties": {"dn": {"type": "string"}, "name": {"type": "string"}}}},
+          "leaves": {"type": "array", "description": "who would leave", "items": {"type": "object", "properties": {"dn": {"type": "string"}, "name": {"type": "string"}}}},
+          "stays": {"type": "integer", "description": "how many stay"},
+          "unknown": {"type": "array", "description": "names that nothing in the directory has", "items": {"type": "string"}},
+          "unclear": {"type": "array", "description": "names that more than one entry has", "items": {"type": "string"}}
+        }
+      },
+      "classes": {"group_dn": "identifier", "dn": "identifier", "name": "personal", "joins": "personal", "leaves": "personal", "stays": "organisational", "unknown": "personal", "unclear": "personal"}
+    },
+    "set_group_members": {
+      "title": "Set exactly who is in a group",
+      "description": "Makes a list of people and groups the only members of a group: adds who is missing and takes out everybody else, together, up to 10,000 at once. Nothing changes when a name on the list is unknown or not clear.",
+      "undo": {"action": "restore_group_members", "input": {"group_dn": "out.group_dn", "joined": "out.joined", "left": "out.left"}},
+      "undo_note": "Undoing takes out who joined and puts back who left. Later changes by others stay.",
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group: its DN, name or email address",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "x-help": "Everybody who should be in the group. Everybody else is taken out.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "everybody who should be in the group, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "allow_empty": {"title": "Allow an empty group", "x-more": true, "x-help": "Turn on to take everybody out.", "description": "take everybody out when the list is empty (default false)", "default": false, "type": "boolean"}
+        },
+        "required": ["group_dn", "members"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_dn": {"type": "string"},
+          "joined": {"type": "array", "description": "who joined, as the group lists them", "items": {"type": "string"}},
+          "left": {"type": "array", "description": "who left, as the group lists them", "items": {"type": "string"}},
+          "stays": {"type": "integer", "description": "how many stayed"},
+          "changed": {"type": "boolean", "description": "false when the group already was as asked"}
+        }
+      },
+      "classes": {"group_dn": "identifier", "joined": "identifier", "left": "identifier", "stays": "organisational", "changed": "organisational"}
+    },
+    "change_group_members": {
+      "title": "Add and remove several group members",
+      "description": "Adds and removes several people and groups at once, up to 10,000. Nothing changes when a name is unknown or not clear. Who already is as asked stays so.",
+      "undo": {"action": "restore_group_members", "input": {"group_dn": "out.group_dn", "joined": "out.joined", "left": "out.left"}},
+      "undo_note": "Undoing takes out who joined and puts back who left. Later changes by others stay.",
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group: its DN, name or email address",
+            "type": "string"
+          },
+          "add": {
+            "title": "People to add",
+            "x-help": "Who to add.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "who to add, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "remove": {
+            "title": "People to remove",
+            "x-help": "Who to remove.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "who to remove, each a DN, login, email address or name",
+            "items": {"type": "string"},
+            "type": "array"
+          }
+        },
+        "required": ["group_dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_dn": {"type": "string"},
+          "joined": {"type": "array", "description": "who joined, as the group lists them", "items": {"type": "string"}},
+          "left": {"type": "array", "description": "who left, as the group lists them", "items": {"type": "string"}},
+          "stays": {"type": "integer", "description": "how many stayed"},
+          "changed": {"type": "boolean", "description": "false when the group already was as asked"}
+        }
+      },
+      "classes": {"group_dn": "identifier", "joined": "identifier", "left": "identifier", "stays": "organisational", "changed": "organisational"}
+    },
+    "restore_group_members": {
+      "title": "Put back who was in a group",
+      "description": "Takes out who joined a group and puts back who left it, as a change of its members gave them. Later changes by others stay.",
+      "expert": true,
+      "undo": false,
+      "input_schema": {
+        "properties": {
+          "group_dn": {
+            "x-query": "dn",
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group's DN",
+            "type": "string"
+          },
+          "joined": {"type": "array", "title": "Who joined", "description": "joined from the change, to take out again", "items": {"type": "string"}},
+          "left": {"type": "array", "title": "Who left", "description": "left from the change, to put back", "items": {"type": "string"}}
+        },
+        "required": ["group_dn"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_dn": {"type": "string"},
+          "joined": {"type": "array", "description": "who joined, as the group lists them", "items": {"type": "string"}},
+          "left": {"type": "array", "description": "who left, as the group lists them", "items": {"type": "string"}},
+          "missing": {"type": "array", "description": "who could not come back because the entry is gone", "items": {"type": "string"}},
+          "changed": {"type": "boolean", "description": "false when the group already was as asked"}
+        }
+      },
+      "classes": {"group_dn": "identifier", "joined": "identifier", "left": "identifier", "missing": "identifier", "changed": "organisational"}
+    },
     "find_available": {
       "title": "Find an available value",
       "description": "Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added.",
@@ -913,6 +1206,38 @@
   },
   "translations": {
     "ro": {
+      "List who is in a group": "Listează cine este într-un grup",
+      "Lists who is in a group, with the people in the groups inside it, each once and with the shortest way they got there.": "Listează cine este într-un grup, inclusiv cei din grupurile aflate în el, fiecare o singură dată și cu drumul cel mai scurt prin care a ajuns acolo.",
+      "Groups inside it too": "Și grupurile din el",
+      "Everybody in the groups that are in this group, however deep.": "Toți cei din grupurile aflate în acest grup, oricât de adânc.",
+      "Only people": "Doar persoane",
+      "Leaves out groups, computers and other entries.": "Lasă deoparte grupurile, calculatoarele și alte intrări.",
+      "List somebody's groups": "Listează grupurile cuiva",
+      "Lists the groups a person or a group is in, directly and through other groups, each once and with the shortest way to it.": "Listează grupurile în care este o persoană sau un grup, direct și prin alte grupuri, fiecare o singură dată și cu drumul cel mai scurt până la el.",
+      "Also through other groups": "Și prin alte grupuri",
+      "The groups their groups are in, however far up.": "Grupurile în care sunt grupurile lor, oricât de sus.",
+      "Compare a group with a list": "Compară un grup cu o listă",
+      "Says who would join and who would leave a group, without changing anything: for a list of everybody who should be in it (members), or for people to add and to remove.": "Spune cine ar intra și cine ar ieși dintr-un grup, fără să schimbe nimic: pentru o listă cu toți cei care trebuie să fie în el (members) sau pentru cei de adăugat și de scos.",
+      "Members": "Membri",
+      "Everybody who should be in the group.": "Toți cei care trebuie să fie în grup.",
+      "People to add": "Persoane de adăugat",
+      "People to remove": "Persoane de scos",
+      "Who to add.": "Pe cine adaugi.",
+      "Who to remove.": "Pe cine scoți.",
+      "Set exactly who is in a group": "Stabilește exact cine este într-un grup",
+      "Makes a list of people and groups the only members of a group: adds who is missing and takes out everybody else, together, up to 10,000 at once. Nothing changes when a name on the list is unknown or not clear.": "Face dintr-o listă de persoane și grupuri singurii membri ai unui grup: adaugă pe cine lipsește și scoate pe toți ceilalți, deodată, până la 10.000 o dată. Nu se schimbă nimic dacă un nume din listă este necunoscut sau neclar.",
+      "Undoing takes out who joined and puts back who left. Later changes by others stay.": "Anularea scoate pe cine a intrat și pune la loc pe cine a ieșit. Modificările făcute între timp de alții rămân.",
+      "Everybody who should be in the group. Everybody else is taken out.": "Toți cei care trebuie să fie în grup. Toți ceilalți sunt scoși.",
+      "Allow an empty group": "Permite un grup gol",
+      "Turn on to take everybody out.": "Activează ca să scoți pe toată lumea.",
+      "Add and remove several group members": "Adaugă și scoate mai mulți membri ai unui grup",
+      "Adds and removes several people and groups at once, up to 10,000. Nothing changes when a name is unknown or not clear. Who already is as asked stays so.": "Adaugă și scoate deodată mai multe persoane și grupuri, până la 10.000. Nu se schimbă nimic dacă un nume este necunoscut sau neclar. Cine este deja așa cum s-a cerut rămâne așa.",
+      "Put back who was in a group": "Pune la loc cine era într-un grup",
+      "Takes out who joined a group and puts back who left it, as a change of its members gave them. Later changes by others stay.": "Scoate pe cine a intrat într-un grup și pune la loc pe cine a ieșit, așa cum le-a dat modificarea membrilor lui. Modificările făcute între timp de alții rămân.",
+      "Who joined": "Cine a intrat",
+      "Who left": "Cine a ieșit",
+      "joined from the change, to take out again": "joined de la modificare, pentru a fi scoși din nou",
+      "left from the change, to put back": "left de la modificare, pentru a fi puși la loc",
       "an LDAP directory": "un director LDAP",
       "Facts": "Informații despre cont",
       "What a directory knows about an account, whatever type of directory it is.": "Ce știe directorul despre un cont, indiferent de tipul directorului.",

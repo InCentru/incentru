@@ -37,17 +37,14 @@ const (
 // dirSearch is a search that is read a part at a time. A directory ties its place in a search to
 // the network connection it was asked on, so the search keeps its own.
 type dirSearch struct {
-	c      *ldap.Conn
+	holding
 	req    *ldap.SearchRequest
 	paging *ldap.ControlPaging
 	ready  []*ldap.Entry // read from the directory and not given yet
 	end    bool          // the directory has no more to read
 	cut    bool          // the directory stopped at a limit of its own
-	of     [sha256.Size]byte
 	// attributes and facts are what the search asked for, for all its pages.
 	attributes, facts []string
-	since             time.Time
-	idle              *time.Timer
 }
 
 // fetch reads the directory's next page.
@@ -184,7 +181,7 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 
 	var s *dirSearch
 	if page != "" && !l.inputOnly {
-		if s = held.take(page, connOf(conn)); s == nil {
+		if s = takeHeld(&held, page, connOf(conn), func(*dirSearch) bool { return true }); s == nil {
 			return nil, invalidf("this page is no longer there to read: search again with an empty 'page'")
 		}
 		s.c.SetTimeout(ldapTimeout(ctx))
@@ -202,7 +199,7 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 		if paged {
 			most = 0 // the pages end where the entries do
 		}
-		s = &dirSearch{c: c, paging: ldap.NewControlPaging(uint32(pageSize)), of: connOf(conn), attributes: attributes, facts: facts}
+		s = &dirSearch{holding: holding{c: c, of: connOf(conn)}, paging: ldap.NewControlPaging(uint32(pageSize)), attributes: attributes, facts: facts}
 		s.req = ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, most, 0, false, filter, withFacts(attributes, facts), []ldap.Control{s.paging})
 	}
 	keep := false
@@ -380,26 +377,42 @@ func connOf(conn map[string]any) [sha256.Size]byte {
 	return sha256.Sum256(raw)
 }
 
-// heldSearches are the searches with a page still to be asked for, by the name of that page.
-type heldSearches struct {
-	mu sync.Mutex
-	m  map[string]*dirSearch
+// holding is the network connection of a read that goes on in a later call, and whose it is.
+type holding struct {
+	c     *ldap.Conn
+	of    [sha256.Size]byte
+	since time.Time
+	idle  *time.Timer
 }
 
-var held = heldSearches{m: map[string]*dirSearch{}}
+func (h *holding) hold() *holding { return h }
 
-// hold keeps s until its next page is asked for, and returns that page's name. The search that has
+// heldRead is a read with a part still to be asked for.
+type heldRead interface {
+	comparable
+	hold() *holding
+}
+
+// heldReads are the reads with a part still to be asked for, by the name of that part.
+type heldReads struct {
+	mu sync.Mutex
+	m  map[string]interface{ hold() *holding }
+}
+
+var held = heldReads{m: map[string]interface{ hold() *holding }{}}
+
+// hold keeps r until its next part is asked for, and returns that part's name. The read that has
 // waited longest makes room.
-func (h *heldSearches) hold(s *dirSearch) string {
-	name := rand.Text()
+func (h *heldReads) hold(r interface{ hold() *holding }) string {
+	name, s := rand.Text(), r.hold()
+	h.mu.Lock()
 	s.since = time.Now()
 	s.idle = time.AfterFunc(searchIdle, func() { h.drop(name) })
-	h.mu.Lock()
-	h.m[name] = s
+	h.m[name] = r
 	oldest := ""
 	if len(h.m) > maxHeld {
 		for n, o := range h.m {
-			if oldest == "" || o.since.Before(h.m[oldest].since) {
+			if oldest == "" || o.hold().since.Before(h.m[oldest].hold().since) {
 				oldest = n
 			}
 		}
@@ -411,26 +424,27 @@ func (h *heldSearches) hold(s *dirSearch) string {
 	return name
 }
 
-// take gives the search whose next page has this name to the connection it was made with.
-func (h *heldSearches) take(name string, of [sha256.Size]byte) *dirSearch {
+// takeHeld gives the read whose next part has this name to the connection it was made with, when it
+// is one of the kind asked for.
+func takeHeld[T heldRead](h *heldReads, name string, of [sha256.Size]byte, fits func(T) bool) (none T) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	s := h.m[name]
-	if s == nil || s.of != of {
-		return nil
+	r, ok := h.m[name].(T)
+	if !ok || r.hold().of != of || !fits(r) {
+		return none
 	}
-	s.idle.Stop()
+	r.hold().idle.Stop()
 	delete(h.m, name)
-	return s
+	return r
 }
 
-func (h *heldSearches) drop(name string) {
+func (h *heldReads) drop(name string) {
 	h.mu.Lock()
-	s := h.m[name]
+	r := h.m[name]
 	delete(h.m, name)
 	h.mu.Unlock()
-	if s != nil {
-		s.idle.Stop()
-		_ = s.c.Close()
+	if r != nil {
+		r.hold().idle.Stop()
+		_ = r.hold().c.Close()
 	}
 }

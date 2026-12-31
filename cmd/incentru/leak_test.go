@@ -793,6 +793,16 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.change(ldap("group_add_member"), map[string]any{"group_dn": groupDN, "member_dn": person("clone.one")})
 	ai.change(ldap("group_remove_member"), map[string]any{"group_dn": groupDN, "member_dn": bDN})
 	ai.action(ldap("group_add_member"), map[string]any{"group_dn": "cn=no-such-group,ou=groups," + demo.BaseDN, "member_dn": aDN})
+	ai.action(ldap("list_group_members"), map[string]any{"group_dn": groupDN})
+	ai.action(ldap("list_group_members"), map[string]any{"group_dn": "no-such-group"})
+	ai.action(ldap("list_user_groups"), map[string]any{"dn": aDN})
+	ai.action(ldap("list_user_groups"), map[string]any{"dn": aMail})
+	// A name nobody has and one that is not clear come back in the refusal.
+	ai.action(ldap("compare_group_members"), map[string]any{"group_dn": groupDN, "members": []string{aDN, "no.such.person"}})
+	ai.action(ldap("set_group_members"), map[string]any{"group_dn": groupDN, "members": []string{aDN, "no.such.person"}})
+	ai.change(ldap("change_group_members"), map[string]any{"group_dn": groupDN, "add": []string{bDN}, "remove": []string{aDN}})
+	ai.change(ldap("set_group_members"), map[string]any{"group_dn": groupDN, "members": []string{aDN, bDN}})
+	ai.change(ldap("restore_group_members"), map[string]any{"group_dn": groupDN, "joined": []string{bDN}, "left": []string{}})
 	ai.change(ldap("set_password"), map[string]any{"dn": aDN, "password": "Chosen-by-the-model-1"})
 	ai.action(ldap("set_password"), map[string]any{"dn": aDN})
 	for _, act := range []string{"unlock", "disable", "enable"} {

@@ -442,19 +442,28 @@ func groupAttr(c ldapReader, conn map[string]any, group, member string) (attr, a
 	if g == nil {
 		return "member", member
 	}
-	classes := g.GetEqualFoldAttributeValues("objectClass")
-	switch {
-	case hasFold(classes, "groupOfNames"), hasFold(classes, "groupOfMembers"):
-		return "member", member
-	case hasFold(classes, "groupOfUniqueNames"):
-		return "uniqueMember", member
-	case hasFold(classes, "posixGroup"):
+	attr = memberAttr(g.GetEqualFoldAttributeValues("objectClass"))
+	if attr == "memberUid" {
 		if e := readEntry(c, member, "uid"); e != nil && e.GetEqualFoldAttributeValue("uid") != "" {
-			return "memberUid", e.GetEqualFoldAttributeValue("uid")
+			return attr, e.GetEqualFoldAttributeValue("uid")
 		}
 		if name, val, ok := strings.Cut(rdnOf(member), "="); ok && strings.EqualFold(strings.TrimSpace(name), "uid") {
-			return "memberUid", strings.TrimSpace(val)
+			return attr, strings.TrimSpace(val)
 		}
+		return "member", member
 	}
-	return "member", member
+	return attr, member
+}
+
+// memberAttr is the attribute a group with these object classes lists its members in.
+func memberAttr(classes []string) string {
+	switch {
+	case hasFold(classes, "groupOfNames"), hasFold(classes, "groupOfMembers"):
+		return "member"
+	case hasFold(classes, "groupOfUniqueNames"):
+		return "uniqueMember"
+	case hasFold(classes, "posixGroup"):
+		return "memberUid"
+	}
+	return "member"
 }

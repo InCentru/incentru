@@ -150,6 +150,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   thing everywhere (`key`) and when a system copies them from another (`synced_from`). See [Index](docs/connector-language.md#index).
 - **An integration can have as many test fixtures as it needs.** They no longer count towards its 200 files: they still run before it is
   released or installed from a folder, but are neither in the download nor installed. An older incentru can install these releases too.
+- **See and set who is in a directory's group, in one step.** On Active Directory, OpenLDAP, 389 Directory Server and
+  FreeIPA alike, incentru lists who is in a group, also through the groups inside it, and which groups somebody is in. It can
+  make a list of up to 10,000 people the only members, or add some and take out others: you see who joins and who leaves
+  before you approve, and can undo it. A login, an email address or a name is enough. See
+  [Who is in a group](docs/tasks.md#who-is-in-a-group-of-a-directory).
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See

@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "name": "Export who is in some groups",
+  "systems": {"dir": {"integration": "ldap"}},
+  "tables": [
+    {
+      "key": "groups",
+      "label": "Groups",
+      "id": "group",
+      "columns": [{"key": "group", "label": "Group", "required": true}]
+    }
+  ],
+  "steps": [
+    {
+      "key": "each_group",
+      "each": {
+        "table": "groups",
+        "steps": [
+          {
+            "key": "members",
+            "system": "dir",
+            "action": "list_group_members",
+            "input": {
+              "group_dn": {"text": "cn={item.group},ou=groups,dc=example,dc=org"},
+              "only_people": {"always": true}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "result": {
+    "columns": [
+      {"name": "Group", "value": {"item": "group"}},
+      {"name": "Email", "value": {"from": {"step": "members", "value": "members.email", "take": "all"}}}
+    ]
+  }
+}

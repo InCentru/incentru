@@ -347,7 +347,8 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 }
 
 // shownBy are the changes of the LDAP connector whose previews show everything they set.
-var shownBy = []string{"unlock", "enable", "disable", "modify", "group_add_member", "group_remove_member"}
+var shownBy = []string{"unlock", "enable", "disable", "modify", "group_add_member", "group_remove_member",
+	"set_group_members", "change_group_members"}
 
 // namesPerson matches preview rows that show the name of the person an input gives by an id. Two
 // people can have the same name, so equal rows don't say that it is the same person.

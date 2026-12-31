@@ -39,8 +39,8 @@ func newLargeDirectory(people, members int) *largeDirectory {
 		dns[i] = fmt.Sprintf("CN=Person %d,DC=example,DC=org", i)
 		d.people = append(d.people, ldap.NewEntry(dns[i], map[string][]string{"cn": {fmt.Sprintf("Person %d", i)}, "userAccountControl": {"512"}}))
 	}
-	d.groups = []*ldap.Entry{ldap.NewEntry("CN=Everyone,DC=example,DC=org", map[string][]string{"cn": {"Everyone"}, "member": dns[:members]}),
-		ldap.NewEntry("CN=Few,DC=example,DC=org", map[string][]string{"cn": {"Few"}, "member": dns[:2]})}
+	d.groups = []*ldap.Entry{ldap.NewEntry("CN=Everyone,DC=example,DC=org", map[string][]string{"objectClass": {"group"}, "cn": {"Everyone"}, "member": dns[:members]}),
+		ldap.NewEntry("CN=Few,DC=example,DC=org", map[string][]string{"objectClass": {"group"}, "cn": {"Few"}, "member": dns[:2]})}
 	return d
 }
 

@@ -273,6 +273,8 @@ func ldapPlan(action string, in map[string]any, names map[string]string) (*conne
 					return cmp.Or(names["member_dn"], firstValue(member)), []connector.PreviewRow{row}, nil
 				}}, back),
 			verb
+	case "set_group_members", "change_group_members", "restore_group_members":
+		return membersPlan(action, in, names)
 	case "move":
 		parent := str(in["new_parent_dn"])
 		old := ""
