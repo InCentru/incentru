@@ -14,3 +14,4 @@ import "../src/pages/Run.svelte";
 import "../src/pages/Session.svelte";
 import "../src/pages/Settings.svelte";
 import "../src/pages/Systems.svelte";
+import "../src/parts/SideContent.svelte";

@@ -38,6 +38,8 @@ type ReachWay struct {
 	Name    string    `json:"name,omitempty"`
 	Last    time.Time `json:"last,omitzero"`
 	Problem string    `json:"problem,omitempty"`
+	// Detail is the technical text behind Problem, or "".
+	Detail string `json:"detail,omitempty"`
 }
 
 // ReachSettings are how the person wants to be reached. QuietFrom and QuietTo are empty when

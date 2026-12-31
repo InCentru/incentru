@@ -16,6 +16,7 @@
   import Input from "./Input.svelte";
   import Seg from "./Seg.svelte";
   import TableRows from "./TableRows.svelte";
+  import Wait from "./Wait.svelte";
 
   /**
    * What a task is given for a run: its answers, the rows of its tables, or a spreadsheet with a row
@@ -98,6 +99,7 @@
     </label>
     {#if r}<span class="quiet">{[r.name, tn(r.draft.count, "{n} row", "{n} rows")].join(" · ")}</span>{/if}
   </div>
+  <Wait on={busy} what={t("Reading the file")} kinds={["file"]} />
   {#if r && r.draft.sheets?.length > 1}
     <div class="field">
       <label for="sheet-rows">{t("Sheet")}</label>

@@ -13,6 +13,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SafetyTrial, { type TrialResult } from "../parts/SafetyTrial.svelte";
   import Switch from "../parts/Switch.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Lock { name: string; title: string; effect: string; value: string; sources: string[]; fixed?: string; editable: boolean }
   interface Mine {
@@ -142,7 +143,7 @@
 {#if error}
   <ErrorBox text={error} />
 {:else if !view}
-  <p>{t("Loading…")}</p>
+  <Wait what={t("Reading the locks")} />
 {:else}
   <ul class="locks lines">
     {#each view.locks as l (l.name)}

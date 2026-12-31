@@ -355,7 +355,8 @@ func (o *nodeOps) CheckUp(ctx context.Context, id string) (client.CheckUpView, e
 		page, problem, done := run.page, run.problem, run.done
 		o.checkUpsMu.Unlock()
 		v := checkUpView(ctx, &page, words(page.Subject.Conn))
-		v.State, v.Problem = client.CheckUpRunning, problem
+		v.State = client.CheckUpRunning
+		v.Problem, v.Detail = explainFailure(ctx, problem)
 		if done {
 			v.State = client.CheckUpFailed
 		}

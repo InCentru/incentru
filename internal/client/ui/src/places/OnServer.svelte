@@ -13,6 +13,7 @@
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   const link = onPage(app.route.arg);
   let result = $state<"looking" | "unknown" | "failed">("looking");
@@ -59,7 +60,7 @@
   <PageHeader title={t("On a server")} />
   <ErrorBox text={error} />
 {:else}
-  <p role="status">{t("Loading…")}</p>
+  <Wait what={t("Asking the server")} />
 {/if}
 
 <style>

@@ -18,6 +18,7 @@
   import { updatedNow, updating } from "../lib/updateall.svelte";
   import type { OwnActions } from "../lib/ownactions";
   import ActionGroups from "../parts/ActionGroups.svelte";
+  import Wait from "../parts/Wait.svelte";
   import AddAction from "../parts/AddAction.svelte";
   import { type Offer, offers } from "../parts/suggestions";
   import Suggestions from "../parts/Suggestions.svelte";
@@ -271,6 +272,7 @@
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div class="buttons">
       <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button>
+      <Wait on={busy === "check"} what={t("Checking that {system} answers", { system: name })} kinds={["test", "check"]} system={name} />
       {#if !toFix && keeps()}<Button href={newCheckUp(name)}>{t("See what to fix")}</Button>{/if}
     </div>
     {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
@@ -283,6 +285,7 @@
       {#if failed.update}<ErrorBox text={failed.update} />{/if}
       <div class="buttons">
         <Button disabled={!!busy || updating()} onclick={update}>{busy === "update" ? t("Working…") : t("Update to {version}", { version: market.update })}</Button>
+        <Wait on={busy === "update"} what={t("Updating the integration of {system}", { system: name })} kinds={["install", "integrations"]} />
       </div>
     </article>
   {:else if failed.update}<ErrorBox text={failed.update} />{/if}
@@ -296,6 +299,7 @@
         {#if waiting && connector}<SignInWait system={connector} onstop={() => waiting?.abort()} />{/if}
         <div class="buttons">
           <Button kind="primary" disabled={!!busy} onclick={fix}>{busy === "fix" ? t("Working…") : card.fix.label}</Button>
+          <Wait on={busy === "fix"} what={t("Putting {system} right", { system: name })} kinds={["test", "list", "install"]} system={name} />
         </div>
       </article>
     {/if}
@@ -457,6 +461,7 @@
           {/if}
           {#if failed.save}<ErrorBox text={failed.save} />{/if}
           <div><Button kind="primary" disabled={!!busy || imported} onclick={save}>{busy === "save" ? t("Working…") : t("Save changes")}</Button></div>
+          <Wait on={busy === "save"} what={t("Saving, and checking that {system} answers", { system: name })} kinds={["test"]} system={name} />
         </div>
       </details>
       {#if failed.remove}<ErrorBox text={failed.remove} />{/if}
@@ -465,6 +470,8 @@
   </details>
   {/if}
 {/if}
+
+<Wait on={!detail && !error} what={t("Reading how {system} is doing", { system: name })} />
 
 <style>
   .tasks a > span:first-child,.item > span:first-child{flex:0 1 340px}

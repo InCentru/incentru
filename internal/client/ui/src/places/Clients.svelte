@@ -13,6 +13,7 @@
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   let error = $state("");
   let name = $state("");
@@ -62,6 +63,8 @@
   <Button kind="primary" type="submit" disabled={busy || !name.trim()}>{busy ? t("Working…") : t("Add")}</Button>
 </form>
 {#if problem}<ErrorBox text={problem} />{/if}
+
+<Wait on={!list && !error} what={t("Reading your clients")} />
 
 <style>
   .name{flex:0 1 320px;overflow-wrap:anywhere}

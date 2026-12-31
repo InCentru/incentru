@@ -172,3 +172,30 @@ func TestDoingAndStatusShareTheListSchedule(t *testing.T) {
 		t.Errorf("guest stop got %d", code)
 	}
 }
+
+func TestAllReadIsTheOldestReading(t *testing.T) {
+	o := testOps(t, nil)
+	st, data, err := o.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	people := &local.IndexSettings{Spec: &contract.Index{Kinds: []contract.IndexKind{{Kind: "person", Label: "People"}}}}
+	data.Connections = []local.Connection{{ID: "c1", Name: "Directory", Connector: "http", Index: people}, {ID: "c2", Name: "Helpdesk", Connector: "http", Index: people}}
+	if err := st.Save(data); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	store := index.NewStore(o.directory, nil)
+	if err := store.SetStatus(index.Status{Conn: "c1", Last: now}); err != nil {
+		t.Fatal(err)
+	}
+	if at := o.allRead(); !at.IsZero() {
+		t.Errorf("a list was never read, and all are said to be read at %s", at)
+	}
+	if err := store.SetStatus(index.Status{Conn: "c2", Last: now.Add(-3 * time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if at := o.allRead(); !at.Equal(now.Add(-3 * time.Hour)) {
+		t.Errorf("all read at %s, want the oldest reading", at)
+	}
+}

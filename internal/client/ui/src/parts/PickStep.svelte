@@ -10,6 +10,7 @@
   import type { ActionSummary, TaskSummary } from "../lib/types";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Wait from "./Wait.svelte";
 
   /** Picks what a step runs: a ready-made task, or any one thing a system can do. */
   let { onpick, onclose, single = false }: {
@@ -88,6 +89,7 @@
   {:else}
     {#if loaded && !error}<p class="quiet">{t("Your systems offer no tasks yet.")}</p>{/if}
   {/each}{/if}
+  <Wait on={!loaded && !error} what={t("Reading what your systems can do")} />
   {#if onclose}<div class="buttons"><Button onclick={onclose}>{t("Cancel")}</Button></div>{/if}
 </div>
 

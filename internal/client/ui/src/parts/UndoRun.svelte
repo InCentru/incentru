@@ -13,6 +13,7 @@
   import ErrorBox from "./ErrorBox.svelte";
   import UndoLeft from "./UndoLeft.svelte";
   import UndoPlan from "./UndoPlan.svelte";
+  import Wait from "./Wait.svelte";
 
   let { run, onclose }: { run: string; onclose: () => void } = $props();
   const path = () => `/api/runs/${encodeURIComponent(run)}/undo`;
@@ -52,8 +53,9 @@
       <Button onclick={onclose}>{t("Keep the changes")}</Button>
       <Button kind="primary" disabled={busy} onclick={go}>{t("Undo them")}</Button>
     </div>
+    <Wait on={busy} what={t("Taking the changes back")} kinds={["undo"]} />
   {:else if !error}
-    <p class="quiet">{t("Checking what undo would do…")}</p>
+    <Wait what={t("Checking what undo would do…")} />
   {/if}
 </div>
 

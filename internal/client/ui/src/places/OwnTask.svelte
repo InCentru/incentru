@@ -33,6 +33,7 @@
   import Plus from "../edit/Plus.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   const arg = app.route.arg || "";
   /** The task an AI tool wrote that this one is made of, or "". */
@@ -296,6 +297,8 @@
   <PageHeader title={t("This task is not here")} line={t("It may have been deleted.")} />
   <ErrorBox text={error} />
 {/if}
+
+<Wait on={!e && !error} what={t("Opening this task")} />
 
 <style>
   .standing{margin-left:4px;color:var(--t3)}

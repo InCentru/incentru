@@ -28,6 +28,7 @@
   import { CHIPS, days, pick, requestWords, reason, rows, type ActivityLog, type Chip as Show, type Row, type SessionSummary } from "./activity";
   import { today } from "./waiting";
   import { usageText, usageWords } from "./usage";
+  import Wait from "../parts/Wait.svelte";
 
   interface ChatSource {
     key: string;
@@ -414,6 +415,8 @@
     {/each}
   {/each}
 {/if}
+
+<Wait on={!loaded} what={t("Reading what was done in your systems")} />
 
 <style>
   .chips{display:flex;gap:4px;flex-wrap:wrap}

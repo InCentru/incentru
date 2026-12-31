@@ -96,8 +96,10 @@ type CheckUpView struct {
 	CheckUpSummary
 	State string `json:"state"`
 	// Problem is why it could not be made, for a failed one.
-	Problem string         `json:"problem,omitempty"`
-	Groups  []CheckUpGroup `json:"groups"`
+	Problem string `json:"problem,omitempty"`
+	// Detail is the technical text behind Problem, or "".
+	Detail string         `json:"detail,omitempty"`
+	Groups []CheckUpGroup `json:"groups"`
 	// Fixed names what was fixed since the check-up before.
 	Fixed []string `json:"fixed"`
 	// Skipped says what could not be checked, and why.

@@ -10,6 +10,7 @@
   import { app, overview, search, view, waitingNow } from "../lib/store.svelte";
   import { manages, onServer, viewing } from "../lib/target.svelte";
   import { flipTheme, theme } from "../lib/theme.svelte";
+  import DoingLine from "./DoingLine.svelte";
   import Dot from "./Dot.svelte";
   import Count from "./Count.svelte";
   import Logo from "./Logo.svelte";
@@ -78,6 +79,7 @@
   {/if}
   {#each PLACES as p (p.place)}{@render item(p.place, p.href, p.name)}{/each}
   <div class="space"></div>
+  <DoingLine />
   {#if oversight.now}<a class="ai kept" href="#sessions">{t("{org} keeps a record of your AI sessions", { org: oversight.now.org })}</a>{/if}
   {#if ai && manages()}
     <a class="ai" href={ai.href} title={[ai.name, ai.words].filter(Boolean).join(", ")}>{@render aiWords()}</a>

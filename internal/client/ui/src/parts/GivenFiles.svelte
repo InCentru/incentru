@@ -15,6 +15,7 @@
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import Switch from "./Switch.svelte";
+  import Wait from "./Wait.svelte";
 
   /** The files AI tools can work with: what they see of each column, and where its values may go. */
   const KINDS: Record<string, string> = {
@@ -65,6 +66,7 @@
     </label>
     <span class="quiet">{t("or drop it anywhere in this window")}</span>
   </div>
+  <Wait on={busy} what={t("Working on the file")} kinds={["file"]} />
   {#if error}<ErrorBox text={error} />{/if}
 
   {#each given.now?.files ?? [] as f (f.id)}

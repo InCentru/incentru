@@ -20,6 +20,7 @@
   import Preview from "../parts/PrivacyPreview.svelte";
   import Systems from "../parts/PrivacySystems.svelte";
   import { load, names, p, runPreview, save, stopPreview, type LocalModel, type Masking } from "./privacy.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Advice { id: string; message: string; action: string; link: string; dismissed?: boolean; where?: string[] }
 
@@ -107,7 +108,7 @@
 {#if onServer()}
   <HereOnly />
 {:else if !loaded}
-  <p class="quiet" role="status">{t("Loading…")}</p>
+  <Wait what={t("Reading what your AI may see")} />
 {:else if error}
   <ErrorBox text={error} />
 {:else}

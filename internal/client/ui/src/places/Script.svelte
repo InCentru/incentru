@@ -20,6 +20,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import ScriptText from "../parts/ScriptText.svelte";
   import Slab from "../parts/Slab.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   const id = untrack(() => app.route.arg);
   const kinds = ["password", "key", "login", "server", "file", "folder", "person", "mail", "number"];
@@ -333,6 +334,8 @@
     </aside>
   </div>
 {/if}
+
+<Wait on={!!id && !view && !problem} what={t("Opening this script")} />
 
 <style>
   .entry{display:flex;flex-direction:column;gap:12px;min-width:0;overflow-wrap:anywhere}

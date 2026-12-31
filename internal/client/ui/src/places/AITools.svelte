@@ -15,6 +15,7 @@
   import GivenFiles from "../parts/GivenFiles.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   interface Tool {
     id: string;
@@ -82,7 +83,7 @@
   {#if error}
     <ErrorBox text={error} />
   {:else if !config}
-    <p class="quiet">{t("Loading…")}</p>
+    <Wait what={t("Looking for AI tools on this computer")} />
   {:else}
     {#if found.length}
       <section class="panel" aria-labelledby="found">

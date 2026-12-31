@@ -8,6 +8,7 @@
   import { changeLines, inOrder, rowDot, rowWords } from "../places/lists";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
+  import Why from "./Why.svelte";
 
   /**
    * The rows of a list: those to look at first, then the others in the spreadsheet's order. With
@@ -68,7 +69,7 @@
               {#if without && r.problem}<span class="state"><Dot state="warn" />{r.problem}</span>{/if}
             {/if}
           </td>{/if}
-          {#if !without}<td data-label={t("State")}><span class="state"><Dot state={rowDot(r.state)} />{rowWords(r.state)}</span>{#if r.problem}<span class="quiet">{r.problem}</span>{/if}</td>{/if}
+          {#if !without}<td data-label={t("State")}><span class="state"><Dot state={rowDot(r.state)} />{rowWords(r.state)}</span>{#if r.problem}<span class="quiet">{r.problem}</span><Why detail={r.detail} />{/if}</td>{/if}
           {#if onundo}<td class="undo">{#if r.can_undo}<Button kind="quiet" {disabled} label={t("Undo row {n}: {name}", { n: r.n, name: r.name })} onclick={() => onundo(r)}>{t("Undo")}</Button>{/if}</td>{/if}
         </tr>
       {/each}

@@ -49,6 +49,7 @@ func (o *nodeOps) Reach(ctx context.Context) (client.ReachView, error) {
 			}
 		}
 		v.Last, v.Problem = e.WayState(w.ID)
+		v.Problem, v.Detail = explainFailure(ctx, v.Problem)
 		out.Ways = append(out.Ways, v)
 	}
 	return out, nil
@@ -223,7 +224,7 @@ func (o *nodeOps) TestReach(ctx context.Context, in client.ReachWay) error {
 		return err
 	}
 	if err := e.TestWay(ctx, w); err != nil {
-		return client.Problemf(http.StatusBadGateway, "The message was not sent: %s", err.Error())
+		return causedBy(ctx, http.StatusBadGateway, i18n.Tc(ctx, "The message was not sent."), err)
 	}
 	return nil
 }

@@ -13,6 +13,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import ListRun from "../parts/ListRun.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Wait from "../parts/Wait.svelte";
 
   let list = $state.raw<ListView>();
   let error = $state("");
@@ -33,3 +34,5 @@
   <PageHeader title={t("This list is not here")} line={t("Lists are kept for 30 days.")} />
   <ErrorBox text={error} />
 {/if}
+
+<Wait on={!list && !error} what={t("Opening this list")} />

@@ -22,6 +22,7 @@
   import Steps from "../parts/Steps.svelte";
   import { asideLine, asked, column, columnOf, type Fill, fillsFrom, FULL, give, matched, matchOf, permanentRows, SAME, samples, TURNS } from "./lists";
   import { needed, stages, systemKey } from "./tasks";
+  import Wait from "../parts/Wait.svelte";
 
   const id = app.route.arg || "";
   let form = $state.raw<TaskForm>();
@@ -254,7 +255,7 @@
   {:else if step === 2 && list}
     <section class="panel">
       {#if list.state === "checking"}
-        <h2 role="status">{t("Checking row {done} of {n}…", { done: Math.min(list.checked + 1, list.count), n: list.count })}</h2>
+        <h2>{t("Checking row {done} of {n}…", { done: Math.min(list.checked + 1, list.count), n: list.count })}</h2>
         <progress max={list.count} value={list.checked} aria-label={t("Rows checked")}></progress>
         <p class="quiet">{t("Nothing has changed yet. incentru checks each row with the system first.")}</p>
         <div class="buttons"><Button disabled={busy} onclick={stopCheck}>{t("Stop")}</Button></div>
@@ -276,6 +277,8 @@
     <ListRun bind:list buttons={[{ label: t("Back to Tasks"), href: "#tasks" }]} />
   {/if}
 {/if}
+
+<Wait on={!form && !missing} what={t("Opening this task")} />
 
 <style>
   .top{display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(var(--head) + 12px)}

@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { get, post } from "../lib/api";
+  import { doing as now, farWords, shortWords } from "../lib/doing.svelte";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, ask, finding, keep } from "../lib/store.svelte";
@@ -25,6 +26,7 @@
   import { matching } from "./actions";
   import { once } from "./tasks";
   import { asksCheckUp } from "./checkup";
+  import Wait from "../parts/Wait.svelte";
 
   const EACH = 10; // of each kind in Everything
   const ONE = 50; // with one kind chosen
@@ -121,6 +123,8 @@
   // While a list is being made, ask how far it is, and search again once it is there.
   let asking = $state(false); // "look now" was pressed, and no list has moved yet
   let problem = $state("");
+  // The lists being read now, whoever asked for them, each with how far it is.
+  const reading = $derived((now.view?.now || []).filter((w) => w.kind === "list"));
   const busy = $derived(asking || first.length > 0 || systems.some((s) => s.state === "refreshing"));
   $effect(() => {
     if (!busy) return;
@@ -217,6 +221,7 @@
   {/if}
 </div>
 
+<Wait on={!!finding.text && !finding.all && !error} what={t("Looking for “{text}” in your systems", { text: finding.text })} kinds={["search"]} />
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if none}
@@ -273,6 +278,7 @@
       <p>{waiting.length && !asking
         ? t("Until that is done, what is there can't be found here.")
         : t("This can take a few minutes. What it finds shows up here by itself.")}</p>
+      {#each reading as w (w.id)}<p class="far">{[shortWords(w), farWords(w)].filter(Boolean).join(" · ")}</p>{/each}
       {#snippet buttons()}
         {#if waiting.length && !asking}<Button kind="primary" onclick={refresh}>{t("Look through them now")}</Button>{/if}
       {/snippet}
@@ -292,6 +298,7 @@
       <p>{t("incentru keeps a list of names and titles from your systems, encrypted on this computer, so search is instant.")}
         {t("Refreshed {when}.", { when: when(refreshed) })} <a href="#systems">{t("Choose what is kept")}</a></p>
       <Button disabled={busy} onclick={refresh}>{busy ? t("Refreshing…") : t("Refresh now")}</Button>
+      <Wait on={busy && !first.length} what={t("Reading the lists of your systems again")} kinds={["list"]} />
     </div>
   {/if}
 {/if}
@@ -299,7 +306,8 @@
 <style>
   .search{display:flex;flex-direction:column;gap:10px}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .note,.foot{color:var(--t2)}
+  .note,.foot,.far{color:var(--t2)}
+  .far{font-variant-numeric:tabular-nums}
   .note a,.foot a{color:var(--t1)}
   .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
   .foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:var(--f-2)}

@@ -170,7 +170,7 @@ func (o *nodeOps) CheckEmail(ctx context.Context, in client.EmailEdit) (client.E
 			return nil, err
 		}
 		host, _ := e.Set["host"].(string)
-		return emailProblem(i18n.From(ctx), host, r), nil
+		return emailProblem(ctx, host, r), nil
 	}
 	if send != nil {
 		if p, err := try(send); p != nil || err != nil {
@@ -184,7 +184,7 @@ func (o *nodeOps) CheckEmail(ctx context.Context, in client.EmailEdit) (client.E
 		}
 		if err != nil {
 			// Reading may be locked here while sending is not.
-			p = &client.EmailProblem{Title: problemWords(ctx, err)}
+			p = &client.EmailProblem{Title: problemWords(ctx, err), Detail: problemDetail(err)}
 		}
 		return client.EmailChecked{ReadProblem: p}, nil
 	}
@@ -198,6 +198,15 @@ func problemWords(ctx context.Context, err error) string {
 		return p.In(i18n.From(ctx))
 	}
 	return err.Error()
+}
+
+// problemDetail is the technical text behind err, or "".
+func problemDetail(err error) string {
+	var p *client.Problem
+	if errors.As(err, &p) {
+		return p.Detail
+	}
+	return ""
 }
 
 // AddEmail saves the connections and sends the test email through the first.
@@ -240,7 +249,7 @@ func (o *nodeOps) AddEmail(ctx context.Context, in client.EmailEdit) (client.Ema
 			undo()
 			return client.EmailAdded{Problem: &client.EmailProblem{
 				Title: i18n.Tc(ctx, "The sign-in worked, but the test email could not be sent. Nothing was added."),
-				Fix:   problemWords(ctx, err)}}, nil
+				Fix:   problemWords(ctx, err), Detail: problemDetail(err)}}, nil
 		}
 		out.SentTo = address
 	}
@@ -252,7 +261,7 @@ func (o *nodeOps) AddEmail(ctx context.Context, in client.EmailEdit) (client.Ema
 		case send == nil:
 			return none, err
 		default:
-			out.ReadProblem = &client.EmailProblem{Title: problemWords(ctx, err)}
+			out.ReadProblem = &client.EmailProblem{Title: problemWords(ctx, err), Detail: problemDetail(err)}
 		}
 	}
 	if in.Tell && send != nil {
@@ -284,7 +293,8 @@ func freeConnectionName(data local.Data, name string) string {
 }
 
 // emailProblem says in plain words why the sign-in to host failed, and what to do.
-func emailProblem(lang, host string, r client.TestResult) *client.EmailProblem {
+func emailProblem(ctx context.Context, host string, r client.TestResult) *client.EmailProblem {
+	lang := i18n.From(ctx)
 	p := mailfind.ByServer(host)
 	who, page, app := host, "", false
 	if p != nil {
@@ -315,5 +325,6 @@ func emailProblem(lang, host string, r client.TestResult) *client.EmailProblem {
 		return say(page, i18n.F("%s did not accept this password.", i18n.V(who)),
 			i18n.F("Check the password. If you sign in to your email with a second step, look for “app password” in its security settings and use one here."))
 	}
-	return &client.EmailProblem{Title: i18n.T(lang, "The mail server %s could not be used.", host), Fix: r.Message}
+	fix, detail := explainFailure(ctx, r.Message)
+	return &client.EmailProblem{Title: i18n.T(lang, "The mail server %s could not be used.", host), Fix: fix, Detail: detail}
 }

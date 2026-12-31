@@ -19,6 +19,7 @@
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import TryAction from "./TryAction.svelte";
+  import Wait from "./Wait.svelte";
 
   /**
    * What a person adds to the integration of a system: the actions they added, those an AI tool
@@ -267,6 +268,7 @@
           <Button onclick={() => go("ask")}>{t("Back")}</Button>
           <Button kind="quiet" onclick={() => (step = "closed")}>{t("Not now")}</Button>
         </div>
+        <Wait on={!!busy} what={t("Reading what this action does")} />
       {:else if step === "save"}
         <h3 tabindex="-1">{t("Save as an integration")}</h3>
         <p class="note">{t("You get a .zip with an integration for this system, to use on another computer or to share. It asks for the address and the sign-in, so nothing of {system} is in it.", { system })}
@@ -284,6 +286,7 @@
           <Button kind="primary" disabled={!!busy || !picked.length || !title.trim()} onclick={save}>{busy ? t("Working…") : t("Save the .zip")}</Button>
           <Button kind="quiet" onclick={() => (step = "closed")}>{saved ? t("Close") : t("Not now")}</Button>
         </div>
+        <Wait on={!!busy} what={t("Making the file")} />
       {:else if check?.plain && form}
         <h3 tabindex="-1">{check.plain.title}</h3>
         {@render about(check.plain)}

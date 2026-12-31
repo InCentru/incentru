@@ -22,6 +22,7 @@
   import ChangeBrake from "./ChangeBrake.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import RunChart from "./RunChart.svelte";
+  import Wait from "./Wait.svelte";
 
   let { of, busy = false, may, onanswer, onread }: {
     of: ApprovalDetail;
@@ -120,6 +121,7 @@
     {#if of.routine_id && of.stopped_task && keeps() && !approvalsOnly()}<Button disabled={busy || !!working} onclick={() => (changing = true)}>{t("Change the brake")}</Button>{/if}
     {#if may && !ready}<Button kind="quiet" disabled={busy || !!working} onclick={anyway}>{now?.stopped ? allWords(now.stopped) : t("Do it anyway")}</Button>{/if}
   </div>
+  <Wait on={!!working} what={working === "run" ? t("Running it now") : t("Reading the list again. Nothing changes yet.")} kinds={["plan", "task", "list"]} />
 {/if}
 
 <style>

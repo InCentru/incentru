@@ -14,6 +14,7 @@
   import { answers, app, ask, client, keep, learnRights, redraw, refreshOverview, shownSystems, toast } from "../lib/store.svelte";
   import type { Connector, Health, HealthItem } from "../lib/types";
   import Button from "../parts/Button.svelte";
+  import Wait from "../parts/Wait.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -136,6 +137,7 @@
         {@const item = s.item}
         {@const action = s.fix.action}
         <Button kind="primary" disabled={!!busy} onclick={() => repair(s, item, action)}>{busy === s.name ? t("Working…") : s.fix.label}</Button>
+        <Wait on={busy === s.name} what={t("Putting {system} right", { system: s.name })} kinds={["test", "list", "install"]} system={s.name} />
       {:else if s.fix?.href}
         <Button kind="primary" href={s.fix.href}>{s.fix.label}</Button>
       {/if}
@@ -214,8 +216,11 @@
     <Button disabled={!!busy} onclick={() => company(!demo?.running)}>
       {busy === "company" ? t("Working…") : demo.running ? t("Stop Example Org") : t("Start Example Org")}
     </Button>
+    <Wait on={busy === "company"} what={demo.running ? t("Stopping Example Org") : t("Starting the systems of Example Org")} />
   </section>
 {/if}
+
+<Wait on={!answers().connections && !errors.connections} what={t("Reading how your systems are doing")} />
 
 <style>
   .host,.line,.why{color:var(--t3);font-size:var(--f-2)}

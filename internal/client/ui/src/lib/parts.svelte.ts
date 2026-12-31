@@ -28,6 +28,8 @@ const PARTS = {
   // What the list of tasks shows only once it is asked for.
   pane: (): Promise<Page> => import("../parts/TaskPane.svelte"),
   ready: (): Promise<Page> => import("../parts/ReadyRoutines.svelte"),
+  // What stands beside any page.
+  side: (): Promise<Page> => import("../parts/SideContent.svelte"),
 };
 export type Part = keyof typeof PARTS;
 
@@ -151,4 +153,4 @@ export function loadAhead(which: Part[]): () => void {
 
 /** partsFor are the parts that have a page open(name) allows, those most likely opened next first. */
 export const partsFor = (open: (name: string) => boolean): Part[] =>
-  (Object.keys(PARTS) as Part[]).filter((part) => part === "pane" || part === "ready" ? open("tasks") : Object.keys(OF).some((name) => (OF[name] === part || (part === "session" && name === "sessions")) && open(name)));
+  (Object.keys(PARTS) as Part[]).filter((part) => part === "pane" || part === "ready" || part === "side" ? open("tasks") : Object.keys(OF).some((name) => (OF[name] === part || (part === "session" && name === "sessions")) && open(name)));

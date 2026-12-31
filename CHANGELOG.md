@@ -13,6 +13,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.
+- **The app says what incentru is doing, on every page.** A line at the foot of the menu names what runs and how far it
+  is, such as “Reading Staff directory, 11,366 people so far”. It opens a pane with what runs now, what just ended and
+  what comes next, and a button to stop what can be stopped without harm.
+- **No more unexplained waiting.** Where a page or a button makes you wait, it says what for and in which system.
+  When a system refuses or does not answer, you read what to do, and the technical text is under **Details**.
 - **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See

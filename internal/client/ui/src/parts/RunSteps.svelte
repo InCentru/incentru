@@ -14,6 +14,7 @@
   import Shown from "./Shown.svelte";
   import Slab from "./Slab.svelte";
   import Things from "./Things.svelte";
+  import Why from "./Why.svelte";
 
   /** What each step of a run did, system by system, with an undo for each step that allows it. */
   let { live, systems, onundo, onundothings, approval }: {
@@ -90,7 +91,7 @@
       <h3>{[sys.stage_title, sys.system].filter(Boolean).join(" · ")}</h3>
       {#if (sys.steps || []).some((s) => s.later)}{#each sys.details || [] as d, i (i)}<p class="note">{d}</p>{/each}{/if}
       {#if sys.things}
-        {#each (sys.steps || []).flatMap((s) => s.items || []).filter((i) => i.message) as i (i.id)}<p class="note">{i.message}</p>{/each}
+        {#each (sys.steps || []).flatMap((s) => s.items || []).filter((i) => i.message) as i (i.id)}<p class="note">{i.message}</p><Why detail={i.detail} />{/each}
         <Things sum={sys.things} label={sys.stage_title || ""} {approval} of={sys.stage} onundo={onundothings} />
       {:else}{@render steps(sys)}{/if}
     </section>
@@ -139,6 +140,7 @@
       {#if item.preview || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.does || item.preview?.summary || step.title}</span>{/if}
       {#if item.message}<span class="note">{item.message}</span>{/if}
       {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
+      <Why detail={item.detail} />
       {#if !live && item.preview?.rows?.length && ["done", "undone", "failed"].includes(state || "")}
         <details class="fold"><summary>{t("Before and after")}</summary><ChangeFields rows={item.preview.rows} /></details>
       {/if}

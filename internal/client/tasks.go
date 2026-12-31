@@ -414,9 +414,11 @@ type TaskItemView struct {
 	Preview  *approval.Preview `json:"preview,omitempty"`
 	Problems []string          `json:"problems,omitempty"`
 	Message  string            `json:"message,omitempty"`
-	Shown    *TaskShown        `json:"shown,omitempty"`
-	Due      time.Time         `json:"due,omitzero"`
-	CanUndo  bool              `json:"can_undo"`
+	// Detail is the technical text behind Problems and Message, or "".
+	Detail  string     `json:"detail,omitempty"`
+	Shown   *TaskShown `json:"shown,omitempty"`
+	Due     time.Time  `json:"due,omitzero"`
+	CanUndo bool       `json:"can_undo"`
 	// Same says it already is so: the change is not counted and not made.
 	Same bool `json:"same,omitempty"`
 	// Unchanged is set when it was already so, and nothing changed.
@@ -515,6 +517,8 @@ type TaskUndoStep struct {
 	Preview *approval.Preview `json:"preview,omitempty"`
 	OK      bool              `json:"ok"`
 	Message string            `json:"message,omitempty"`
+	// Detail is the technical text behind Message, or "".
+	Detail string `json:"detail,omitempty"`
 }
 
 func (s *Server) taskRoutes(mux *http.ServeMux) {

@@ -741,10 +741,14 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			}
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
-					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Idle()}
+					Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Idle()}
 				if iv.Preview != nil && st.Undo == "yes" && connector.IsRunToUndo(it.Preview.UndoMsg) {
 					iv.Preview.UndoHow = "" // incentru runs that action itself
 				}
+				var why, how string
+				iv.Problems, why = explainFailures(ctx, it.Problems)
+				iv.Message, how = explainFailure(ctx, it.Message)
+				iv.Detail = strings.Trim(why+"\n"+how, "\n")
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
 				}
@@ -1109,7 +1113,8 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 		}
 		t := texts{lang: lang, module: o.moduleOf(conn)}
 		us := client.TaskUndoStep{ID: u.ID, For: taskPerson(u.For), System: u.Conn, Title: t.of(u.Title), Preview: translatePreview(u.Preview, lang, t.fn()),
-			OK: u.OK, Message: u.Message}
+			OK: u.OK}
+		us.Message, us.Detail = explainFailure(ctx, u.Message)
 		if u.Note != nil {
 			us.Message = u.Note.In(lang, t.fn())
 		}
