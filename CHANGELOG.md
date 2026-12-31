@@ -10,6 +10,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **Install on Arch Linux with pacman.** The [package](docs/install.md) includes the app and the service.
+  The release page lists the download and install command for each system.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.

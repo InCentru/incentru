@@ -14,8 +14,8 @@ after that the node identifies itself with its own certificate, kept in its stat
 **Linux, as a systemd service** (any of these leaves the same service behind):
 
 ```sh
-# the deb or rpm package
-sudo apt install ./incentru_linux_amd64.deb     # or: sudo dnf install ./…rpm
+# the package for your distribution
+sudo apt install ./incentru_linux_amd64.deb     # or: sudo dnf install ./…rpm, sudo pacman -U ./…pkg.tar.zst
 sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
 sudo systemctl enable --now incentru
 
