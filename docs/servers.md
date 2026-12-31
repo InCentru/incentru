@@ -126,6 +126,72 @@ clicked, as in many terminals, the words after it lead to the same page.
 
 An app older than this kind of link doesn't follow it. Update the app, or go by the words.
 
+## An address for AI tools
+
+Give the server a dedicated name, such as `incentru.example.org`, and put a reverse proxy with a trusted
+certificate in front of it. **An AI tool on a person's computer needs the office network or a VPN. An AI
+that runs on the internet needs the address on the internet.** The app's relay carries no MCP traffic.
+
+The address is off by default. On the machine running the service, run
+
+```sh
+sudo incentru settings ai-address --url https://incentru.example.org/mcp
+sudo incentru doctor
+```
+
+The service reads the setting every two seconds. It listens for HTTP on `127.0.0.1:7439`, or on `:7439`
+in a container. Use `--listen` to change this. Only the proxy should reach that port. In Docker, publish
+`127.0.0.1:7439:7439` for a proxy on the host. Keep the public Host header and forward the whole origin,
+including `/.well-known/` and the sign-in pages. Let event streams through as they arrive. Keep
+authorization headers, request bodies and sign-in query strings out of proxy logs.
+
+With Caddy, put this in the Caddyfile.
+
+```caddyfile
+incentru.example.org {
+    reverse_proxy 127.0.0.1:7439 {
+        flush_interval -1
+    }
+}
+```
+
+With nginx, use a dedicated HTTPS server block and the paths of your certificate and key.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name incentru.example.org;
+    ssl_certificate /etc/nginx/incentru/fullchain.pem;
+    ssl_certificate_key /etc/nginx/incentru/key.pem;
+    access_log off;
+    location / {
+        proxy_pass http://127.0.0.1:7439;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+}
+```
+
+In the AI tool choose a remote MCP server with Streamable HTTP and enter the exact URL above. The
+server rejects other host names and requests from pages on other sites.
+
+- **On its own**, the server signs you in as its owner. In the paired app, open **Server and team**,
+  find the server and choose **Show a code**. Only an app with full rights can do this. Check the name
+  and return address of the tool in your browser. Enter the code only on your own server's page. It
+  works once within ten minutes. To end access, choose **Disconnect** beside the tool. Unpairing the
+  app or limiting it to approvals ends the sign-ins it gave.
+- **In an organisation**, InCentru Cloud signs you in. The server needs the organisation's sign-in
+  keys and [rules](rules.md) naming you. It refuses access without either. Pair your app and have its
+  key assigned to you in the rules so links open your own activity and approvals.
+
+`incentru doctor` checks the certificate, the configured address, its sign-in challenge and the sign-in
+server's metadata from this machine. It cannot test the AI tool's route to the server or complete a
+person's sign-in. Run `sudo incentru settings ai-address` to see the setting, or add `--off` to stop serving.
+
 ## Describe systems and routines in a file
 
 To set up a server from a file, for example with a configuration tool, write the systems and routines down and apply them:

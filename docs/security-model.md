@@ -9,6 +9,18 @@ what it receives, and what `incentru` does not protect against.
 person's name, which is an email, which holds free text, which is a password. The rules below are
 applied per field and per connection, not by looking for patterns in text.
 
+## A server's MCP address
+
+The [optional HTTP listener](servers.md#an-address-for-ai-tools) trusts its reverse proxy to terminate
+TLS and preserve the Host header. A standalone server uses a paired app's one-use code and OAuth
+authorization code flow with PKCE. It stores hashes of access and refresh tokens. Each request needs
+a bearer token even when it carries a session identifier. The token stays at the server.
+
+An enrolled server verifies the signature, issuer, organisation, lifetime and exact audience of each
+access token using keys received over the node connection. InCentru Cloud cannot change a signed rule,
+but it says who signed in. Whoever controls it could sign in as any person the rules name and use that
+person's rights. The owner's `approve_changes` lock and the rules about whose OK is needed still hold.
+
 ## Who takes part
 
 | Party | Holds or sees | Never gets |

@@ -4,6 +4,9 @@ incentru keeps [a plain record of each AI session](client.md#session-records) on
 about. An organisation can collect these records for some of its people. It is off until an administrator signs a setting for
 it, and the people it covers always see that it is on.
 
+In the app paired with an enrolled server, each person sees their own AI sessions and their own
+collection terms. Clearing their history leaves other people's sessions in place.
+
 ## The setting
 
 The setting is a signed document of its own, apart from the [rules](rules.md). It says:

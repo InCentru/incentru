@@ -15,6 +15,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **See what is running on a server.** `incentru status` shows who asked, how far a read has got,
   the current step of a task and what is due next. The [Client API](docs/client.md#work-in-progress)
   can wait for progress and stop a read, search or connection test.
+- **Connect an AI tool to a server.** Turn on [an address for AI tools](docs/servers.md#an-address-for-ai-tools)
+  with `incentru settings ai-address --url https://incentru.example.org/mcp`. Sign in with a paired app
+  or through InCentru Cloud. Each person gets their own tools, approvals and private session values.
+  `incentru doctor` checks the address from the server.
+
 - **Commands with `sudo` work wherever incentru is installed.** When incentru is in your own folder, it shows how to install
   it for the whole machine first, and `incentru server install` no longer starts a service from a program in a person's folder.
   See [Servers](docs/servers.md).
