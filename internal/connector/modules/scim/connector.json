@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 29,
+  "language": 30,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -128,7 +128,10 @@
           "family_name": {"type": "string"},
           "email": {"type": "string"},
           "active": {"type": "boolean"},
-          "external_id": {"type": "string"}
+          "external_id": {"type": "string"},
+          "title": {"type": "string"},
+          "department": {"type": "string"},
+          "updated_at": {"type": "string"}
         }
       },
       "classes": {
@@ -139,6 +142,9 @@
         "family_name": "personal",
         "email": "personal",
         "external_id": "identifier",
+        "title": "personal",
+        "department": "organisational",
+        "updated_at": "organisational",
         "found": "organisational"
       },
       "defaults": {"user_name": null, "email": null},
@@ -194,7 +200,10 @@
           "family_name": {"type": "string"},
           "email": {"type": "string"},
           "active": {"type": "boolean"},
-          "external_id": {"type": "string"}
+          "external_id": {"type": "string"},
+          "title": {"type": "string"},
+          "department": {"type": "string"},
+          "updated_at": {"type": "string"}
         }
       },
       "classes": {
@@ -205,11 +214,14 @@
         "family_name": "personal",
         "email": "personal",
         "external_id": "identifier",
+        "title": "personal",
+        "department": "organisational",
+        "updated_at": "organisational",
         "found": "organisational"
       },
       "require": ["user_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
-      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId')})"
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId'), 'title': text(get(u, 'title')), 'department': text(get(u[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')), 'updated_at': get(u, 'meta.lastModified')})"
     },
     "create_user": {
       "title": "Create a user",
@@ -429,7 +441,10 @@
                   "items": {
                     "type": "string"
                   }
-                }
+                },
+                "title": {"type": "string"},
+                "department": {"type": "string"},
+                "updated_at": {"type": "string"}
               }
             }
           },
@@ -449,6 +464,9 @@
         "emails": "personal",
         "groups": "organisational",
         "roles": "organisational",
+        "title": "personal",
+        "department": "organisational",
+        "updated_at": "organisational",
         "total": "organisational",
         "next_start_index": "organisational"
       },
@@ -468,7 +486,7 @@
           }
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'Resources', [])), {'users': xs.map(u, {'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': first([get(u, 'displayName'), (text(get(u, 'name.givenName')) + ' ' + text(get(u, 'name.familyName'))).trim()]), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'emails': objects(get(u, 'emails', [])).map(e, text(get(e, 'value'))), 'active': get(u, 'active', true), 'groups': objects(get(u, 'groups', [])).map(g, text(first([get(g, 'display'), get(g, 'value')]))), 'roles': objects(get(u, 'roles', [])).map(x, text(first([get(x, 'display'), get(x, 'value')])))}), 'total': get(r.list.body, 'totalResults'), 'next_start_index': (size(xs) > 0 && int(input.start_index) - 1 + size(xs) < int(get(r.list.body, 'totalResults', 0))) ? dyn(int(input.start_index) + size(xs)) : dyn(null)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'Resources', [])), {'users': xs.map(u, {'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': first([get(u, 'displayName'), (text(get(u, 'name.givenName')) + ' ' + text(get(u, 'name.familyName'))).trim()]), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'emails': objects(get(u, 'emails', [])).map(e, text(get(e, 'value'))), 'active': get(u, 'active', true), 'groups': objects(get(u, 'groups', [])).map(g, text(first([get(g, 'display'), get(g, 'value')]))), 'roles': objects(get(u, 'roles', [])).map(x, text(first([get(x, 'display'), get(x, 'value')]))), 'title': text(get(u, 'title')), 'department': text(get(u[?'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'].orValue({}), 'department')), 'updated_at': get(u, 'meta.lastModified')}), 'total': get(r.list.body, 'totalResults'), 'next_start_index': (size(xs) > 0 && int(input.start_index) - 1 + size(xs) < int(get(r.list.body, 'totalResults', 0))) ? dyn(int(input.start_index) + size(xs)) : dyn(null)})"
     },
     "list_groups": {
       "title": "List groups",
@@ -792,8 +810,13 @@
           "login": "row.user_name",
           "off": "row.active == false",
           "groups": "row.groups",
-          "roles": "row.roles"
-        }
+          "roles": "row.roles",
+          "updated": "row.updated_at"
+        },
+        "facts": [
+          {"label": "Job title", "detail": "job_title", "value": "row.title"},
+          {"label": "Department", "detail": "department", "value": "row.department"}
+        ]
       },
       {
         "kind": "group",
@@ -818,6 +841,8 @@
   },
   "translations": {
     "ro": {
+      "Job title": "Funcție",
+      "Department": "Departament",
       "Name": "Nume",
       "Shows only users whose name, user name or email address has this text.": "Arată doar utilizatorii al căror nume, nume de utilizator sau adresă de email conține acest text.",
       "Shows only groups whose name has this text.": "Arată doar grupurile al căror nume conține acest text.",

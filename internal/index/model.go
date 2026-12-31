@@ -34,8 +34,21 @@ type Account struct {
 	// TwoStep is whether the account signs in with a second step, nil when the system does not say.
 	TwoStep    *bool     `json:"two_step,omitempty"`
 	LastSignIn time.Time `json:"last_sign_in,omitzero"`
-	URL        string    `json:"url,omitempty"`
-	Facts      []Fact    `json:"facts,omitempty"`
+	// Updated is when the account was last changed.
+	Updated time.Time `json:"updated,omitzero"`
+	URL     string    `json:"url,omitempty"`
+	Facts   []Fact    `json:"facts,omitempty"`
+	Kept
+}
+
+// Kept is what a snapshot keeps of a thing beside what it shows. A change of it is not noticed.
+type Kept struct {
+	// SyncedFrom names the system that keeps the thing's details by a sync of its own, "" when
+	// nothing does. It is nil when the system does not say.
+	SyncedFrom *string `json:"synced_from,omitempty"`
+	// Empty are the labels of the facts the system says are empty. A fact that is neither there
+	// nor among them is not known.
+	Empty []string `json:"empty,omitempty"`
 }
 
 // On is whether the account is turned on, nil when the system does not say.
@@ -80,9 +93,12 @@ type Group struct {
 	Email   string   `json:"email,omitempty"`
 	Members []string `json:"members,omitempty"`
 	// Admin says the system tells that the group gives administrator rights.
-	Admin bool   `json:"admin,omitempty"`
-	URL   string `json:"url,omitempty"`
-	Facts []Fact `json:"facts,omitempty"`
+	Admin bool `json:"admin,omitempty"`
+	// Updated is when the group was last changed.
+	Updated time.Time `json:"updated,omitzero"`
+	URL     string    `json:"url,omitempty"`
+	Facts   []Fact    `json:"facts,omitempty"`
+	Kept
 }
 
 // Record is a thing of any other kind in one system: a page, an order, a ticket, a file, a
@@ -110,6 +126,9 @@ type Record struct {
 	URL     string    `json:"url,omitempty"`
 	Facts   []Fact    `json:"facts,omitempty"`
 	Links   []Link    `json:"links,omitempty"`
+	// Key is what names the same thing in other systems, such as a serial number.
+	Key string `json:"key,omitempty"`
+	Kept
 }
 
 // Fact is a labelled key fact, as text.
@@ -138,8 +157,8 @@ func FactValue(facts []Fact, label string) string {
 
 // snapFormat is the version of what a snapshot keeps of each thing. A snapshot of an older one
 // is read in full again at the next refresh. Version 1 added NotKnown and Outside,
-// version 2 an Outside that is false.
-const snapFormat = 2
+// version 2 an Outside that is false, version 3 Kept, Key and the Updated of people and groups.
+const snapFormat = 3
 
 // Snapshot is what one refresh found in one connection's system.
 type Snapshot struct {

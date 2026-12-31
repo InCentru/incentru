@@ -4,9 +4,11 @@
 package connector
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSCIMGroupChangesSayWhenItWasAlreadySo(t *testing.T) {
@@ -89,5 +91,27 @@ func TestSCIMIsAskedForAName(t *testing.T) {
 		if f.must(t, "scim", action, conn, map[string]any{}); filter != "" {
 			t.Errorf("%s without a name: %s", action, filter)
 		}
+	}
+}
+
+func TestSCIMListsJobTitlesAndDepartments(t *testing.T) {
+	f := newFakeService(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+		_, _ = w.Write([]byte(`{"totalResults":2,"Resources":[{"id":"1","userName":"ann","title":"Clerk","meta":{"lastModified":"2026-12-01T08:00:00Z"},
+			"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User":{"department":"Sales"}},{"id":"2","userName":"ben"}]}`))
+	})
+	conn := map[string]any{"base_url": f.srv.URL + "/scim/v2", "token": "s1"}
+	k := &Builtin().Module("scim").Index.Kinds[0]
+	var rows []IndexRow
+	read := func(_ context.Context, action string, in map[string]any) (map[string]any, error) {
+		return f.must(t, "scim", action, conn, in), nil
+	}
+	if _, err := ListIndex(t.Context(), k, conn, time.Time{}, read, func(p []IndexRow) bool { rows = append(rows, p...); return true }); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 || len(rows[0].Facts) != 2 || rows[0].Facts[1].Text != "Sales" || rows[0].Fields["updated"] != "2026-12-01T08:00:00Z" {
+		t.Fatalf("%+v", rows)
+	}
+	if len(rows[1].Facts) != 0 || len(rows[1].Empty) != 2 || rows[1].Fields["updated"] != nil {
+		t.Errorf("a person without them: %+v", rows[1])
 	}
 }
