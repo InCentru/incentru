@@ -140,7 +140,7 @@ the model reads it, because every request sends the whole conversation again.
 
 ### The two tool lists
 
-The tables use the default tool list. Example Org's systems have 144 actions, so incentru
+The tables use the default tool list. They were measured on Example Org without its office suite, whose systems have 144 actions, so incentru
 lists [general tools](ai-tools.md#the-short-tool-list) instead of one tool for each action. With 30
 actions or fewer, or with `incentru mcp --tools all`, it lists them all. For Example Org's 144 actions, at
 the normal size, that makes this difference:

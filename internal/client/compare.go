@@ -34,6 +34,8 @@ type CompareView struct {
 	Alone []ComparedValue `json:"alone"`
 	// Said are the answers somebody gave that count here.
 	Said []SaidPair `json:"said"`
+	// Task is the id of the task that makes the systems agree, or "" when none can be changed here.
+	Task string `json:"task,omitempty"`
 }
 
 // ComparedSystem is how one system stands with it.
@@ -54,6 +56,8 @@ type ComparedSystem struct {
 	// SyncedFrom names what keeps the details in this system by a sync of its own.
 	SyncedFrom string `json:"synced_from,omitempty"`
 	URL        string `json:"url,omitempty"`
+	// Reading says the system was changed since and is being read again.
+	Reading bool `json:"reading,omitempty"`
 }
 
 // ComparedLine is one detail that two systems or more have.
@@ -79,6 +83,9 @@ type ComparedValue struct {
 	// Label is what the system calls the detail, Fact how PairEdit names it.
 	Label string `json:"label,omitempty"`
 	Fact  string `json:"fact,omitempty"`
+	// Can says incentru can change it here. Writers say which scheduled tasks set it too.
+	Can     bool     `json:"can,omitempty"`
+	Writers []string `json:"writers,omitempty"`
 }
 
 // SaidPair is an answer somebody gave about what is the same.

@@ -82,7 +82,48 @@ func (o *nodeOps) Compare(ctx context.Context, about client.ComparedOf) (client.
 	if err != nil {
 		return client.CompareView{}, err
 	}
-	return c.view(ctx), nil
+	v := c.view(ctx)
+	if engine, err := o.taskEngine(); err == nil {
+		c.canChange(ctx, engine, &v)
+	}
+	return v, nil
+}
+
+// canChange puts on the view what incentru can change in each system, and what else writes it.
+func (c *compared) canChange(ctx context.Context, engine *tasks.Engine, v *client.CompareView) {
+	d, err := engine.Def(ctx, tasks.UpToDate)
+	if err != nil {
+		return
+	}
+	writers := engine.Writers(ctx, "")
+	said := func(ms []i18n.Msg, side index.Side) (out []string) {
+		for _, m := range ms {
+			out = append(out, m.In(i18n.From(ctx), func(s string) string { return moduleText(ctx, c.registry, side.Snap, s) }))
+		}
+		return out
+	}
+	for i := range v.Lines {
+		l := &c.Lines[i]
+		for j := range l.Values {
+			x, side, value := l.Values[j], c.Sides[l.Values[j].Side], &v.Lines[i].Values[j]
+			k := slices.IndexFunc(d.Parts, func(p tasks.Part) bool { return p.Conn.ID == side.Snap.Conn })
+			if k < 0 {
+				continue
+			}
+			value.Can = tasks.CanMatch(d.Parts[k].Conn, l, &x)
+			if l.State == index.LineSame {
+				continue
+			}
+			if !l.IsGroup() {
+				value.Writers = said(writers.Detail(side.Snap.Conn, side.ID(), tasks.DetailLabel(l, &x)), side)
+			} else if x.Group != nil {
+				value.Writers = said(writers.Group(side.Snap.Conn, side.ID(), x.Group.ID), side)
+			}
+			if value.Can {
+				v.Task = tasks.UpToDate
+			}
+		}
+	}
 }
 
 // comparedLabel is what people call a standard detail, or "".
@@ -107,6 +148,7 @@ func (c *compared) view(ctx context.Context) client.CompareView {
 		entry := ""
 		if st.Side >= 0 {
 			side := c.Sides[st.Side]
+			s.Reading = readingAgain(st.Snap.Conn, st.Snap.At)
 			s.Side, s.Title, s.Updated, s.URL = side.Ref(), side.Title(), side.Updated(), sideURL(side)
 			if side.Account != nil {
 				s.On = side.Account.On()

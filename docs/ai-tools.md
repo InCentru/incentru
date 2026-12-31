@@ -185,6 +185,10 @@ are placeholders. When one is hidden and the other is not, or two placeholders s
 written differently, the state is `not_told`, and the person can look at the page in incentru. When more
 than one person or thing fits, `find` lists them as usual.
 
+The task `recipe:up_to_date` makes the other systems say what one of them says. For an AI tool it changes only what
+`find` with `compare` would tell it differs, and it writes a hidden value to another system only when you
+[allowed](security-model.md) that value to go there. The rest is left out without saying what it is.
+
 ### Lists you give
 
 The tool `files` works with a list you gave with `incentru files add`: it looks rows up, counts them, compares a column with one of

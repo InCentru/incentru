@@ -269,12 +269,13 @@ func (s *server) previews(ctx context.Context, t tool, inputs []map[string]any, 
 		})
 	}
 	wg.Wait()
-	out := make([]approval.Preview, len(inputs))
+	out, writers := make([]approval.Preview, len(inputs)), s.writers(ctx, t)
 	for i, plan := range plans {
 		if plan.Read != "" {
 			s.recordPreviewRead(t.conn, plan.Read, !befores[i].failed)
 		}
 		out[i] = *plan.Make(befores[i].out, befores[i].failed, time.Now(), hide)
+		out[i].Warnings = writtenToo(writers, t, inputs[i], hide)
 	}
 	return out
 }

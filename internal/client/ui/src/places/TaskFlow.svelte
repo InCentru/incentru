@@ -100,7 +100,9 @@
   const run = $derived(progress.run);
   let ready = $state.raw<ReadyRoutine>();
   const recipe = id.startsWith("recipe:") ? id.slice(7) : "";
-  const builtIn = recipe === "someone_joining" || recipe === "administrators";
+  /** Its steps are what differs, so they are known, and can be chosen, once it was checked. */
+  const upToDate = recipe === "up_to_date";
+  const builtIn = recipe === "someone_joining" || recipe === "administrators" || upToDate;
   let reading = $state(false);
   let file = $state.raw<OwnTaskLook>();
   let opening = $state(false);
@@ -158,6 +160,7 @@
       await places.start();
       // With nothing left to ask, the answer is there at once.
       if (onePage && canGoOn && (!form.inputs.length || slot)) find(false);
+      if (upToDate && given.right && canGoOn) await toCheck();
     } catch (e) {
       missing = true;
       error = (e as Error).message;
@@ -290,6 +293,8 @@
     return all.size === 1 ? [...all][0] : "";
   });
   const left = $derived(plan ? leftOut(plan.systems) : []);
+  /** The steps the task leaves out by itself, and those the person ticked. */
+  const choices = $derived((plan?.systems || []).filter((s) => !s.off && !s.left_out).flatMap((s) => (s.steps || []).filter((x) => x.optional && (!x.on || stepsOn[x.id])).map((x) => ({ id: x.id, on: x.on, title: x.title, system: s.system }))));
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
 
   /** oneLine is a line for each system once there are more than a few. */
@@ -771,6 +776,12 @@
           <ChangeLines rows={same} label={t("Already so")} />
         {/if}
         {#if plan.at && !nothing}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
+        {#if upToDate && choices.length}
+          <h3>{t("Only when you tick it")}</h3>
+          {#each choices as c (c.id)}
+            <label class="also"><input type="checkbox" checked={c.on} disabled={busy || leaving} onchange={(e) => { stepsOn[c.id] = e.currentTarget.checked; toCheck(); }} /><span>{c.system}: {c.title}</span></label>
+          {/each}
+        {/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
         {#if through.length && plan.results?.length}
           <details class="fold more">
@@ -868,6 +879,7 @@
 <Wait on={!form && !missing} what={t("Opening this task")} />
 
 <style>
+  .also{display:flex;align-items:flex-start;gap:9px;padding:6px 0}
   .top{display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(var(--head) + 12px)}
   fieldset{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0}
   legend{margin-bottom:6px;font-weight:500}

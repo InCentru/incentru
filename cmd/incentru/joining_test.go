@@ -79,7 +79,7 @@ func TestSomeoneJoinsOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("suggested: %v %+v", err, s)
 	}
 	in["login"] = "mei.chen"
-	if s, err = ops.SuggestTask(ctx, joiningTask, in); err != nil || !slices.Equal(takenIn(s), []string{"chat", "devices", demoDirectoryName}) {
+	if s, err = ops.SuggestTask(ctx, joiningTask, in); err != nil || !slices.Equal(takenIn(s), []string{"chat", "devices", demoSuiteName, demoDirectoryName}) {
 		t.Fatalf("taken: %v %+v", err, s)
 	}
 	only := []string{demoDirectoryName}

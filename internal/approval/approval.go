@@ -278,6 +278,8 @@ type Preview struct {
 	SummaryMsg *i18n.Msg `json:"summary_msg,omitempty"`
 	DoesMsg    *i18n.Msg `json:"does_msg,omitempty"`
 	UndoMsg    *i18n.Msg `json:"undo_msg,omitempty"`
+	// Warnings are what to know before the change is approved.
+	Warnings []i18n.Msg `json:"warnings,omitempty"`
 }
 
 // PreviewRow is one field a change sets, with its value now (when read) and after.

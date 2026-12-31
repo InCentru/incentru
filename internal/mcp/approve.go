@@ -276,5 +276,8 @@ func previewText(p *approval.Preview) string {
 	for _, r := range p.Rows {
 		parts = append(parts, r.Field, r.Before, r.After)
 	}
+	for _, w := range p.Warnings {
+		parts = append(parts, w.English())
+	}
 	return " " + strings.Join(parts, " ")
 }

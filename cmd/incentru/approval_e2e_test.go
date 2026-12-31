@@ -100,10 +100,10 @@ func startMCP(t *testing.T, env map[string]string) *mcpProc {
 	return p
 }
 
-// mcpCommand is `incentru mcp` with env and nothing else of the test's environment.
+// mcpCommand is `incentru mcp` with a tool for each action, env and nothing else of the test's environment.
 func mcpCommand(t *testing.T, env map[string]string) *exec.Cmd {
 	t.Helper()
-	return ownProcess(t, env, "mcp")
+	return ownProcess(t, env, "mcp", "--tools", "all")
 }
 
 // ownProcess is `incentru` with args, as a process of its own, with env and nothing else of the
@@ -369,7 +369,7 @@ func (r *approvalRig) approve(id string) {
 	}
 }
 
-var demoWrite = regexp.MustCompile(`directory: (added|changed|deleted|moved|set a new password)|helpdesk: (opened|changed)`)
+var demoWrite = regexp.MustCompile(`directory: (added|changed|deleted|moved|set a new password)|helpdesk: (opened|changed)|office suite: (added|changed|deleted)`)
 
 // writes returns what the sample systems changed.
 func (r *approvalRig) writes() []string {

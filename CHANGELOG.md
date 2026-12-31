@@ -125,6 +125,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   A detail incentru could not read is "not known", never "missing". You can say that two details, values or things are the same.
   `incentru index compare` shows it in a terminal, and an AI tool gets it from `find` with `compare`, with placeholders. After the
   update, incentru reads the lists of every system in full once. See [Compare systems](docs/find.md#compare-systems).
+- **Bring one person or thing up to date with one yes.** Under what differs, choose **Bring it up to date**, say which system is
+  right and tick what to change: incentru corrects the details and adds the groups they are missing from in the other systems, and can
+  undo it. Leaving a group, emptying a detail and administrator rights wait for your tick. It works in a terminal and for AI tools too,
+  as the task `recipe:up_to_date`. See [Bring someone up to date](docs/tasks.md#bring-someone-up-to-date).
+- **A warning when a scheduled task would undo your change.** The page and the approval name the task that sets the same detail and
+  when it runs next, whoever asks for the change. They also say when a system gets the detail from another by its own sync.
+- **Example Org has an office suite**, reached over SCIM, where one person's department and groups are out of date.
+- **SCIM systems can change someone's job title and department** (`update_details`), with undo.
 - **SCIM systems show people's job title and department**, and directories and SCIM systems say when somebody was last changed.
 - **Integrations can say which details are the same in other systems** (language 30), how each one is changed (`set`), what names a
   thing everywhere (`key`) and when a system copies them from another (`synced_from`). See [Index](docs/connector-language.md#index).

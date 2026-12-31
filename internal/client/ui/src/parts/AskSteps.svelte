@@ -47,6 +47,7 @@
             {#each rows as r, k (k)}<span>{r.field}: {@render both(r.cell, i, true)}</span>{/each}
           </p>
         {/if}
+        {#each s.p.warnings || [] as w (w.value)}<p class="more">{w.value}</p>{/each}
         {#if s.p.read_failed}<p class="more">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
         {#if s.p.undo_how}<p class="more" id={`${uid}-${i}`} hidden={!open[i]}>{s.p.undo_how}</p>{/if}
       </li>

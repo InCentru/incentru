@@ -68,10 +68,7 @@ func (s *server) compareFound(conns []local.Connection, byID map[string]*local.C
 		return nil, nil
 	}
 
-	sides := make([]*maskedSide, len(cmp.Sides))
-	for i, side := range cmp.Sides {
-		sides[i] = &maskedSide{s: s, conn: byID[side.Snap.Conn], entry: comparer.Entry(side), settings: s.masking()}
-	}
+	sides := s.maskedSides(comparer, cmp, byID)
 	type systemKeys struct{ id, updated, synced func() any }
 	ids := make([]systemKeys, len(cmp.Sides))
 	for i, side := range cmp.Sides {
@@ -85,15 +82,7 @@ func (s *server) compareFound(conns []local.Connection, byID map[string]*local.C
 	}
 	texts := make([][]func() any, len(cmp.Lines))
 	for i := range cmp.Lines {
-		l := &cmp.Lines[i]
-		texts[i] = make([]func() any, len(l.Values))
-		for j := range l.Values {
-			v := &l.Values[j]
-			if v.State == index.ValueNotKnown && !l.IsGroup() || l.IsGroup() && v.Group == nil {
-				continue
-			}
-			texts[i][j] = sides[v.Side].put(v.Text, sides[v.Side].fields(l, v)...)
-		}
+		texts[i] = readLine(sides, &cmp.Lines[i])
 	}
 	var taint *readInfo
 	for _, side := range sides {
@@ -156,6 +145,58 @@ func (s *server) compareFound(conns []local.Connection, byID map[string]*local.C
 		answer[readKey] = *taint
 	}
 	return answer, nil
+}
+
+func (s *server) maskedSides(c *index.Comparer, cmp *index.Comparison, byID map[string]*local.Connection) []*maskedSide {
+	out := make([]*maskedSide, len(cmp.Sides))
+	for i, side := range cmp.Sides {
+		out[i] = &maskedSide{s: s, conn: byID[side.Snap.Conn], entry: c.Entry(side), settings: s.masking()}
+	}
+	return out
+}
+
+// readLine puts the values of the line on their sides, and gives how each reads once they are masked.
+func readLine(sides []*maskedSide, l *index.Line) []func() any {
+	out := make([]func() any, len(l.Values))
+	for j := range l.Values {
+		v := &l.Values[j]
+		if v.State == index.ValueNotKnown && !l.IsGroup() || l.IsGroup() && v.Group == nil {
+			continue
+		}
+		out[j] = sides[v.Side].put(v.Text, sides[v.Side].fields(l, v)...)
+	}
+	return out
+}
+
+// mayMatch says whether the task that makes systems agree may use a line for the AI tool: the tool
+// has to be told by the line that the systems differ, and be allowed to carry the value to the other
+// system itself. Otherwise what the task does would tell it something of a hidden value.
+func (s *server) mayMatch(c *index.Comparer, cmp *index.Comparison, l *index.Line, from *index.LineValue, to string) bool {
+	conns, _ := s.usable()
+	byID := map[string]*local.Connection{}
+	for i := range conns {
+		byID[conns[i].ID] = &conns[i]
+	}
+	for _, v := range l.Values {
+		if byID[cmp.Sides[v.Side].Snap.Conn] == nil {
+			return false
+		}
+	}
+	sides := s.maskedSides(c, cmp, byID)
+	texts := readLine(sides, l)
+	for _, side := range sides {
+		side.mask()
+	}
+	told := toldLine(cmp, l, texts)
+	if told == nil || told.State == notTold || l.IsGroup() {
+		return told != nil && told.State != notTold
+	}
+	for i := range l.Values {
+		if &l.Values[i] == from {
+			return from.State == index.ValueEmpty || texts[i] != nil && s.carry(to, from.Text, texts[i]())
+		}
+	}
+	return false
 }
 
 // toldLine is the line as the AI tool may know it, given how each value reads for it: the state is

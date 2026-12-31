@@ -740,7 +740,9 @@ A [step with `every`](tasks.md#every-system-that-can) finds its systems when it 
 - **Comparisons between systems.** `find` with `compare` tells the model whether two hidden values are
   the same, which their placeholders already show. It does not tell it for a value that is hidden in one system
   and readable in another, or never sent. When two different placeholders are said to be `not_told`, the model can
-  guess that they are the same words written differently.
+  guess that they are the same words written differently. The task that brings a person or thing up to date
+  works by the same line: it leaves out, for an AI tool, every detail `find` would not say differs, and every hidden value
+  the tool may not carry to the other system. The names of your scheduled tasks in a warning are masked like other texts.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
 - **Network errors and your own input.** A failure to connect is sent with the network's own text,

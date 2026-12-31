@@ -862,16 +862,21 @@
           "admin": "get(conn, 'directory_type') == 'active_directory' ? dyn(first(asList(get(row, 'attributes.adminCount'))) == '1') : dyn(null)",
           "last_sign_in": "dyn(get(row, 'facts.last_sign_in'))"
         },
+        "set": {
+          "title": {"action": "modify", "input": {"dn": "id", "changes": "{'displayName': {'op': 'replace', 'values': value == '' ? [] : [value]}}"}}
+        },
         "facts": [
           {
             "label": "Job title",
             "detail": "job_title",
-            "value": "asList(get(row, 'attributes.title')).map(v, text(v)).join(', ')"
+            "value": "asList(get(row, 'attributes.title')).map(v, text(v)).join(', ')",
+            "set": {"action": "modify", "input": {"dn": "id", "changes": "{'title': {'op': 'replace', 'values': value == '' ? [] : [value]}}"}}
           },
           {
             "label": "Department",
             "detail": "department",
-            "value": "cel.bind(ad, asList(get(row, 'attributes.department')).map(v, text(v)).join(', '), cel.bind(other, asList(get(row, 'attributes.departmentNumber')).map(v, text(v)).join(', '), get(conn, 'directory_type') == 'active_directory' ? (ad != '' ? ad : other) : (other != '' ? other : ad)))"
+            "value": "cel.bind(ad, asList(get(row, 'attributes.department')).map(v, text(v)).join(', '), cel.bind(other, asList(get(row, 'attributes.departmentNumber')).map(v, text(v)).join(', '), get(conn, 'directory_type') == 'active_directory' ? (ad != '' ? ad : other) : (other != '' ? other : ad)))",
+            "set": {"action": "modify", "input": {"dn": "id", "changes": "{get(conn, 'directory_type') == 'active_directory' ? 'department' : 'departmentNumber': {'op': 'replace', 'values': value == '' ? [] : [value]}}"}}
           }
         ]
       },

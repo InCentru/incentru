@@ -117,6 +117,19 @@ with `compare`.
 
 The comparison uses the lists incentru keeps, so it is as recent as the time it shows for each system.
 
+### Bring it up to date
+
+Choose **Bring it up to date**, say which system is right, and tick what to change in the others. The next page
+shows every change, and nothing changes until you say yes. You can undo it for 30 days, like any
+[task](tasks.md#bring-someone-up-to-date).
+
+- A detail incentru cannot change in a system says so, with a link to the system where there is one.
+- When a [scheduled task](routines.md) of yours sets the same detail for this person, the line names it and says when it
+  runs next: change it there, or it comes back. When the task has not run yet, or incentru cannot tell whether the
+  person is in its list, it says that the task may set it. The same words are on the approval of such a change,
+  whoever asks for it.
+- After the change, incentru reads the changed systems again. Until then the page says so.
+
 ## Who has access
 
 **Systems**, then **Who has access**, shows everyone's accounts in all your systems side by side, who the

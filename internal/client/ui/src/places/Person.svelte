@@ -165,7 +165,7 @@
     <TaskButtons fits={fits.fits} main={fits.main} item={me} />
     <MoreActions actions={more} item={me} />
 
-    {#if Differences}<Differences person={who.id} accounts={who.accounts.length} />{/if}
+    {#if Differences}<Differences person={who.id} accounts={who.accounts.length} {me} />{/if}
 
     <Section id="accounts" title={tn(systems, "Accounts in {n} system", "Accounts in {n} systems")}>
       <div class="accounts">

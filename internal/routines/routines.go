@@ -314,6 +314,29 @@ func (e *Engine) asOwner(ctx context.Context, id string) context.Context {
 	return ctx
 }
 
+// keptTaskRuns is how many of the last runs of its task TaskRuns gives.
+const keptTaskRuns = 3
+
+// TaskRuns are the last runs of its task the routine with the id started, the last one first. since
+// says that it also ran after them without starting one.
+func (e *Engine) TaskRuns(id string) (runs []string, since bool) {
+	st, err := e.st.state()
+	if err != nil {
+		return nil, false
+	}
+	for _, l := range slices.Backward(st.of(id).Lately) {
+		r, err := e.st.run(l.Run)
+		if err != nil || r == nil || r.TaskRun == "" {
+			since = since || len(runs) == 0
+			continue
+		}
+		if runs = append(runs, r.TaskRun); len(runs) == keptTaskRuns {
+			break
+		}
+	}
+	return runs, since
+}
+
 // List is every routine: those made in the app, then those written as files.
 func (e *Engine) List() ([]Item, error) {
 	saved, err := e.st.saved()

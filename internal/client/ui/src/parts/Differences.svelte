@@ -5,12 +5,15 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { get, post } from "../lib/api";
-  import { type ComparedLine, type CompareView, differs, lineTitle, lineWords, systemWords } from "../lib/compare";
+  import { type ComparedLine, type CompareView, differs, lineTitle, lineWords, matches, systemWords, writers } from "../lib/compare";
   import { t, tn } from "../lib/i18n";
+  import { setFilled } from "../lib/picked";
+  import { to } from "../lib/router";
   import type { FindItem, TaskInput } from "../lib/types";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import Menu from "./Menu.svelte";
+  import OpenIn from "./OpenIn.svelte";
   import Pick from "./Pick.svelte";
   import Section from "./Section.svelte";
 
@@ -18,12 +21,14 @@
    * What the systems say of one person or thing: what differs, what is the same, and how each system
    * stands. On a thing that is in one system only, it offers to say which one it is elsewhere.
    */
-  let { person = "", thing = "", kind = "person", accounts = 0 }: {
+  let { person = "", thing = "", kind = "person", accounts = 0, me }: {
     person?: string;
     thing?: string;
     kind?: string;
     /** How many accounts the person has: it changes with what is said of who is who. */
     accounts?: number;
+    /** The person, as a task is given them. */
+    me?: FindItem;
   } = $props();
 
   let view = $state.raw<CompareView | null>(null);
@@ -44,6 +49,31 @@
       );
     });
   });
+
+  // A system that was just changed is read again: its lines are shown again once it was.
+  $effect(() => {
+    if (!view?.systems.some((s) => s.reading)) return;
+    const want = path;
+    const timer = setTimeout(() => get<CompareView>(`/api/compare/${want}`).then((got) => want === path && !busy && (view = got), () => {}), 3000);
+    return () => clearTimeout(timer);
+  });
+
+  let bringing = $state(false);
+  let right = $state("");
+  let ticked = $state<Record<string, boolean>>({});
+  /** Only a system with something to give the others can be the right one. */
+  const rights = $derived([...new Set((view?.systems || []).filter((s) => s.found === "found").map((s) => s.system))].filter((s) => matches(view!.lines, s).some((m) => m.can)));
+  const chosen = $derived(right ? matches(view?.lines || [], right) : []);
+  const isOn = (m: { line: ComparedLine; on: boolean }) => ticked[m.line.detail] ?? m.on;
+  const picked = $derived(chosen.filter((m) => m.can && isOn(m)));
+
+  function bring() {
+    if (!view?.task || !picked.length) return;
+    // Without a change to the ticks, the task decides, and shows what it leaves out.
+    const all = chosen.every((m) => isOn(m) === m.on);
+    setFilled(view.task, { ...(me ? { person: me } : { ref: thing }), right, ...(all ? {} : { details: picked.map((m) => m.line.detail) }) });
+    location.hash = to("task", view.task);
+  }
 
   async function say(edit: object) {
     busy = true;
@@ -105,11 +135,37 @@
         {#each different as l (l.detail)}
           {@const say = answers(l)}
           <li>
-            <span class="words"><b>{lineTitle(l)}:</b> {lineWords(l)}</span>
+            <span class="words"><b>{lineTitle(l)}:</b> {lineWords(l)}{#each writers(l) as w (w)}<span class="note">{w}</span>{/each}</span>
             {#if say.length}<Menu label={t("Not right?")} name={t("Not right? {detail}", { detail: lineTitle(l) })} items={say.map((s) => ({ ...s, disabled: busy }))} />{/if}
           </li>
         {/each}
       </ul>
+      {#if v.task && rights.length && (me || thing)}
+        {#if !bringing}
+          <div class="buttons"><Button kind="primary" onclick={() => { bringing = true; right = rights.length === 1 ? rights[0] : ""; ticked = {}; }}>{t("Bring it up to date")}</Button></div>
+        {:else}
+          <div class="bring">
+            <label for="right-system">{t("Which system is right?")}</label>
+            <select class="in" id="right-system" bind:value={right} onchange={() => (ticked = {})}>
+              <option value="">{t("Choose…")}</option>
+              {#each rights as r (r)}<option value={r}>{r}</option>{/each}
+            </select>
+            {#each chosen as m (m.line.detail)}
+              <label class="tick">
+                <input type="checkbox" disabled={!m.can} checked={isOn(m) && m.can} onchange={(e) => (ticked = { ...ticked, [m.line.detail]: e.currentTarget.checked })} />
+                <span class="words"><b>{lineTitle(m.line)}:</b> {m.words}</span>
+              </label>
+              {#each m.there as system (system)}
+                <p class="there">{t("Change it in {system}.", { system })} <OpenIn url={v.systems.find((s) => s.system === system && s.url)?.url} {system} /></p>
+              {/each}
+            {/each}
+            <div class="buttons">
+              <Button kind="primary" disabled={!picked.length} onclick={bring}>{t("See the changes")}</Button>
+              <Button kind="quiet" onclick={() => (bringing = false)}>{t("Cancel")}</Button>
+            </div>
+          </div>
+        {/if}
+      {/if}
     {:else if v.lines.length}
       <p>{t("Nothing differs in what incentru could compare.")}</p>
     {:else}
@@ -132,6 +188,7 @@
         <li>
           <b>{s.system}</b>
           <span>{systemWords(s, v.kind === "person")}</span>
+          {#if s.reading}<span>{t("Reading it again…")}</span>{/if}
           {#if s.synced_from}<span>{t("Its details come from {source} by its own sync.", { source: s.synced_from })}</span>{/if}
         </li>
       {/each}
@@ -184,6 +241,12 @@
   .lines li{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;padding:9px 0;border-top:1px solid var(--ln)}
   .words{min-width:0;overflow-wrap:anywhere}
   b{font-weight:600}
+  .note{display:block;color:var(--t2);font-size:var(--f-2)}
+  .bring{display:grid;gap:8px;padding:12px 0}
+  .bring select{max-width:360px}
+  .tick{display:flex;align-items:flex-start;gap:9px;min-height:var(--row)}
+  .there{margin:0 0 0 26px;font-size:var(--f-2)}
+  .buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .systems{margin-top:10px}
   .systems li{display:flex;flex-wrap:wrap;gap:2px 10px;padding:7px 0;border-top:1px solid var(--ln);color:var(--t2);font-size:var(--f-2)}
   .systems b{color:var(--t1)}

@@ -29,14 +29,16 @@ import (
 const demoUsage = `Usage: incentru demo [options]
 
 Start Example Org's sample systems on this machine: an LDAP directory, a helpdesk, an equipment
-list, a chat, shared files and a website with an online shop, all invented. They are added as the
-local connections staff-directory, helpdesk, devices, chat, shared-files, website, website-admin
-and shop, with fresh credentials encrypted on this machine, and run until you stop this command
-(Ctrl-C). No account is needed and none of the demo's data leaves the machine. The InCentru Client
-(run "incentru") starts and stops the same demo with a button.
+list, a chat, shared files, an office suite and a website with an online shop, all invented. They
+are added as the local connections staff-directory, helpdesk, devices, chat, shared-files,
+office-suite, website, website-admin and shop, with fresh credentials encrypted on this machine,
+and run until you stop this command (Ctrl-C). No account is needed and none of the demo's data
+leaves the machine. The InCentru Client (run "incentru") starts and stops the same demo with a
+button.
 
 The helpdesk answers like Zendesk, the equipment list like Snipe-IT and the chat like Mattermost,
-and incentru reaches them through the integrations for those.
+and incentru reaches them through the integrations for those. The office suite, with the
+directory's people again, is reached over SCIM.
 
 The website runs WordPress with a WooCommerce shop. website-admin and shop reach it through
 the wordpress and woocommerce integrations, which come with incentru.
@@ -61,6 +63,7 @@ const (
 	demoDevicesName   = "devices"
 	demoChatName      = "chat"
 	demoFilesName     = "shared-files"
+	demoSuiteName     = "office-suite"
 	demoSiteName      = "website"
 	demoWordPressName = "website-admin"
 	demoShopName      = "shop"
@@ -78,6 +81,7 @@ var demoRoles = []demoRole{
 	{"devices", demoDevicesName, "", ""},
 	{"chat", demoChatName, "", ""},
 	{"files", demoFilesName, "", ""},
+	{"suite", demoSuiteName, "", ""},
 	{"website", demoSiteName, "demo-website", "website"},
 	{"wordpress", demoWordPressName, "demo-wordpress", "wordpress"},
 	{"shop", demoShopName, "demo-shop", "woocommerce"},
@@ -197,8 +201,8 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 	dir := demo.NewDirectory(password)
 	dir.Log = logf
 	api := demo.NewAPI(key)
-	api.Devices.Key, api.Chat.Key, api.Files.Key = randomSecret(), randomSecret(), randomSecret()
-	api.Log, api.Devices.Log, api.Chat.Log, api.Files.Log = logf, logf, logf, logf
+	api.Devices.Key, api.Chat.Key, api.Files.Key, api.Suite.Key = randomSecret(), randomSecret(), randomSecret(), randomSecret()
+	api.Log, api.Devices.Log, api.Chat.Log, api.Files.Log, api.Suite.Log = logf, logf, logf, logf, logf
 	site := demo.NewSite(appPassword, consumerKey, consumerSecret)
 	site.Log = logf
 	if busy {
@@ -241,6 +245,9 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 		{"files", demoName(data, "files"), "files", demo.FilesDescription, fieldChanges{
 			plain:   map[string]any{"address": apiURL + "/files", "username": demo.FilesUser, "backup_folder": "backups"},
 			secrets: []secretValue{{"password", api.Files.Key}}}},
+		{"suite", demoName(data, "suite"), "scim", demo.SuiteDescription, fieldChanges{
+			plain:   map[string]any{"base_url": apiURL + "/suite/scim/v2"},
+			secrets: []secretValue{{"token", api.Suite.Key}}}},
 		{"website", demoName(data, "website"), "website", demo.SiteDescription, fieldChanges{
 			plain: map[string]any{"addresses": siteURL, "link_limit": 20, "pages": siteURL + "/delivery/",
 				"ca_cert": site.CertPEM()}}},
@@ -327,11 +334,12 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 			data.Connections = append(data.Connections, c)
 		}
 	}
-	// The directory may send emails and names to the helpdesks, the equipment list and the chat, so
-	// a ticket can be opened for a person found there, a laptop handed to them and a message can
-	// name them; every other value stays in the system it came from.
+	// The directory may send emails and names to the helpdesks, the equipment list, the chat and the
+	// office suite, so a ticket can be opened for a person found there, a laptop handed to them, a
+	// message can name them and their other account can be looked up; every other value stays in the
+	// system it came from.
 	from := data.Connections[data.Find(demoName(data, "directory"))].ID
-	for _, name := range append(slices.Clone(helpdesks), demoName(data, "devices"), demoName(data, "chat")) {
+	for _, name := range append(slices.Clone(helpdesks), demoName(data, "devices"), demoName(data, "chat"), demoName(data, "suite")) {
 		to := data.Connections[data.Find(name)].ID
 		for _, kind := range []string{"email", "name"} {
 			if !data.FlowAllowed(from, to, kind) {
@@ -344,7 +352,28 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 	if err := store.Save(data); err != nil {
 		return nil, err
 	}
+	if err := chooseDemoMainList(directory, data); err != nil {
+		return nil, err
+	}
 	return s, nil
+}
+
+// chooseDemoMainList makes the demo's directory the main list of people. The directory and the
+// office suite both keep them, so neither would be taken by itself. A choice already made stays,
+// and nothing is chosen on a machine that has connections besides the demo's.
+func chooseDemoMainList(directory string, data local.Data) error {
+	if slices.ContainsFunc(data.Connections, func(c local.Connection) bool { return c.Demo == "" }) {
+		return nil
+	}
+	st, err := openIndex(directory)
+	if err != nil {
+		return err
+	}
+	kept, err := st.Access()
+	if err != nil || kept.Main != "" {
+		return err
+	}
+	return st.SetMain(data.Connections[data.Find(demoName(data, "directory"))].ID)
 }
 
 // removeDemoConnections removes the demo connections and saves the store, and says how many
@@ -415,7 +444,7 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 		l.flags.PrintDefaults()
 	}
 	directoryAddress := l.flags.String("directory-address", "127.0.0.1:10389", "where the sample LDAP directory listens")
-	apiAddress := l.flags.String("api-address", "127.0.0.1:10080", "where the sample helpdesk, equipment list, chat and shared files listen")
+	apiAddress := l.flags.String("api-address", "127.0.0.1:10080", "where the sample helpdesk, equipment list, chat, shared files and office suite listen")
 	siteAddress := l.flags.String("site-address", "127.0.0.1:10443", "where the sample website and shop listen (HTTPS)")
 	size := l.flags.String("size", "normal", "how much the sample systems hold: normal, or busy for hundreds of people, tickets and orders")
 	remove := l.flags.Bool("remove", false, "remove the demo connections and stop")
@@ -481,6 +510,7 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
   %-15s an equipment list: laptops, screens and licences
   %-15s a chat that announcements go to
   %-15s shared files, with the backups
+  %-15s an office suite, with accounts and groups
   %-15s a website at https://%s
 %sTheir credentials are encrypted in %s; the model never sees them.
 
@@ -506,15 +536,15 @@ Then ask it:
 
 The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
 them in only on the system they came from: %s may send emails and names to
-%s, %s and %s ("incentru connection show %s"), and every other
-value stays where it is. On a new installation every value is hidden from the model:
+%s, %s, %s and %s ("incentru connection show %s"),
+and every other value stays where it is. On a new installation every value is hidden from the model:
 "incentru settings suggestions" lists plain fields worth showing it, such as a ticket's status.
 What each system really receives is printed below.
 Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
 `, dirName, s.directoryAddress, apiName, s.apiAddress, demoName(data, "devices"), demoName(data, "chat"), demoName(data, "files"),
-		siteName, s.siteAddress, shop, directory,
-		dirName, apiName, demoName(data, "devices"), demoName(data, "chat"), dirName)
+		demoName(data, "suite"), siteName, s.siteAddress, shop, directory,
+		dirName, apiName, demoName(data, "devices"), demoName(data, "chat"), demoName(data, "suite"), dirName)
 
 	select {
 	case <-ctx.Done():
