@@ -196,15 +196,30 @@ func TestOpenTaskFileNamesFieldsFromEachComparisonList(t *testing.T) {
 	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}},
 	   {"key":"second","system":"dir","action":"modify","input":{"dn":{"item":"second.dn"},
 	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}}
+	  ]}},
+	  {"key":"kept","list":{"do":"keep","step":"diff","list":"same","fields":["second.dn"]}},
+	  {"key":"one","system":"dir","action":"modify","each":{"step":"kept","list":"items"},"input":{"dn":{"item":"second.dn"},
+	   "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}},
+	  {"key":"alone","each":{"step":"people","list":"rows","steps":[
+	   {"key":"change","system":"dir","action":"modify","input":{"dn":{"item":"dn"},
+	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}}
 	  ]}}
 	 ]}`, nil)
-	if err != nil || look.Problem != "" || len(look.Steps) != 4 || len(look.Steps[3].Steps) != 2 {
+	if err != nil || look.Problem != "" || len(look.Steps) != 7 || len(look.Steps[3].Steps) != 2 {
 		t.Fatalf("opening the task: %v %+v", err, look)
 	}
-	for i, want := range []string{"“Dn” from the first list of the comparison", "“Dn” from the second list of the comparison"} {
-		detail := client.TaskDetail{Label: "Full name (DN)", Kind: "from", Says: want}
-		if got := look.Steps[3].Steps[i].Details; !slices.Contains(got, detail) {
-			t.Errorf("want %+v among %+v", detail, got)
+	for _, x := range []struct {
+		step client.OwnTaskStep
+		want string
+	}{
+		{look.Steps[3].Steps[0], "“Dn” from the first list of the comparison"},
+		{look.Steps[3].Steps[1], "“Dn” from the second list of the comparison"},
+		{look.Steps[5], "“Dn” from the second list of the comparison"},
+		{look.Steps[6].Steps[0], "“Dn” of each one"},
+	} {
+		detail := client.TaskDetail{Label: "Full name (DN)", Kind: "from", Says: x.want}
+		if !slices.Contains(x.step.Details, detail) {
+			t.Errorf("want %+v among %+v", detail, x.step.Details)
 		}
 	}
 }

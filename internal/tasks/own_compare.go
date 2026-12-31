@@ -869,12 +869,12 @@ func compareShape(l contract.OwnList, first, second *Shape) *Shape {
 		field[sideWords[i]] = value
 	}
 	different := pair()
-	different[contract.DiffFields] = list(i18n.F("What is different"), &Shape{Fields: field})
+	different[contract.DiffFields] = list(i18n.F("What is different"), &Shape{Fields: field, Pair: true})
 	return &Shape{Fields: map[string]*Shape{
 		contract.ListOnlyFirst:  list(i18n.F("Only in the first"), first),
 		contract.ListOnlySecond: list(i18n.F("Only in the second"), second),
-		contract.ListDifferent:  list(i18n.F("Different"), &Shape{Fields: different}),
-		contract.ListSame:       list(i18n.F("The same"), &Shape{Fields: pair()}),
+		contract.ListDifferent:  list(i18n.F("Different"), &Shape{Fields: different, Pair: true}),
+		contract.ListSame:       list(i18n.F("The same"), &Shape{Fields: pair(), Pair: true}),
 		contract.ListCounts: {Label: i18n.F("How many"), Fields: map[string]*Shape{
 			contract.SideFirst: number(i18n.F("In the first")), contract.SideSecond: number(i18n.F("In the second")),
 			contract.ListOnlyFirst: number(i18n.F("Only in the first")), contract.ListOnlySecond: number(i18n.F("Only in the second")),
