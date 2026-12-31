@@ -234,6 +234,7 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 		}
 		go ops.watchApprovals(ctx, notify)
 		go s.WatchServers(ctx, time.Minute, notify)
+		go ops.shareIndex(ctx, log)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		go ops.runDue(ctx)
 		go ops.runRoutines(ctx, notify)

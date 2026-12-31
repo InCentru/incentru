@@ -27,6 +27,7 @@ import (
 	"github.com/InCentru/incentru/internal/history"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
@@ -162,12 +163,21 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 		}
 	}
 
-	// The index of the local connections' systems refreshes here too; a Client on the same state
-	// directory shares the work, one refresh at a time.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// Scheduled tasks and searches from MCP sessions share the same cache.
+	ops := &nodeOps{directory: directory}
+	var cache *index.Cache
+	if localKey != nil {
+		cache = &index.Cache{Store: index.NewStore(directory, localKey)}
+		ops.indexCache = cache
+	}
+	go ops.shareIndex(ctx, log)
+	// The app and this process take turns refreshing the index.
 	go runIndex(ctx, directory, *locksFile, getenv, log)
 	// Tasks scheduled in the Client, and the steps that wait some days, run here too; the Client
 	// and this share the work, one at a time.
-	if e, err := newTaskEngine(directory, *locksFile, getenv, log, nil, nil, nil, nil); err != nil {
+	if e, err := newTaskEngine(directory, *locksFile, getenv, log, nil, nil, cache, nil); err != nil {
 		log.Warn("scheduled tasks cannot run here", "error", err)
 	} else {
 		go runDue(ctx, e, log)
@@ -243,8 +253,6 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	server := isServer(directory, getenv)
 	cfg.Systems = systemsConfig(directory, server, inForce)
 	log.Info(systemsNotice(cfg.Systems.Told(localData, state.OrgID), server))
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	var restart atomic.Bool
 	if update.Enabled(getenv) {
 		cfg.Updater = &update.Updater{Store: update.Open(directory), Version: version.Version, Locks: inForce, Log: log}

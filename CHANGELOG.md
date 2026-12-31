@@ -46,6 +46,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   yourself, **or use the sign-in button** brings the button back.
 - **A search that finds nothing says when the marketplace couldn't be read**, at first start and in **Add a system**, with **Try
   again**. **Add a system** shows what comes with incentru at once, without waiting for the marketplace.
+- **Searching a large directory from several AI sessions uses less memory.** When the app or `incentru up`
+  is running, `find` shares its index. Each session still sees only what it may read.
 - **Let your AI tool work with a list without reading all of it.** Drop a spreadsheet or another list on the app, or use
   `incentru files add`. Your AI tool can then look rows up in it, count them, compare a column with one of your systems and save the
   rows it picked as a new file. It gets short answers with placeholders for people's details, and incentru removes the copy after

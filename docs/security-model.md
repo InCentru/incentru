@@ -118,6 +118,11 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   through incentru are encrypted with `local.key`; `index/status.json` holds only system names,
   counts and times. Notes of changes keep hashes of the values, never the values. Nothing in
   `index/` leaves the machine.
+- `find.json` holds the port and a random identifier of a search listener on `127.0.0.1` (0600).
+  The app or `incentru up` lets local MCP sessions share the index in memory. Each session sends
+  the query and the lists it may search. The listener searches only those lists and returns the
+  matches. Both messages are encrypted with `local.key`, and the session masks the matches
+  before answering. If the listener is unavailable, the session searches the local files itself.
 - `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
   runs AI calls reads it, so it never changes what is enforced.
 - `history/`, when enrolled: the run's data encrypted under the org key, which is held in memory only.

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
@@ -144,7 +145,9 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	if env != nil {
 		// Without a local key, nothing was ever indexed here, and runs are not kept.
-		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
+		// Tasks, previews and searches without a running app may need a
+		// full local searcher. Keep it only for closely spaced calls.
+		cfg.Index = &index.Cache{Store: index.NewStore(directory, env), Idle: 15 * time.Second}
 		taskCfg.Index = func(ctx context.Context) (*index.Searcher, error) {
 			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
 		}
@@ -438,5 +441,13 @@ func refreshMasking(dir string, store *local.Store, a *agent.Agent, log *slog.Lo
 		a.SetMasking(m)
 		previous = info
 		return a.Masking(), true
+	}
+}
+
+// shareIndex opens the cache on demand, even when the first connection
+// is added after startup.
+func (o *nodeOps) shareIndex(ctx context.Context, log *slog.Logger) {
+	if err := mcp.ServeFind(ctx, o.directory, o.index); err != nil && ctx.Err() == nil {
+		log.Warn("MCP sessions will search the index separately", "error", err)
 	}
 }
