@@ -807,6 +807,17 @@ func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key st
 		v.Kind, v.Says = "text", o.textWords(lang, from.Text, t, names, stages)
 	case from.Formula != "":
 		v.Kind, v.Says = "formula", from.Formula
+	case from.Item != "":
+		v.Kind = "from"
+		side, field, _ := strings.Cut(from.Item, ".")
+		switch {
+		case side == contract.SideFirst && field != "":
+			v.Says = i18n.T(lang, "“%s” from the first list of the comparison", preview.Humanize(field))
+		case side == contract.SideSecond && field != "":
+			v.Says = i18n.T(lang, "“%s” from the second list of the comparison", preview.Humanize(field))
+		default:
+			v.Says = i18n.T(lang, "“%s” of each one", preview.Humanize(from.Item))
+		}
 	case from.From != nil:
 		v.Kind = "from"
 		what := o.fromWords(lang, from.From.Step, from.From.Value, stages)

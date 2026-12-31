@@ -182,6 +182,33 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 	}
 }
 
+func TestOpenTaskFileNamesFieldsFromEachComparisonList(t *testing.T) {
+	r := exampleOrg(t)
+	look, err := r.ops.OpenOwnTask(context.Background(), `{"version":2,"name":"Update matching accounts",
+	 "systems":{"dir":{"integration":"ldap"}},
+	 "steps":[
+	  {"key":"people","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	  {"key":"accounts","system":"dir","action":"search","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}},
+	  {"key":"diff","list":{"do":"compare","first":{"step":"people","list":"rows","by":"dn"},
+	   "second":{"step":"accounts","list":"rows","by":"dn"}}},
+	  {"key":"loop","each":{"step":"diff","list":"same","steps":[
+	   {"key":"first","system":"dir","action":"modify","input":{"dn":{"item":"first.dn"},
+	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}},
+	   {"key":"second","system":"dir","action":"modify","input":{"dn":{"item":"second.dn"},
+	    "changes":{"always":{"title":{"op":"replace","values":["Engineer"]}}}}}
+	  ]}}
+	 ]}`, nil)
+	if err != nil || look.Problem != "" || len(look.Steps) != 4 || len(look.Steps[3].Steps) != 2 {
+		t.Fatalf("opening the task: %v %+v", err, look)
+	}
+	for i, want := range []string{"“Dn” from the first list of the comparison", "“Dn” from the second list of the comparison"} {
+		detail := client.TaskDetail{Label: "Full name (DN)", Kind: "from", Says: want}
+		if got := look.Steps[3].Steps[i].Details; !slices.Contains(got, detail) {
+			t.Errorf("want %+v among %+v", detail, got)
+		}
+	}
+}
+
 func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	ctx := context.Background()
 	vars := standaloneEnv(t)

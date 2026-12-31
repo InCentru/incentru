@@ -27,6 +27,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
   (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
+- **See where a task gets each detail.** When you open a task file in the app, a step that uses a field from
+  each row names the field. For a row from a comparison, it also says which list the field comes from.
 - **Read and copy a ready-made task in the app.** Choose **How it works** to see each system's steps and **Make it mine**
   to edit a copy. Nothing is saved until you choose **Save**. You can turn on a routine your task suggests from its page.
 - **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
