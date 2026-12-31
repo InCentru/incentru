@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "name": "Someone changes team",
+  "description": "Take them out of their old team's groups and add them to the new team's, like a colleague there.",
+  "inputs": [
+    {
+      "key": "person",
+      "label": "Who changes team",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "colleague",
+      "label": "Same access as",
+      "help": "A colleague from the new team. The person ends up in the same groups.",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "changing_team",
+      "every": "changing_team",
+      "input": {
+        "person": {
+          "ask": "person"
+        },
+        "colleague": {
+          "ask": "colleague"
+        }
+      }
+    }
+  ]
+}

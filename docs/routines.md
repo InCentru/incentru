@@ -55,7 +55,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 | Weekly tidy-up | Mondays at 08:30: accounts without 2-step sign-in or unused for 90 days, paid seats nobody uses, pull requests left untouched, warranties ending and audits due. It tells you what it found. |
 | Tell me about a new administrator | Every 15 minutes: did someone become an administrator of one of your systems. It tells you once. |
 | Tell me when the website is down | Every 15 minutes: does each website answer. It tells you once when one stops working and once when it is back, with about how long it was down. On from the start for a website you add in the app; its switch is on the website's page too. |
-| Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
+| Post big orders to a channel | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
 | When someone joins | When someone new is on their way in your HR system, prepares "Someone is joining" for their first day and waits for your OK. Choose a colleague whose groups every new person gets, or none. The app shows you the first passwords once. |
 | Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
@@ -67,6 +67,9 @@ Each turns on with one switch, and is offered when your systems can do what it n
 What a check looks for comes from your systems' integrations: each can offer
 [watches](connector-contract.md#watches), such as "paid orders not shipped". incentru adds one of
 its own on every system it keeps a list of: people who became admins.
+
+A ready-made routine that runs a ready-made task comes from that task's file, which can suggest routines. See
+[Every system that can](tasks.md#every-system-that-can).
 
 ## With many systems
 

@@ -16,8 +16,12 @@ from sales". An id shows only when incentru knows no name for it. Under the sent
 now and after, where incentru read it from the system; **Details** lists what else is sent. What
 already is so, such as unlocking someone who isn't locked, is listed under **Already so**: it is not
 counted and not sent. incentru looks again when the task runs, and makes the change after all if it no
-longer is so. When everything already is so, the step says **Nothing to change** and has no button to
-run it.
+longer is so. When nothing would change, the step says **Nothing will change** with the reason, such as
+"Martin Kovac has no account in helpdesk", and has no button to run it.
+
+A question for a person offers only the people of one system when every step that uses the answer works
+there and incentru knows who has an account in it. With steps in several systems, it offers the people
+of all of them.
 
 A step that repeats for each item of a list, such as each group of a person, does so for at most 200.
 When the list is longer, the check and the result say how many are included, such as "only the first
@@ -68,6 +72,20 @@ Choose what the script does:
 - **It changes something**: give the task what the script gets, press **Before**, run the script, then press **After**.
 - **It writes a file**: choose that file or paste its rows, and say which column says which row is which.
 
+**Compare every night** is for a script that makes changes on a schedule. Give the start time on the computer running
+incentru and the usual duration in minutes. For example, for a script that starts at 01:00 and takes about 20 minutes,
+incentru starts **Before** at 00:55 and **After** at 01:22. Leave this computer awake with the app running, even in the
+background, or run `incentru up` on a server. Keep the script on its own schedule. incentru only reads.
+
+Open the same page in the morning. Agreements count towards three in a row. A missed read, a Before that didn't finish
+before the script started, or an After more than five minutes late counts neither way. After a long absence the page lists
+missed nights for the last week. If values are still moving or expected changes haven't appeared, the answer is **Not sure**.
+incentru can't see when the script actually finishes. Allow more minutes if it sometimes takes longer. Once you say **That's
+fine** or **Like the script** of a change that only the task would make, it no longer makes a night unsure.
+
+The task uses its default inputs and lists it can read itself. If you have to supply rows or other required inputs each time,
+use **Before** and **After** by hand. To change the time or stop comparing, open the nightly settings on the same page.
+
 Then say of each group of differences **That's fine** or **Like the script**. **Copy for your AI tool** gives you
 the text that asks your AI tool to correct the task, and **Save over** puts the task it writes in the place of the one you
 have. Once the two agree, **Let the task take over** turns on the routine that runs the task, or opens a new one. A task that
@@ -98,6 +116,14 @@ incentru tasks beside after own:join
 
 Give `before` what you would give to run the task. It then compares what the script changed with what the task would have
 changed.
+
+For a task that gets its own list, set the nightly comparison, look at its results or turn it off with these commands.
+
+```sh
+incentru tasks beside nightly own:accounts --at 01:00 --minutes 20
+incentru tasks beside own:accounts
+incentru tasks beside off own:accounts
+```
 
 Both ways end with how many are the same, different, only the script's and only the task's. Differences that look alike
 stand together, with both values, and with what they have in common when incentru finds it: "The script cuts at 20 letters."
@@ -175,8 +201,9 @@ form asks for it by name:
   column, such as a list of addresses, write one on each line.
 - incentru matches the columns by their names. When the file calls one something else, choose which column it is, and check it
   against the examples from your file. It is remembered for the next time.
-- **Which ones?** Do all of them, try it with one first, or take only those that didn't work the last time. After a try,
-  **Now check all of them** goes on with the rest.
+- **Which ones?** Do all of them, try the first one, or take only those that didn't work the last time.
+  **Only for one** lets you enter the value that names a row, such as a login. After a try,
+  **Now check all of them** checks the full list again.
 - A table that is read from a system says where. **Use a file this time** takes a file in its place, once.
 
 The check lists each thing the task goes through, with a tick. Untick one to leave it as it is, or use **Leave all out** and tick the
@@ -282,9 +309,11 @@ A step can do more than one thing in order:
 - **For each of a list**: the steps inside run once for each thing in a list an earlier step gives, or in a table you give
   the task. Conditions pick only some of them. The check shows each thing it picked with its changes.
 - **Work on a list**: keep some of it, sort it, put it into groups, add it up, look each one up in another list, or
-  compare it with a second list. Comparing has three outcomes: only in the first, only in the second, and in both but
-  different. Each can have its own steps. When those steps change something, the task also needs a limit that stops it
-  when it is too much, and the editor suggests one.
+  compare it with a second list. Comparing has four outcomes: only in the first, only in the second, in both but
+  different, and the same in both. Each can have its own steps. **Preview comparison** shows the rows of each before you
+  add any. For a table you give the task, paste some rows there: they are used for the preview and not saved.
+  When steps turn off, remove or change what a comparison found, **Set a limit** stands beside them. It suggests when the
+  task has to stop, and the task can't be saved without a limit.
 
 **Move up**, **Move down** and **Take out** are below an open step. The keys work too: Alt with the up or down arrow moves the
 step you are on, Delete takes it out, Ctrl+Z
@@ -351,7 +380,8 @@ and the file's name without `.json`.
   number or an id, and the task stops when nothing in the system has it, or when several things do. A number that is
   not in incentru's list yet, such as a new order's, goes to the system as it is.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
-  for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
+  for several systems) on its `systems`. With `"version": 2` a step can also run a word on
+  [every system that has it](#every-system-that-can). `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
 - `input`: for each detail, `always` (a value), `ask` (the key of an input), `from` (an earlier
   step, where the value stands in what it gives, and `take`: `first` or `all`), `days_ago` (a date that many
@@ -390,6 +420,45 @@ A step has at most 8 conditions.
 
 Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
 says what is wrong with a file, or what it would run on.
+
+### Every system that can
+
+With `"version": 2`, a step need not name its systems. `every` is a word for what to do, and the step runs the task that has
+this word in each of your systems:
+
+```json
+{
+  "version": 2,
+  "name": "Close the office",
+  "inputs": [
+    {"key": "message", "label": "What to say", "help": "It goes to every channel.", "type": "long_text", "required": true}
+  ],
+  "steps": [
+    {"key": "tell", "every": "announcement", "input": {"message": {"ask": "message"}}}
+  ],
+  "when": [
+    {"key": "each_friday", "name": "Remind everyone on Fridays", "on": {"schedule": {"every": "week", "days": ["fri"], "at": "15:00"}},
+     "asks": [{"key": "text", "label": "What to say", "type": "text", "required": true}],
+     "input": {"message": "input.text"}}
+  ]
+}
+```
+
+- `every`: a [word integrations use](connector-contract.md#words), such as `announcement`, `someone_leaving` or `set_password`.
+  A system you connect later joins by itself. To keep to some systems, name them in `systems`. A step that fills in a password has
+  to name them, so that a password never goes to a system you did not think of.
+- `work`: only the systems' tasks for these kinds of work, such as `["helpdesk"]`.
+- `help` of an input: a line under the question, at most 200 characters.
+- `when`: up to 4 routines the task suggests. Each has a `key`, a `name`, an optional `description`, what starts it (`on`, and `if`, as in
+  [a routine's file](routines.md#routines-in-files)), what it asks when it is turned on (`asks`), what it gives the task (`input`, each an
+  expression), and what it does after it (`then`: `tell`, `list` or `result`). None of them runs by itself: those of the ready-made tasks
+  are the [ready-made routines](routines.md), which you turn on, and the app shows those of any other file when you open it.
+
+"Someone is joining", "Who is an administrator?" and "A report for each client" do what a file cannot say, so they cannot be a step
+with `every`.
+
+The ready-made tasks are such files themselves. `incentru tasks file recipe:announcement` prints one, to read or to
+start your own from.
 
 ### Everyday facts of an account
 
@@ -504,6 +573,17 @@ earlier in the same task is refused when the task is opened.
 can stop it, and go on within 24 hours of its start. After a restart it goes on by itself. A change that was under way
 when incentru was cut off is marked **Check it yourself** and never made again. You can undo everything, only what ended
 one way, or one thing.
+
+For the groups above, `incentru tasks undo <run>` deletes the groups the task made and puts the old descriptions
+back on the others. Add `--outcome changed` to put back just the descriptions, or `--thing groups/2` to undo
+only the second row.
+
+**Modify an entry** puts back only the attributes it touched, including a group's list of members. An attribute
+that was absent comes off again. Passwords cannot be restored. For both **Modify an entry** and **Add an entry**,
+incentru checks the entry again before undoing it. If any readable attributes differ, it names them and leaves
+the entry alone. A sign-in does not count as a change; a new password does, where the directory keeps when it was
+set. Undo needs permission to read the entry and, for a new entry, to delete it. If incentru cannot read the values
+it needs, or the old values include binary data it cannot restore as text, it offers no undo.
 
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.
@@ -896,8 +976,10 @@ approval lists the change of every step. See [AI tools](ai-tools.md#tasks).
 
 An AI tool can also write a job as steps, in the same format as your own tasks, and have incentru run it in
 one call. That is for a job no task does, above all one that goes through a list or comes back every week. A job can
-have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give. An AI
-tool can try such a task with up to 20 rows it makes up, which only checks and never changes anything.
+have [tables](#tables), read from your systems. When the
+rows of a table are yours to give, an AI tool can run the task over a [file you gave it](files.md#run-a-task-over-a-file),
+with placeholders for what is hidden from it. Without a file it can only try the task with up to 20 rows it makes up, which
+checks and never changes anything.
 
 - **A job that changes something always waits for you**, also when you turned approvals off. The approval
   shows the whole job in words, then every change it makes now. A job that only reads runs at once.
@@ -960,6 +1042,7 @@ incentru tasks run recipe:someone_joining --rows people.xlsx --save result.xlsx 
 incentru tasks runs                              # recent and scheduled runs
 incentru tasks undo <run> [--step <id>]
 incentru tasks cancel <run>
+incentru tasks file recipe:announcement          # the file of a ready-made task, or of your own
 incentru tasks check friday.json                 # is this task's file right?
 incentru tasks written                           # the jobs AI tools wrote
 incentru tasks save <written task> [--name <name>]   # keep one as your own task

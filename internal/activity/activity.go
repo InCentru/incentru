@@ -42,9 +42,11 @@ type Entry struct {
 	Tool       string         `json:"tool"`
 	Connection string         `json:"connection,omitempty"`
 	Action     string         `json:"action,omitempty"`
-	Change     bool           `json:"change,omitempty"`
-	DryRun     bool           `json:"dry_run,omitempty"`
-	OK         bool           `json:"ok"`
+	// File is the name of the file the person gave that the call read.
+	File   string `json:"file,omitempty"`
+	Change bool   `json:"change,omitempty"`
+	DryRun bool   `json:"dry_run,omitempty"`
+	OK     bool   `json:"ok"`
 	// Refused is set when incentru did not run the call because it would have carried values to
 	// a connection they did not come from.
 	Refused bool `json:"refused,omitempty"`

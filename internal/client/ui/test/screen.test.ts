@@ -431,7 +431,7 @@ test("an undo note that is the same for every change is shown once", async () =>
 test("when nothing would change, the check step says so and offers no change", async () => {
   const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("not locked", "not locked", true));
   await click(page, "Next: check the changes");
-  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change: Account: not locked");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change");
   expect(page.textContent).toContain("Account: not locked");
   expect(page.textContent).not.toContain("Make the");
   expect(page.textContent).not.toContain("undo");
@@ -449,6 +449,32 @@ test("Check says why the person would be left out and only offers Back", async (
   expect(check.textContent?.trim().replace(/\s+/g, " ")).toMatch(/^Nothing will change: Martin Kovac has no account in helpdesk\.\s*Back$/);
   expect([...check.querySelectorAll("button, a")].map((b) => b.textContent!.trim())).toEqual(["Back"]);
 });
+
+test("several reasons why nothing changes stand below the heading", async () => {
+  const out = (system: string) => ({ system, left_out: `Martin Kovac has no account in ${system}.`, steps: [] });
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 0, systems: [out("helpdesk"), out("shop")] });
+  await click(page, "Next: check the changes");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change");
+  for (const system of ["helpdesk", "shop"]) expect(page.textContent).toContain(`Martin Kovac has no account in ${system}.`);
+});
+
+test("a list whose things are all left out can still be taken back", async () => {
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 0,
+    systems: [{ system: "helpdesk", stage_title: "Suspend each", steps: [], things: { id: "l", of: 2, counts: [{ state: "left_out", words: "left out", n: 2 }], left_out: 2 } }] });
+  await click(page, "Next: check the changes");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing will change");
+  expect(page.textContent).toContain("Take all");
+  expect(page.textContent).not.toContain("Make the");
+});
+
+test.each([[undefined, "can be taken back", "Undo:"], ["The welcome email goes out again.", "Undo: The welcome email goes out again.", "can be taken back"]])(
+  "a change incentru can take back, with the integration's own words %j", async (undo_how, said, unsaid) => {
+    const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 1, summary: "1 change in 1 system",
+      systems: [{ system: "helpdesk", steps: [{ id: "s", title: "Suspend", changes: true, on: true, undo: "yes", items: [{ id: "i", state: "planned", preview: { does: "Suspend Ada", undo_how, rows: [] } }] }] }] });
+    await click(page, "Next: check the changes");
+    expect(page.querySelector(".lines")!.textContent).toContain(said);
+    expect(page.querySelector(".lines")!.textContent).not.toContain(unsaid);
+  });
 
 test("the finished task leaves out the confirmation reminder", async () => {
   const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("locked", "unlocked", false), {
@@ -487,9 +513,10 @@ test("a routine's page starts with what its last run found, each with a link to 
   const orders = { system: "Shop", topic: "orders_not_shipped", says: "Paid orders that haven't shipped in 2 days: 7", count: 7, items: ["Order 1042", "Order 1043"] };
   const left = { system: "Staff", topic: "left_with_access", says: "People who left and still have an account in Staff: 1", count: 1, items: ["[person 1]"] };
   const routine = { name: "Morning check", when: { schedule: { every: "day", at: "08:00" } }, do: [{ tell: { here: true } }], ask_first: true };
-  client({ "/api/routines/morning-check": { id: "morning-check", name: "Morning check", on: true, routine, runs: [run("b", [orders, left]), run("a", [orders])] }, "/api/watches": [] });
+  client({ "/api/routines/morning-check": { id: "morning-check", name: "Morning check", on: true, routine, answers: [{ label: "Orders over", value: "500" }], runs: [run("b", [orders, left]), run("a", [orders])] }, "/api/watches": [] });
   app.route = { name: "routine", arg: "morning-check", hash: "#routine/morning-check" };
   const page = await show(Routine);
+  expect(page.querySelector("fieldset.editor .panel")!.textContent).toContain("Orders over: 500");
   const [last, older] = [...page.querySelectorAll("ul.runs")].filter((u) => u.querySelector("a.run[href^='#connections']"));
   expect([...last.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
     ["#connections/Shop", "Paid orders that haven't shipped in 2 days: 7Order 1042, Order 1043, and 5 more"],

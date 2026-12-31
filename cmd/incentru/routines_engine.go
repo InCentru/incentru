@@ -105,6 +105,10 @@ func routineConfig(directory, locksFile string, getenv func(string) string, log 
 			inForce, _, err := nodeLocks(directory, locksFile, getenv)
 			return err != nil || inForce.ApproveChanges
 		},
+		NoReveal: func() bool {
+			inForce, _, err := nodeLocks(directory, locksFile, getenv)
+			return err != nil || inForce.NoReveal
+		},
 		Clients: func() []local.Customer {
 			data, err := store.Load()
 			if err != nil {

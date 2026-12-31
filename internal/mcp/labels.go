@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/json"
 	"regexp"
 	"slices"
@@ -204,8 +205,8 @@ func (s *server) worksWithHidden(d tasks.Def, given map[string]any) map[string]a
 }
 
 // mayUse2 is mayUse for a task of version 2: it checks every value a text, a formula or a detail
-// names.
-func (s *server) mayUse2(d tasks.Def, data local.Data) map[string]any {
+// names. With onlyFiles it checks those from a file.
+func (s *server) mayUse2(d tasks.Def, data local.Data, onlyFiles bool) map[string]any {
 	for _, st := range d.AllStages() {
 		for _, in := range st.Def.Inputs {
 			for _, r := range st.Input[in.Key].Reads() {
@@ -214,17 +215,17 @@ func (s *server) mayUse2(d tasks.Def, data local.Data) map[string]any {
 					continue
 				}
 				for _, x := range sh.Leaves() {
-					if x.Mine || x.Conn.ID == "" {
+					if x.Mine || x.Conn.ID == "" || onlyFiles && x.Column == "" {
 						continue
 					}
-					if x.Path != "" && s.never(x.Conn.ID, x.Path) {
+					if x.Path != "" && s.never(x.Conn.ID, x.Path) || x.Column != "" && s.cfg.Masking.Rule(x.Column, x.Conn.ID) == masking.Never {
 						return refuse(sessions.WhyPlaceholder, "Not run: "+strings.Join(r.Path, ".")+", which the step \""+st.Key+
 							"\" uses, is never given to an AI tool, so a job cannot use it. Nothing was changed.")
 					}
 					if s.leafClear(x) {
 						continue
 					}
-					kind := s.kind(lastKey(x.Path), x.Conn.ID)
+					kind := s.kind(cmp.Or(x.Column, lastKey(x.Path)), x.Conn.ID)
 					for _, p := range st.Def.Parts {
 						if p.Conn.ID != x.Conn.ID && !data.FlowAllowed(x.Conn.ID, p.Conn.ID, kind) {
 							return refused(data, p.Conn.Name, []masking.Stopped{{Token: strings.Join(r.Path, "."), Kind: kind, From: []string{x.Conn.ID}}})

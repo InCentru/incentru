@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 27, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 28, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -582,6 +582,7 @@ task about one person by a usual key, such as `new_password`, `reset_password`, 
 | `description` | one sentence on what the task does; at most 140 characters |
 | `family` | where the app groups it: `website`, `shop`, `people`, `files`, `helpdesk`, `messages`, `devices` or `reports` |
 | `recipe` | the key of a ready-made task this one joins (see [Recipes](#recipes)) |
+| `for` | up to 4 words for what the task does, such as `["book_room"]` (see [Words](#words)). Needs `"language": 28` |
 | `request` | the text that is copied; at most 400 characters. `{system}` is replaced by the connection's name, and no other `{...}` is allowed. Optional when the task has steps |
 | `actions` | the keys of the actions the request uses. When one of them changes something, the app says the change waits for approval |
 | `inputs` | what the person fills in; at most 8 |
@@ -817,6 +818,27 @@ show it. Each system's reads become a section of the report's page:
 Use the period input's `from` and `to` in the steps' input (`input.period.from`): incentru runs the
 steps again for the period before and compares each figure that is a number. See
 [Reports](reports.md).
+
+### Words
+
+A task's `for` says in a word what it is for. A task that asks for every system with the word runs it, and tasks of
+several systems with the same word are shown as one. The keys of the jobs and the recipes above are words too: a task with
+that `job` or `recipe` has the word already.
+
+```json
+{"key": "book", "title": "Book a meeting room", "for": ["book_room"],
+ "inputs": [{"key": "room", "label": "Which room", "type": "text", "required": true}],
+ "steps": [{"key": "book", "title": "Book the room", "action": "book", "input": {"name": "input.room"}}]}
+```
+
+- A word is lower-case letters, digits and `_`, 2 to 41 characters, starting with a letter. incentru need not know it: modules
+  that use the same one work together.
+- The task declares its own inputs. For a word incentru describes, those the word requires must be among them, with the same key
+  and type. For any other word, the inputs with the same key and type in every system are asked once.
+- `family` and a watch's `topic` can be words incentru does not know, with `"language": 28`. They then show the word itself as
+  the title.
+- An input of type `person` can have `like`, the key of another `person` input: the steps then get the four lists of groups
+  described under [Recipes](#recipes) on it. Needs `"language": 28`.
 
 ### Writing the words
 
@@ -1057,6 +1079,9 @@ The topics:
 | `unused_licences` | When paid licences or seats go unused |
 | `incidents_open` | When incidents are open |
 | `alerts_firing` | When monitoring alerts fire |
+
+With `"language": 28` a topic can also be a word of your own, such as `visitor_waiting`. A routine can watch for it like for
+the others.
 
 ## What the check checks
 

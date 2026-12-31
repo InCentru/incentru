@@ -4,6 +4,8 @@ incentru can read the CSV and Excel files on your computer: price lists, stock l
 people. Your AI tool can then find rows in them, and save lists and reports as new spreadsheets.
 incentru never changes a spreadsheet you already have.
 
+To give your AI tool one list for a day, without adding a system, see [Files you give your AI tool](files.md).
+
 ## Add your spreadsheets
 
 In the incentru app, choose **Add a system**, then **Spreadsheets**. In **Where your
@@ -41,12 +43,14 @@ listed but not read: open them and save them as `.xlsx` or `.csv`. In a folder, 
 the folder itself are read, not those in folders inside it. Lock files that Excel and LibreOffice
 leave next to an open file are skipped.
 
-Two more settings, under **Advanced settings**:
+Three more settings, under **Advanced settings**:
 
 - **Where to save lists and reports**: the folder new files go to. When empty, they are saved next
   to your spreadsheets.
 - **Spreadsheets that list people**: the files or sheets that list people, one per line. When
   empty, any sheet with an email column is taken for a list of people.
+- **Spreadsheets without column headings** (`no_headings`): the files or sheets whose first row is
+  already data, one per line, or `*` for all of them. See [Column names](#column-names).
 
 When incentru runs as a service on a server, it runs as its own user: make sure that user may open
 the folder. A folder in your own Documents is often closed to it.
@@ -63,11 +67,32 @@ the folder. A folder in your own Documents is often closed to it.
 CSV files may use commas, semicolons or tabs between cells; incentru finds out which. Files saved
 by older programs in a Western European encoding are read too.
 
+Ready-made tasks: **See what's in the spreadsheets**, **Find a row**, and **Save a list**, which
+you give to your AI tool.
+
+## Column names
+
 The first row that is not empty gives the column names. A column without a name is called after its
 letter, such as "Column C".
 
-Ready-made tasks: **See what's in the spreadsheets**, **Find a row**, and **Save a list**, which
-you give to your AI tool.
+Your AI tool reads the names of columns, so a first row that is already data must not become them.
+When a cell of it holds an email address, a phone number, an account number or a password, incentru
+takes the row for data: it is counted and masked like the other rows, and the columns are called
+"Column A", "Column B" and so on. Years and dates, such as 2026 or 01/2026, stay names of columns.
+
+incentru can't recognise a list that holds only names of people or other plain words. **Without the
+setting below, your AI tool reads the first row of such a list.** Name the file or the sheet under
+**Spreadsheets without column headings**, or on the command line:
+
+```sh
+incentru connection set lists --set no_headings=Names.csv
+```
+
+An entry is the name of a file (`Names.csv`), of a sheet (`Members`), or both
+(`Clubs.xlsx/Members`), and `*` stands for any text.
+
+What you choose for "Column A" under **What fields hold** counts for every sheet of the connection
+that has no headings.
 
 ## Watch
 

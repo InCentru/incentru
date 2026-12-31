@@ -64,7 +64,7 @@ type Task struct {
 	Title string `json:"title"`
 	// Description says a little more, in one plain line.
 	Description string `json:"description,omitempty"`
-	// Family is the kind of work, one of TaskFamilies.
+	// Family is the kind of work: one of TaskFamilies, or a word of the module's own.
 	Family string `json:"family,omitempty"`
 	// Recipe is the key of a recipe (Recipes) the task joins: its steps run when a person runs
 	// that recipe, with the recipe's inputs. A joining task declares no inputs of its own.
@@ -82,9 +82,6 @@ type Task struct {
 	// for a task that turns an account back on. The app offers the task on an account in one
 	// of these states.
 	Fits []string `json:"fits,omitempty"`
-	// Sections are the families of the systems a ready-made report covers, such as "helpdesk";
-	// empty covers every system. Only a recipe sets it.
-	Sections []string `json:"sections,omitempty"`
 	// Starts is the key of the date input that says which day the task runs. Only a recipe sets
 	// it.
 	Starts string `json:"starts,omitempty"`
@@ -93,6 +90,11 @@ type Task struct {
 	SignIn string `json:"sign_in,omitempty"`
 	// Job is the key of the job (Jobs) the task does, which other systems have a task for too.
 	Job string `json:"job,omitempty"`
+	// For are words (Words) that say what the task is for, known to incentru or not. A task that
+	// asks for every system with a word runs it, and tasks of several systems with the same word
+	// are shown as one. The task declares its own inputs; those of a word that is described have to
+	// be among them, with the same key and type.
+	For []string `json:"for,omitempty"`
 }
 
 // TaskInput is one thing a person fills in before a task runs.
@@ -110,6 +112,11 @@ type TaskInput struct {
 	// come without the ones that give them, which are in admin_groups and admin. Only a recipe
 	// sets it.
 	AdminApart bool `json:"admin_apart,omitempty"`
+	// Like, on a person, is the key of another person's input: incentru compares the groups of the
+	// two, and gives the steps what the other one leaves and joins to be in the same groups (see
+	// RecipeChanging), on that input. This one comes with administrator rights apart, as with
+	// AdminApart.
+	Like string `json:"like,omitempty"`
 
 	// The rest is set only on the form of one action (Action.InputSchema).
 
@@ -200,8 +207,8 @@ type ShowColumn struct {
 var StepScope = []string{"input", "steps", "conn", "item", "out", "before", "now"}
 
 var (
-	// TaskFamilies are the kinds of work a task belongs to.
-	TaskFamilies = []string{"website", "shop", "people", "files", "helpdesk", "messages", "devices", "reports"}
+	// TaskFamilies are the kinds of work incentru has a title for.
+	TaskFamilies = topicKeys(words.Work)
 	// AccountStates are the states of an account a task can fit: "off" is turned off or
 	// suspended, "two_step_off" signs in without a second step.
 	AccountStates = []string{"off", "two_step_off"}
@@ -285,9 +292,21 @@ var recipes = func() []Task {
 	return r
 }()
 
-// Recipes are the tasks incentru ships that call steps of several systems: each module task
-// that joins one adds its steps on its own connections.
-func Recipes() []Task { return slices.Clone(recipes) }
+// Recipes are the tasks of several systems a module's task can join: each one that joins adds its
+// steps on its own connections.
+func Recipes() []Task {
+	var out []Task
+	for _, w := range words.Tasks {
+		if !isJob(w.Key) {
+			out = append(out, w.recipe())
+		}
+	}
+	return append(out, recipes...)
+}
+
+func (w Word) recipe() Task {
+	return Task{Key: w.Key, Title: w.Title, Description: w.Description, Family: w.Family, Inputs: slices.Clone(w.Inputs)}
+}
 
 // Recipe is the recipe with the key, or nil.
 func Recipe(key string) *Task {
@@ -297,13 +316,11 @@ func Recipe(key string) *Task {
 			return &r
 		}
 	}
+	if w := words.Task(key); w != nil && !isJob(key) {
+		r := w.recipe()
+		return &r
+	}
 	return nil
-}
-
-// IsReport says whether the recipe is a ready-made report.
-func IsReport(recipe string) bool {
-	r := Recipe(recipe)
-	return r != nil && r.Family == "reports"
 }
 
 // categoryFamilies give a report section's family from a module's category when its task
@@ -312,6 +329,9 @@ var categoryFamilies = map[string]string{
 	"helpdesk": "helpdesk", "shop": "shop", "website": "website", "assets": "devices",
 	"hr": "people", "identity": "people", "directory": "people",
 }
+
+// BuiltIn says the ready-made task with the key is no file: it does what a task file cannot say.
+func BuiltIn(key string) bool { return key == RecipeJoining || key == RecipeAdmins }
 
 // SectionFamily is the family of the report section a task makes: the task's family, else
 // the one its module's category suggests, else "".
@@ -346,9 +366,11 @@ func (t Task) joiningKey() string {
 	return ""
 }
 
-// newAdminGroups matches an expression that reads the groups that give the colleague of the recipe
-// changing_team administrator rights.
-var newAdminGroups = regexp.MustCompile(`\bnew_admin_groups\b|\bcolleague\b["'\]\s]*(?:\.\s*|\[\s*["'])admin_groups\b`)
+// newAdminGroups matches an expression that reads the groups that give the colleague, the input with
+// the key, administrator rights.
+func newAdminGroups(colleague string) *regexp.Regexp {
+	return regexp.MustCompile(`\bnew_admin_groups\b|\b` + regexp.QuoteMeta(colleague) + `\b["'\]\s]*(?:\.\s*|\[\s*["'])admin_groups\b`)
+}
 
 func (t Task) needsTasksLanguage() bool {
 	return len(t.Inputs) > 0 || len(t.Steps) > 0 || t.Recipe != "" || t.Family != "" || t.Description != ""
@@ -360,8 +382,16 @@ func checkTasks(m Module) error {
 	if len(m.Tasks) > MaxTasks {
 		return fmt.Errorf("the module has %d tasks, and at most %d are allowed", len(m.Tasks), MaxTasks)
 	}
-	seen := map[string]bool{}
+	// does is the task for each word, and only the words that a task has in its for.
+	seen, does, only := map[string]bool{}, map[string]string{}, map[string]bool{}
 	for i, t := range m.Tasks {
+		for _, w := range WordsOf(t) {
+			named := slices.Contains(t.For, w)
+			if by, ok := does[w]; ok && by != t.Key && (named || only[w]) {
+				return fmt.Errorf("tasks %q and %q are both for %q: a system has one task for a word", by, t.Key, w)
+			}
+			does[w], only[w] = t.Key, named
+		}
 		switch {
 		case t.Key == "":
 			return fmt.Errorf("task %d has no key", i+1)
@@ -379,8 +409,8 @@ func checkTasks(m Module) error {
 			return fmt.Errorf("task %q has no request and no steps", t.Key)
 		case utf8.RuneCountInString(t.Request) > MaxTaskRequest:
 			return fmt.Errorf("task %q: the request is longer than %d characters", t.Key, MaxTaskRequest)
-		case t.Family != "" && !slices.Contains(TaskFamilies, t.Family):
-			return fmt.Errorf("task %q: the family is one of %s", t.Key, strings.Join(TaskFamilies, ", "))
+		case t.Family != "" && !IsWord(t.Family):
+			return fmt.Errorf("task %q: the family is a word such as %s", t.Key, strings.Join(TaskFamilies, ", "))
 		}
 		for _, f := range t.Fits {
 			if !slices.Contains(AccountStates, f) {
@@ -404,12 +434,7 @@ func checkTasks(m Module) error {
 				return fmt.Errorf("task %q joins the recipe %q, so it takes the recipe's inputs and declares none of its own", t.Key, t.Recipe)
 			case len(t.Steps) == 0:
 				return fmt.Errorf("task %q joins the recipe %q and has no steps", t.Key, t.Recipe)
-			case t.Recipe != RecipeReport && Recipe(t.Recipe).Family == "reports":
-				return fmt.Errorf("task %q: a report task joins the recipe report; the ready-made reports take their sections from it", t.Key)
 			}
-		}
-		if len(t.Sections) > 0 {
-			return fmt.Errorf("task %q: only a ready-made report has sections", t.Key)
 		}
 		switch {
 		case t.Starts != "":
@@ -422,7 +447,13 @@ func checkTasks(m Module) error {
 		if err := checkInputs(fmt.Sprintf("task %q", t.Key), t.Inputs); err != nil {
 			return err
 		}
+		if err := checkLike(fmt.Sprintf("task %q", t.Key), t.Inputs); err != nil {
+			return err
+		}
 		if err := checkJob(t); err != nil {
+			return err
+		}
+		if err := checkFor(t); err != nil {
 			return err
 		}
 		if err := checkSteps(m, t); err != nil {
@@ -501,6 +532,8 @@ func checkSteps(m Module, t Task) error {
 	if r := Recipe(t.Recipe); r != nil {
 		inputs = r.Inputs
 	}
+	_, colleague, compares := Like(inputs)
+	report := t.Recipe == RecipeReport || slices.Contains(t.For, RecipeReport)
 	earlier := map[string]bool{}
 	for i, s := range t.Steps {
 		where := fmt.Sprintf("task %q: step %q", t.Key, s.Key)
@@ -533,9 +566,10 @@ func checkSteps(m Module, t Task) error {
 		case s.Admin && !changes:
 			return fmt.Errorf("%s only reads, so it gives no administrator rights", where)
 		}
-		if t.Recipe == RecipeChanging && changes && !s.Admin {
+		if compares && changes && !s.Admin {
+			gives := newAdminGroups(colleague)
 			for at, e := range s.Exprs() {
-				if newAdminGroups.MatchString(e) {
+				if gives.MatchString(e) {
 					return fmt.Errorf("%s: %s reads the colleague's administrator groups, so the step gives administrator rights: add \"admin\": true, \"optional\": true and \"off\": true", where, at)
 				}
 			}
@@ -574,7 +608,7 @@ func checkSteps(m Module, t Task) error {
 				}
 			}
 		}
-		if t.Recipe == RecipeReport && changes {
+		if report && changes {
 			return fmt.Errorf("%s changes something, and a report only reads", where)
 		}
 		if s.Undo != nil {

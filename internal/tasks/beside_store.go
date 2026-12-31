@@ -79,6 +79,8 @@ type Beside struct {
 	ScriptOnly []string `json:"script_only,omitempty"`
 	TaskOnly   []string `json:"task_only,omitempty"`
 
+	// ScriptAt distinguishes a nightly comparison from one started by hand.
+	ScriptAt   time.Time `json:"script_at,omitzero"`
 	Started    time.Time `json:"started"`
 	BeforeDone time.Time `json:"before_done,omitzero"`
 	AfterStart time.Time `json:"after_start,omitzero"`
@@ -124,10 +126,12 @@ type besideHead struct {
 
 // BesidePast is a comparison of a task as it is remembered: how it ended, without a value.
 type BesidePast struct {
-	ID      string    `json:"id"`
-	Kind    string    `json:"kind"`
-	At      time.Time `json:"at"`
-	Verdict string    `json:"verdict"`
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"`
+	At       time.Time `json:"at"`
+	ScriptAt time.Time `json:"script_at,omitzero"`
+	Missed   *i18n.Msg `json:"missed,omitempty"`
+	Verdict  string    `json:"verdict"`
 	BesideCounts
 	// Sum is the task's file as it was compared.
 	Sum string `json:"sum,omitempty"`

@@ -56,6 +56,13 @@
         "group": "advanced",
         "label": "Spreadsheets that list people",
         "help": "The files or sheets that list people, such as Staff.xlsx or Contacts, one per line. When empty, any sheet with an email column lists people."
+      },
+      {
+        "key": "no_headings",
+        "type": "text",
+        "group": "advanced",
+        "label": "Spreadsheets without column headings",
+        "help": "The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row."
       }
     ],
     "setup": [
@@ -613,6 +620,8 @@
   ],
   "translations": {
     "ro": {
+      "Spreadsheets without column headings": "Tabele fără titluri de coloane",
+      "The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row.": "Fișierele sau foile al căror prim rând conține deja date, de exemplu Names.csv, câte una pe rând, sau * pentru toate. incentru își dă seama singur când primul rând are o adresă de email, un număr de telefon sau un număr de cont. O listă doar cu nume trebuie trecută aici, altfel instrumentul tău AI îi citește primul rând.",
       "an Excel file": "un fișier Excel",
       "a CSV file": "un fișier CSV",
       "Read CSV and Excel files on this computer, find rows, and save lists and reports as new files.": "Citește fișiere CSV și Excel de pe acest calculator, găsește rânduri și salvează liste și rapoarte ca fișiere noi.",

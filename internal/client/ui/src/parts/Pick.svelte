@@ -98,11 +98,10 @@
         looked = true;
         if (!elsewhere || elsewhere.filling) return;
         const name = q.toLowerCase();
-        const matches = (elsewhere.groups || []).flatMap((g) => g.items).filter((i) =>
-          i.kind === "person" && (i.title.toLowerCase() === name || i.detail?.toLowerCase() === name));
-        if (matches.length === 1 && matches[0].systems?.length && !matches[0].systems.includes(scope)) {
-          missingAccount = t("{name} has no account in {system}.", { name: matches[0].title, system: scope });
-        }
+        const people = (elsewhere.groups || []).flatMap((g) => g.items).filter((i) => i.kind === "person" && i.systems?.length && !i.systems.includes(scope));
+        const exact = people.filter((i) => i.title.toLowerCase() === name || i.detail?.toLowerCase() === name);
+        const meant = exact.length ? exact : people;
+        if (meant.length === 1) missingAccount = t("{name} has no account in {system}.", { name: meant[0].title, system: scope });
       }
     } catch (e) {
       if (current()) error = (e as Error).message;

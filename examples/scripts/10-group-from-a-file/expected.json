@@ -1,0 +1,22 @@
+{
+  "run": {"rows": "members.csv"},
+  "after": [
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(memberOf=cn=engineering,ou=groups,dc=example,dc=org)",
+        "attributes": ["uid"]
+      },
+      "columns": ["Uid"],
+      "rows": [
+        ["amara.okafor"],
+        ["hana.sato"],
+        ["mei.chen"],
+        ["omar.haddad"],
+        ["tomas.rivera"]
+      ]
+    }
+  ],
+  "undo": true
+}

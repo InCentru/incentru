@@ -99,6 +99,8 @@ model](security-model.md#the-machine-incentru-runs-on) lists what is in it, file
 On Windows, the app shows its pages with Microsoft Edge WebView2, which Microsoft provides and updates
 under its own [privacy statement](https://privacy.microsoft.com/privacystatement).
 
+A [file you give your AI tool](files.md) is copied there too, encrypted, and removed after 24 hours.
+
 ## Remove everything
 
 1. To delete what incentru keeps, use **Settings → Your data → Delete everything**, or `incentru data

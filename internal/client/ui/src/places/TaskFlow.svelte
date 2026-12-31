@@ -74,7 +74,8 @@
   /** The tables read from a system that take a file this time. */
   let byFile = $state<Record<string, boolean>>({});
   /** Which things of its lists the task takes. */
-  let which = $state<"all" | "first" | "failed">("all");
+  let which = $state<"all" | "first" | "one" | "failed">("all");
+  let rowID = $state("");
   let later = $state(false);
   let at = $state("");
   let stepsOn = $state<Record<string, boolean>>({});
@@ -89,7 +90,7 @@
   let checkedAgain = $state(false);
   /** Things were left out of the plan before this one, which has them again. */
   let backIn = $state(false);
-  /** What runs, or ran, is only the first one of a list. */
+  /** The person tried the task with one thing. */
   let triedOne = $state(false);
   const progress = follow();
   const revert = takeBack(progress, (message) => (error = message));
@@ -197,14 +198,14 @@
   const byHand = $derived(tables.some((x) => x.given));
   const onePage = $derived(!!form && !form.changes && !chooses && !optional.length);
   /** Something that only looks and asks nothing starts with which systems to look at. */
-  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !tables.length && !optional.length);
+  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !tables.length && !form.pick_one && !optional.length);
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
   const stops = $derived(straight ? [1, 2] : chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
   const repeats = $derived((!form?.suggests || !!ready) && !group.length && !form?.written && !byHand);
-  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && given.every((x) => givenRows(x, rowsFor[x.key])) && (!later || !!at));
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && given.every((x) => givenRows(x, rowsFor[x.key])) && (which !== "one" || !!rowID.trim()) && (!later || !!at));
   const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && needed(i, stepsOn) && !(group.length && i.key === form?.many)));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more && needed(i, stepsOn)));
   // An action picks people and things from its own system only.
@@ -252,10 +253,12 @@
   /** isLacking says a step is about someone or something left empty before, so it does not run. */
   const isLacking = (st: TaskFormStep) => lacking(st, (k) => filled(values[k]));
   const notOn = $derived((plan?.systems || []).filter((s) => s.left_out));
-  const reasons = $derived([...new Set([
-    ...notOn.map((s) => s.left_out), ...(plan?.blocked || []), ...(plan?.cut || []), ...(plan?.not_known || []),
-    ...rows.flatMap((g) => g.rows.map((r) => r.problem)), ...same.map((r) => r.note),
-  ].filter(Boolean))].join(" · "));
+  /** The one reason why nothing changes, said in the heading. With several, or with things to show, they stand below it. */
+  const reason = $derived.by(() => {
+    if (!nothing || rows.length || same.length || through.length || plan!.cut?.length) return "";
+    const all = new Set([...notOn.map((s) => s.left_out!), ...(plan!.blocked || []), ...(plan!.not_known || [])]);
+    return all.size === 1 ? [...all][0] : "";
+  });
   const left = $derived(plan ? leftOut(plan.systems) : []);
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
 
@@ -276,7 +279,9 @@
   /** some is what the person gives for the tables, and which things of the lists to take. */
   const some = () => ({
     tables: given.length ? Object.fromEntries(given.map((x) => [x.key, givenRows(x, rowsFor[x.key])])) : undefined,
-    pick: which === "first" ? { first: 1 } : which === "failed" ? { failed_last: true } : undefined,
+    pick: which === "one" ? { ids: [rowID.trim()] }
+      : which === "first" ? { first: 1 }
+      : which === "failed" ? { failed_last: true } : undefined,
   });
 
   async function check(): Promise<boolean> {
@@ -356,7 +361,7 @@
     else toCheck();
   }
 
-  /** all checks everything the task goes through, after it ran for the first one. */
+  /** all checks everything the task goes through, after it ran for one. */
   function all() {
     which = "all";
     revert.clear();
@@ -388,7 +393,7 @@
         if (over || plan.brake || rows.length || through.length || plan.blocked?.length) return;
       }
       if (!plan.changes && !over) return;
-      const one = which === "first";
+      const one = which === "first" || which === "one";
       progress.start(await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined, over_brake: over || undefined }));
       triedOne = one;
       show(3);
@@ -509,7 +514,7 @@
   <ErrorBox text={error} />
   <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
 {:else if form}
-  <PageHeader {back} title={form.title} line={form.description || (form.changes && step !== 3 ? t("Nothing changes until you say yes.") : "")}>
+  <PageHeader {back} title={form.title} line={form.description || (form.changes && step !== 3 && !(step === 2 && nothing) ? t("Nothing changes until you say yes.") : "")}>
     {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
     {#if added && keeps() && !offering && (step === 0 || (step === 2 && plan?.report) || (step === 3 && run && over(run)))}<Button onclick={() => (offering = true)}>{t("Offer it to everybody")}</Button>{/if}
   </PageHeader>
@@ -536,7 +541,7 @@
   {/if}
 
   {#if step === 0}
-    {#if !onePage || form.inputs.length || tables.length}
+    {#if !onePage || form.inputs.length || tables.length || form.pick_one}
     <form class="panel" onsubmit={next}>
       {#if group.length}
         <div class="group">
@@ -589,15 +594,23 @@
           </div>
         {/if}
       {/each}
-      {#if form.through}
+      {#if form.pick_one || form.through}
         <fieldset>
           <legend>{t("Which ones?")}</legend>
           <label class="choice"><input type="radio" name="which" checked={which === "all"} onchange={() => (which = "all")} />{t("All of them")}</label>
-          <label class="choice"><input type="radio" name="which" checked={which === "first"} onchange={() => (which = "first")} />{t("Try it with one")}</label>
+          {#if form.through}<label class="choice"><input type="radio" name="which" checked={which === "first"} onchange={() => (which = "first")} />{t("Try it with one")}</label>{/if}
+          {#if form.pick_one}
+            <label class="choice"><input type="radio" name="which" checked={which === "one"} onchange={() => (which = "one")} />{t("Only for one")}</label>
+            {#if which === "one"}
+              <label class="one">{t("Value that identifies the row, such as a login or email address")}
+                <input class="in" bind:value={rowID} required />
+              </label>
+            {/if}
+          {/if}
           {#if form.failed_last}<label class="choice"><input type="radio" name="which" checked={which === "failed"} onchange={() => (which = "failed")} />{tn(form.failed_last, "Only the one that didn't work last time", "Only the {n} that didn't work last time")}</label>{/if}
         </fieldset>
       {/if}
-      {#if !form.inputs.length && !tables.length}
+      {#if !form.inputs.length && !tables.length && !form.pick_one}
         <p class="quiet">{t("This task needs nothing from you. Go on to see what it will do.")}</p>
       {/if}
       {#if form.can_schedule && !onePage && !form.starts}
@@ -679,39 +692,32 @@
   {:else if step === 2 && plan}
     <section class="panel">
       {#if plan.brake}<h2 class="problem"><Dot state="warn" />{plan.brake}</h2>
-      {:else if nothing}<h2>{reasons ? t("Nothing will change: {reason}", { reason: reasons }) : t("Nothing will change")}</h2>
+      {:else if nothing}<h2>{reason ? t("Nothing will change: {reason}", { reason }) : t("Nothing will change")}</h2>
       {:else if !plan.report}<h2>{plan.summary || count(plan)}</h2>{/if}
       {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
       {#if backIn}<p class="quiet">{t("What you left out is in the list again.")}</p>{/if}
       {#if plan.report}
         {@render found(plan)}
-      {:else if nothing}
-        {#each through as s, i (i)}
-          <h3>{s.stage_title}</h3>
-          <Things sum={s.things!} label={s.stage_title || t("What changes")} />
-        {/each}
       {:else}
         {#if plan.brake}
           <p class="quiet">{through.length ? t("Nothing has changed. Leave some out below, or read the list again.") : t("Nothing has changed.")}</p>
           {#if plan.over}<RunChart over={plan.over} earlier={lastRuns} />{/if}
-        {:else}<p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>{/if}
+        {:else if !nothing}<p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>{/if}
         {#if rows.length}
           {#each rows as g (g.n)}
             {#if g.name}<h3>{g.name}</h3>{/if}
             <ChangeLines rows={g.rows} label={g.name || t("What changes")} />
           {/each}
-        {:else if !plan.brake && !through.length}
-          <p>{t("Nothing needs to change.")}</p>
         {/if}
         {#each through as s, i (i)}
           <h3>{s.stage_title}</h3>
           <Things sum={s.things!} label={s.stage_title || t("What changes")} plan={plan.id} {busy} bind:leaving onplan={(p) => { if (p.id === plan?.id) plan = p; }} />
         {/each}
         {#if same.length}
-          <h3>{t("Already so")}</h3>
+          {#if !nothing}<h3>{t("Already so")}</h3>{:else}<p class="quiet">{t("It already is as this task would make it.")}</p>{/if}
           <ChangeLines rows={same} label={t("Already so")} />
         {/if}
-        {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
+        {#if plan.at && !nothing}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
         {#if through.length && plan.results?.length}
           <details class="fold more">
@@ -721,7 +727,7 @@
         {:else}
           {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
         {/if}
-        {@render stopped(plan)}
+        {#if !reason}{@render stopped(plan)}{/if}
       {/if}
       {#if !plan.report && plan.changes && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}
       {#if !plan.report && plan.changes}
@@ -739,7 +745,7 @@
           <Button disabled={busy || leaving} onclick={toCheck}>{busy ? t("Reading…") : t("Read the list again")}</Button>
           <Button kind="quiet" disabled={busy || leaving || !!plan.blocked?.length} onclick={anyway}>{t("Do it anyway")}</Button>
         {:else if !nothing}
-          <Button kind="primary" disabled={busy || leaving || !!plan.blocked?.length || !plan.changes} onclick={() => start()}>
+          <Button kind="primary" disabled={busy || leaving || !!plan.blocked?.length} onclick={() => start()}>
             {plan.at || (later && at) ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}
@@ -820,6 +826,7 @@
   .what{display:flex;flex-direction:column}
   .note{color:var(--t2);font-size:var(--f-2)}
   .at{max-width:240px}
+  .one{max-width:460px}
   .group{display:flex;flex-direction:column;gap:6px}
   .group ul{max-height:300px;overflow-y:auto}
   .group li{justify-content:space-between}

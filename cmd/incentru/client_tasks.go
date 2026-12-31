@@ -197,7 +197,7 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	}
 	for _, in := range d.Inputs {
 		// The colleague whose access a new person gets does not make this a task about them.
-		if contract.IsIndexKind(in.Type) && !in.AdminApart && !slices.Contains(s.Picks, in.Type) {
+		if contract.IsIndexKind(in.Type) && !in.Apart() && !slices.Contains(s.Picks, in.Type) {
 			s.Picks = append(s.Picks, in.Type)
 		}
 	}
@@ -364,7 +364,7 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 	lang := i18n.From(ctx)
 	t := texts{lang, d.Module(), d.Own != nil}
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}, Choose: d.Job != nil}
-	f.Tables, f.Through = taskTables(ctx, d), d.HasBlock()
+	f.Tables, f.Through, f.PickOne = taskTables(ctx, d), d.HasBlock(), d.Picks()
 	if f.Through {
 		f.FailedLast = e.FailedLast(id)
 	}
@@ -385,7 +385,9 @@ func (o *nodeOps) formOf(ctx context.Context, e *tasks.Engine, id string) (clien
 		if contract.IsIndexKind(in.Type) {
 			v.Pick, v.System = in.Type, d.PicksFrom(in.Key)
 			if in.Type == index.KindPerson {
-				v.System = d.PersonPicksFrom(in.Key)
+				// Without the index, people of every system are offered.
+				s, _, _ := o.searcher(ctx)
+				v.System = d.PersonPicksFrom(in.Key, s)
 			}
 		}
 		options := in.Options
@@ -698,11 +700,8 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
 					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Idle()}
-				if iv.Preview != nil && st.Undo == "yes" {
-					msg := it.Preview.UndoMsg
-					if msg != nil && !msg.Module && msg.Key == `Run "%s" to undo it.` {
-						iv.Preview.UndoHow = i18n.Tc(ctx, "can be taken back")
-					}
+				if iv.Preview != nil && st.Undo == "yes" && connector.IsRunToUndo(it.Preview.UndoMsg) {
+					iv.Preview.UndoHow = "" // incentru runs that action itself
 				}
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
@@ -949,7 +948,7 @@ const taskSession = "apptasks"
 
 // askForTask keeps the plan as a run that waits for the OKs in needs, and asks for them.
 func (o *nodeOps) askForTask(ctx, rctx context.Context, e *tasks.Engine, plan string, by tasks.By, at time.Time, needs []rules.Need) (*tasks.Run, error) {
-	st, _, err := o.approvals()
+	st, inForce, err := o.approvals()
 	if err != nil {
 		return nil, err
 	}
@@ -964,7 +963,7 @@ func (o *nodeOps) askForTask(ctx, rctx context.Context, e *tasks.Engine, plan st
 	summary := i18n.F("%s: %s", title, r.Plan.SummaryMsg())
 	c := approval.Change{Session: taskSession, Tool: activity.ClientTool, Task: r.Plan.Title, Run: r.ID,
 		Asker: rules.From(ctx).Person, Needs: approval.NeedsOf(needs), Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
-	r.Plan.Describe(&c)
+	r.Plan.Describe(&c, inForce.NoReveal)
 	if _, err := st.Add(c); err != nil {
 		_ = e.Reject(rctx, r.ID)
 		return nil, err

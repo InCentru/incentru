@@ -28,7 +28,7 @@ func TestFinishedText(t *testing.T) {
 	}
 }
 
-func TestTaskViewDescribesAutomaticUndoAndKeepsIntegrationNotes(t *testing.T) {
+func TestAChangeIncentruCanTakeBackNamesNoActionToRun(t *testing.T) {
 	ctx := i18n.WithLang(context.Background(), "ro")
 	generated := i18n.F(`Run "%s" to undo it.`, i18n.V("Unsuspend a user"))
 	note := i18n.M("Undoing sends another email.")
@@ -37,7 +37,7 @@ func TestTaskViewDescribesAutomaticUndoAndKeepsIntegrationNotes(t *testing.T) {
 		msg  i18n.Msg
 		want string
 	}{
-		{"yes", generated, "se poate anula"},
+		{"yes", generated, ""},
 		{"yes", note, note.English()},
 		{"", generated, generated.In("ro", nil)},
 	} {

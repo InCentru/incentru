@@ -546,6 +546,7 @@ func TestTaskFileReleasesAKeylessCheckAndDescribesWithoutAKey(t *testing.T) {
 func TestTaskFileRejectsUnsupportedStepsWithoutRunningThem(t *testing.T) {
 	for _, file := range []string{
 		`{"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","recipe":"leaver","systems":["desk"]}]}`,
+		`{"version":2,"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","every":"announcement","systems":["desk"],"input":{"message":{"always":"Hello"}}}]}`,
 		strings.Replace(blockFile, `"columns"`, `"from":{"result":{"task":"own:previous"}},"columns"`, 1),
 	} {
 		s := testFileStream(t, file)

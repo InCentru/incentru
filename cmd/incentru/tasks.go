@@ -85,10 +85,15 @@ Commands:
       --save <file>          write every difference to this .xlsx or .csv file
   beside before <task>       read what the task would change, before the script runs. --input and
                              --rows are what you would give to run the task
+  beside nightly <task> --at HH:MM --minutes N
+                             compare each night around the script's usual time and duration
+  beside off <task>          stop comparing each night
   beside after <task>        compare, once the script ran, what it changed with what the task would
                              have changed. The task changes nothing
   beside again <task>        compare the script's file once more, with the task as it is now
   beside delete <task>       delete what the comparisons read; it goes by itself after 7 days
+  file <task>                print the file of a ready-made task, or of one of your own as it is kept
+                             here: change it and put it in tasks.d, or save one from it in the app
   check <file>               say whether a task you wrote as a file is right, for the systems here
   offer <own:id>             show the file that offers your task to everybody, without your details,
                              and the page to send it from. incentru sends nothing itself
@@ -175,6 +180,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	overBrake := l.flags.Bool("over-brake", false, "run it although it would change more than its rules allow")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
+	minutes := l.flags.Int("minutes", 0, "how many minutes the script usually runs")
 	first := l.flags.Int("first", 0, "run only for so many things from the start of the list")
 	var chosen repeated
 	l.flags.Var(&chosen, "only", "run only for the person or thing with this name in the list (repeatable)")
@@ -268,13 +274,23 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		return tasksSave(ctx, e, id, *name, *over, stdout, stderr)
 	case "beside":
-		return tasksBeside(ctx, e, positional, besideFlags{file: *file, by: *by, sheet: *sheet, save: *save, columns: columns, inputs: inputs, rows: rows, json: *asJSON}, stdout, stderr)
+		re, err := newRoutineEngine(directory, *l.locksFile, getenv, log, e, nil, false)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		return tasksBeside(ctx, e, re, positional, besideFlags{at: *at, minutes: *minutes, file: *file, by: *by, sheet: *sheet, save: *save, columns: columns, inputs: inputs, rows: rows, json: *asJSON}, stdout, stderr)
 	case "show":
 		id, ok := need("task")
 		if !ok {
 			return 2
 		}
 		return tasksShow(ctx, e, id, stdout, stderr)
+	case "file":
+		id, ok := need("task")
+		if !ok {
+			return 2
+		}
+		return tasksFile(ctx, e, id, stdout, stderr)
 	case "run":
 		id, ok := need("task")
 		if !ok {
@@ -517,6 +533,9 @@ func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stder
 	}
 	if id := strings.TrimSuffix(filepath.Base(path), ".json"); !tasks.ValidOwnID(id) || filepath.Ext(path) != ".json" {
 		return complain(stderr, 1, "%s: name the file <id>.json, the id in lower-case letters, digits, - and _", path)
+	}
+	if err := checkWhens(t); err != nil {
+		return complain(stderr, 1, "%s: %v", path, err)
 	}
 	conns, err := e.Conns(ctx)
 	if err != nil {
@@ -1109,4 +1128,37 @@ func printJSON(stdout, stderr io.Writer, v any) int {
 		return complain(stderr, 1, "%v", err)
 	}
 	return 0
+}
+
+// tasksFile prints the file of a ready-made task or of a person's own.
+func tasksFile(ctx context.Context, e *tasks.Engine, id string, stdout, stderr io.Writer) int {
+	if own, ok := strings.CutPrefix(id, tasks.PrefixOwn); ok {
+		if _, err := e.Def(ctx, id); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		f, err := e.Own().Get(own)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if f.Problem != "" {
+			return complain(stderr, 1, "%s: %s", id, f.Problem)
+		}
+		f.Task.ID = ""
+		enc := json.NewEncoder(stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(f.Task); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		return 0
+	}
+	key := strings.TrimPrefix(id, tasks.PrefixRecipe)
+	if t := e.Ready().Task(key); t != nil {
+		fmt.Fprint(stdout, string(t.Raw))
+		return 0
+	}
+	if title := e.Ready().Title(key); title != "" {
+		return complain(stderr, 1, "%s has no file: it does what a task's file cannot say", title)
+	}
+	return complain(stderr, 1, "%s has no file: only the ready-made tasks and your own do, such as recipe:announcement", id)
 }

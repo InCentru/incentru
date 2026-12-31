@@ -35,6 +35,7 @@
       "id": "uid",
       "columns": [
         {"key": "uid", "label": "Login"},
+        {"key": "title", "label": "Title"},
         {"key": "dn", "label": "Entry"},
         {"key": "lock", "label": "Lock", "name": "pwdAccountLockedTime"}
       ],
@@ -44,7 +45,7 @@
         "list": "rows",
         "input": {
           "filter": {"always": "(departmentNumber=Sales)"},
-          "attributes": {"always": ["uid", "pwdAccountLockedTime"]}
+          "attributes": {"always": ["uid", "title", "pwdAccountLockedTime"]}
         }
       }
     }
@@ -56,35 +57,19 @@
   ],
   "steps": [
     {
-      "key": "both",
-      "list": {"table": "staff", "do": "lookup", "by": "uid", "in": {"table": "accounts", "by": "uid"}, "as": "account"}
-    },
-    {
-      "key": "new",
-      "list": {"step": "both", "list": "items", "do": "filter", "where": [{"field": "account", "is": "empty"}]}
-    },
-    {
-      "key": "known",
-      "list": {"step": "both", "list": "items", "do": "filter", "where": [{"field": "account", "is": "not_empty"}]}
-    },
-    {
-      "key": "still",
-      "list": {"table": "accounts", "do": "lookup", "by": "uid", "in": {"table": "staff", "by": "uid"}, "as": "person"}
-    },
-    {
-      "key": "left",
+      "key": "diff",
       "list": {
-        "step": "still",
-        "list": "items",
-        "do": "filter",
-        "where": [{"field": "person", "is": "empty"}, {"field": "lock", "is": "is_not", "value": "000001010000Z"}]
+        "do": "compare",
+        "first": {"table": "staff", "by": "uid"},
+        "second": {"table": "accounts", "by": "uid"},
+        "fields": ["title"]
       }
     },
     {
       "key": "make",
       "each": {
-        "step": "new",
-        "list": "items",
+        "step": "diff",
+        "list": "only_first",
         "steps": [
           {
             "key": "add",
@@ -104,16 +89,16 @@
     {
       "key": "change",
       "each": {
-        "step": "known",
-        "list": "items",
+        "step": "diff",
+        "list": "different",
         "steps": [
           {
             "key": "title",
             "system": "dir",
             "action": "modify",
             "input": {
-              "dn": {"item": "account.dn"},
-              "changes": {"formula": "{'title': {'op': 'replace', 'values': [item.title]}}"}
+              "dn": {"item": "second.dn"},
+              "changes": {"formula": "{'title': {'op': 'replace', 'values': [item.first.title]}}"}
             }
           }
         ]
@@ -122,8 +107,9 @@
     {
       "key": "turn_off",
       "each": {
-        "step": "left",
-        "list": "items",
+        "step": "diff",
+        "list": "only_second",
+        "where": [{"field": "lock", "is": "is_not", "value": "000001010000Z"}],
         "steps": [
           {
             "key": "off",
@@ -137,7 +123,7 @@
   ],
   "result": {
     "columns": [
-      {"name": "Login", "value": {"item": "uid"}}
+      {"name": "Login", "value": {"formula": "has(item.uid) ? item.uid : item.first.uid"}}
     ]
   }
 }

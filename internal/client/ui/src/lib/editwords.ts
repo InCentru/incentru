@@ -71,7 +71,7 @@ export function stepName(e: Seen, key: string): string {
   if (!s) return t("a step that is gone");
   if (s.list) return s.list.do === "compare" ? t("the comparison") : listName(e, { step: key, list: "items" });
   if (s.each && !runs(s)) return t("each of {list}", { list: listName(e, s.each) });
-  return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || key;
+  return e.draft?.steps[key]?.title || s.action || s.task || s.recipe || s.every || key;
 }
 
 /** comesFrom is the list a list was made of, before any step sorted it, kept some of it and so on. */
@@ -202,9 +202,10 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
     const names = (all: string[] | undefined) => hole("list.fields", (all || []).map((f) => fieldName(item, f)).join(", "));
     switch (l.do) {
       case "compare": {
-        const first = itemOfList(e, l.first);
-        const match = l.by || l.first?.by;
-        return { text: N_("Compare {first} with {second} by {field}"), parts: { first: hole("list.first", listName(e, l.first)), second: hole("list.second", listName(e, l.second)), field: hole("list.by", match ? fieldName(first, match) : l.first?.formula ? t("a formula") : "") } };
+        const match = (side: "first" | "second") => l[side]?.formula ? t("a formula") : fieldName(itemOfList(e, l[side]), l[side]?.by || l.by || "");
+        const first = match("first"), second = match("second");
+        const field = first === second ? first : [first || t("Choose…"), second || t("Choose…")].join(" ↔ ");
+        return { text: N_("Compare {first} with {second} by {field}"), parts: { first: hole("list.first", listName(e, l.first)), second: hole("list.second", listName(e, l.second)), field: hole("list.by", field) } };
       }
       case "filter": return { text: N_("Keep those of {list} where {condition}"), parts: { list, condition: hole("list.where", (l.where || []).filter((w) => w.field).map((w) => whereWords(item, w)).join(t(" and "))) } };
       case "lookup": return { text: N_("Look up each of {list} in {other} by {field}"), parts: { list, other: hole("list.in", listName(e, l.in)), field: by } };
@@ -217,8 +218,8 @@ export function sentence(e: Seen, s: OwnTaskFileStep): { text: string; parts: Re
   }
   if (s.each && !runs(s)) return eachSentence(e, s);
   const place = e.draft?.steps[s.key];
-  const title = place?.title || (s.recipe ? e.forms["recipe:" + s.recipe]?.title : undefined) || stepName(e, s.key);
-  if (s.recipe) return { text: "{action}", parts: { action: hole("run", title) } };
+  const title = place?.title || (s.recipe || s.every ? e.forms[formOf(e.task, s)]?.title : undefined) || stepName(e, s.key);
+  if (s.recipe || s.every) return { text: "{action}", parts: { action: hole("run", title) } };
   return { text: N_("{action} in {system}"), parts: { action: hole("run", title), system: hole("system", place?.system || e.task.systems?.[s.system || ""]?.name || "") } };
 }
 
@@ -326,7 +327,7 @@ export function changes(was: Seen, now: Seen): Change[] {
     inputs();
     const through = (x: OwnTaskFileStep) => ({ ...x.each, steps: undefined });
     if (!seen) {
-      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "if", "list"]));
+      add(k, t("Step"), ...differs(old, s, ["system", "systems", "action", "task", "recipe", "every", "work", "if", "list"]));
       add(k, t("Goes through"), ...differs(through(old), through(s)));
     } else {
       if (s.list?.do === "compare") add(k, t("Step"), ...differs(old.list, s.list));

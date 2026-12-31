@@ -10,18 +10,61 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
+  runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
+  (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
+  [Every system that can](docs/tasks.md#every-system-that-can).
+- **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
+  It prints the files of your own tasks too.
+- **Connectors can name what their tasks are for in words of their own** (language 28). Tasks of different systems with the same word
+  are shown as one, and a watch can have a topic of its own. See [Words](docs/connector-contract.md#words).
+- **"When someone leaves" prepares the task again.** The routine noticed the person but did not find their accounts, so nothing
+  waited for your OK.
+- **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. The app
+  shows one you turned on by its new name too, unless you had renamed it, and shows what you filled in on its page.
+- **A step that runs "Someone changes team" refuses the person as their own colleague**, as the task itself does.
 - **Offer an action or a task to everybody.** "Offer it to everybody", on an action you added or a task you made, shows all that
   would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
   filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
   invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **Let your AI tool work with a list without reading all of it.** Drop a spreadsheet or another list on the app, or use
+  `incentru files add`. Your AI tool can then look rows up in it, count them, compare a column with one of your systems and save the
+  rows it picked as a new file. It gets short answers with placeholders for people's details, and incentru removes the copy after
+  24 hours. See [Files you give your AI tool](docs/files.md).
+- **Have your AI tool run a task over a file you gave it.** It names the file, the rows and the columns, and incentru fills in the
+  values on your computer. Hidden values go only to systems you allowed with `incentru files allow`, and changes wait for your
+  approval as always. See [Run a task over a file](docs/files.md#run-a-task-over-a-file).
+- **The first row of a spreadsheet without headings is kept from your AI tool.** The spreadsheet, file storage and mailbox
+  connectors took it for the names of the columns, which are never hidden. A first row with an email address, a phone number or an
+  account number is now a row like the others, and the columns are called "Column A", "Column B" and so on. A task that used the
+  old names of such columns needs the new ones. incentru can't recognise a list of names only: name it in the new setting
+  **Spreadsheets without column headings**. See [Column names](docs/spreadsheets.md#column-names).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
-- **A task offers people with accounts in the system that uses the answer.** When no changes are needed, Check says why and offers
-  Back. For changes incentru can take back, Check says so beside the change.
+- **A task that works in one system offers only the people of that system.** It says so when the person you look for has no account
+  there. When nothing would change, the check says so once, with the reason. A change incentru can undo by itself says "can be
+  taken back", and no longer names an action to run.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
+- **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others
+  counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
+- **See what differs between two lists while you make the task.** In the editor, **Preview comparison** under a step that compares
+  two lists shows the rows only in one, those that differ and those set apart, before you say what to do with them. Rows you paste
+  for it are not saved. What is the same in both can have steps too, and a missing limit is said beside the steps that need it. See
+  [Making your own](docs/tasks.md#making-your-own).
+- **Compare two lists for one person or everyone.** Choose **Only for one** and enter a login or the value the lists
+  match on. The app shows the counts and lists in the run and when you open a change for approval.
+  [Try it on Example Org](examples/scripts/#compare-two-lists) with group members, Sales accounts or a read-only report.
+- **The check of a task says right that all its changes can be undone** when one of its lists has nothing to do. It said that some
+  could not.
+- **An AI tool's trial of a task no longer ends its connection to incentru** when a value of the list does not fit the step it is for.
+  The answer now says which things can't be done.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
+  as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
+  an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See
+  [Conditions, formulas and several steps for each thing](docs/tasks.md#conditions-formulas-and-several-steps-for-each-thing).
 - **In Romanian, a step that goes through a list is no longer named in English** in the line that says how much it changes, such as on
   **Waiting for you** and in the email with a routine's result.
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
@@ -71,6 +114,9 @@ Updating from 0.4.4 keeps everything you set up. Four things work differently:
 - **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
   over. It only reads. In the app it is **Try it beside the script**, on the page of a task that was made from a script.
   - Give it the file the script wrote, or let it look before and after the script runs.
+  - **Compare every night** reads before and after a scheduled script while the computer and incentru are on. Set the
+    start time and duration in the app or with `incentru tasks beside nightly <task> --at 01:00 --minutes 20`.
+    Missed nights and uncertain results leave the count of agreements in a row alone.
   - It lists what is the same, different, only the script's and only the task's, and says what the differences have in
     common, such as "The script cuts at 20 letters."
   - Your AI tool can read the differences, with a placeholder for every value, and correct the task.

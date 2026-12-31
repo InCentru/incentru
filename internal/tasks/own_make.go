@@ -392,7 +392,7 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 			s.Systems[j] = slot(name)
 		}
 		if s.Key == "" {
-			name := s.Action + s.Task + s.Recipe
+			name := s.Action + s.Task + s.Recipe + s.Every
 			switch {
 			case s.List != nil:
 				name = s.List.Do
@@ -526,7 +526,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			in.Default = nil
 			out.Asked = append(out.Asked, in.Label)
 		}
-		in.Key, in.Label = inputs[in.Key], text(in.Label, contract.MaxOwnLabel)
+		in.Key, in.Label, in.Help = inputs[in.Key], text(in.Label, contract.MaxOwnLabel), text(in.Help, contract.MaxOwnHelp)
 		asks.inputs, asks.given = append(asks.inputs, in), append(asks.given, "")
 	}
 	steps := map[string]string{}
@@ -703,6 +703,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		t.Result = &r
 	}
 	t.Inputs = asks.inputs
+	t.When = sharedWhens(t.When, text)
 	out.Task = t
 	return out, contract.CheckOwnTask(t)
 }
@@ -753,4 +754,22 @@ func holdsOwn(v any, scan func(string) string) bool {
 		}
 	}
 	return false
+}
+
+// sharedWhens are the starts of a task that a file for others keeps: those by the clock that say
+// nothing of a system, a person or an address. text is a text without what is somebody's own.
+func sharedWhens(whens []contract.OwnWhen, text func(s string, most int) string) []contract.OwnWhen {
+	var out []contract.OwnWhen
+	for _, w := range whens {
+		plain := w.On.Schedule != nil && w.If == "" && len(w.Input) == 0 && len(w.Systems) == 0 && len(w.Asks) == 0
+		for _, d := range w.Then {
+			plain = plain && d.Tell != nil && len(d.Tell.To) == 0 && len(d.Tell.Via) == 0
+		}
+		if !plain {
+			continue
+		}
+		w.Key, w.Name, w.Description = "start"+strconv.Itoa(len(out)+1), text(w.Name, contract.MaxOwnName), text(w.Description, contract.MaxOwnDescription)
+		out = append(out, w)
+	}
+	return out
 }

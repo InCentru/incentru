@@ -347,6 +347,7 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 | `backup_folder` (Backup folder) | string | advanced | The folder your backups are saved in, inside the address above, such as daily. incentru checks that the newest file in it is recent. |
 | `backup_pattern` (Backup file names) | string | advanced | Which files in the backup folder are backups, with * for any letters, such as *.tar.gz. When empty, every file is. |
 | `backup_hours` (Hours before a backup is old) | integer | advanced | How old the newest backup may be before incentru tells you. 26 when empty, so a daily backup that runs a little late is not reported. |
+| `no_headings` (Spreadsheets without column headings) | text | advanced | The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row. |
 
 **Actions**
 
@@ -1044,16 +1045,17 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `group_remove_member` (Remove a group member) | changes | Removes an entry from a group. Nothing changes when it is not a member. |
 | `modify` (Modify an entry) | changes | Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change. |
 | `move` (Move an entry) | changes | Moves an entry into another container, keeping its name. |
+| `restore` (Restore entry attributes) | changes | Puts back the values from Modify an entry if the entry has not changed. An empty list removes the attribute. Passwords cannot be restored. |
 | `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned. |
 | `set_password` (Set a password) | changes | Sets the password of an account. The password is not returned. |
 | `unlock` (Unlock an account) | changes | Clears the lock an account gets after too many failed sign-ins, on Active Directory, 389 Directory Server, FreeIPA and OpenLDAP with ppolicy. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `attributes`, `before`, `end_date`, `last_sign_in`, `pw_changed`, `rows`, `value`
+- personal: `after`, `attributes`, `before`, `end_date`, `last_sign_in`, `pw_changed`, `rows`, `value`
 - identifier: `attribute`, `dn`, `group_dn`, `login`, `member_dn`, `new_dn`
 - text: `comment`, `description`, `info`
-- organisational: `changed`, `created_at`, `created`, `deleted`, `departmentnumber`, `employeetype`, `how_exact`, `locked_out`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `not_kept`, `o`, `ou`, `pw_must_change`, `replayed_memberships`, `tries`, `turned_off`, `why_not`
+- organisational: `changed`, `created_at`, `created`, `deleted`, `departmentnumber`, `employeetype`, `how_exact`, `locked_out`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `not_kept`, `o`, `ou`, `pw_must_change`, `replayed_memberships`, `restored`, `tries`, `turned_off`, `why_not`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
 - recommended preset for new connections: `hide-people`
@@ -1122,6 +1124,7 @@ Key `mailbox`, builtin module, version 1.0.0, published by incentru. Capabilitie
 | `folder` (Folder) | string | advanced | The folder incentru reads when you don't name one. INBOX when empty. |
 | `allow_changes` (Let incentru mark messages read and move them) | boolean | advanced | Off: incentru only reads, and reading leaves messages unread. On: it may also mark messages read and move them to another folder. It never deletes mail. |
 | `watch_for` (New mail to watch for) | text | advanced | Words in the sender or subject the New mail watch looks for, such as a supplier's name or Order form, one per line. When empty, it tells you of all new mail. |
+| `no_headings` (Spreadsheets without column headings) | text | advanced | The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row. |
 
 **Actions**
 
@@ -1908,6 +1911,7 @@ Key `spreadsheet`, builtin module, version 1.0.0, published by incentru. Capabil
 | `path` (Where your spreadsheets are) | string | required | A spreadsheet, or a folder of them. In your file manager, right-click the file or folder and copy its path (on a Mac, hold Option and choose Copy as Pathname; on Windows, hold Shift, right-click and choose Copy as path), then paste it here. |
 | `save_folder` (Where to save lists and reports) | string | advanced | The folder new lists and reports are saved in. When empty, they are saved next to your spreadsheets. |
 | `people` (Spreadsheets that list people) | text | advanced | The files or sheets that list people, such as Staff.xlsx or Contacts, one per line. When empty, any sheet with an email column lists people. |
+| `no_headings` (Spreadsheets without column headings) | text | advanced | The files or sheets whose first row is already data, such as Names.csv, one per line, or * for all of them. incentru sees this by itself when the first row has an email address, a phone number or an account number. A list of names only must be named here, or your AI tool reads its first row. |
 
 **Actions**
 

@@ -455,10 +455,101 @@ test("a job an AI tool wrote can be saved from the list, or turned down", async 
 
 test("the approval of a job shows all of it", async () => {
   const each = { ...look, steps: [{ ...look.steps[0], each: ["For each one from “List orders” in North", "Only when State is “open”"] }] };
-  client({ "/api/approvals/c1": { id: "c1", state: "pending", input: "{}", input_ai: "{}", filled: 0, values_kept: true, connection: "", tool: "run_task", requested: "2026-05-01T10:00:00Z", expires: "2026-05-01T10:10:00Z", written: { id: "w1", look: each } } });
+  const comparisons = [{ label: "Compare two lists", columns: ["Different"], rows: [["1"]], parts: [{ label: "Different", columns: ["Name", "Field", "In the first", "In the second"], rows: [["Ana", "Title", "Lead", "Sales"]] }] }];
+  client({ "/api/approvals/c1": { id: "c1", comparisons, state: "pending", input: "{}", input_ai: "{}", filled: 0, values_kept: true, connection: "", tool: "run_task", requested: "2026-05-01T10:00:00Z", expires: "2026-05-01T10:10:00Z", written: { id: "w1", look: each } } });
   app.route = { name: "approvals", arg: "c1", hash: "#approvals/c1" };
   page = mount(Ask, { target: document.body, props: { id: "c1" } });
   await settle();
   expect(document.body.textContent).toContain("Only when State is “open”");
   expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
+  const tables = document.querySelectorAll(".shown table");
+  expect(tables[0].textContent).toContain("Different1");
+  expect(tables[1].textContent).toContain("AnaTitleLeadSales");
+});
+
+test("choose two lists, preview their differences and limit what gets turned off", async () => {
+  const people = { key: "people", label: "People", columns: [{ key: "login", label: "Login" }, { key: "name", label: "Name" }] };
+  const accounts = { key: "accounts", label: "Accounts", columns: [{ key: "who", label: "Account" }, { key: "cn", label: "Full name" }] };
+  const task: OwnTaskFile = { version: 2, name: "Accounts", tables: [accounts, people], steps: [] };
+  const draft: OwnTaskDraft = { ...NOTHING, steps: { s1: { gives: { fields: [], lists: [
+    { path: "only_second", label: "Only in the second", item: { fields: [{ path: "who", label: "Account" }], lists: [] } },
+  ] } } } };
+  const off = { ...shop, id: "action:Shop:off", key: "off", title: "Turn off" };
+  editable({
+    "/api/own-tasks/t1": { id: "t1", task, forms: [] }, "/api/own-tasks/draft": draft,
+    "/api/tasks": [], "/api/actions": [off], "/api/tasks/action:Shop:off": FORMS["action:Shop:off"],
+    "/api/own-tasks/examples": { comparison: { label: "Compare two lists", columns: ["Different"], rows: [["1"]], parts: [
+      { label: "Different", columns: ["Field", "In the first", "In the second"], rows: [["Name", "Ana", "Anna"]] },
+      { label: "Set apart: nothing to compare by", columns: ["Name"], rows: [["Bo"]] },
+    ] } },
+  });
+  await edits("t1");
+  button("Add a step")!.click();
+  await settle();
+  [...pane()!.querySelectorAll("button")].find((b) => b.textContent!.startsWith("Compare two lists"))!.click();
+  await settle();
+  const pick = (selector: string, value: string) => {
+    const field = pane()!.querySelector<HTMLSelectElement>(selector)!;
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+  };
+  pick('[data-focus="list.first"]', "table people ");
+  pick('[data-focus="list.second"]', "table accounts ");
+  pick('[data-focus="list.by"]', "login");
+  pick('.side select[data-focus=""]', "who");
+  button("Compare one more field")!.click();
+  flushSync();
+  pick('[aria-label="Field in People"]', "name");
+  pick('[aria-label="Field in Accounts"]', "cn");
+  await checked();
+  const list = { do: "compare", first: { table: "people", by: "login" }, second: { table: "accounts", by: "who" }, fields: [{ first: "name", second: "cn" }] };
+  const diff = { key: "s1", list };
+  expect(asked.at(-1)!.body).toEqual({ task: { ...task, steps: [diff] } });
+
+  document.querySelector<HTMLElement>(".steps summary")!.click();
+  await settle();
+  const rows = document.querySelectorAll<HTMLTextAreaElement>(".steps textarea");
+  type(rows[0], "who,cn\na,Anna");
+  type(rows[1], "login,name\na,Ana");
+  button("Compare two lists")!.click();
+  await settle();
+  expect(asked.at(-1)!.body).toEqual({ task: { ...task, steps: [diff] }, compare: "s1", tables: { accounts: rows[0].value, people: rows[1].value } });
+  expect(document.querySelector(".shown")!.textContent).toContain("Anna");
+  expect(document.querySelector(".shown")!.textContent).toContain("Set apart: nothing to compare by");
+  type(rows[0], "who,cn\na,Ana");
+  flushSync();
+  expect(document.querySelector(".shown")).toBeNull();
+  button("Compare two lists")!.click();
+  await settle();
+
+  for (const list of ["Only in People", "Different", "The same in both", "Only in Accounts"]) {
+    expect(document.querySelector(`[aria-label="${list}"] button.add`)).not.toBeNull();
+  }
+  document.querySelector<HTMLButtonElement>('[aria-label="Only in Accounts"] button.add')!.click();
+  await settle();
+  draft.problems = [{ step: "s2", part: "stop", says: "Say when to stop.", stops: [{ of: "turned_off", more_than: 10 }] }];
+  pane()!.querySelector<HTMLButtonElement>(".picker li button")!.click();
+  await checked();
+  // A step after the comparison leaves its rows shown.
+  expect(document.querySelector(".shown")!.textContent).toContain("Anna");
+  expect(button("Save")!.disabled).toBe(true);
+  expect(document.querySelector('[aria-label="Only in Accounts"]')!.textContent).toContain("Say when to stop.");
+  button("Set a limit")!.click();
+  await settle();
+  expect(pane()!.textContent).toContain("Stops above 10 turned off");
+  button("Use the suggested limit")!.click();
+  flushSync();
+  draft.problems = [];
+  type(pane()!.querySelector<HTMLInputElement>('[aria-label="How many"]')!, "3");
+  await checked();
+  button("Save")!.click();
+  await settle();
+  expect(asked.at(-1)).toMatchObject({ path: "POST /api/own-tasks", body: { id: "t1" } });
+  expect((asked.at(-1)!.body as OwnTask).task).toEqual({
+    ...task, systems: { s1: { name: "Shop", integration: "" } }, stop_if: [{ of: "turned_off", more_than: 3 }],
+    steps: [diff, { key: "s2", each: { step: "s1", list: "only_second", steps: [
+      { key: "s3", system: "s1", action: "off", input: { who: { item: "who" } } },
+    ] } }],
+  });
 });

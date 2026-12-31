@@ -102,7 +102,7 @@ func (s Spreadsheet) Stream(ctx context.Context, call Call, each func(map[string
 		return true, err
 	}
 	defer h.Close()
-	return true, StreamTable(ctx, f.Name, h, call.Input, func(part map[string]any) error {
+	return true, streamTable(ctx, f.Name, h, call.Input, pl.firstRow(f), func(part map[string]any) error {
 		part["file"] = f.Name
 		return each(part)
 	})
@@ -112,7 +112,12 @@ func (s Spreadsheet) Stream(ctx context.Context, call Call, each func(map[string
 // shape of the spreadsheet's rows action. The input's columns, match and search count as they do
 // there, and its offset and limit do not. name gives the format by its extension.
 func StreamTable(ctx context.Context, name string, r io.Reader, in map[string]any, each func(part map[string]any) error) error {
-	g := &tableParts{in: in, each: each, search: strings.ToLower(strings.TrimSpace(str(in["search"])))}
+	return streamTable(ctx, name, r, in, nil, each)
+}
+
+// streamTable is StreamTable, where data says which first rows hold data.
+func streamTable(ctx context.Context, name string, r io.Reader, in map[string]any, data firstRow, each func(part map[string]any) error) error {
+	g := &tableParts{in: in, each: each, data: data, search: strings.ToLower(strings.TrimSpace(str(in["search"])))}
 	g.match, _ = in["match"].(map[string]any)
 	take := func(rec, raw []string, number int) error {
 		if err := ctx.Err(); err != nil {
@@ -173,6 +178,10 @@ type tableParts struct {
 	search   string
 	sheet    string
 	date1904 bool
+	// data, when set, says which first rows hold data and no names of columns.
+	data firstRow
+	// closes says a sheet always ends with a part without "more", an empty one if need be.
+	closes bool
 
 	// t has the columns so far and the row in hand.
 	t    Table
@@ -182,8 +191,8 @@ type tableParts struct {
 }
 
 func (g *tableParts) row(rec, raw []string, number int) error {
-	had := g.t.Columns != nil
-	if !g.t.add(rec, number, tableRead{full: true}) || !had || len(g.t.Rows) == 0 {
+	g.t.Name = g.sheet
+	if !g.t.add(rec, number, tableRead{full: true, data: g.data}) || len(g.t.Rows) == 0 {
 		return nil
 	}
 	values := g.t.record(0)
@@ -221,7 +230,7 @@ func (g *tableParts) row(rec, raw []string, number int) error {
 }
 
 func (g *tableParts) flush(last bool) error {
-	if len(g.rows) == 0 && (!last || g.sent) {
+	if len(g.rows) == 0 && (!last || g.sent && !g.closes) {
 		return nil
 	}
 	keep := keptColumns(g.t.Columns, g.in)
@@ -363,16 +372,21 @@ func (g *tableParts) streamXLSX(r io.Reader, take func(rec, raw []string, number
 	if err != nil {
 		return err
 	}
-	g.sheet = t.Name
+	return g.streamSheet(f, t.Name, take)
+}
+
+// streamSheet gives the rows of one sheet of the workbook.
+func (g *tableParts) streamSheet(f *excelize.File, name string, take func(rec, raw []string, number int) error) error {
+	g.sheet = name
 	if props, err := f.GetWorkbookProps(); err == nil && props.Date1904 != nil {
 		g.date1904 = *props.Date1904
 	}
-	rows, err := f.Rows(t.Name)
+	rows, err := f.Rows(name)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	kept, err := f.Rows(t.Name) // the same rows, with the numbers as they are stored
+	kept, err := f.Rows(name) // the same rows, with the numbers as they are stored
 	if err != nil {
 		return err
 	}
@@ -393,7 +407,7 @@ func (g *tableParts) streamXLSX(r io.Reader, take func(rec, raw []string, number
 			}
 			if x == cellAt(rec, c) && eitherNumber.MatchString(x) {
 				cell, _ := excelize.CoordinatesToCellName(c+1, n)
-				if kind, err := f.GetCellType(t.Name, cell); err != nil || kind != excelize.CellTypeUnset && kind != excelize.CellTypeNumber {
+				if kind, err := f.GetCellType(name, cell); err != nil || kind != excelize.CellTypeUnset && kind != excelize.CellTypeNumber {
 					raw[c] = "" // it is text
 				}
 			}
@@ -403,4 +417,82 @@ func (g *tableParts) streamXLSX(r io.Reader, take func(rec, raw []string, number
 		}
 	}
 	return errors.Join(rows.Error(), kept.Error())
+}
+
+// SheetOptions say how StreamSheets reads a file.
+type SheetOptions struct {
+	// MaxUnzipped is the most an Excel workbook may take once unpacked; 0 is as much as any other
+	// spreadsheet incentru reads.
+	MaxUnzipped int64
+	// NoHeader, when set, is asked about the first row of each sheet. When it holds data instead of
+	// the names of the columns, it is given as a row, and the columns are called by their letters.
+	NoHeader func(first []string) bool
+}
+
+// StreamSheets is StreamTable for every visible sheet of the file, one after the other: each part
+// says which sheet it is of. A sheet without rows gives one part.
+func StreamSheets(ctx context.Context, name string, r io.Reader, o SheetOptions, each func(part map[string]any) error) error {
+	var data firstRow
+	if o.NoHeader != nil {
+		data = func(_ string, first []string) bool { return o.NoHeader(first) }
+	}
+	parts := func(sheet string) *tableParts {
+		return &tableParts{in: map[string]any{}, each: each, sheet: sheet, data: data, closes: true}
+	}
+	taker := func(g *tableParts) func(rec, raw []string, number int) error {
+		return func(rec, raw []string, number int) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			return g.row(rec, raw, number)
+		}
+	}
+	limited := &sizeReader{r: r, left: tableMaxFile, name: name}
+	read := func() error {
+		switch tableKind(name) {
+		case "csv":
+			g := parts(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)))
+			if err := streamCSV(limited, taker(g)); err != nil {
+				return err
+			}
+			return g.flush(true)
+		case "xlsx":
+			most := int64(maxUnzipped)
+			if o.MaxUnzipped > 0 {
+				most = min(most, o.MaxUnzipped)
+			}
+			f, err := excelize.OpenReader(limited, excelize.Options{UnzipSizeLimit: most, UnzipXMLSizeLimit: most})
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			for _, t := range visibleSheets(f) {
+				g := parts(t.Name)
+				if err := g.streamSheet(f, t.Name, taker(g)); err != nil {
+					return err
+				}
+				if err := g.flush(true); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		return errOldSpreadsheet(name)
+	}
+	err := read()
+	var e *Error
+	if err == nil || errors.As(err, &e) || errors.Is(err, errTaken) || ctx.Err() != nil {
+		return err
+	}
+	return invalidf("%s can't be read: %v", filepath.Base(name), err)
+}
+
+// PlainReader reads a text file as UTF-8, whether it is written in UTF-8 or Windows-1252, and leaves
+// out the mark some programs put at its start.
+func PlainReader(r io.Reader) *bufio.Reader {
+	b := bufio.NewReaderSize(&textReader{r: bufio.NewReader(r)}, 64<<10)
+	if head, _ := b.Peek(3); string(head) == "\ufeff" {
+		_, _ = b.Discard(3)
+	}
+	return b
 }

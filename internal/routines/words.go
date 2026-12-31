@@ -21,35 +21,6 @@ var (
 	leftAccessTitle = i18n.F("Someone who left still has access")
 	dayNames        = map[string]i18n.Msg{"mon": i18n.F("Mondays"), "tue": i18n.F("Tuesdays"), "wed": i18n.F("Wednesdays"),
 		"thu": i18n.F("Thursdays"), "fri": i18n.F("Fridays"), "sat": i18n.F("Saturdays"), "sun": i18n.F("Sundays")}
-	topicWords = map[string]i18n.Msg{
-		"site_down":          i18n.F("When a website stops answering"),
-		"site_expiring":      i18n.F("When a certificate or domain is about to run out"),
-		"dns_changed":        i18n.F("When DNS records change"),
-		"broken_links":       i18n.F("When new broken links appear"),
-		"orders_not_shipped": i18n.F("When paid orders have not shipped"),
-		"paid_order":         i18n.F("When an order is paid"),
-		"low_stock":          i18n.F("When stock runs low"),
-		"new_admin":          i18n.F("When someone becomes an admin"),
-		"public_files":       i18n.F("When files are open to anyone"),
-		"person_leaving":     i18n.F("When someone is marked as leaving"),
-		"person_joining":     i18n.F("When someone new is about to join"),
-		"left_with_access":   i18n.F("When someone who left still has access"),
-		"backup_old":         i18n.F("When the newest backup is missing or old"),
-		"no_two_step":        i18n.F("When accounts have no 2-step sign-in"),
-		"unused_accounts":    i18n.F("When accounts go unused for 90 days"),
-		"sign_in_expiring":   i18n.F("When a sign-in secret, token or certificate is about to run out"),
-		"storage_full":       i18n.F("When storage is nearly full"),
-		"tickets_waiting":    i18n.F("When tickets wait over a day"),
-		"unhappy_customers":  i18n.F("When customers rate support badly"),
-		"runs_failing":       i18n.F("When automatic runs or pipelines fail"),
-		"security_alerts":    i18n.F("When a security problem is found in code"),
-		"stale_changes":      i18n.F("When pull requests sit untouched"),
-		"warranty_ending":    i18n.F("When warranties are about to end"),
-		"audit_due":          i18n.F("When audits are due"),
-		"unused_licences":    i18n.F("When paid licences or seats go unused"),
-		"incidents_open":     i18n.F("When incidents are open"),
-		"alerts_firing":      i18n.F("When monitoring alerts fire"),
-	}
 )
 
 // Cadence gives the interval for a recurring check and the schedule for other routines.
@@ -64,6 +35,12 @@ func Cadence(r contract.Routine) i18n.Msg {
 		}
 	}
 	return WhenWords(r)
+}
+
+// topicWords says when a watch about the topic finds something, if incentru knows the topic.
+func topicWords(topic string) (i18n.Msg, bool) {
+	title := contract.BundledWords().WatchTitle(topic)
+	return i18n.M(title), title != ""
 }
 
 // WhenWords says when a routine runs, such as "Every day at 08:00".
@@ -99,16 +76,13 @@ func WhenWords(r contract.Routine) i18n.Msg {
 			return i18n.F("Every %s hours", i18n.V(fmt.Sprint(s.Hours)))
 		}
 	case w.Change != nil:
-		if r.Ready == "big_orders" {
-			return i18n.F("When an order over %s is paid", i18n.V(fmt.Sprint(r.Inputs["amount"])))
-		}
-		if m, ok := topicWords[w.Change.Watch]; ok {
+		if m, ok := topicWords(w.Change.Watch); ok {
 			return m
 		}
 		return i18n.F("When something changes in your systems")
 	case w.Found != nil:
 		if len(w.Found.Watches) == 1 {
-			if m, ok := topicWords[w.Found.Watches[0]]; ok {
+			if m, ok := topicWords(w.Found.Watches[0]); ok {
 				return m
 			}
 		}
@@ -274,12 +248,36 @@ func (e *Engine) Says(ctx context.Context, lang string, f Finding) string {
 	return e.says(ctx, lang, f)
 }
 
+// topics are what a watch can be about: the topics incentru knows, and those the ready-made routines
+// look for.
+func (e *Engine) topics() []string {
+	out := slices.Clone(contract.WatchTopics)
+	add := func(topics []string) {
+		for _, t := range topics {
+			if !slices.Contains(out, t) {
+				out = append(out, t)
+			}
+		}
+	}
+	for _, r := range e.Ready().Routines() {
+		if f := r.Routine.When.Found; f != nil {
+			add(f.Watches)
+		}
+		for _, d := range r.Routine.Do {
+			if d.Check != nil {
+				add(d.Check.Watches)
+			}
+		}
+	}
+	return out
+}
+
 // EnabledChecks names the checks that are on, by topic, each title once. It leaves out those that
 // work with no other system than the ones called without.
 func (e *Engine) EnabledChecks(ctx context.Context, lang string, without []string) map[string][]string {
 	conns := slices.DeleteFunc(e.conns(ctx), func(c Conn) bool { return slices.Contains(without, c.Name) })
 	checks := map[string][]string{}
-	for _, w := range e.resolve(ctx, contract.WatchTopics) {
+	for _, w := range e.resolve(ctx, e.topics()) {
 		var m *contract.Module
 		switch {
 		case w.conn.ID != "":

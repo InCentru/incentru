@@ -464,3 +464,24 @@ func TestCopyHidesEveryPersonalValue(t *testing.T) {
 		t.Fatalf("comment %q", got["comment"])
 	}
 }
+
+func TestForkHidesTheSameAndLearnsApart(t *testing.T) {
+	table := NewTable()
+	record := func(mail, note string) map[string]any { return map[string]any{"email": mail, "note": note} }
+	Mask(record("ann@example.org", ""), table, Default(""), "a", "", 0)
+	before := len(table.Map())
+
+	fork := table.Fork()
+	out := text(Mask(record("bob@example.org", "ask ann@example.org"), fork, Default(""), "b", "", 0))
+	if strings.Contains(out, "ann@") || strings.Contains(out, "bob@") {
+		t.Fatalf("the copy shows a value: %s", out)
+	}
+	if len(fork.Map()) <= before {
+		t.Fatal("the copy learned nothing")
+	}
+	if len(table.Map()) != before {
+		t.Fatalf("the table learned from its copy: %v", table.Map())
+	}
+}
+
+func text(v any) string { b, _ := json.Marshal(v); return string(b) }

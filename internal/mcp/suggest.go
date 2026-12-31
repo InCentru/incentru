@@ -304,6 +304,7 @@ func (s *server) refresh() {
 		}
 	}
 	s.cfg.Masking = s.fields(s.cfg.Masking) // the rules may have changed, or a date in them passed
+	s.lendFiles()
 }
 
 // hiddenNote says that a field the AI tool counted by, or asked for by name, is hidden. Of the fields

@@ -140,9 +140,11 @@ func taskPlace(path []string) place {
 	case "name", "description":
 		return placeText
 	case "inputs", "tables":
-		if last == "label" {
+		if last == "label" || last == "help" {
 			return placeText
 		}
+	case "when":
+		return whenPlace(path[1:])
 	case "result":
 		if last == "name" {
 			return placeText
@@ -158,6 +160,28 @@ func taskPlace(path []string) place {
 		return placeFilled
 	case "formula":
 		return placeFormula
+	}
+	return placeField
+}
+
+// whenPlace is what the value at path in the starts a task suggests is.
+func whenPlace(path []string) place {
+	if len(path) < 2 {
+		return placeField
+	}
+	last := path[len(path)-1]
+	switch path[1] {
+	case "name", "description":
+		return placeText
+	case "if", "input", "systems", "then":
+		return placeCode
+	case "asks":
+		switch last {
+		case "label", "help":
+			return placeText
+		case "default":
+			return placeFixed
+		}
 	}
 	return placeField
 }

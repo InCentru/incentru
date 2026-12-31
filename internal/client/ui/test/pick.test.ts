@@ -84,7 +84,7 @@ test.each(["helpdesk", ""])("a person picker offers accounts in its system scope
   await search("Kovac");
   expect(document.querySelector("ul")?.textContent).toContain(here.title);
   expect(document.querySelector("ul")?.textContent?.includes(away.title)).toBe(!system);
-  await search("Martin Kovac");
+  await search("Martin");
   if (system) {
     expect(document.querySelector("ul")).toBeNull();
     expect(document.body.textContent).toContain("Martin Kovac has no account in helpdesk.");

@@ -18,7 +18,7 @@ export const MOST_TABLES = 6;
 export const MOST_DEEP = 2;
 
 /** OUTCOMES are the lists a comparison gives that have steps of their own. */
-export const OUTCOMES = ["only_first", "different", "only_second"];
+export const OUTCOMES = ["only_first", "different", "only_second", "same"];
 
 export const blank = (): OwnTaskFile => ({ version: 2, name: "", steps: [] });
 
@@ -66,7 +66,7 @@ export function spot(task: OwnTaskFile, key: string): Spot | undefined {
 export const stepOf = (task: OwnTaskFile, key: string): OwnTaskFileStep | undefined => spot(task, key)?.step;
 
 /** runs says the step runs something of a system itself. */
-export const runs = (s: OwnTaskFileStep): boolean => !!(s.action || s.task || s.recipe);
+export const runs = (s: OwnTaskFileStep): boolean => !!(s.action || s.task || s.recipe || s.every);
 /** isBlock says the step goes through a list with steps of its own. */
 export const isBlock = (s: OwnTaskFileStep): boolean => !!s.each && !runs(s);
 
@@ -106,6 +106,7 @@ export function slotFor(task: OwnTaskFile, name: string, integration = ""): stri
 /** formOf is the id of the form of what a step runs, or "" when that is not known here. */
 export function formOf(task: OwnTaskFile, s: OwnTaskFileStep, draft?: OwnTaskDraft): string {
   if (s.recipe) return "recipe:" + s.recipe;
+  if (s.every) return "word:" + [s.every, ...(s.work || [])].join("+");
   if (!runs(s)) return "";
   const name = task.systems?.[s.system || ""]?.name;
   return name ? (s.task ? `task:${name}:${s.task}` : `action:${name}:${s.action}`) : draft?.steps[s.key]?.form || "";
@@ -119,6 +120,8 @@ export function run(task: OwnTaskFile, s: OwnTaskFileStep, form: TaskForm): void
   delete s.action;
   delete s.task;
   delete s.recipe;
+  delete s.every;
+  delete s.work;
   delete s.choices;
   if (kind === "recipe") s.recipe = rest.join(":");
   else {
@@ -160,7 +163,7 @@ export function put(task: OwnTaskFile, s: Omit<OwnTaskFileStep, "key">, where: W
     }
   } else if (where.after) {
     const a = spot(task, where.after);
-    if (a) [into, at] = [a.among, a.at + 1];
+    if (a) [into, at] = [a.among, a.at + group(task, a.step).length];
   }
   const key = newKey(task);
   into.splice(at, 0, { ...s, key });
@@ -222,7 +225,9 @@ export function addRun(task: OwnTaskFile, form: TaskForm, forms: Forms, where: W
   for (const i of form.inputs) {
     if (!i.required || filled(i.default)) continue;
     const last = (f: OwnTaskField) => f.path.slice(f.path.lastIndexOf(".") + 1);
-    const f = over.length ? item?.fields.find((x) => x.path === i.key) || item?.fields.find((x) => last(x) === i.key && !x.whole) : undefined;
+    // When both rows have a field of this name, let the person choose which one to use.
+    const matches = item?.fields.filter((x) => last(x) === i.key && !x.whole);
+    const f = over.length ? item?.fields.find((x) => x.path === i.key) || (matches?.length === 1 ? matches[0] : undefined) : undefined;
     if (f && i.type !== "password") (step.input ??= {})[i.key] = { item: f.path };
     if (over.length) continue;
     const again = i.pick === "person" ? suiting(task, { ...forms, [form.id]: form }, key, i)[0]?.key : undefined;

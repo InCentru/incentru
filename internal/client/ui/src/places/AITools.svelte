@@ -12,6 +12,7 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
+  import GivenFiles from "../parts/GivenFiles.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
 
@@ -115,6 +116,8 @@
         <p class="quiet">{t("Then ask it: “What can you reach through incentru?”")}</p>
       </section>
     {/if}
+
+    <GivenFiles />
 
     <p><a href="#sessions">{t("See what AI tools did")}</a></p>
   {/if}

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/values"
 )
@@ -89,6 +91,8 @@ func stageForms(d tasks.Def) []string {
 			out[i] = d.Stages[i].Def.ID
 		case s.Recipe != "":
 			out[i] = tasks.PrefixRecipe + s.Recipe
+		case s.Every != "":
+			out[i] = tasks.WordID(s.Every, s.Work)
 		case s.Task != "":
 			out[i] = tasks.PrefixTask + conn + ":" + s.Task
 		default:
@@ -252,7 +256,14 @@ func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
 			}
 		}
 	}
-	return ownTaskProblem(ctx, e.DeleteOwn(ctx, id))
+	if err := e.DeleteOwn(ctx, id); err != nil {
+		return ownTaskProblem(ctx, err)
+	}
+	// One that somebody else set goes when it is next due, as its task is gone.
+	if err := re.SetBesideNight(ctx, tasks.PrefixOwn+id, nil); err != nil && !errors.Is(err, routines.ErrNotFound) {
+		return err
+	}
+	return nil
 }
 
 func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.OwnTask, error) {
@@ -325,7 +336,7 @@ func (o *nodeOps) lookShared(ctx context.Context, e *tasks.Engine, t contract.Ow
 		}
 	}
 	for i, st := range look.Steps {
-		if t.Steps[i].Recipe != "" && len(t.Steps[i].Systems) == 0 {
+		if (t.Steps[i].Recipe != "" || t.Steps[i].Every != "") && len(t.Steps[i].Systems) == 0 {
 			look.Steps[i].Systems, look.Steps[i].Parts = []string{}, nil // every system that can
 			continue
 		}
@@ -488,8 +499,11 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 			look.Result = append(look.Result, c.Name)
 		}
 	}
+	for _, w := range t.When {
+		look.Whens = append(look.Whens, lookAtWhen(lang, t, w))
+	}
 	for _, in := range t.Inputs {
-		q := client.OwnTaskQuestion{Lines: in.Lines, Label: in.Label, Type: in.Type, Required: in.Required}
+		q := client.OwnTaskQuestion{Lines: in.Lines, Label: in.Label, Help: in.Help, Type: in.Type, Required: in.Required}
 		if in.Default != nil {
 			q.Preset = sayInput(lang, in.Type, in.Default)
 		}
@@ -499,13 +513,15 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	look.Task = t
 	if look.Problem = missing; missing == "" && d.Problem != nil {
 		look.Problem = d.Problem.In(lang, nil)
+	} else if err := checkWhens(t); missing == "" && err != nil {
+		look.Problem = err.Error()
 	}
 	return look, nil
 }
 
 func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contract.OwnStep, d tasks.Def, names map[string]string, stages []tasks.Stage) client.OwnTaskStep {
 	lang := i18n.From(ctx)
-	key := st.Action + st.Task + st.Recipe
+	key := st.Action + st.Task + st.Recipe + st.Every
 	v := client.OwnTaskStep{Lines: st.Lines, Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
 	tx := texts{lang: lang, module: d.Module()}
 	form := map[string]contract.TaskInput{}
@@ -533,6 +549,12 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 		if r := contract.Recipe(st.Recipe); r != nil {
 			v.Title, v.Known = i18n.T(lang, r.Title), true
 		}
+		if w := o.wordOf(st.Every); w != nil {
+			v.Title, v.Known = i18n.T(lang, w.Title), true
+		}
+	}
+	if st.Every != "" && len(st.Systems) == 0 {
+		v.Every = everyWords(lang, st.Work)
 	}
 	if v.Systems == nil {
 		v.Systems = []string{}
@@ -598,6 +620,66 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 			continue
 		}
 		v.Details = append(v.Details, o.lookAtDetail(lang, tx, t, k, st.Input[k], form[k], names, stages))
+	}
+	return v
+}
+
+// wordOf is the word as incentru describes it, or nil.
+func (o *nodeOps) wordOf(key string) *contract.Word {
+	e, err := o.taskEngine()
+	if err != nil || key == "" {
+		return nil
+	}
+	return e.Ready().Words.Task(key)
+}
+
+// everyWords says where a step that runs a word does so.
+func everyWords(lang string, work []string) string {
+	if len(work) == 0 {
+		return i18n.T(lang, "Every system that can")
+	}
+	kinds := make([]string, len(work))
+	for i, w := range work {
+		kinds[i] = w
+		if title := contract.BundledWords().WorkTitle(w); title != "" {
+			kinds[i] = i18n.T(lang, title)
+		}
+	}
+	return i18n.T(lang, "Every system that can, for: %s", strings.Join(kinds, ", "))
+}
+
+// checkWhens says what is wrong with a routine the file suggests, if anything.
+func checkWhens(t contract.OwnTask) error {
+	for i, w := range t.When {
+		if err := routines.Check(w.Routine(tasks.PrefixOwn + "this")); err != nil {
+			return fmt.Errorf("when %d: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
+// lookAtWhen says what a routine the file suggests would do.
+func lookAtWhen(lang string, t contract.OwnTask, w contract.OwnWhen) client.OwnTaskWhen {
+	v := client.OwnTaskWhen{Name: w.Name, Description: w.Description, When: routines.WhenWords(w.Routine("")).In(lang, nil),
+		If: w.If, Systems: w.Systems, Details: []client.TaskDetail{}}
+	for _, in := range t.Inputs {
+		if e, ok := w.Input[in.Key]; ok {
+			v.Details = append(v.Details, client.TaskDetail{Label: in.Label, Kind: "formula", Says: e})
+		}
+	}
+	for _, d := range w.Then {
+		if d.Tell != nil && len(d.Tell.To) > 0 {
+			v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Email to"), Kind: "formula", Says: strings.Join(d.Tell.To, ", ")})
+		}
+		if d.Result != nil && len(d.Result.To) > 0 {
+			v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Its table goes to"), Kind: "formula", Says: strings.Join(d.Result.To, ", ")})
+		}
+		if d.Result != nil && d.Result.AsTheyAre {
+			v.Details = append(v.Details, client.TaskDetail{Label: i18n.T(lang, "Values in its table"), Kind: "from", Says: i18n.T(lang, "The real ones, not stand-ins")})
+		}
+	}
+	for _, a := range w.Asks {
+		v.Asks = append(v.Asks, a.Label)
 	}
 	return v
 }

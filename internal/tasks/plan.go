@@ -348,23 +348,7 @@ type Item struct {
 }
 
 // Shown is what a step that reads shows: one value, or a table.
-type Shown struct {
-	Says    []string   `json:"says,omitempty"`
-	Label   string     `json:"label"`
-	Value   string     `json:"value,omitempty"`
-	Columns []string   `json:"columns,omitempty"`
-	Rows    [][]string `json:"rows,omitempty"`
-	// More is how many rows were read and are not in Rows.
-	More int `json:"more,omitempty"`
-	// Cut says the system has more than was read: Rows are the first of them, and nobody
-	// counted the rest.
-	Cut bool `json:"cut,omitempty"`
-	// Links are the rows' people and things in the index, one per row: "person/<id>",
-	// "thing/<ref>", or "" for a row it has nothing about.
-	Links []string `json:"links,omitempty"`
-	// Parts are the lists a thing holds, each a table of its own, such as an order's items.
-	Parts []*Shown `json:"parts,omitempty"`
-}
+type Shown = approval.Shown
 
 // MaxShownRows is the most rows a shown table keeps.
 const MaxShownRows = 200
@@ -609,6 +593,9 @@ func newID() string {
 // run. Nothing changes. prepare may be nil.
 func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepare) (*Plan, error) {
 	d, err := e.Def(ctx, id)
+	if err == nil && strings.HasPrefix(id, prefixWord) {
+		err = fmt.Errorf("task %q: %w", id, ErrNotFound) // it only runs as a step
+	}
 	if errors.Is(err, ErrNotFound) {
 		err = e.Hidden(ctx, id, req.By)
 	}
@@ -812,8 +799,8 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 	if s.LeftOut == nil {
 		d.Inputs, in, left, s.LeftOut = d.form(part, in, left, e.cfg.Now())
 	}
-	if s.LeftOut == nil && d.changing() {
-		if err := checkTeams(in, from.searcher); err != nil {
+	if s.LeftOut == nil {
+		if err := checkTeams(d, in, from.searcher); err != nil {
 			return s, err
 		}
 	}
@@ -844,9 +831,7 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		return s, nil
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
-	if d.changing() {
-		s.teamSteps(snapOf(from.searcher, part.Conn))
-	}
+	s.teamSteps(d, snapOf(from.searcher, part.Conn))
 	return s, nil
 }
 
@@ -863,7 +848,7 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 		} else {
 			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
 			if d.changing() {
-				s.LeftOut = compareTeams(s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
+				s.LeftOut = compareTeams(d.Inputs, s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
 			}
 		}
 	}
@@ -964,6 +949,9 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			continue
 		}
 		st.Items = items
+		if s.Connector == "ldap" && cs.Action == "modify" && cs.Undo == nil && ldapPasswordsOnly(items) {
+			st.Undo = "no"
+		}
 		if !st.Changes && !changed {
 			e.readNow(ctx, p, s, st, cs, results)
 			continue
@@ -1166,6 +1154,19 @@ func dependsOn(cs contract.Step, unknown map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// A password-only modify has no previous values for the directory to restore.
+func ldapPasswordsOnly(items []*Item) bool {
+	for _, it := range items {
+		changes, _ := it.Input["changes"].(map[string]any)
+		for name := range changes {
+			if !connector.LDAPCredential(name) {
+				return false
+			}
+		}
+	}
+	return len(items) > 0
 }
 
 // undoState says whether the step's changes can be undone from here.

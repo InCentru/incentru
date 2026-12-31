@@ -1,32 +1,5 @@
 [
   {
-    "key": "update_website",
-    "title": "Update the website safely",
-    "description": "Back up the site, install the updates, check that it still opens, and roll back if it doesn't.",
-    "family": "website"
-  },
-  {
-    "key": "refund_order",
-    "title": "Refund an order",
-    "description": "Give a customer their money back and tell them.",
-    "family": "shop",
-    "inputs": [
-      {"key": "order", "label": "Order", "type": "order", "required": true},
-      {"key": "amount", "label": "Amount", "help": "Leave it empty to refund the whole order.", "type": "number"},
-      {"key": "reason", "label": "Reason", "type": "text"}
-    ]
-  },
-  {
-    "key": "someone_leaving",
-    "title": "Someone is leaving",
-    "description": "Turn off their accounts, hand over their files and tickets, and remove them from groups.",
-    "family": "people",
-    "inputs": [
-      {"key": "person", "label": "Who is leaving", "type": "person", "required": true},
-      {"key": "successor", "label": "Who takes over their work", "type": "person"}
-    ]
-  },
-  {
     "key": "someone_joining",
     "title": "Someone is joining",
     "description": "Make their accounts, add them to the same groups as a colleague, and give you their first passwords.",
@@ -44,58 +17,9 @@
     ]
   },
   {
-    "key": "changing_team",
-    "title": "Someone changes team",
-    "description": "Take them out of their old team's groups and add them to the new team's, like a colleague there.",
-    "family": "people",
-    "inputs": [
-      {"key": "person", "label": "Who changes team", "type": "person", "required": true},
-      {"key": "colleague", "label": "Same access as", "help": "A colleague from the new team. The person ends up in the same groups.", "type": "person", "required": true, "admin_apart": true}
-    ]
-  },
-  {
     "key": "administrators",
     "title": "Who is an administrator?",
     "description": "Everyone with administrator rights in each system, from the list of people incentru keeps.",
     "family": "people"
-  },
-  {
-    "key": "announcement",
-    "title": "Send an announcement",
-    "description": "Post the same message on several channels at once.",
-    "family": "messages",
-    "inputs": [
-      {"key": "title", "label": "Title", "type": "text"},
-      {"key": "message", "label": "Message", "type": "long_text", "required": true}
-    ]
-  },
-  {
-    "key": "report",
-    "title": "Monthly report",
-    "description": "Orders, tickets, the website and people for last month, compared with the month before.",
-    "family": "reports",
-    "inputs": [
-      {"key": "period", "label": "Period", "type": "period", "default": "last_month"}
-    ]
-  },
-  {
-    "key": "helpdesk_report",
-    "title": "Weekly helpdesk report",
-    "description": "Tickets opened and solved last week, compared with the week before.",
-    "family": "reports",
-    "sections": ["helpdesk"],
-    "inputs": [
-      {"key": "period", "label": "Period", "type": "period", "default": "last_week"}
-    ]
-  },
-  {
-    "key": "website_report",
-    "title": "Website report",
-    "description": "How often the website was up and how fast it answered, compared with the period before.",
-    "family": "reports",
-    "sections": ["website"],
-    "inputs": [
-      {"key": "period", "label": "Period", "type": "period", "default": "last_30_days"}
-    ]
   }
 ]

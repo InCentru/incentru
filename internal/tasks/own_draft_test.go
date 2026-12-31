@@ -169,3 +169,40 @@ func TestADraftSaysPlainlyWhatIsNotFilledIn(t *testing.T) {
 		}
 	}
 }
+
+func TestDraftComparisonShowsRowsBeforeAnyActions(t *testing.T) {
+	w := newTeams()
+	e, _ := w.tables(t, compareTask(twoNames, stopRemoved, dropOld))
+	task := unfinished(t, compareTask(twoNames, "", dropOld))
+	ctx := context.Background()
+	draft, err := e.Draft(ctx, task)
+	if err != nil || len(draft.Problems) != 1 {
+		t.Fatalf("%v %+v", err, draft.Problems)
+	}
+	p := draft.Problems[0]
+	if p.Step != "drop" || p.Part != "stop" || len(p.Stops) != 1 || p.Stops[0].Of != "removed" {
+		t.Fatalf("missing limit: %+v", p)
+	}
+	of := ExampleOf{Compare: "diff", Tables: map[string]string{
+		"staff": "login,name,seats\nana,Ana,1\nbo,Bo,2\nbo,Bo,2\ndi,Di,4",
+		"users": "uid,cn,seats\nana,Anna,1\ncy,Cy,3",
+	}}
+	got, err := e.Examples(ctx, task, of)
+	if err != nil || got.Comparison == nil {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if fmt.Sprint(got.Comparison.Rows) != "[[1 1 1 0 2]]" || got.Counts["diff"]["apart"] != 2 {
+		t.Errorf("counts: %v %v", got.Comparison.Rows, got.Counts)
+	}
+	parts := got.Comparison.Parts
+	if len(parts) != 4 || fmt.Sprint(parts[2].Rows) != "[[Ana Name Ana Anna]]" || parts[3].Label != apartTwice.Key {
+		t.Errorf("comparison: %+v", parts)
+	}
+	if len(w.calls) != 0 {
+		t.Errorf("ran actions after the comparison: %v", w.calls)
+	}
+	got, err = e.Examples(ctx, task, ExampleOf{Compare: "diff"})
+	if err != nil || got.Comparison != nil || got.Unread["staff"] == nil || got.Unread["diff"] != got.Unread["staff"] {
+		t.Errorf("pasted rows must be given again: %v %+v", err, got)
+	}
+}

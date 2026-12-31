@@ -21,6 +21,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
@@ -420,6 +421,31 @@ func TestApprovalClientAPIRefusesStrangers(t *testing.T) {
 	ai.close()
 }
 
+// restoreGroupInput gets the undo of a removed description from a copy of the
+// sample directory. The directory under test stays untouched until approval.
+func restoreGroupInput(t *testing.T) map[string]any {
+	t.Helper()
+	d := demo.NewDirectory("example-password")
+	addr, err := d.ListenAndServe(t.Context(), "127.0.0.1:0", make(chan error, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := map[string]any{"uri": "ldap://" + addr, "bind_dn": d.BindDN, "bind_password": d.Password, "base_dn": demo.BaseDN}
+	dn := "cn=administrators,ou=groups," + demo.BaseDN
+	set := func(values ...string) map[string]any {
+		t.Helper()
+		out, err := connector.NewLDAP().Invoke(t.Context(), connector.Call{Action: "modify", Connection: conn, Input: map[string]any{
+			"dn": dn, "changes": map[string]any{"description": map[string]any{"op": "replace", "values": values}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	set("Directory administrators")
+	out := set()
+	return map[string]any{"dn": dn, "before": out["before"], "if_unchanged": out["after"]}
+}
+
 // Every way to change a system is held: each tool that changes something, each HTTP method that
 // changes something, a real run hidden behind dry_run, and a workflow run.
 func TestApprovalGatesEveryChange(t *testing.T) {
@@ -434,6 +460,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		args   map[string]any
 		writes int // how many changes of the sample systems one run makes
 	}{
+		{dir("restore"), in(restoreGroupInput(t)), 1},
 		{dir("modify"), modifyInput("Reviewed"), 1},
 		{dir("add"), in(map[string]any{"dn": person("new.starter"),
 			"object_class": []string{"top", "person", "organizationalPerson", "inetOrgPerson"},
@@ -458,6 +485,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 	// The changes come after the reads and name ticket 1 by its number, so no read may show a ticket.
 	reads := map[string]map[string]any{
 		"tasks":                         {},
+		"files":                         {},
 		"task_result":                   {"run": "0000000000000000"},
 		"connections":                   nil,
 		"read_more":                     {"list": "l1"},

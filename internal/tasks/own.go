@@ -299,7 +299,7 @@ func (b *ownBuild) stage(ctx context.Context, s contract.OwnStep) (Stage, *i18n.
 // target finds what the step runs, and where.
 func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 	slots := s.Systems
-	if s.Recipe == "" {
+	if s.Recipe == "" && s.Every == "" {
 		slots = []string{s.System}
 	}
 	conns, bySlot := []Conn{}, map[string]string{}
@@ -310,13 +310,15 @@ func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (St
 		}
 		conns, bySlot[slot] = append(conns, c), c.Name
 	}
+	if (s.Recipe != "" || s.Every != "") && len(slots) == 0 {
+		conns = b.cs
+	}
 	id := ""
 	switch {
 	case s.Recipe != "":
 		id = PrefixRecipe + s.Recipe
-		if len(slots) == 0 {
-			conns = b.cs
-		}
+	case s.Every != "":
+		id = WordID(s.Every, s.Work)
 	case s.Task != "":
 		id = PrefixTask + conns[0].Name + ":" + s.Task
 	default:
@@ -328,17 +330,22 @@ func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (St
 	d, err := b.e.find(ctx, id, conns)
 	switch {
 	case err != nil || len(d.Parts) == 0:
-		what := s.Action + s.Task + s.Recipe
+		what := s.Action + s.Task + s.Recipe + s.Every
+		if s.Every != "" && len(slots) == 0 {
+			return st, note(i18n.F("No system here has a task for %s.", i18n.V(what)))
+		}
 		if len(conns) == 1 {
 			return st, note(i18n.F("%s has no %s.", i18n.V(conns[0].Name), i18n.V(what)))
 		}
 		return st, note(i18n.F("No system here has %s.", i18n.V(what)))
 	case d.Alone():
 		return st, note(i18n.F("%s cannot be a step: run it on its own.", i18n.M(d.Title)))
+	case s.Every != "" && len(slots) == 0 && slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == "password" }):
+		return st, note(i18n.F("%s takes a password: name the systems it runs on.", i18n.M(d.Title)))
 	}
 	for _, slot := range slots {
 		if !slices.ContainsFunc(d.Parts, func(p Part) bool { return p.Conn.Name == bySlot[slot] }) {
-			return st, note(i18n.F("%s has no %s.", i18n.V(bySlot[slot]), i18n.V(s.Recipe)))
+			return st, note(i18n.F("%s has no %s.", i18n.V(bySlot[slot]), i18n.V(s.Recipe+s.Every)))
 		}
 	}
 	for k, on := range s.Choices {
@@ -358,31 +365,38 @@ func (d Def) Alone() bool {
 		slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword })
 }
 
-// PersonPicksFrom is the one system whose steps use this answer, or empty when the
-// answer can be used across systems.
-func (d Def) PersonPicksFrom(key string) string {
-	systems := d.Systems()
+// PersonPicksFrom is the one system whose people the input key takes, or "" when it takes people of
+// any: several systems use the answer, no step takes it as a person of its system, or the system's
+// list of people is not known.
+func (d Def) PersonPicksFrom(key string, s *index.Searcher) string {
+	parts, account := d.Parts, true
 	if d.Own != nil {
-		systems = nil
+		parts, account = nil, false
 		for _, st := range d.AllStages() {
 			if !slices.Contains((contract.OwnStep{Input: st.Input, If: st.If, List: st.List}).Asks(), key) {
 				continue
 			}
-			conns := st.Def.Systems()
-			if len(conns) == 0 {
+			if len(st.Def.Parts) == 0 {
 				return ""
 			}
-			for _, name := range conns {
-				if !slices.Contains(systems, name) {
-					systems = append(systems, name)
-				}
-			}
+			parts = append(parts, st.Def.Parts...)
+			// A step that takes the answer as text, such as one that makes an account, takes anyone.
+			account = account || slices.ContainsFunc(st.Def.Inputs, func(in contract.TaskInput) bool {
+				return in.Type == index.KindPerson && st.Input[in.Key].Ask == key
+			})
 		}
 	}
-	if len(systems) == 1 {
-		return systems[0]
+	if !account || len(parts) == 0 {
+		return ""
 	}
-	return ""
+	conn := parts[0].Conn
+	if slices.ContainsFunc(parts, func(p Part) bool { return p.Conn.Name != conn.Name }) {
+		return ""
+	}
+	if read, refused := snapOf(s, conn).PeopleRead(); !read || refused {
+		return ""
+	}
+	return conn.Name
 }
 
 // PicksFrom is the one connection the own task's input picks a thing from, or "" when it can
@@ -515,7 +529,7 @@ func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.
 	first, again := b.asks[key]
 	if !again {
 		first = in
-		first.Key, first.Label, first.Required, first.More, first.AdminApart = key, own.Label, own.Required, false, false
+		first.Key, first.Label, first.Required, first.More, first.AdminApart, first.Like = key, own.Label, own.Required, false, false, ""
 		if own.Default != nil || own.Required {
 			first.Default = own.Default // a required answer is never the action's default: it could mean everything
 		}
@@ -882,9 +896,7 @@ func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part 
 		return nil
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
-	if d.changing() {
-		s.teamSteps(snapOf(searcher, part.Conn))
-	}
+	s.teamSteps(d, snapOf(searcher, part.Conn))
 	return nil
 }
 
@@ -1018,6 +1030,9 @@ func (s *System) found(p *Plan, form []contract.TaskInput, known map[string]any,
 func (s *System) output() (any, string) {
 	if s.Off || s.LeftOut != nil {
 		return nil, StateDone
+	}
+	if len(s.Steps) == 0 {
+		return nil, StateFailed // a value it was given is wrong, so nothing was worked out
 	}
 	st := s.Steps[0]
 	if s.Each != nil && (st.State == StateRead || st.State == StateDone) {

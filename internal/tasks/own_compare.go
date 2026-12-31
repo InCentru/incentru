@@ -726,7 +726,7 @@ func (s *System) shownCompared(out any, sc scope) *Shown {
 	for i, name := range []string{contract.ListOnlyFirst, contract.ListOnlySecond} {
 		if rows := list(name); len(rows) > 0 {
 			t := &Shown{Label: sh.Columns[i]}
-			t.table(rows, "", nil)
+			showTable(t, rows, "", nil)
 			add(t, total(name)-len(t.Rows))
 		}
 	}

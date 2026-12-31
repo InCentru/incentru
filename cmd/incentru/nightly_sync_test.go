@@ -248,6 +248,9 @@ func TestNightlySync(t *testing.T) {
 	if err != nil || !strings.HasPrefix(d.Stopped, "2 would be turned off.") || d.RoutineID != "nightly-sync" || len(d.Runs) < 2 {
 		t.Fatalf("what waits: %v %+v", err, d)
 	}
+	if len(d.Comparisons) != 1 || len(d.Comparisons[0].Rows) != 1 || !slices.Equal(d.Comparisons[0].Rows[0], []string{"0", "3", "0", "2", "0"}) || len(d.Comparisons[0].Parts) != 2 {
+		t.Fatalf("the comparison before approval: %+v", d.Comparisons)
+	}
 	if again := mail.sent(t, to, seen); len(again) != 0 {
 		t.Errorf("mail about nights that changed nothing: %q", again)
 	}
