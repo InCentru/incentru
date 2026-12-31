@@ -222,7 +222,7 @@ func readTree(dir string) (fstest.MapFS, error) {
 			return nil
 		}
 		if len(out) >= marketplace.MaxFiles {
-			return errors.New("it holds too many files")
+			return fmt.Errorf("an integration holds at most %d files", marketplace.MaxFiles)
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {

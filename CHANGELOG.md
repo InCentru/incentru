@@ -146,6 +146,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **SCIM systems show people's job title and department**, and directories and SCIM systems say when somebody was last changed.
 - **Integrations can say which details are the same in other systems** (language 30), how each one is changed (`set`), what names a
   thing everywhere (`key`) and when a system copies them from another (`synced_from`). See [Index](docs/connector-language.md#index).
+- **An integration can have as many test fixtures as it needs.** They no longer count towards its 200 files: they still run before it is
+  released or installed from a folder, but are neither in the download nor installed. An older incentru can install these releases too.
 - **Undo "Add an entry" and "Modify an entry" in a directory.** A task that makes or changes groups from a list can be taken back
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See
