@@ -437,7 +437,7 @@ integration's page at [marketplace.incentru.com](https://marketplace.incentru.co
 system. When its integration is not on this computer yet, the page offers it, and gets it only once you press **Set up**.
 
 On Linux the window needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu,
-`webkit2gtk4.1` on Fedora); without them `incentru app` opens the app in the browser. Where the
+`webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch Linux); without them `incentru app` opens the app in the browser. Where the
 desktop shows no tray icons (GNOME without the AppIndicator extension), the window and the
 notifications still work. On Windows the window uses WebView2, which comes with Windows 10 and 11.
 Where it is missing, the app opens in the browser and a notification says so; install the

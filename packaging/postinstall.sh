@@ -1,10 +1,10 @@
 #!/bin/sh
-# deb postinst / rpm %post: the service user, its state directory, and a start once there is
-# something to enrol with (a setup key) or an identity already. A service that runs starts again.
+# Set up the service user and state directory. Start the service with a setup key
+# or an existing identity, and restart a running service on upgrade.
 set -e
 
 if ! id incentru >/dev/null 2>&1; then
-	useradd --system --home-dir /var/lib/incentru --shell /usr/sbin/nologin incentru
+	useradd --system --user-group --home-dir /var/lib/incentru --shell /usr/sbin/nologin incentru
 fi
 install -d -m 0700 -o incentru -g incentru /var/lib/incentru
 chmod 0600 /etc/incentru/incentru.env
@@ -13,6 +13,11 @@ chmod 0600 /etc/incentru/incentru.env
 
 # Register the incentru:// link handler with the desktop.
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+
+# nFPM wraps this script in Bash functions for pacman.
+if [ "${FUNCNAME:-}" = post_install ]; then
+	echo "incentru: the app's window needs webkit2gtk-4.1. Install it with 'sudo pacman -S webkit2gtk-4.1'."
+fi
 
 command -v systemctl >/dev/null 2>&1 || exit 0
 systemctl daemon-reload || true

@@ -1,7 +1,7 @@
 # Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
 #
-# A tag v* builds the release: binaries, archives, deb and rpm packages, the incentru app for every
-# system (in the Windows setups, the macOS disk image, the deb and rpm packages and the AppImages,
+# A tag v* builds the release: binaries, archives, Linux packages, the incentru app for every
+# system (in the Windows setups, the macOS disk image, the Linux packages and the AppImages,
 # and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io
 # under its version) and the Homebrew cask, and creates a draft GitHub release with the files.
 # Publishing the draft makes it public, and published.yml then moves the image's `latest` tag and the
@@ -223,7 +223,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '/^## / { if (found) exit; found = (index($0, "## " v " ") == 1 || $0 == "## " v) ; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if [ ! -s "$RUNNER_TEMP/notes.md" ]; then echo "Release ${GITHUB_REF_NAME}." > "$RUNNER_TEMP/notes.md"; fi
-      # goreleaser puts these in the deb and rpm packages and uploads them as release files.
+      # goreleaser puts these in the Linux packages and uploads them as release files.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: desktop-*
@@ -242,6 +242,28 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WINDOWS_PROGRAMS: required
+      - name: Install, upgrade and remove the Arch Linux package
+        run: |
+          docker run --rm -i -v "$PWD/dist:/packages:ro" archlinux:latest bash -eu -o pipefail <<'EOF'
+          package=/packages/incentru_linux_amd64.pkg.tar.zst
+          pacman -U --noconfirm "$package" 2>&1 | tee /tmp/install.log
+          grep -F webkit2gtk-4.1 /tmp/install.log
+          /usr/bin/incentru version
+          test -x /usr/bin/incentru-tray
+          test -f /usr/share/applications/incentru.desktop
+          test -f /usr/lib/systemd/system/incentru.service
+          test "$(stat -c %U /var/lib/incentru)" = incentru
+          echo '# local settings' >> /etc/incentru/incentru.env
+          mkdir -p /var/cache/incentru
+          chmod 0755 /var/lib/incentru
+          # Reinstalling the same version runs pacman's upgrade hooks.
+          pacman -U --noconfirm "$package"
+          test "$(stat -c %a /var/lib/incentru)" = 700
+          grep -Fx '# local settings' /etc/incentru/incentru.env
+          test -d /var/cache/incentru
+          pacman -R --noconfirm incentru
+          test ! -e /var/cache/incentru
+          EOF
       # The manifest nodes check before they update themselves: every incentru_<os>_<arch> file,
       # signed with the release key and checked against release_keys.json before it is uploaded.
       - name: Sign the self-update manifest
